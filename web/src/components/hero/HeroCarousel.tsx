@@ -2,7 +2,7 @@
 
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
+import { LayoutGroup, motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import activite from "@/assets/hero/activite.jpg";
 import alimentation from "@/assets/hero/alimentation.jpg";
@@ -12,7 +12,7 @@ import { GoalCard } from "./GoalCard";
 import { NutritionCalculator } from "./NutritionCalculator";
 import { HeroProfileProvider, SlideActivation, useMediaQuery, usePrefersReducedMotion } from "./shared";
 
-type Trust = { icon: "leaf" | "fork" | "phone" | "run" | "target" | "chart" | "macro" | "flame" | "dumbbell"; text: string };
+type Trust = { short?: string; icon: "leaf" | "fork" | "phone" | "run" | "target" | "chart" | "macro" | "flame" | "dumbbell"; text: string };
 
 interface Slide {
   id: string;
@@ -37,7 +37,7 @@ const SLIDES: Slide[] = [
     text: "Un plan adapté à tes besoins, avec des aliments simples et équilibrés. Bien manger peut être facile et savoureux.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: alimentation, photoAlt: "Femme souriante qui mange un bol santé dans une cuisine lumineuse", objectPosition: "44% 35%",
-    trust: [{ icon: "leaf", text: "Basé sur les données de Santé Canada" }, { icon: "fork", text: "Des aliments d'ici, simples et savoureux" }, { icon: "macro", text: "Calories, macros, eau et fibres" }],
+    trust: [{ icon: "leaf", text: "Basé sur les données de Santé Canada", short: "Données de Santé Canada" }, { icon: "fork", text: "Des aliments d'ici, simples et savoureux", short: "Aliments d'ici" }, { icon: "macro", text: "Calories, macros, eau et fibres", short: "Macros, eau et fibres" }],
     Card: NutritionCalculator,
   },
   {
@@ -45,7 +45,7 @@ const SLIDES: Slide[] = [
     text: "Combine une alimentation adaptée avec une activité physique que tu aimes. Des résultats durables, sans pression.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: activite, photoAlt: "Homme qui court sur un sentier de montagne au-dessus d'un lac, au coucher du soleil", objectPosition: "0% 30%", objectPositionMobile: "33% 30%",
-    trust: [{ icon: "run", text: "Des activités pour tous les niveaux" }, { icon: "flame", text: "Ta dépense calculée selon ton poids" }, { icon: "dumbbell", text: "Course, vélo, marche, musculation" }],
+    trust: [{ icon: "run", text: "Des activités pour tous les niveaux", short: "Tous les niveaux" }, { icon: "flame", text: "Ta dépense calculée selon ton poids", short: "Dépense selon ton poids" }, { icon: "dumbbell", text: "Course, vélo, marche, musculation", short: "Course, vélo, muscu" }],
     Card: ActivityCard,
   },
   {
@@ -53,7 +53,7 @@ const SLIDES: Slide[] = [
     text: "Que tu veuilles perdre du poids, prendre de la masse ou simplement mieux manger, on t'aide à avancer avec un plan clair et réaliste.",
     cta: { href: "/inscription", label: "Créer mon plan gratuit" },
     photo: objectifs, photoAlt: "Randonneur assis sur un rocher qui contemple un lac et les montagnes au coucher du soleil", objectPosition: "52% 55%",
-    trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés" }, { icon: "chart", text: "Un suivi simple et motivant" }, { icon: "phone", text: "Accessible sur ton téléphone et ordinateur" }],
+    trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés", short: "Objectifs réalistes" }, { icon: "chart", text: "Un suivi simple et motivant", short: "Suivi motivant" }, { icon: "phone", text: "Accessible sur ton téléphone et ordinateur", short: "Téléphone et ordi" }],
     Card: GoalCard,
   },
 ];
@@ -143,7 +143,7 @@ export function HeroCarousel() {
 
         <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0 lg:pt-24 xl:px-24">
           {/* Text column */}
-          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-44 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
+          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-32 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
             <MobileTabs index={index} onPick={userGo} />
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index} className="hero-in mt-6 lg:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
@@ -161,7 +161,7 @@ export function HeroCarousel() {
           </div>
 
           {/* Cards: all mounted, only one shown */}
-          <div className="relative lg:pb-40">
+          <div className="relative lg:pb-28">
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index}>
                 <SlideActivation active={i === index}><s.Card /></SlideActivation>
@@ -180,39 +180,40 @@ export function HeroCarousel() {
           </ul>
         </div>
 
-        {/* Desktop: full-width bar, 3 groups (Nutrition, Exercice, Objectifs) = slide navigation */}
-        <nav aria-label="Choisir une diapositive" className="absolute inset-x-0 bottom-0 hidden border-t border-white/15 bg-[rgba(6,22,16,0.42)] backdrop-blur-md lg:block">
-          <div className="mx-auto grid max-w-[1440px] grid-cols-3 gap-8 px-16 xl:px-24">
-            {SLIDES.map((s, i) => {
-              const on = i === index;
-              return (
-                <button key={s.id} type="button" onClick={() => userGo(i)} aria-current={on ? "true" : undefined}
-                  aria-label={`${s.name} : ${s.trust.map((t) => t.text).join(", ")}`}
-                  className={`group relative flex flex-col justify-start pb-5 pt-5 text-left text-white transition-opacity duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9fdc76] ${on ? "opacity-100" : "opacity-55 hover:opacity-90"}`}>
-                  {/* Progress line: fills during autoplay */}
-                  <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] overflow-hidden rounded-full bg-white/15">
+        {/* Desktop: floating dock = slide navigation. The active section opens up
+            (white pill sliding over, 3 points, autoplay progress ring). */}
+        <nav aria-label="Choisir une diapositive" className="absolute inset-x-0 bottom-7 hidden justify-center px-6 lg:flex">
+          <LayoutGroup>
+            <div className="flex items-center gap-1 rounded-full border border-white/20 bg-[rgba(6,22,16,0.5)] p-2 shadow-[0_30px_60px_-25px_rgba(0,0,0,.75)] backdrop-blur-xl">
+              {SLIDES.map((s, i) => {
+                const on = i === index;
+                return (
+                  <motion.button key={s.id} layout type="button" onClick={() => userGo(i)} aria-current={on ? "true" : undefined}
+                    aria-label={`${s.name} : ${s.trust.map((t) => t.text).join(", ")}`}
+                    transition={{ layout: { duration: reduced ? 0 : 0.45, ease: [0.2, 0.8, 0.2, 1] } }}
+                    className={`relative flex min-h-12 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9fdc76] ${on ? "gap-4 py-2 pl-6 pr-2.5 text-spruce" : "gap-2.5 px-5 py-2.5 text-white/80 transition-colors hover:text-white"}`}>
+                    {on && <motion.span layoutId="dock-active" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-white shadow-[0_10px_24px_-10px_rgba(0,0,0,.45)]"
+                      transition={{ duration: reduced ? 0 : 0.45, ease: [0.2, 0.8, 0.2, 1] }} />}
+                    {!on && <span className="text-[#9fdc76]"><TrustIcon name={s.trust[0].icon} size={18} /></span>}
+                    <motion.span layout="position" className="font-display text-[1.05rem] font-bold">{s.name}</motion.span>
                     {on && (
-                      <span key={`${index}-${stopped || reduced}`}
-                        className={`block h-full rounded-full bg-[#9fdc76] ${stopped || reduced ? "w-full" : "hero-progress"}`}
-                        style={{ animationDuration: `${AUTOPLAY_MS}ms`, animationPlayState: paused ? "paused" : "running" }} />
+                      <>
+                        <span aria-hidden className="h-6 w-px bg-spruce/15" />
+                        {s.trust.map((t, k) => (
+                          <motion.span key={t.text} className="flex items-center gap-1.5 whitespace-nowrap text-[0.86rem] font-semibold"
+                            initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + k * 0.07 }}>
+                            <span className="text-leaf"><TrustIcon name={t.icon} size={17} /></span>
+                            <span className="hidden xl:inline">{t.short ?? t.text}</span>
+                          </motion.span>
+                        ))}
+                        <DockRing key={`${index}-${stopped || reduced}`} done={stopped || reduced} paused={paused} />
+                      </>
                     )}
-                  </span>
-                  <span className="flex items-baseline gap-2.5 font-display text-lg font-bold">
-                    <span className="text-sm tabular-nums text-white/55">{String(i + 1).padStart(2, "0")}</span>
-                    <span className={on ? "text-white" : "text-white/90"}>{s.name}</span>
-                  </span>
-                  <span className="mt-3 grid grid-cols-3 gap-2.5">
-                    {s.trust.map((t) => (
-                      <span key={t.text} className="flex items-start gap-2">
-                        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${on ? "bg-[#9fdc76]/20 text-[#9fdc76]" : "bg-white/10 text-white/80"}`}><TrustIcon name={t.icon} size={15} /></span>
-                        <span className="text-[12.5px] leading-snug text-white/85">{t.text}</span>
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </nav>
 
         {/* Arrows (desktop) */}
@@ -240,6 +241,19 @@ function MobileTabs({ index, onPick }: { index: number; onPick: (i: number) => v
         </button>
       ))}
     </div>
+  );
+}
+
+/** Autoplay progress ring of the active section (full when autoplay is stopped). */
+function DockRing({ done, paused }: { done: boolean; paused: boolean }) {
+  const r = 11, c = 2 * Math.PI * r;
+  return (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden className="shrink-0 -rotate-90">
+      <circle cx="15" cy="15" r={r} fill="none" stroke="#12372a" strokeOpacity=".12" strokeWidth="3.5" />
+      <circle cx="15" cy="15" r={r} fill="none" stroke="#3e8e41" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={c}
+        className={done ? "" : "hero-ring"}
+        style={{ strokeDashoffset: done ? 0 : c, ["--ring" as string]: c, animationDuration: `${AUTOPLAY_MS}ms`, animationPlayState: paused ? "paused" : "running" } as React.CSSProperties} />
+    </svg>
   );
 }
 
