@@ -9,8 +9,9 @@ import probio from "@/assets/supplements/probio.png";
 import proteine from "@/assets/supplements/proteine.png";
 import synermag from "@/assets/supplements/synermag.png";
 
-// Provisional images (generated mockup). Replace the files in src/assets/supplements/
-// with the real product photos (same names) when they are received.
+// Provisional images (mockup crops, very low resolution). Replace the files in src/assets/supplements/
+// with the real product photos (same names, transparent PNG, ~1000 px tall) when they are received:
+// no code change needed.
 export const SUPPLEMENT_PRODUCTS: { name: string; brand: string; image: StaticImageData }[] = [
   { name: "Protéine", brand: "I AM NUTRITION", image: proteine },
   { name: "GREENS", brand: "I AM NUTRITION", image: greens },

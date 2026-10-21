@@ -6,7 +6,7 @@ import { HeroCarousel } from "@/components/hero/HeroCarousel";
 import { JourneySection } from "@/components/JourneySection";
 import { PocketFeaturesSection } from "@/components/PocketFeaturesSection";
 import { PlanCards } from "@/components/PlanCards";
-import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
+import { SupplementsSection } from "@/components/SupplementsSection";
 
 export default function Home() {
   return (
@@ -17,27 +17,10 @@ export default function Home() {
 
       <JourneySection />
 
-      {/* Supplements */}
-      <section className="container-site py-20" aria-labelledby="supplements">
-        <h2 id="supplements" className="text-3xl font-bold sm:text-4xl">Nos suppléments</h2>
-        <p className="mt-2 text-muted">Des produits de qualité pour t&apos;accompagner dans ton parcours.</p>
-        <ul className="-mx-5 mt-8 flex gap-4 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-9 lg:overflow-visible lg:px-0">
-          {SUPPLEMENT_PRODUCTS.map((p) => (
-            <li key={p.name} className="flex w-24 shrink-0 flex-col items-center gap-2 text-center lg:w-auto">
-              <div className="grid h-28 w-full place-items-center">
-                <Image src={p.image} alt={`${p.name}, ${p.brand}`} className="max-h-28 w-auto object-contain mix-blend-multiply" sizes="96px" />
-              </div>
-              <div>
-                <div className="text-sm font-bold">{p.name}</div>
-                <div className="text-[11px] text-muted">{p.brand}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SupplementsSection />
 
       {/* Pricing */}
-      <section className="container-site" aria-labelledby="forfaits">
+      <section className="container-site pt-20" aria-labelledby="forfaits">
         <h2 id="forfaits" className="text-3xl font-bold sm:text-4xl">Des forfaits qui s&apos;adaptent à tes objectifs</h2>
         <div className="mt-8"><PlanCards withFree /></div>
       </section>
