@@ -17,7 +17,7 @@ export { SiteHeader } from "./SiteHeader";
 
 const FOOTER = [
   { title: "Produit", links: [["/fonctionnalites", "Fonctionnalités"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
-  { title: "Professionnels", links: [["/professionnels", "Portail pro"], ["/contact", "Demander un accès"]] },
+  { title: "Professionnels", links: [["/professionnels", "Portail pro"], ["/professionnels#acces", "Demander un accès"]] },
   { title: "Entreprise", links: [["/a-propos", "À propos"], ["/contact", "Contact"]] },
   { title: "Légal", links: [["/confidentialite", "Confidentialité"], ["/conditions", "Conditions d'utilisation"]] },
 ];

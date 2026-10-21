@@ -19,7 +19,7 @@ const NAV = [
 export function SiteHeader() {
   const pathname = usePathname();
   // Transparent header over a full-screen photo hero.
-  const overlay = ["/", "/professionnels"].includes(pathname);
+  const overlay = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {

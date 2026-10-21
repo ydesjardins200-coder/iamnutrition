@@ -136,3 +136,17 @@ public sealed class Subscription
     public bool IsPremium(DateTimeOffset now) =>
         Status is "active" or "trialing" && (CurrentPeriodEnd is null || CurrentPeriodEnd > now);
 }
+
+/// <summary>Pro portal access request (/professionnels form). Personal data: never logged (Law 25).</summary>
+public sealed class ProAccessRequest
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    /// <summary>Practice type code (see ProAccessEndpoints.PracticeTypes).</summary>
+    public string PracticeType { get; set; } = "";
+    /// <summary>Consent date (contact for portal opening only).</summary>
+    public DateTimeOffset ConsentAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

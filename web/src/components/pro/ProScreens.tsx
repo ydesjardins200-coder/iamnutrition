@@ -87,8 +87,8 @@ export function HeroDashboard() {
 /* ---------------- Client file (interactive tabs) ---------------- */
 const FILE_TABS = ["Aperçu", "Évaluation", "Plan de repas", "Suivi", "Notes"] as const;
 
-export function ClientFile() {
-  const [tab, setTab] = useState(0);
+export function ClientFile({ initial = 0 }: { initial?: number }) {
+  const [tab, setTab] = useState(initial);
   return (
     <div>
       <div className="flex items-center gap-2 text-[10px] text-spruce/50">Clients <span>›</span> <span className="font-semibold text-spruce">{DEMO.name}</span></div>

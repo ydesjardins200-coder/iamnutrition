@@ -97,6 +97,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    // Public forms (anti-spam): 5 submissions per 10 min per IP.
+    o.AddPolicy("forms", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
@@ -122,6 +126,7 @@ app.MapAccount();
 app.MapNutrition();
 app.MapFoods();
 app.MapBilling();
+app.MapProAccess();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 
 // ---------- Startup: migrations + seed ----------
