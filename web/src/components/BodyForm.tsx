@@ -22,7 +22,11 @@ const GOALS: { id: Goal; label: string }[] = [
   { id: "Gain", label: "Prendre de la masse" },
 ];
 
-export function BodyForm({ value, onChange }: { value: BodyValues; onChange: (v: BodyValues) => void }) {
+export type BodyPart = "measures" | "activity" | "goal" | "exercises";
+const ALL_PARTS: BodyPart[] = ["measures", "activity", "goal", "exercises"];
+
+export function BodyForm({ value, onChange, parts = ALL_PARTS }: { value: BodyValues; onChange: (v: BodyValues) => void; parts?: BodyPart[] }) {
+  const show = (p: BodyPart) => parts.includes(p);
   const [imperial, setImperial] = useState(true);
   const [levels, setLevels] = useState<ActivityLevelInfo[]>([]);
   const [catalog, setCatalog] = useState<ExerciseInfo[]>([]);
@@ -41,6 +45,7 @@ export function BodyForm({ value, onChange }: { value: BodyValues; onChange: (v:
 
   return (
     <div className="flex flex-col gap-5">
+      {show("measures") && <>
       <div className="flex items-center justify-between">
         <div className="inline-flex rounded-xl border border-line bg-surface p-1 text-sm">
           {(["F", "M"] as Sex[]).map((s) => (
@@ -84,14 +89,15 @@ export function BodyForm({ value, onChange }: { value: BodyValues; onChange: (v:
           </label>
         </div>
       )}
+      </>}
 
-      <label className="field"><span>Niveau d&apos;activité</span>
+      {show("activity") && <label className="field"><span>Niveau d&apos;activité</span>
         <select className="input" value={value.activityLevel} onChange={(e) => set("activityLevel", e.target.value as ActivityLevel)}>
           {levels.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
         </select>
-      </label>
+      </label>}
 
-      <div className="field"><span>Objectif</span>
+      {show("goal") && <div className="field"><span>Objectif</span>
         <div className="grid grid-cols-3 gap-2">
           {GOALS.map((g) => (
             <button key={g.id} type="button" onClick={() => set("goal", g.id)}
@@ -100,9 +106,9 @@ export function BodyForm({ value, onChange }: { value: BodyValues; onChange: (v:
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <details className="rounded-xl border border-line bg-surface p-4">
+      {show("exercises") && <details open={parts.length === 1} className="rounded-xl border border-line bg-surface p-4">
         <summary className="cursor-pointer text-sm font-medium">Exercices (minutes par jour)</summary>
         <div className="mt-3 grid grid-cols-2 gap-3">
           {catalog.map((x) => (
@@ -112,7 +118,7 @@ export function BodyForm({ value, onChange }: { value: BodyValues; onChange: (v:
             </label>
           ))}
         </div>
-      </details>
+      </details>}
     </div>
   );
 }

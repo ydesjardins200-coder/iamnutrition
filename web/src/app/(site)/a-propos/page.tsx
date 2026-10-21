@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
+
+export const metadata: Metadata = {
+  title: "À propos",
+  description: "I AM NUTRITION est né d'une méthode utilisée en consultation, transformée en application pour tout le monde.",
+};
+
+const VALUES = [
+  { title: "Des chiffres qu'on peut expliquer", text: "Chaque recommandation vient d'une formule reconnue. Tu peux voir d'où vient ton chiffre." },
+  { title: "Des aliments d'ici", text: "Les valeurs nutritives viennent de Santé Canada, avec des portions qu'on utilise vraiment dans une cuisine." },
+  { title: "Pas de régime miracle", text: "On vise des habitudes qui durent, pas une perte de poids rapide qu'on reprend en trois mois." },
+];
+
+export default function AboutPage() {
+  return (
+    <>
+      <PageHeader
+        title="Une méthode de consultation, devenue une app."
+        lead="I AM NUTRITION part du travail fait avec des clients en consultation : évaluer, calculer les besoins, bâtir un plan de repas, puis ajuster. On a transformé cette démarche en application pour que tout le monde y ait accès."
+      />
+      <section className="container-site grid gap-10 md:grid-cols-3">
+        {VALUES.map((v) => (
+          <div key={v.title} className="border-t-2 border-leaf pt-5">
+            <h2 className="text-2xl font-bold">{v.title}</h2>
+            <p className="mt-2 text-muted">{v.text}</p>
+          </div>
+        ))}
+      </section>
+      <section className="container-site mt-24">
+        <div className="flex flex-col items-start gap-6 rounded-[32px] bg-sprout-2 p-8 sm:p-12 lg:flex-row lg:items-center lg:justify-between">
+          <h2 className="max-w-xl text-3xl font-bold">Une question, une idée, un partenariat?</h2>
+          <Link href="/contact" className="btn-primary !px-6 !py-3">Nous écrire</Link>
+        </div>
+      </section>
+    </>
+  );
+}

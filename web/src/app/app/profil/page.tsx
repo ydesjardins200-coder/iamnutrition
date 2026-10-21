@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BodyForm, emptyBody, type BodyValues } from "@/components/BodyForm";
 import { useMe } from "@/components/MeProvider";
+import { Onboarding } from "@/components/Onboarding";
 import { api } from "@/lib/api";
 
 export default function ProfilePage() {
@@ -42,6 +43,7 @@ export default function ProfilePage() {
     }
   }
 
+  if (!me.hasProfile) return <Onboarding />;
   if (!loaded) return <div className="text-muted">Chargement…</div>;
 
   return (

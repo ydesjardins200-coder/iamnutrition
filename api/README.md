@@ -22,7 +22,7 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `POST /api/auth/register`, `POST /api/auth/login?useCookies=true` | public | Identity (httpOnly cookie `iam_session`) |
 | `POST /api/auth/logout` | user | |
 | `GET /api/me` | user | id, email, roles, premium, hasProfile |
-| `POST /api/calc` | public (30/min/IP) | Calculator without an account (metric or imperial) |
+| `POST /api/calc` | public (120/min/IP) | Calculator without an account (metric or imperial) |
 | `GET/PUT /api/profile`, `GET /api/profile/targets` | user | Profile + targets |
 | `GET /api/foods?q=&group=` · `POST /api/foods/compute` | user | Accent-insensitive search, totals |
 | `GET /api/meta/exercises`, `/api/meta/activity-levels` | public | Catalogs |
