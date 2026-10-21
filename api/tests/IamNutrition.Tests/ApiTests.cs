@@ -97,6 +97,19 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Exercise_catalog_returns_engine_kcal_per_hour()
+    {
+        var c = factory.NewClient();
+        var list = await c.GetFromJsonAsync<JsonElement>("/api/meta/exercises?weightLb=180");
+        var weights = list.EnumerateArray().Single(x => x.GetProperty("code").GetString() == "weights");
+        // 3.5 MET × 0.0035 × 81.65 kg × 60 min × 5 = 300.05 kcal (same formula as the Excel)
+        Assert.Equal(300.05, weights.GetProperty("kcalPerHour").GetDouble(), 2);
+        var noWeight = await c.GetFromJsonAsync<JsonElement>("/api/meta/exercises");
+        Assert.Equal(JsonValueKind.Null, noWeight[0].GetProperty("kcalPerHour").ValueKind);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync("/api/meta/exercises?weightLb=10")).StatusCode);
+    }
+
+    [Fact]
     public async Task Profile_roundtrip_and_targets()
     {
         var c = await SignedInAsync();
