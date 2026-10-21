@@ -1,63 +1,117 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/hanken-grotesk";
 
-/* I AM NUTRITION palette: forest green (mockup), warm off-white. */
+/*
+  I AM NUTRITION palette
+  spruce : text + dark bands   leaf   : actions
+  sprout : light backgrounds   paper  : page background (slightly green, not cream)
+  Macro colors (information, reused everywhere): protein = leaf, carbs = citrus, fat = plum.
+*/
 :root {
-  --bg: #f7f8f5;
+  --spruce: #12372a;
+  --spruce-2: #1d4a39;
+  --leaf: #3e8e41;
+  --leaf-dark: #2f7232;
+  --sprout: #d6ebc4;
+  --sprout-2: #eaf4e1;
+  --paper: #f4f7f1;
   --surface: #ffffff;
-  --ink: #16201a;
-  --muted: #5d6b62;
-  --line: #e2e7e1;
-  --brand: #2e7d32;
-  --brand-strong: #1b5e20;
-  --brand-soft: #e8f3e8;
-  --accent: #c9a227;
+  --muted: #56685e;
+  --line: #dde5d8;
+  --citrus: #e9a23b;
+  --plum: #7d5a86;
   --danger: #b3261e;
 }
 
 @theme inline {
-  --color-bg: var(--bg);
+  --color-spruce: var(--spruce);
+  --color-spruce-2: var(--spruce-2);
+  --color-leaf: var(--leaf);
+  --color-leaf-dark: var(--leaf-dark);
+  --color-sprout: var(--sprout);
+  --color-sprout-2: var(--sprout-2);
+  --color-paper: var(--paper);
   --color-surface: var(--surface);
-  --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
-  --color-accent: var(--accent);
+  --color-citrus: var(--citrus);
+  --color-plum: var(--plum);
   --color-danger: var(--danger);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Aliases used by the app pages */
+  --color-bg: var(--paper);
+  --color-ink: var(--spruce);
+  --color-brand: var(--leaf);
+  --color-brand-strong: var(--leaf-dark);
+  --color-brand-soft: var(--sprout-2);
+  --color-accent: var(--citrus);
+
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 body {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--paper);
+  color: var(--spruce);
   font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+p { text-wrap: pretty; }
+
+:focus-visible { outline: 3px solid var(--citrus); outline-offset: 2px; border-radius: 6px; }
+
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-strong;
+  @apply btn bg-leaf text-white hover:bg-leaf-dark;
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-surface text-ink hover:border-brand hover:text-brand;
+  @apply btn border border-line bg-surface text-spruce hover:border-leaf hover:text-leaf-dark;
+}
+@utility btn-light {
+  @apply btn bg-sprout text-spruce hover:bg-white;
 }
 @utility card {
-  @apply rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(22,32,26,0.04)];
+  @apply rounded-2xl border border-line bg-surface p-5;
 }
 @utility field {
   @apply flex flex-col gap-1.5 text-sm;
 }
 @utility input {
-  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20;
+  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[0.95rem] text-spruce outline-none transition focus:border-leaf focus:ring-2 focus:ring-leaf/20;
 }
 @utility error {
   @apply rounded-xl border border-danger/30 bg-danger/5 px-3.5 py-2.5 text-sm text-danger;
 }
-
-.field > span {
-  font-weight: 500;
-  color: var(--ink);
+@utility container-site {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
 }
+
+.field > span { font-weight: 600; color: var(--spruce); }
+
+/* Long-form text (legal pages, about) */
+.prose-iam { max-width: 68ch; }
+.prose-iam h2 { font-size: 1.5rem; margin: 2.5rem 0 0.75rem; }
+.prose-iam h3 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
+.prose-iam p, .prose-iam ul { margin: 0 0 1rem; color: #26453a; }
+.prose-iam ul { list-style: disc; padding-left: 1.25rem; }
+.prose-iam li { margin-bottom: 0.35rem; }
+.prose-iam a { color: var(--leaf-dark); text-decoration: underline; text-underline-offset: 3px; }
+.placeholder { background: #fff3c4; padding: 0 0.3em; border-radius: 4px; font-weight: 600; }
