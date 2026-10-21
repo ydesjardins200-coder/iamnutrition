@@ -293,3 +293,11 @@ p { text-wrap: pretty; }
 @keyframes auth-phone { from { opacity: 0; transform: translateY(24px) rotate(6deg); } to { opacity: 1; transform: rotate(6deg); } }
 .auth-phone { animation: auth-phone 700ms cubic-bezier(.2,.8,.2,1) 120ms both; }
 @media (prefers-reduced-motion: reduce) { .auth-in, .auth-phone { animation: none; } }
+
+/* ---------- /tarifs V2 ---------- */
+.tarifs-v2 { background: #f4f7f1; }
+.tarifs-v2::before {
+  content: ""; position: absolute; inset: 520px 0 0; z-index: -1; pointer-events: none;
+  background: url("/images/pricing/vagues.svg") top / 100% 1400px no-repeat, url("/images/pricing/fond-desktop.webp") top / 100% auto repeat-y;
+  opacity: .9;
+}
