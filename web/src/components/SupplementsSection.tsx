@@ -2,15 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import bgDesktop from "@/assets/supplements/fond-desktop.jpg";
-import bgMobile from "@/assets/supplements/fond-mobile.jpg";
+import podium from "@/assets/supplements/fond-podium.jpg";
 import { SUPPLEMENT_PRODUCTS as PRODUCTS } from "@/lib/supplements";
 
 /**
  * "Nos suppléments" section.
- * Desktop ≥1280: the 9 products stand on the stone shelf of the background (stage at the image ratio 12:5,
- * so the shelf stays exactly under the products). Below: scroll-snap carousel of glass cards.
- * The background contains no product: the real photos (lib/supplements.ts) are placed on top.
+ * Desktop ≥1280: 16:9 stage, the podium photo (square) is framed so that the stone podium
+ * is always at the same place (top at ~66 %, front face 70–91 %); the 9 products stand on it.
+ * Below: scroll-snap carousel of glass cards on the same photo.
+ * The background contains no product: the photos (lib/supplements.ts) are placed on top.
  */
 export function SupplementsSection() {
   const root = useRef<HTMLElement>(null);
@@ -63,23 +63,25 @@ export function SupplementsSection() {
 
   return (
     <section ref={root} aria-labelledby="supplements" className="relative overflow-hidden bg-paper">
-      {/* ---------- Desktop: stage at the ratio of the background (3840×1600) ---------- */}
-      <div className="relative hidden aspect-[12/5] w-full xl:block">
-        <Image src={bgDesktop} alt="" fill sizes="100vw" quality={80} className="object-cover" placeholder="blur" />
-        <div {...reveal(0, "absolute inset-x-0 top-[7%] mx-auto max-w-[1440px] px-20")}>{header}</div>
+      {/* ---------- Desktop: 16:9 stage, podium framed at a fixed position ---------- */}
+      <div className="relative hidden aspect-video w-full xl:block">
+        <Image src={podium} alt="" fill sizes="100vw" quality={82} placeholder="blur" className="object-cover object-[50%_69%]" />
+        {/* Legibility of the title on the mountains */}
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-paper/90 via-paper/55 to-transparent" />
+        <div {...reveal(0, "absolute inset-x-0 top-[6%] mx-auto max-w-[1440px] px-20")}>{header}</div>
 
-        {/* Products: their base rests on the shelf top (65% of the stage); labels on its front face (70–86%). */}
-        <ul className="absolute inset-x-0 bottom-[14%] top-[33%] mx-auto grid max-w-[1440px] grid-cols-9 gap-3 px-16">
+        {/* Products on the top of the podium (base at 66 %), labels on its front face. */}
+        <ul className="absolute bottom-[9%] left-[13%] right-[12%] top-[36%] grid grid-cols-9 gap-[0.9%]">
           {PRODUCTS.map((p, i) => (
             <li key={p.name} {...reveal(i + 1, "group relative")}>
-              <div className="absolute inset-x-0 top-0 bottom-[39.6%] flex items-end justify-center">
-                <span aria-hidden className="absolute inset-x-[8%] bottom-0 top-[6%] rounded-t-full border border-b-0 border-white/60 bg-white/[0.18] backdrop-blur-[2px]" />
-                <span aria-hidden className="absolute bottom-[-7px] left-1/2 h-4 w-[64%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(18,55,42,.4),transparent)] transition-[transform,opacity] duration-300 group-hover:scale-90 group-hover:opacity-70 motion-reduce:transition-none" />
-                <Product p={p} className="relative h-[72%] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none" sizes="160px" />
+              <div className="absolute inset-x-0 top-0 bottom-[45.5%] flex items-end justify-center">
+                <span aria-hidden className="absolute bottom-[-6px] left-1/2 h-4 w-[70%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(18,55,42,.45),transparent)] transition-[transform,opacity] duration-300 group-hover:scale-90 group-hover:opacity-70 motion-reduce:transition-none" />
+                <Product p={p} className="relative max-h-[82%] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none" sizes="(min-width:1280px) 10vw, 200px" />
               </div>
-              <div className="absolute inset-x-0 top-[69.8%] flex min-h-[68px] flex-col justify-center rounded-2xl border border-white/70 bg-white/40 px-2 py-2 text-center shadow-[0_6px_18px_-10px_rgba(18,55,42,.35)] backdrop-blur-md">
-                <div className="font-display text-[15px] font-bold leading-tight text-spruce [overflow-wrap:anywhere]">{p.name}</div>
-                <div className="mt-0.5 text-[11px] font-medium tracking-wide text-spruce/65">{p.brand}</div>
+              <div className="absolute inset-x-0 top-[61%] flex min-h-[88px] flex-col justify-center rounded-2xl border border-white/70 bg-white/60 px-1 py-2 text-center shadow-[0_8px_20px_-12px_rgba(18,55,42,.45)] backdrop-blur-md">
+                <div lang="fr" className="hyphens-auto font-display text-[clamp(12px,1.02vw,15px)] font-bold leading-tight text-spruce">{p.name}</div>
+                <div className="mt-0.5 text-[11px] font-medium tracking-wide text-spruce/70">{p.brand}</div>
+                {p.photoPending && <Pending />}
               </div>
             </li>
           ))}
@@ -88,7 +90,8 @@ export function SupplementsSection() {
 
       {/* ---------- Mobile / tablet: carousel ---------- */}
       <div className="relative py-16 xl:hidden">
-        <Image src={bgMobile} alt="" fill sizes="100vw" quality={75} className="object-cover object-bottom" placeholder="blur" />
+        <Image src={podium} alt="" fill sizes="100vw" quality={75} className="object-cover object-[50%_60%]" placeholder="blur" />
+        <div aria-hidden className="absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-paper/95 via-paper/70 to-transparent" />
         <div {...reveal(0, "container-site relative")}>{header}</div>
 
         <ul
@@ -112,6 +115,7 @@ export function SupplementsSection() {
                 <div className="mt-5 text-center">
                   <div className="font-display text-lg font-bold text-spruce">{p.name}</div>
                   <div className="text-xs font-medium tracking-wide text-spruce/65">{p.brand}</div>
+                  {p.photoPending && <Pending />}
                 </div>
               </div>
             </li>
@@ -120,10 +124,10 @@ export function SupplementsSection() {
 
         <div className="container-site relative mt-4 flex items-center justify-center gap-3">
           <ArrowButton dir="prev" disabled={active === 0} onClick={() => scrollTo(active - 1)} />
-          <div className="flex items-center" role="group" aria-label="Choisir un produit">
+          <div className="flex items-center rounded-full border border-white/70 bg-white/70 px-1.5 shadow-sm backdrop-blur" role="group" aria-label="Choisir un produit">
             {PRODUCTS.map((p, i) => (
               <button key={p.name} type="button" onClick={() => scrollTo(i)} aria-label={`Voir ${p.name}`} aria-current={i === active}
-                className="grid h-11 w-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-leaf">
+                className="grid h-11 w-5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-leaf">
                 <span className={`block h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${i === active ? "w-5 bg-spruce" : "w-2 bg-spruce/25"}`} />
               </button>
             ))}
@@ -135,11 +139,15 @@ export function SupplementsSection() {
   );
 }
 
+function Pending() {
+  return <span className="mx-auto mt-1 inline-block rounded-full bg-citrus/20 px-2 py-0.5 text-[10px] font-semibold text-[#7a4c0c]">Photo à venir</span>;
+}
+
 function Product({ p, className, sizes }: { p: (typeof PRODUCTS)[number]; className: string; sizes: string }) {
   return (
     <Image
       src={p.image}
-      alt={`Pot ${p.name}, ${p.brand}`}
+      alt={p.photoPending ? `Photo à venir pour ${p.name} (${p.brand}) : pot I AM NUTRITION temporaire` : `Pot ${p.name}, ${p.brand}`}
       sizes={sizes}
       className={`w-auto max-w-full object-contain drop-shadow-[0_10px_12px_rgba(18,55,42,.22)] ${className}`}
     />
