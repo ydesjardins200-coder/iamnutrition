@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExerciseScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen } from "./PhoneScreens";
+import { ExerciseScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen } from "./phone/PocketScreens";
 
 const FEATURES = [
   { Screen: LogScreen, title: "Suivi alimentaire", text: "Journal simple et rapide", icon: "leaf" },
@@ -71,6 +71,10 @@ export function PocketFeaturesSection() {
         <div className="mx-auto max-w-5xl text-center">
           <h2 id="poche-titre" className="text-4xl font-extrabold sm:text-5xl xl:text-[3.6rem]">Tout ce qu&apos;il faut, dans ta poche</h2>
           <p className="mt-4 text-lg text-spruce/75 sm:text-xl">Une application complète pour t&apos;aider à mieux manger, bouger et progresser.</p>
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-leaf/25 bg-white/70 px-4 py-2 text-sm font-semibold text-leaf shadow-sm backdrop-blur">
+            <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-leaf/60 motion-reduce:animate-none" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-leaf" /></span>
+            Les écrans sont interactifs : essaie-les
+          </p>
         </div>
 
         <ul
@@ -85,10 +89,10 @@ export function PocketFeaturesSection() {
               style={{ animationDelay: `${i * 70}ms` }}>
               <div className={`relative transition-transform duration-[250ms] ease-out ${POSE[i]} xl:group-hover:[transform:perspective(1200px)_translateY(-10px)_scale(1.025)]`}>
                 <GlassIcon name={icon} delay={i * 0.6} />
-                <div className="relative rounded-[34px] shadow-[0_28px_50px_-28px_rgba(18,55,42,0.55)] transition-shadow duration-[250ms] [zoom:0.956] xl:[zoom:0.83] xl:group-hover:shadow-[0_40px_70px_-30px_rgba(18,55,42,0.6)]">
+                <div className="relative rounded-[40px] shadow-[0_28px_50px_-28px_rgba(18,55,42,0.55)] transition-shadow duration-[250ms] [zoom:0.846] xl:[zoom:0.735] xl:group-hover:shadow-[0_40px_70px_-30px_rgba(18,55,42,0.6)]">
                   <Screen />
                   {/* Light reflection on the glass */}
-                  <div aria-hidden className="pointer-events-none absolute inset-2 rounded-[27px] bg-[linear-gradient(125deg,rgba(255,255,255,0.28)_0%,rgba(255,255,255,0)_32%)]" />
+                  <div aria-hidden className="pointer-events-none absolute inset-[9px] rounded-[32px] bg-[linear-gradient(125deg,rgba(255,255,255,0.28)_0%,rgba(255,255,255,0)_32%)]" />
                 </div>
               </div>
               <div className="mt-6 flex flex-col items-center text-center">
