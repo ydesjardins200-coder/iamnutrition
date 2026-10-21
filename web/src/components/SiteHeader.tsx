@@ -17,7 +17,9 @@ const NAV = [
  * then becomes opaque on scroll. Elsewhere: sticky, pale background.
  */
 export function SiteHeader() {
-  const overlay = usePathname() === "/";
+  const pathname = usePathname();
+  // Transparent header over a full-screen photo hero.
+  const overlay = ["/", "/fonctionnalites", "/professionnels", "/tarifs"].includes(pathname);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {

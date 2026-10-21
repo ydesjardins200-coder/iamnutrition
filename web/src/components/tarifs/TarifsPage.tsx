@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import heroPhoto from "@/assets/heroes/tarifs.jpg";
+import { PLANS } from "@/lib/format";
+import { CtaBand, PhotoHero, StickyCta } from "../marketing/PhotoHero";
 import { useId, useState } from "react";
 import { PlanCards } from "../PlanCards";
 import { PremiumPanel } from "../PricingSection";
 import { Arrow, Bullet, Glass, Reveal, StatusChip } from "../marketing/Blocks";
-import { LogScreen, PlanScreen, ProgressScreen } from "../phone/PocketScreens";
+import { ProgressScreen } from "../phone/PocketScreens";
 
 /**
  * /tarifs: 4 plans (real data PLANS + Stripe checkout via PlanCards), Premium benefits,
@@ -23,31 +26,21 @@ const FAQ = [
 
 export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
   return (
-    <div className="pricing-bg relative isolate overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[1400px] bg-[url('/images/pricing/vagues.svg')] bg-[length:100%_100%]" />
+    <div className="relative isolate overflow-hidden">
+      <div aria-hidden className="pricing-bg absolute inset-x-0 bottom-0 top-[88svh] -z-10" />
+      <StickyCta text="Gratuit pour commencer." primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "#forfaits", label: "Voir les forfaits" }} />
 
-      {/* ---------- Compact hero ---------- */}
-      <section className="mx-auto grid max-w-[1240px] items-center gap-10 px-6 pb-10 pt-10 sm:px-8 lg:grid-cols-[1fr_0.9fr] lg:pb-14 lg:pt-14">
-        <Reveal>
-          <h1 className="font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-[3.6rem]">Un plan qui évolue avec toi.</h1>
-          <p className="mt-4 max-w-md text-lg text-spruce/80">Commence gratuitement. Passe à Premium quand tu veux. Un seul Premium, trois durées.</p>
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-spruce">
-            {["Gratuit pour commencer", "Annulable en tout temps", "Paiement sécurisé par Stripe"].map((t) => (
-              <li key={t} className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-leaf" />{t}</li>
-            ))}
-          </ul>
-          {notice && <div className="mt-6">{notice}</div>}
-        </Reveal>
-        <Reveal delay={1} className="hidden justify-center lg:flex">
-          <div className="relative h-[340px] w-[440px]">
-            <div className="absolute left-4 top-6 -rotate-6 drop-shadow-[0_30px_40px_rgba(18,55,42,.22)]" style={{ zoom: 0.6 }}><LogScreen /></div>
-            <div className="absolute right-2 top-0 z-10 rotate-3 drop-shadow-[0_30px_40px_rgba(18,55,42,.22)]" style={{ zoom: 0.62 }}><PlanScreen /></div>
-          </div>
-        </Reveal>
-      </section>
+      <PhotoHero image={heroPhoto} alt="Repas santé et téléphone sur une table de café" position="40% 50%"
+        kicker="Tarifs" title="Un plan qui évolue" accent="avec toi."
+        text="Commence gratuitement. Passe à Premium quand tu veux : un seul Premium, trois durées, annulable en tout temps."
+        primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "#forfaits", label: "Voir les forfaits" }}
+        trust={["Gratuit pour commencer", "Annulable en tout temps", "Paiement sécurisé par Stripe"]}
+        aside={<PriceTeaser />} />
+      {notice && <div className="mx-auto max-w-[1240px] px-6 pt-6 sm:px-8">{notice}</div>}
 
       {/* ---------- 4 plans ---------- */}
-      <section id="forfaits" aria-label="Forfaits" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 sm:px-8">
+      <section id="forfaits" aria-label="Forfaits" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pt-16 sm:px-8 lg:pt-20">
+        <Reveal className="mb-10 max-w-2xl"><h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Choisis ton forfait.</h2><p className="mt-3 text-lg text-spruce/75">Les 3 forfaits Premium donnent accès aux mêmes fonctions : seule la durée change.</p></Reveal>
         <Reveal><PlanCards withFree glass /></Reveal>
         <Reveal delay={1} className="mt-6"><PremiumPanel /></Reveal>
       </section>
@@ -79,6 +72,11 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
           <div className="drop-shadow-[0_30px_40px_rgba(18,55,42,.22)]" style={{ zoom: 0.8 }}><ProgressScreen /></div>
         </Reveal>
       </section>
+
+      <div className="mx-auto max-w-[1240px] px-6 pb-20 sm:px-8">
+        <Reveal><CtaBand title="Pas encore prêt pour Premium?" text="Commence avec le gratuit : tes besoins, la recherche d'aliments et le suivi de base."
+          primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "/calculateur", label: "Calculer mes besoins" }} /></Reveal>
+      </div>
 
       {/* ---------- FAQ ---------- */}
       <section className="mx-auto max-w-[1240px] px-6 pb-20 sm:px-8 lg:pb-24" aria-labelledby="faq-tarifs">
@@ -130,6 +128,20 @@ function FaqGrid() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Floating hero card: the "Meilleur choix" plan (real prices, PLANS). */
+function PriceTeaser() {
+  const best = PLANS.find((p) => p.badge) ?? PLANS[PLANS.length - 1];
+  return (
+    <div className="plan-best w-[320px] rounded-[26px] p-6 text-white">
+      <div className="flex items-center justify-between"><span className="font-display text-lg font-bold text-sprout">{best.label}</span><span className="rounded-full bg-citrus px-2.5 py-0.5 text-xs font-bold text-spruce">{best.badge}</span></div>
+      <div className="mt-3 font-display text-5xl font-extrabold tracking-tight">{best.price}</div>
+      <div className="mt-1 text-sm text-sprout/85">soit {best.perMonth}, taxes en sus</div>
+      <a href="#forfaits" className="btn-light mt-5 min-h-11 w-full">Comparer les forfaits</a>
+      <p className="mt-3 text-center text-xs text-sprout/70">Ou commence gratuitement, sans carte.</p>
     </div>
   );
 }

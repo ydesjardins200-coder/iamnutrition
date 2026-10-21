@@ -6,6 +6,8 @@ import course from "@/assets/fonctionnalites/course_montagne.jpg";
 import cuisineLifestyle from "@/assets/fonctionnalites/cuisine_lifestyle.jpg";
 import cuisineSaine from "@/assets/fonctionnalites/cuisine_saine.jpg";
 import { compute, feetInchesToCm, lbToKg } from "@/lib/engine";
+import heroPhoto from "@/assets/heroes/fonctionnalites.jpg";
+import { CtaBand, PhotoHero, StickyCta } from "../marketing/PhotoHero";
 import { Arrow, Bullet, Glass, Kicker, Reveal, StatusChip, type Status } from "../marketing/Blocks";
 import { MacroOrbit } from "../hero/MacroOrbit";
 import { nf0 } from "../hero/shared";
@@ -26,16 +28,20 @@ export function FeaturesPage() {
   return (
     <div className="relative isolate overflow-hidden">
       <Background />
+      <StickyCta text="Tes besoins en 2 minutes, gratuitement." primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/tarifs", label: "Voir les tarifs" }} />
 
-      {/* ---------------- Hero ---------------- */}
-      <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 pb-20 pt-12 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pb-28 lg:pt-20">
-        <Reveal>
-          <h1 className="font-display text-[2.7rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl">Tout ce dont tu as besoin pour avancer.</h1>
-          <p className="mt-5 max-w-lg text-lg text-spruce/80">Une application simple pour mieux manger, bouger et atteindre tes objectifs. Voici ce qui est offert aujourd&apos;hui et ce qui arrive bientôt.</p>
-          <a href="#nutrition" className="btn-primary mt-8 min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Découvrir les fonctionnalités <Arrow down /></a>
-          <p className="mt-4 text-sm text-spruce/65">Les écrans sont des aperçus interactifs, avec des données d&apos;exemple.</p>
+      <PhotoHero image={heroPhoto} alt="Femme qui consulte son téléphone à la table du déjeuner" position="88% 40%"
+        kicker="Fonctionnalités" title="Tout ce dont tu as besoin" accent="pour avancer."
+        text="Tes besoins calculés en 2 minutes, des aliments d'ici, ton activité et tes objectifs : une seule app, sur ton téléphone et ton ordinateur."
+        primary={{ href: "/calculateur", label: "Calculer mes besoins gratuitement" }} secondary={{ href: "#suite", label: "Voir l'app" }}
+        trust={["Gratuit pour commencer", "Données de Santé Canada", "Rien à installer"]} />
+      {/* ---------------- App preview (3 phones) ---------------- */}
+      <section id="suite" className="relative mx-auto max-w-[1240px] scroll-mt-24 px-6 pb-8 pt-20 sm:px-8 lg:pt-28">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Une app simple, pensée pour ton quotidien.</h2>
+          <p className="mt-3 text-lg text-spruce/75">Touche les écrans : ils sont interactifs, avec des données d&apos;exemple.</p>
         </Reveal>
-        <Reveal delay={1} className="relative mx-auto flex w-full max-w-[600px] items-start justify-center">
+        <Reveal delay={1} className="mx-auto mt-10 flex w-full max-w-[640px] items-start justify-center">
           <Phone className="relative z-0 -mr-14 mt-12 hidden -rotate-6 sm:block" zoom={0.66}><LogScreen /></Phone>
           <Phone className="relative z-10" zoom={0.8}><PlanScreen /></Phone>
           <Phone className="relative z-0 -ml-14 mt-12 hidden rotate-6 sm:block" zoom={0.66}><ProgressScreen /></Phone>
@@ -89,6 +95,11 @@ export function FeaturesPage() {
             <Phone zoom={0.86}><ExerciseScreen /></Phone>
           </div>
         } />
+
+      <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
+        <Reveal><CtaBand title="Commence par tes besoins." text="Calories, protéines, glucides, lipides, eau et fibres : gratuit, sans compte."
+          primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/inscription", label: "Créer un compte" }} /></Reveal>
+      </div>
 
       {/* ---------------- Meal plans ---------------- */}
       <Feature reverse tint id="plans" status="dev" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas simples et savoureux."
@@ -165,7 +176,10 @@ export function FeaturesPage() {
           <div className="relative overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_85%_15%,#2f6e48,#12372a_55%,#0b2419)] px-7 py-12 text-center text-white shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)] sm:px-12 sm:py-16">
             <h2 className="mx-auto max-w-2xl font-display text-3xl font-bold leading-tight sm:text-5xl">Commence par connaître tes besoins.</h2>
             <p className="mx-auto mt-4 max-w-lg text-sprout/85">Deux minutes, gratuit, sans compte.</p>
-            <Link href="/calculateur" className="btn-light mt-8 min-h-12 !px-7 text-base">Calculer mes besoins gratuitement <Arrow /></Link>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/calculateur" className="btn-light min-h-12 !px-7 text-base">Calculer mes besoins gratuitement <Arrow /></Link>
+              <Link href="/tarifs" className="inline-flex min-h-12 items-center rounded-full px-6 font-semibold text-white ring-1 ring-white/40 hover:bg-white/10">Voir les forfaits</Link>
+            </div>
           </div>
         </Reveal>
       </section>
@@ -198,7 +212,7 @@ function Feature({ id, reverse = false, tint = false, status, statusNote, icon, 
 
 function Background() {
   return (
-    <div aria-hidden className="absolute inset-0 -z-10">
+    <div aria-hidden className="absolute inset-x-0 bottom-0 top-[88svh] -z-10">
       <div className="features-bg absolute inset-0" />
     </div>
   );
