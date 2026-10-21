@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { exercisesWithFallback } from "@/lib/calc";
 import { GlassCard, nf0, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
 
 /**
@@ -34,13 +35,11 @@ export function ActivityCard() {
 
   useDebouncedEffect(async (signal) => {
     try {
-      const res = await fetch(`/api/meta/exercises?weightLb=${profile.lb}`, { signal });
-      if (!res.ok) throw new Error();
-      const list = (await res.json()) as { code: string; kcalPerHour: number }[];
+      const list = await exercisesWithFallback(profile.lb, signal);
       setKcalPerHour(Object.fromEntries(list.map((x) => [x.code, x.kcalPerHour])));
       setOffline(false);
     } catch { if (!signal.aborted) setOffline(true); }
-  }, [profile.lb], 300);
+  }, [profile.lb], 150);
 
   const kcal = kcalPerHour ? (kcalPerHour[level.code] * minutes) / 60 : null;
   const shownKcal = useTween(kcal ?? 0);

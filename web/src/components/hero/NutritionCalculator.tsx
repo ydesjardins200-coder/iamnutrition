@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { api, type ActivityLevel, type NutritionTargets, type Sex } from "@/lib/api";
+import type { ActivityLevel, NutritionTargets, Sex } from "@/lib/api";
+import { calcWithFallback } from "@/lib/calc";
 import { MacroOrbit } from "./MacroOrbit";
 import { feetInches, GlassCard, nf0, Segmented, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
 
@@ -25,13 +26,13 @@ export function NutritionCalculator() {
 
   useDebouncedEffect(async (signal) => {
     try {
-      const r = await api.calc({
+      const r = await calcWithFallback({
         age: profile.age, sex: profile.sex, activityLevel: profile.level, goal: "Maintain",
         weightLb: profile.lb, heightFeet: Math.floor(profile.heightIn / 12), heightInches: profile.heightIn % 12,
       });
       if (!signal.aborted) { setT(r); setOffline(false); }
     } catch { if (!signal.aborted) setOffline(true); }
-  }, [profile.age, profile.sex, profile.level, profile.lb, profile.heightIn], 300);
+  }, [profile.age, profile.sex, profile.level, profile.lb, profile.heightIn], 150);
 
   const v = t ? { kcal: t.targetKcal, p: t.proteinRefG, c: t.carbG.mid, f: t.fatG.mid } : EXAMPLE;
 
