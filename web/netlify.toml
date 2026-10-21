@@ -1,0 +1,8 @@
+# Netlify: Base directory = web (set in the UI), the Next.js runtime is detected automatically.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # API_URL = public URL of the Railway API (set in the Netlify UI)
