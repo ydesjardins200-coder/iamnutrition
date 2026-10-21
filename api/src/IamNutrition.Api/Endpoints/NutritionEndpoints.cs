@@ -14,7 +14,8 @@ public static class NutritionEndpoints
         int Age, Sex Sex, ActivityLevel ActivityLevel, Goal Goal,
         double? WeightKg, double? HeightCm,
         double? WeightLb, double? HeightFeet, double? HeightInches,
-        List<ExerciseDto>? Exercises);
+        List<ExerciseDto>? Exercises,
+        double? GoalAdjustmentPct = null);
 
     public sealed record ProfileDto(
         string FirstName, string? LastName, DateOnly BirthDate, Sex Sex,
@@ -47,8 +48,17 @@ public static class NutritionEndpoints
                 ActivityLevel.Sedentary => "Sédentaire : activités normales de la vie de tous les jours",
                 ActivityLevel.LightlyActive => "Peu actif : marche de 3 à 5 km par jour et tâches quotidiennes",
                 ActivityLevel.Active => "Actif : plus de 5 km de marche par jour + 60 min d'activité modérée",
-                _ => "Très actif : 10 km de marche par jour + 60 min d'activité vigoureuse",
+                ActivityLevel.VeryActive => "Très actif : 10 km de marche par jour + 60 min d'activité vigoureuse",
+                _ => "Extrêmement actif : entraînement intense quotidien ou travail très physique",
             },
+        }));
+
+        meta.MapGet("/goal-adjustments", (NutritionEngine e) => Enum.GetValues<Goal>().Select(g => new
+        {
+            goal = g,
+            defaultPct = e.Settings.GoalAdjustmentPct.GetValueOrDefault(g),
+            minPct = e.Settings.GoalAdjustmentRange.GetValueOrDefault(g)?.Min ?? 0,
+            maxPct = e.Settings.GoalAdjustmentRange.GetValueOrDefault(g)?.Max ?? 0,
         }));
 
         // Public calculator (onboarding / landing page): nothing is saved.
@@ -57,7 +67,7 @@ public static class NutritionEndpoints
             var kg = r.WeightKg ?? (r.WeightLb is { } lb ? NutritionEngine.LbToKg(lb) : (double?)null);
             var cm = r.HeightCm ?? (r.HeightFeet is { } ft ? NutritionEngine.FeetInchesToCm(ft, r.HeightInches ?? 0) : (double?)null);
             if (kg is null || cm is null) return Results.Problem("Poids et taille requis.", statusCode: 400);
-            return Compute(engine, new NutritionProfile(r.Age, r.Sex, kg.Value, cm.Value, r.ActivityLevel, r.Goal), r.Exercises);
+            return Compute(engine, new NutritionProfile(r.Age, r.Sex, kg.Value, cm.Value, r.ActivityLevel, r.Goal, GoalAdjustmentPct: r.GoalAdjustmentPct), r.Exercises);
         }).WithTags("Nutrition").AllowAnonymous().RequireRateLimiting("public");
 
         var me = app.MapGroup("/api/profile").WithTags("Profile").RequireAuthorization();
@@ -105,7 +115,8 @@ public static class NutritionEndpoints
         if (string.IsNullOrWhiteSpace(d.FirstName)) return "Prénom requis.";
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var age = new Profile { BirthDate = d.BirthDate }.AgeOn(today);
-        if (age is < 14 or > 100) return "Âge hors limites (14 à 100 ans).";
+        if (age < engine.Settings.MinAge) return $"Le calcul est offert à partir de {engine.Settings.MinAge} ans. Avant cet âge, parle à un professionnel de la santé.";
+        if (age > 100) return "Âge hors limites.";
         if (d.WeightKg is < 25 or > 350) return "Poids hors limites.";
         if (d.HeightCm is < 100 or > 250) return "Taille hors limites.";
         foreach (var e in d.Exercises)

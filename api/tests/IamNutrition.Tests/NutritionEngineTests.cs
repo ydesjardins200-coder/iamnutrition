@@ -52,12 +52,56 @@ public sealed class NutritionEngineTests
         Assert.Equal(1900 * 0.20 / 9, t.FatG.Min, 6); // fat/carbs follow the target
     }
 
-    [Fact]
-    public void Goal_adjustment_defaults_to_zero_until_dominic_confirms()
+    [Theory]
+    [InlineData(Goal.Maintain, 0.0)]
+    [InlineData(Goal.Lose, -0.15)]
+    [InlineData(Goal.Gain, 0.10)]
+    public void Goal_adjustment_defaults_follow_dominic_document(Goal goal, double pct)
     {
-        var t = NewEngine().Compute(Man35 with { Goal = Goal.Lose });
-        Assert.Equal(t.MaintenanceKcal, t.TargetKcal);
+        var t = NewEngine().Compute(Man35 with { Goal = goal });
+        Assert.Equal(t.MaintenanceKcal * (1 + pct), t.TargetKcal, 6);
+        Assert.Equal(pct, t.GoalAdjustmentPct, 6);
     }
+
+    [Theory]
+    [InlineData(Goal.Lose, -0.10, true)]
+    [InlineData(Goal.Lose, -0.20, true)]
+    [InlineData(Goal.Lose, -0.25, false)]
+    [InlineData(Goal.Lose, -0.05, false)]
+    [InlineData(Goal.Gain, 0.05, true)]
+    [InlineData(Goal.Gain, 0.15, true)]
+    [InlineData(Goal.Gain, 0.20, false)]
+    [InlineData(Goal.Maintain, -0.10, false)]
+    public void Chosen_adjustment_must_stay_within_the_goal_range(Goal goal, double pct, bool ok)
+    {
+        var e = NewEngine();
+        var p = Man35 with { Goal = goal, GoalAdjustmentPct = pct };
+        if (ok) Assert.Equal(e.Compute(p).MaintenanceKcal * (1 + pct), e.Compute(p).TargetKcal, 6);
+        else Assert.Throws<ArgumentOutOfRangeException>(() => e.Compute(p));
+    }
+
+    [Fact]
+    public void Extra_active_level_uses_factor_1_9()
+        => Assert.Equal(1.9, NewEngine().Compute(Man35 with { ActivityLevel = ActivityLevel.ExtraActive }).ActivityFactor);
+
+    [Theory]
+    [InlineData(Sex.F, 1199, true)]
+    [InlineData(Sex.F, 1200, false)]
+    [InlineData(Sex.M, 1499, true)]
+    [InlineData(Sex.M, 1500, false)]
+    public void Low_calorie_alert_thresholds_do_not_change_the_target(Sex sex, double target, bool alert)
+    {
+        // Factor chosen so that maintenance = target exactly (maintenance goal).
+        var p = Man35 with { Sex = sex };
+        var factor = target / NutritionEngine.Bmr(p);
+        var t = NewEngine().Compute(p with { ActivityFactorOverride = factor });
+        Assert.Equal(target, t.TargetKcal, 6);
+        Assert.Equal(alert, t.LowKcalAlert);
+    }
+
+    [Fact]
+    public void Minors_are_refused()
+        => Assert.Throws<ArgumentOutOfRangeException>(() => NewEngine().Compute(Man35 with { Age = 17 }));
 
     [Theory]
     [InlineData(Sex.M, 30, 38)]

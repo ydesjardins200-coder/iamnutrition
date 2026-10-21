@@ -52,7 +52,8 @@ public sealed class NutritionEngine(NutritionSettings settings)
 
     public NutritionTargets Compute(NutritionProfile p, IEnumerable<ExerciseMinutes>? exercises = null)
     {
-        if (p.Age is < 14 or > 100) throw new ArgumentOutOfRangeException(nameof(p), "Âge hors limites (14 à 100 ans).");
+        if (p.Age > 100) throw new ArgumentOutOfRangeException(nameof(p), "Âge hors limites.");
+        if (p.Age < settings.MinAge) throw new ArgumentOutOfRangeException(nameof(p), $"Le calcul est offert à partir de {settings.MinAge} ans. Avant cet âge, parle à un professionnel de la santé.");
         if (p.WeightKg is < 25 or > 350) throw new ArgumentOutOfRangeException(nameof(p), "Poids hors limites.");
         if (p.HeightCm is < 100 or > 250) throw new ArgumentOutOfRangeException(nameof(p), "Taille hors limites.");
 
@@ -64,9 +65,11 @@ public sealed class NutritionEngine(NutritionSettings settings)
         // Note: the Excel dashboard (U40/U56) and the plan's "Rec" column add it a second time. That bug is not reproduced.
         var maintenance = bmr * factor + exerciseKcal;
 
-        var target = maintenance * (1 + settings.GoalAdjustmentPct.GetValueOrDefault(p.Goal));
+        var adjustment = GoalAdjustment(p);
+        var target = maintenance * (1 + adjustment);
         var floor = p.Sex == Sex.M ? settings.MinKcalMale : settings.MinKcalFemale;
         if (floor is { } f && target < f) target = f;
+        var lowAlert = target < (p.Sex == Sex.M ? settings.LowKcalAlertMale : settings.LowKcalAlertFemale);
 
         // Protein: g/kg ("Calcul Macro" F10/F13, average J19/N19).
         var protein = new Range(p.WeightKg * settings.ProteinMinGPerKg, p.WeightKg * settings.ProteinMaxGPerKg);
@@ -91,7 +94,20 @@ public sealed class NutritionEngine(NutritionSettings settings)
             WaterL: waterL,
             WaterCups: waterL * 1000 / 250,
             FibreG: FibreG(p),
-            SleepHours: new Range(settings.SleepMinHours, settings.SleepMaxHours));
+            SleepHours: new Range(settings.SleepMinHours, settings.SleepMaxHours),
+            GoalAdjustmentPct: adjustment,
+            LowKcalAlert: lowAlert);
+    }
+
+    /// <summary>Goal adjustment: the chosen value (validated within the goal's range) or the default.</summary>
+    public double GoalAdjustment(NutritionProfile p)
+    {
+        if (p.GoalAdjustmentPct is not { } chosen) return settings.GoalAdjustmentPct.GetValueOrDefault(p.Goal);
+        var r = settings.GoalAdjustmentRange.GetValueOrDefault(p.Goal) ?? new AdjustmentRange(0, 0);
+        const double eps = 1e-9;
+        if (chosen < r.Min - eps || chosen > r.Max + eps)
+            throw new ArgumentOutOfRangeException(nameof(p), $"Ajustement hors de la plage permise ({r.Min:P0} à {r.Max:P0}).");
+        return chosen;
     }
 
     /// <summary>Fibre by age and sex ("SUPPLÉMENT RECOMMANDÉ" K31:K43; dashboard = 38/25 for ages 19–50).</summary>

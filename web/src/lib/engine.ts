@@ -11,7 +11,7 @@ const LITERS_PER_OZ = 0.0295735;
 
 /** Defaults identical to NutritionSettings.cs. */
 export const SETTINGS = {
-  activityFactors: { Sedentary: 1.2, LightlyActive: 1.375, Active: 1.55, VeryActive: 1.725 } as Record<ActivityLevel, number>,
+  activityFactors: { Sedentary: 1.2, LightlyActive: 1.375, Active: 1.55, VeryActive: 1.725, ExtraActive: 1.9 } as Record<ActivityLevel, number>,
   exercises: {
     walk_5kmh: { label: "Marche 5 km/h", met: 4.5 },
     jog_moderate: { label: "Jogging modéré", met: 7 },
@@ -31,12 +31,18 @@ export const SETTINGS = {
   fatMinPct: 0.2, fatMaxPct: 0.35,
   carbMinPct: 0.45, carbMaxPct: 0.65,
   waterOzPerLb: 0.5,
-  goalAdjustmentPct: { Maintain: 0, Lose: 0, Gain: 0 } as Record<Goal, number>,
+  // Dominic's document "Règles de calcul B2B/B2C": loss -15 % (-10 to -20), gain +10 % (+5 to +15).
+  goalAdjustmentPct: { Maintain: 0, Lose: -0.15, Gain: 0.10 } as Record<Goal, number>,
+  goalAdjustmentRange: { Maintain: [0, 0], Lose: [-0.2, -0.1], Gain: [0.05, 0.15] } as Record<Goal, [number, number]>,
+  lowKcalAlert: { M: 1500, F: 1200 } as Record<Sex, number>,
+  minAge: 18,
   sleep: { min: 7, max: 9 },
 };
 
 export interface EngineProfile {
   age: number; sex: Sex; weightKg: number; heightCm: number; activityLevel: ActivityLevel; goal?: Goal; activityFactorOverride?: number;
+  /** Adjustment chosen within the goal range (e.g. -0.10). */
+  goalAdjustmentPct?: number | null;
 }
 
 export const lbToKg = (lb: number) => lb * KG_PER_LB;
@@ -56,12 +62,22 @@ export function exerciseKcal(weightKg: number, exercises: { activityCode: string
 
 const range = (min: number, max: number) => ({ min, max, mid: (min + max) / 2 });
 
+export function goalAdjustment(p: EngineProfile) {
+  const goal = p.goal ?? "Maintain";
+  if (p.goalAdjustmentPct === undefined || p.goalAdjustmentPct === null) return SETTINGS.goalAdjustmentPct[goal];
+  const [min, max] = SETTINGS.goalAdjustmentRange[goal];
+  if (p.goalAdjustmentPct < min - 1e-9 || p.goalAdjustmentPct > max + 1e-9) throw new Error("Ajustement hors de la plage permise.");
+  return p.goalAdjustmentPct;
+}
+
 export function compute(p: EngineProfile, exercises: { activityCode: string; minutesPerDay: number }[] = []): NutritionTargets {
+  if (p.age < SETTINGS.minAge) throw new Error(`Le calcul est offert à partir de ${SETTINGS.minAge} ans. Avant cet âge, parle à un professionnel de la santé.`);
   const b = bmr(p);
   const factor = p.activityFactorOverride ?? SETTINGS.activityFactors[p.activityLevel];
   const ex = exerciseKcal(p.weightKg, exercises);
   const maintenance = b * factor + ex;
-  const target = maintenance * (1 + SETTINGS.goalAdjustmentPct[p.goal ?? "Maintain"]);
+  const adjustment = goalAdjustment(p);
+  const target = maintenance * (1 + adjustment);
   const protein = range(p.weightKg * SETTINGS.proteinMinGPerKg, p.weightKg * SETTINGS.proteinMaxGPerKg);
   const waterL = (p.weightKg / KG_PER_LB) * SETTINGS.waterOzPerLb * LITERS_PER_OZ;
   return {
@@ -78,6 +94,8 @@ export function compute(p: EngineProfile, exercises: { activityCode: string; min
     waterCups: (waterL * 1000) / 250,
     fibreG: p.sex === "M" ? (p.age >= 51 ? 30 : 38) : (p.age >= 51 ? 21 : 25),
     sleepHours: range(SETTINGS.sleep.min, SETTINGS.sleep.max),
+    goalAdjustmentPct: adjustment,
+    lowKcalAlert: target < SETTINGS.lowKcalAlert[p.sex],
   };
 }
 

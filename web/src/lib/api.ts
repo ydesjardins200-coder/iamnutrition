@@ -1,7 +1,7 @@
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
 
 export type Sex = "M" | "F";
-export type ActivityLevel = "Sedentary" | "LightlyActive" | "Active" | "VeryActive";
+export type ActivityLevel = "Sedentary" | "LightlyActive" | "Active" | "VeryActive" | "ExtraActive";
 export type Goal = "Maintain" | "Lose" | "Gain";
 export type FoodGroup = "Protein" | "Carb" | "Fat";
 export type FoodUnit = "Gram" | "Milliliter" | "Unit";
@@ -23,6 +23,10 @@ export interface NutritionTargets {
   waterCups: number;
   fibreG: number;
   sleepHours: Range;
+  /** Applied goal adjustment (e.g. -0.15). */
+  goalAdjustmentPct: number;
+  /** Target under 1,200 kcal (F) / 1,500 kcal (M): show an alert. */
+  lowKcalAlert: boolean;
 }
 
 export interface Exercise { activityCode: string; minutesPerDay: number }
