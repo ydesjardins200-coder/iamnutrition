@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { safeNext } from "./auth/LoginForm";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -45,13 +46,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       <p className="text-center text-sm text-muted">
         {mode === "login"
           ? <>Pas de compte? <Link className="font-semibold text-brand" href="/inscription">Inscris-toi</Link></>
-          : <>Déjà inscrit? <Link className="font-semibold text-brand" href="/connexion">Connecte-toi</Link></>}
+          : <>Déjà inscrit? <Link className="font-semibold text-brand" href={next !== "/app/profil" ? `/connexion?suivant=${encodeURIComponent(next)}` : "/connexion"}>Connecte-toi</Link></>}
       </p>
     </form>
   );
 }
 
-/** Only accepts an internal path (avoids open redirects). */
-function safeNext(v: string | null): string | null {
-  return v && v.startsWith("/") && !v.startsWith("//") ? v : null;
-}
+

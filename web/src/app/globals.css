@@ -286,3 +286,10 @@ p { text-wrap: pretty; }
 @keyframes hero-scroll { 0%, 100% { transform: translateY(0); opacity: .7; } 50% { transform: translateY(6px); opacity: 1; } }
 .hero-scroll { animation: hero-scroll 2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hero-kenburns, .hero-bob, .hero-scroll { animation: none; } }
+
+/* ---------- Auth ---------- */
+@keyframes auth-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.auth-in { animation: auth-in 450ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes auth-phone { from { opacity: 0; transform: translateY(24px) rotate(6deg); } to { opacity: 1; transform: rotate(6deg); } }
+.auth-phone { animation: auth-phone 700ms cubic-bezier(.2,.8,.2,1) 120ms both; }
+@media (prefers-reduced-motion: reduce) { .auth-in, .auth-phone { animation: none; } }
