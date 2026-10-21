@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import heroPhoto from "@/assets/heroes/professionnels.jpg";
+import { CtaBand, PhotoHero, StickyCta } from "../marketing/PhotoHero";
 import { Arrow, Bullet, Glass, Kicker, Reveal, StatusChip } from "../marketing/Blocks";
 import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./ProScreens";
 
@@ -29,26 +31,26 @@ const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: str
 
 export function ProPage() {
   return (
-    <div className="pro-bg relative isolate overflow-hidden">
-      {/* ---------- Hero 60/40 ---------- */}
-      <section className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 pb-16 pt-12 sm:px-8 lg:grid-cols-[0.82fr_1.18fr] lg:pb-24 lg:pt-20">
+    <div className="relative isolate overflow-hidden">
+      <div aria-hidden className="pro-bg absolute inset-x-0 bottom-0 top-[88svh] -z-10" />
+      <StickyCta text="Le portail pro ouvre bientôt." primary={{ href: "/contact", label: "Demander un accès pro" }} />
+      <PhotoHero image={heroPhoto} alt="Une professionnelle discute de nutrition avec sa cliente dans une cuisine lumineuse" position="55% 45%"
+        kicker="Pour les professionnels" title="Ta méthode." accent="Un espace pour tout gérer."
+        text="De l'évaluation au suivi, accompagne chaque client avec un portail complet, simple et intuitif. Le portail ouvre bientôt : réserve ta place."
+        primary={{ href: "/contact", label: "Demander un accès pro" }} secondary={{ href: "#suite", label: "Découvrir le portail" }}
+        trust={["Le même calcul que la méthode d'origine", "Plus de 1 100 aliments d'ici", "Données protégées (Loi 25)"]} />
+
+      {/* ---------- Portal preview ---------- */}
+      <section id="suite" className="mx-auto grid max-w-[1240px] scroll-mt-24 items-center gap-12 px-6 pb-16 pt-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:pb-24 lg:pt-28">
         <Reveal>
-          <p className="text-sm font-semibold text-leaf">Pour les professionnels</p>
-          <h1 className="mt-3 font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-[3.6rem]">Ta méthode. Un espace pour tout gérer.</h1>
-          <p className="mt-5 max-w-md text-lg text-spruce/80">De l&apos;évaluation au suivi, accompagne chaque client avec un portail complet, simple et intuitif.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/contact" className="btn-primary min-h-12 !px-6 shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Demander un accès pro <Arrow /></Link>
-            <a href="#processus" className="btn-ghost min-h-12 border-white bg-white/80 !px-6">Découvrir le portail</a>
-          </div>
-          <ul className="mt-8 grid max-w-md grid-cols-2 gap-3 text-sm text-spruce">
-            {["Un dossier par client", "Le même calcul que la méthode d'origine", "Plans de repas flexibles", "Suivi des révisions"].map((b) => (
-              <li key={b} className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-leaf" />{b}</li>
-            ))}
+          <h2 className="font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Un aperçu du portail.</h2>
+          <p className="mt-4 max-w-md text-lg text-spruce/75">Tes clients, leurs besoins, leurs plans et leur suivi, au même endroit.</p>
+          <ul className="mt-6 space-y-3">
+            {["Un dossier par client", "Le même calcul que la méthode d'origine", "Plans de repas flexibles", "Suivi des révisions"].map((b) => <Bullet key={b}>{b}</Bullet>)}
           </ul>
+          <Link href="/contact" className="btn-primary mt-8 min-h-12 !px-6">Réserver ma place <Arrow /></Link>
         </Reveal>
-        <Reveal delay={1}>
-          <Laptop active={1}><HeroDashboard /></Laptop>
-        </Reveal>
+        <Reveal delay={1}><Laptop active={1}><HeroDashboard /></Laptop></Reveal>
       </section>
 
       {/* ---------- Process ---------- */}
@@ -96,6 +98,11 @@ export function ProPage() {
         text="À chaque révision, le client répond au questionnaire de suivi et tu ajustes son plan à partir de ses résultats."
         bullets={["Graphiques de progression", "Poids et mensurations", "Notes et ajustements du plan"]}
         visual={<Laptop active={4}><FollowUp /></Laptop>} />
+
+      <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
+        <Reveal><CtaBand title="Tu veux faire partie des premiers?" text="Écris-nous : on te contacte dès l'ouverture du portail."
+          primary={{ href: "/contact", label: "Demander un accès pro" }} secondary={{ href: "/fonctionnalites", label: "Voir l'app client" }} /></Reveal>
+      </div>
 
       {/* ---------- Tools ---------- */}
       <section className="pro-tint relative py-20 lg:py-28">

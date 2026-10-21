@@ -277,3 +277,12 @@ p { text-wrap: pretty; }
   content: ""; position: absolute; inset: 0 0 auto; height: 70px; pointer-events: none;
   background: url("/images/pro/vague.svg") center / 100% 100% no-repeat; opacity: .6; transform: scaleY(-1);
 }
+
+/* ---------- Photo heroes (internal pages) ---------- */
+@keyframes hero-kenburns { from { transform: scale(1); } to { transform: scale(1.08) translate(-1%, -1%); } }
+.hero-kenburns { animation: hero-kenburns 22s ease-out both alternate infinite; }
+@keyframes hero-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.hero-bob { animation: hero-bob 7s ease-in-out infinite; }
+@keyframes hero-scroll { 0%, 100% { transform: translateY(0); opacity: .7; } 50% { transform: translateY(6px); opacity: 1; } }
+.hero-scroll { animation: hero-scroll 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hero-kenburns, .hero-bob, .hero-scroll { animation: none; } }
