@@ -268,3 +268,12 @@ p { text-wrap: pretty; }
   content: ""; position: absolute; inset: 0 0 auto; height: 64px; pointer-events: none;
   background: url("/backgrounds/vague-fonctionnalites.svg") center / 100% 100% no-repeat; opacity: .5; transform: scaleY(-1);
 }
+
+/* ---------- /professionnels ---------- */
+.pro-bg { background: #f4f7f1 url("/images/pro/fond-mobile.webp") center top / 100% auto repeat-y; }
+@media (min-width: 768px) { .pro-bg { background-image: url("/images/pro/fond-desktop.webp"); } }
+.pro-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .3) 14%, rgb(214 235 196 / .3) 86%, rgb(214 235 196 / 0) 100%); }
+.pro-tint::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 70px; pointer-events: none;
+  background: url("/images/pro/vague.svg") center / 100% 100% no-repeat; opacity: .6; transform: scaleY(-1);
+}
