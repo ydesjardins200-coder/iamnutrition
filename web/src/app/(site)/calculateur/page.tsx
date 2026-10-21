@@ -1,76 +1,50 @@
-"use client";
+import type { Metadata } from "next";
+import Image from "next/image";
+import alpin from "@/assets/calculateur/alpin.jpg";
+import bgMobile from "@/assets/calculateur/fond-sauge-mobile.webp";
+import bg from "@/assets/calculateur/fond-sauge.webp";
+import { CalculatorExperience } from "@/components/calculator/CalculatorExperience";
 
-import Link from "next/link";
-import { useState } from "react";
-import { BodyForm, emptyBody, type BodyValues } from "@/components/BodyForm";
-import { TargetsView } from "@/components/TargetsView";
-import type { NutritionTargets } from "@/lib/api";
-import { calcWithFallback } from "@/lib/calc";
+export const metadata: Metadata = {
+  title: "Calculateur de besoins nutritionnels",
+  description: "Calcule gratuitement tes besoins en calories, protéines, glucides, lipides et eau selon ton activité et ton objectif.",
+};
 
+/** /calculateur: compact intro (the tool appears quickly), 3 steps, summary. */
 export default function CalculatorPage() {
-  const [age, setAge] = useState(30);
-  const [body, setBody] = useState<BodyValues>(emptyBody);
-  const [result, setResult] = useState<NutritionTargets | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [special, setSpecial] = useState(false);
-  const minor = age < 18;
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (minor || special) { setResult(null); return; }
-    setBusy(true); setError(null);
-    try {
-      setResult(await calcWithFallback({ age, ...body }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[420px_1fr]">
-      <form onSubmit={submit} className="card flex flex-col gap-5">
-        <div>
-          <h1 className="text-2xl font-bold">Parle-nous de toi</h1>
-          <p className="text-sm text-muted">Calcule tes besoins en calories, protéines, glucides, lipides et eau.</p>
+    <div className="relative isolate overflow-hidden">
+      {/* Sage background + organic waves (decorative, no text) */}
+      <div aria-hidden className="absolute inset-0 -z-20">
+        <Image src={bg} alt="" fill sizes="100vw" className="hidden object-cover md:block" />
+        <Image src={bgMobile} alt="" fill sizes="100vw" className="object-cover md:hidden" />
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[420px] -z-10 h-[600px] bg-[url('/backgrounds/vagues.svg')] bg-[length:100%_100%] opacity-80" />
+
+      {/* Compact intro */}
+      <section className="relative">
+        <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[62%] lg:block">
+          <Image src={alpin} alt="" fill priority sizes="62vw" className="object-cover object-[70%_30%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,#eef4ea_0%,rgba(238,244,234,.85)_18%,rgba(238,244,234,0)_48%),linear-gradient(0deg,#eef4ea_0%,rgba(238,244,234,0)_35%)]" />
         </div>
-        <label className="field"><span>Âge</span>
-          <input className="input" type="number" min={18} max={100} value={age} onChange={(e) => setAge(Number(e.target.value))} />
-        </label>
-        <BodyForm value={body} onChange={setBody} pace />
-        <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
-          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" checked={special} onChange={(e) => setSpecial(e.target.checked)} />
-          <span>Je suis enceinte ou j&apos;allaite, ou j&apos;ai une condition médicale qui touche mon alimentation.</span>
-        </label>
-        {error && <div className="error">{error}</div>}
-        <button className="btn-primary" disabled={busy}>{busy ? "Calcul…" : "Calculer"}</button>
-      </form>
-      <div className="flex flex-col gap-4">
-        {minor || special ? (
-          <div className="card flex flex-col gap-3" role="status">
-            <h2 className="font-display text-2xl font-bold">Parlons-en avec un professionnel</h2>
-            <p className="text-muted">
-              {minor
-                ? "Le calcul est offert à partir de 18 ans. Avant cet âge, les besoins changent avec la croissance : un professionnel de la santé pourra t'accompagner."
-                : "Pendant une grossesse, l'allaitement ou avec une condition médicale, les besoins sont différents. Une nutritionniste ou ton médecin pourra établir des cibles adaptées à ta situation."}
-            </p>
-            <p className="text-sm text-muted">Tu peux quand même explorer l&apos;application : le journal alimentaire et le suivi de tes habitudes restent disponibles.</p>
-          </div>
-        ) : result ? (
-          <>
-            <TargetsView t={result} />
-            <div className="card flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted">Crée ton compte pour sauvegarder ton profil et obtenir ton plan de repas.</p>
-              <Link href="/inscription" className="btn-primary">Créer mon compte</Link>
-            </div>
-          </>
-        ) : (
-          <div className="card grid min-h-64 place-items-center text-center text-muted">
-            Remplis le formulaire pour voir tes besoins quotidiens.
-          </div>
-        )}
+        <div className="relative mx-auto max-w-[1360px] px-5 pb-10 pt-10 sm:px-8 lg:min-h-[400px] lg:pb-16 lg:pt-16 xl:px-12">
+          <h1 className="max-w-xl font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl">Ton équilibre commence ici.</h1>
+          <p className="mt-4 max-w-md text-lg text-spruce/80 sm:text-xl">Nutrition, activité physique et objectifs : découvre ton plan personnalisé.</p>
+          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-spruce">
+            {[["Gratuit et rapide", "M13 2 4 14h7l-1 8 9-12h-7Z"], ["Adapté à ton profil", "M4 6h10M4 12h16M4 18h7M17 4v4M20 10v4M14 16v4"], ["Données de Santé Canada", "M5 19c0-8 5.5-13 14-14-.5 8.5-5.5 13.5-14 14ZM5 19c3-4 6-7 10-9"]].map(([t, d]) => (
+              <li key={t} className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-white/80 text-leaf shadow-sm ring-1 ring-spruce/10">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <div className="relative mx-auto max-w-[1360px] px-4 pb-6 sm:px-8 xl:px-12">
+        <CalculatorExperience />
       </div>
     </div>
   );
