@@ -1,6 +1,21 @@
 import { FAQ } from "@/lib/content";
 
-export function Faq({ items = FAQ }: { items?: { q: string; a: string }[] }) {
+export function Faq({ items = FAQ, dark = false }: { items?: { q: string; a: string }[]; dark?: boolean }) {
+  if (dark) {
+    return (
+      <div className="divide-y divide-white/10">
+        {items.map((f) => (
+          <details key={f.q} className="group py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[0.95rem] font-medium">
+              {f.q}
+              <span className="text-lg leading-none transition-transform group-open:rotate-45" aria-hidden>+</span>
+            </summary>
+            <p className="mt-2 text-sm text-sprout/80">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="divide-y divide-line border-y border-line">
       {items.map((f) => (

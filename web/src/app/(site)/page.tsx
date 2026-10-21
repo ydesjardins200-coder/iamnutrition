@@ -1,184 +1,198 @@
+import Image from "next/image";
 import Link from "next/link";
+import heroMobile from "@/assets/home/hero.jpg";
+import heroWide from "@/assets/home/hero_wide.jpg";
+import landscape from "@/assets/home/hero_paysage.jpg";
+import proPhoto from "@/assets/home/photo_professionnel.jpg";
 import { Faq } from "@/components/Faq";
 import { HeroCalculator } from "@/components/HeroCalculator";
-import { IconCheck, IconDatabase, IconDrop, IconBell, IconOffline, IconRecipe, IconRefresh, IconScan, IconShield, IconTarget } from "@/components/Icons";
-import { CommunityScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen } from "@/components/PhoneScreens";
+import {
+  IconArrow, IconBell, IconCheck, IconClipboard, IconDatabase, IconDrop, IconMaple, IconOffline, IconRecipe, IconRefresh, IconScan, IconShield, IconTarget,
+} from "@/components/Icons";
+import { CommunityScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen, Scaled } from "@/components/PhoneScreens";
 import { PlanCards } from "@/components/PlanCards";
-import { FREE_FEATURES, SUPPLEMENTS } from "@/lib/content";
+import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
 
-const SCREENS = [
-  { Screen: LogScreen, title: "Suivi alimentaire", text: "Note ce que tu manges en quelques secondes : recherche ou code-barres." },
-  { Screen: PlanScreen, title: "Plans de repas", text: "Un plan pour la semaine, ajusté à tes besoins, avec ta liste d'épicerie." },
-  { Screen: HabitsScreen, title: "Habitudes", text: "Eau, pas, protéines, sommeil : coche tes habitudes et garde ta série." },
-  { Screen: ProgressScreen, title: "Progrès", text: "Ton poids et ta composition dans le temps, pour ajuster ton plan." },
-  { Screen: CommunityScreen, title: "Communauté", text: "Partage tes repas, suis tes amis et embarque dans des défis." },
-  { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava et Oura : ton activité entre toute seule." },
+const TRUST = [
+  { Icon: IconShield, text: "Basé sur les données de Santé Canada" },
+  { Icon: IconMaple, text: "Conçu au Québec" },
+  { Icon: IconClipboard, text: "Une méthode utilisée en consultation" },
 ];
 
-const FEATURES = [
-  { Icon: IconScan, title: "Scan des aliments", text: "Le code-barres remplit l'aliment pour toi." },
-  { Icon: IconDatabase, title: "Aliments d'ici", text: "Plus de 1 100 aliments avec les valeurs de Santé Canada." },
-  { Icon: IconRecipe, title: "Recettes", text: "Des recettes simples qui respectent tes macros." },
-  { Icon: IconDrop, title: "Eau et sommeil", text: "Ta cible d'eau selon ton poids, tes heures de sommeil." },
-  { Icon: IconBell, title: "Rappels", text: "Un rappel au bon moment pour boire, manger ou te peser." },
-  { Icon: IconTarget, title: "Objectifs", text: "Perdre, maintenir ou prendre de la masse : ton plan suit." },
-  { Icon: IconOffline, title: "Hors ligne", text: "Ton plan reste accessible même sans réseau." },
-  { Icon: IconShield, title: "Données protégées", text: "Chiffrées, jamais vendues, supprimables en tout temps." },
-  { Icon: IconRefresh, title: "Mises à jour", text: "De nouvelles recettes et fonctions régulièrement." },
+const SCREENS = [
+  { Screen: LogScreen, title: "Suivi alimentaire", text: "Journal simple et rapide" },
+  { Screen: PlanScreen, title: "Plan de repas", text: "Semaine et liste d'épicerie" },
+  { Screen: HabitsScreen, title: "Habitudes", text: "Eau, pas, sommeil, protéines" },
+  { Screen: ProgressScreen, title: "Progrès", text: "Suis ton évolution" },
+  { Screen: CommunityScreen, title: "Communauté", text: "Échange avec d'autres membres" },
+  { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava, Oura" },
 ];
 
 const STEPS = [
-  { title: "Parle-nous de toi", text: "Âge, poids, taille, activité et objectif. Deux minutes, pas plus." },
-  { title: "Reçois tes cibles", text: "Calories, protéines, glucides, lipides, eau et fibres, calculés pour toi." },
-  { title: "Suis ton plan", text: "Note tes repas, coche tes habitudes et regarde tes progrès semaine après semaine." },
+  { title: "Parle-nous de toi", text: "Quelques questions sur ton mode de vie." },
+  { title: "Reçois tes cibles", text: "Tes besoins en calories et en macronutriments." },
+  { title: "Suis ton plan", text: "Des outils simples pour passer à l'action." },
 ];
+
+const FEATURES = [
+  { Icon: IconScan, title: "Scan des aliments", text: "Ajoute tes aliments en un instant." },
+  { Icon: IconDatabase, title: "Aliments d'ici", text: "Plus de 1 100 aliments de Santé Canada." },
+  { Icon: IconRecipe, title: "Recettes", text: "Des idées simples et savoureuses." },
+  { Icon: IconDrop, title: "Eau et sommeil", text: "Suis tes habitudes quotidiennes." },
+  { Icon: IconBell, title: "Rappels", text: "Ne rate plus tes objectifs." },
+  { Icon: IconTarget, title: "Objectifs", text: "Perdre, maintenir ou prendre de la masse." },
+  { Icon: IconOffline, title: "Mode hors ligne", text: "Ton plan, même sans réseau." },
+  { Icon: IconShield, title: "Données protégées", text: "Chiffrées et jamais vendues." },
+  { Icon: IconRefresh, title: "Mises à jour", text: "De nouvelles fonctions régulièrement." },
+];
+
+const PRO_POINTS = ["Dossier complet par client", "Évaluation en 9 sections", "Plan de repas hebdomadaire", "Suppléments recommandés", "Export PDF"];
 
 export default function Home() {
   return (
     <>
-      {/* Hero: the calculator, live */}
-      <section className="relative overflow-hidden bg-spruce text-white">
-        <div className="container-site grid items-center gap-12 pb-20 pt-14 lg:grid-cols-[1fr_minmax(0,520px)] lg:pb-24 lg:pt-20">
-          <div className="flex flex-col gap-7">
-            <h1 className="text-[2.6rem] font-extrabold sm:text-6xl">Mange selon tes besoins, pas selon une diète.</h1>
-            <p className="max-w-[46ch] text-lg text-sprout/85">
-              Ton âge, ton poids, ta taille et ton activité donnent tes calories et tes macros. I AM NUTRITION s&apos;en sert pour bâtir ton plan de repas, avec des aliments d&apos;ici.
+      {/* Hero: photo + live calculator */}
+      <section className="relative overflow-hidden">
+        {/* Mobile: photo on top */}
+        <div className="relative h-72 sm:h-96 lg:hidden">
+          <Image src={heroMobile} alt="Femme souriante qui mange un bol santé dans une cuisine lumineuse" fill priority placeholder="blur"
+            sizes="100vw" className="object-cover object-[45%_30%]" />
+        </div>
+        {/* Desktop: wide photo behind, legibility gradient on the left */}
+        <div className="absolute inset-0 hidden lg:block">
+          <Image src={heroWide} alt="Femme souriante qui mange un bol santé dans une cuisine lumineuse" fill priority placeholder="blur"
+            sizes="100vw" className="object-cover object-[62%_center]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,rgba(244,247,241,0.94)_34%,rgba(244,247,241,0.6)_46%,rgba(244,247,241,0)_60%)]" />
+        </div>
+
+        <div className="container-site relative grid items-center gap-10 py-10 lg:min-h-[640px] lg:grid-cols-[1fr_360px] lg:py-16">
+          <div className="flex max-w-xl flex-col gap-6">
+            <h1 className="text-[2.5rem] font-extrabold sm:text-6xl">Mange selon tes besoins, pas selon une diète.</h1>
+            <p className="max-w-[40ch] text-lg text-spruce/80">
+              Une méthode simple et fondée sur la science pour mieux manger, atteindre tes objectifs et te sentir bien au quotidien.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/inscription" className="btn-light !px-6 !py-3">Créer mon compte gratuit</Link>
-              <Link href="/tarifs" className="btn !px-6 !py-3 text-sprout ring-1 ring-white/25 hover:bg-white/10">Voir les forfaits</Link>
+              <Link href="/inscription" className="btn-primary !px-6 !py-3">Créer mon compte gratuit</Link>
+              <Link href="/tarifs" className="btn-ghost !px-6 !py-3">Voir les forfaits</Link>
             </div>
-            <ul className="flex flex-col gap-2 text-sm text-sprout/80 sm:flex-row sm:flex-wrap sm:gap-x-6">
-              {["Gratuit pour commencer", "Aucune app à installer", "Conçu au Québec"].map((t) => (
-                <li key={t} className="flex items-center gap-2 whitespace-nowrap"><IconCheck className="text-sprout" />{t}</li>
+            <ul className="mt-2 grid max-w-[30rem] grid-cols-3 gap-3 text-xs text-spruce/80">
+              {TRUST.map(({ Icon, text }) => (
+                <li key={text} className="flex items-center gap-2"><span className="shrink-0 text-leaf"><Icon /></span>{text}</li>
               ))}
             </ul>
           </div>
-          <HeroCalculator />
+          <div className="lg:justify-self-end lg:w-[360px]"><HeroCalculator /></div>
         </div>
       </section>
 
-      {/* The 6 sections from the mockup, as phone screens */}
-      <section className="py-24" aria-labelledby="experience">
+      {/* App screens */}
+      <section className="py-20" aria-labelledby="poche">
         <div className="container-site">
-          <div className="max-w-2xl">
-            <h2 id="experience" className="text-4xl font-bold sm:text-5xl">Tout ce qu&apos;il faut, dans ta poche.</h2>
-            <p className="mt-4 text-lg text-muted">Nutrition, habitudes, progrès et motivation au même endroit. Sur ton téléphone ou ton ordinateur.</p>
-          </div>
-        </div>
-        <div className="mt-12 overflow-x-auto pb-6 [scrollbar-width:thin]">
-          <div className="container-site flex w-max gap-8">
-            {SCREENS.map(({ Screen, title, text }) => (
-              <figure key={title} className="flex w-[230px] flex-col gap-4">
-                <Screen />
-                <figcaption>
-                  <div className="font-display text-lg font-bold">{title}</div>
-                  <p className="text-sm text-muted">{text}</p>
-                </figcaption>
-              </figure>
-            ))}
+          <h2 id="poche" className="text-3xl font-bold sm:text-4xl">Tout ce qu&apos;il faut, dans ta poche</h2>
+          <p className="mt-2 text-muted">Une application complète pour t&apos;aider à mieux manger, bouger et progresser.</p>
+          <div className="-mx-5 mt-10 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 xl:overflow-visible">
+            <div className="flex w-max gap-6 xl:w-full xl:justify-between xl:gap-0">
+              {SCREENS.map(({ Screen, title, text }) => (
+                <figure key={title} className="flex w-[150px] flex-col items-center gap-3 text-center">
+                  <Scaled scale={0.62}><Screen /></Scaled>
+                  <figcaption>
+                    <div className="font-display font-bold">{title}</div>
+                    <div className="text-sm text-muted">{text}</div>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* How it works: a real sequence */}
-      <section className="bg-sprout-2 py-24" aria-labelledby="etapes">
-        <div className="container-site grid gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-          <h2 id="etapes" className="text-4xl font-bold sm:text-5xl">Trois étapes, et tu sais quoi manger.</h2>
-          <ol className="flex flex-col gap-8">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="grid grid-cols-[3.5rem_1fr] gap-4">
-                <span className="font-display text-5xl font-extrabold leading-none text-leaf">{i + 1}</span>
+      {/* 3 steps, horizontal */}
+      <section className="container-site pb-20" aria-labelledby="etapes">
+        <h2 id="etapes" className="text-3xl font-bold sm:text-4xl">Trois étapes pour des résultats concrets</h2>
+        <ol className="mt-8 grid gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="contents">
+              <div className="flex items-center gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-citrus font-display text-xl font-extrabold text-white">{i + 1}</span>
                 <div>
-                  <h3 className="text-xl font-bold">{s.title}</h3>
-                  <p className="mt-1 text-muted">{s.text}</p>
+                  <h3 className="text-lg font-bold">{s.title}</h3>
+                  <p className="text-sm text-muted">{s.text}</p>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+              </div>
+              {i < STEPS.length - 1 && <IconArrow className="hidden text-citrus md:block" />}
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Key features */}
-      <section className="py-24" aria-labelledby="fonctions">
-        <div className="container-site">
-          <h2 id="fonctions" className="max-w-xl text-4xl font-bold sm:text-5xl">Les détails qui font la différence.</h2>
-          <div className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Features + professionals */}
+      <section className="container-site grid gap-5 lg:grid-cols-[1.65fr_1fr]">
+        <div className="rounded-[28px] bg-sprout-2 p-6 sm:p-8" aria-labelledby="fonctions">
+          <h2 id="fonctions" className="text-2xl font-bold sm:text-3xl">9 fonctionnalités qui font la différence</h2>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {FEATURES.map(({ Icon, title, text }) => (
-              <div key={title} className="flex gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout text-spruce"><Icon /></span>
-                <div>
-                  <h3 className="text-lg font-bold">{title}</h3>
-                  <p className="text-muted">{text}</p>
-                </div>
+              <div key={title} className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-4 text-center">
+                <span className="text-leaf"><Icon /></span>
+                <h3 className="text-sm font-bold">{title}</h3>
+                <p className="text-xs text-muted">{text}</p>
               </div>
             ))}
           </div>
         </div>
-      </section>
 
-      {/* Professionals */}
-      <section className="container-site" aria-labelledby="pros">
-        <div className="grid gap-10 overflow-hidden rounded-[32px] bg-spruce p-8 text-white sm:p-12 lg:grid-cols-2">
-          <div className="flex flex-col gap-5">
-            <h2 id="pros" className="text-4xl font-bold">Tu accompagnes des clients?</h2>
-            <p className="text-lg text-sprout/85">
-              Le portail pro reprend la méthode utilisée en consultation : évaluation complète, calcul des besoins, plan de repas par équivalences et suivi des révisions.
-            </p>
-            <Link href="/professionnels" className="btn-light w-fit">Découvrir le portail pro</Link>
+        <div className="flex flex-col overflow-hidden rounded-[28px] bg-surface ring-1 ring-line" aria-labelledby="pros">
+          <div className="relative h-56 shrink-0">
+            <Image src={proPhoto} alt="Professionnel qui prépare un plan de repas à l'ordinateur" fill sizes="(min-width:1024px) 20vw, 50vw" className="object-cover object-[50%_25%]" />
           </div>
-          <ul className="flex flex-col gap-3 self-center text-sprout">
-            {["Dossier pour chaque client", "Évaluation en 9 sections et questionnaires", "Plan de repas hebdomadaire ou par équivalences", "Suppléments recommandés", "Export PDF à remettre au client"].map((t) => (
-              <li key={t} className="flex items-center gap-3 border-b border-white/10 pb-3"><IconCheck className="text-citrus" />{t}</li>
-            ))}
-          </ul>
+          <div className="flex flex-1 flex-col gap-4 p-6">
+            <h2 id="pros" className="text-2xl font-bold">Conçu aussi pour les professionnels</h2>
+            <p className="text-sm text-muted">Un portail complet pour les kinésiologues, entraîneurs et intervenants en nutrition.</p>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {PRO_POINTS.map((t) => <li key={t} className="flex gap-2"><IconCheck className="mt-0.5 shrink-0 text-leaf" />{t}</li>)}
+            </ul>
+            <Link href="/professionnels" className="btn-primary mt-auto self-start whitespace-nowrap">Découvrir le portail pro</Link>
+          </div>
         </div>
       </section>
 
-      {/* Supplements (names only, no claims) */}
-      <section className="py-24" aria-labelledby="supplements">
-        <div className="container-site grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:items-center">
-          <div>
-            <h2 id="supplements" className="text-4xl font-bold">Les suppléments I AM NUTRITION et XPN.</h2>
-            <p className="mt-4 text-lg text-muted">Selon ton profil et ton objectif, l&apos;app te suggère les produits pertinents et le bon moment pour les prendre. La boutique arrive bientôt.</p>
-          </div>
-          <ul className="flex flex-wrap gap-2.5">
-            {SUPPLEMENTS.map((s) => (
-              <li key={s} className="rounded-full border border-line bg-surface px-4 py-2 font-display font-semibold">{s}</li>
-            ))}
-          </ul>
-        </div>
+      {/* Supplements */}
+      <section className="container-site py-20" aria-labelledby="supplements">
+        <h2 id="supplements" className="text-3xl font-bold sm:text-4xl">Nos suppléments</h2>
+        <p className="mt-2 text-muted">Des produits de qualité pour t&apos;accompagner dans ton parcours.</p>
+        <ul className="-mx-5 mt-8 flex gap-4 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-9 lg:overflow-visible lg:px-0">
+          {SUPPLEMENT_PRODUCTS.map((p) => (
+            <li key={p.name} className="flex w-24 shrink-0 flex-col items-center gap-2 text-center lg:w-auto">
+              <div className="grid h-28 w-full place-items-center">
+                <Image src={p.image} alt={`${p.name}, ${p.brand}`} className="max-h-28 w-auto object-contain mix-blend-multiply" sizes="96px" />
+              </div>
+              <div>
+                <div className="text-sm font-bold">{p.name}</div>
+                <div className="text-[11px] text-muted">{p.brand}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Pricing */}
-      <section className="bg-sprout-2 py-24" aria-labelledby="prix">
-        <div className="container-site">
-          <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-end">
-            <div>
-              <h2 id="prix" className="text-4xl font-bold sm:text-5xl">Commence gratuitement.</h2>
-              <p className="mt-4 text-lg text-muted">Passe à Premium quand tu veux ton plan de repas, les recettes et le coaching.</p>
-            </div>
-            <ul className="grid gap-2 text-sm sm:grid-cols-2">
-              {FREE_FEATURES.map((f) => <li key={f} className="flex gap-2"><IconCheck className="mt-0.5 shrink-0 text-leaf" />{f}</li>)}
-            </ul>
+      <section className="container-site" aria-labelledby="forfaits">
+        <h2 id="forfaits" className="text-3xl font-bold sm:text-4xl">Des forfaits qui s&apos;adaptent à tes objectifs</h2>
+        <div className="mt-8"><PlanCards withFree /></div>
+      </section>
+
+      {/* FAQ + closing photo */}
+      <section className="container-site mt-16 grid gap-5 lg:grid-cols-[1fr_1fr]">
+        <div className="rounded-[28px] bg-spruce p-6 text-white sm:p-8" aria-labelledby="faq">
+          <h2 id="faq" className="mb-3 text-2xl font-bold">Questions fréquentes</h2>
+          <Faq dark />
+        </div>
+        <div className="relative min-h-80 overflow-hidden rounded-[28px]">
+          <Image src={landscape} alt="Randonneuse qui contemple les montagnes" fill sizes="(min-width:1024px) 50vw, 100vw" className="scale-110 object-cover blur-[2px]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(18,55,42,0.05)_0%,rgba(18,55,42,0.85)_100%)]" />
+          <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-4 p-6 text-white sm:p-8">
+            <h2 className="text-3xl font-bold">Tes besoins en deux minutes. Gratuitement.</h2>
+            <Link href="/calculateur" className="btn-light !px-6 !py-3">Calculer mes besoins</Link>
           </div>
-          <div className="mt-12"><PlanCards /></div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="py-24" aria-labelledby="faq">
-        <div className="container-site grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-          <h2 id="faq" className="text-4xl font-bold">Questions fréquentes</h2>
-          <Faq />
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="container-site">
-        <div className="flex flex-col items-start gap-6 rounded-[32px] bg-leaf p-8 text-white sm:p-12 lg:flex-row lg:items-center lg:justify-between">
-          <h2 className="max-w-xl text-4xl font-bold">Tes besoins en deux minutes. Gratuitement.</h2>
-          <Link href="/calculateur" className="btn bg-white !px-6 !py-3 text-spruce hover:bg-sprout">Calculer mes besoins</Link>
         </div>
       </section>
     </>
