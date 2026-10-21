@@ -55,7 +55,9 @@ export function NutritionCalculator() {
           </div>
         </form>
         <Lift className="flex justify-center">
-          <MacroOrbit kcal={v.kcal} proteinG={v.p} carbG={v.c} fatG={v.f} size={210} />
+          <div className="rounded-full bg-[radial-gradient(circle_at_40%_30%,rgba(255,255,255,.75),rgba(255,255,255,.28)_70%)] p-2.5 shadow-[inset_0_2px_8px_rgba(18,55,42,.14),inset_0_-1px_0_rgba(255,255,255,.8),0_24px_34px_-18px_rgba(18,55,42,.5)]">
+          <MacroOrbit kcal={v.kcal} proteinG={v.p} carbG={v.c} fatG={v.f} size={200} />
+          </div>
         </Lift>
       </div>
       <Lift level={2}>
@@ -65,7 +67,7 @@ export function NutritionCalculator() {
         <MacroTile label="Lipides" grams={v.f} cls="bg-[#efe6f2] text-[#5a3b65] ring-[#7d5a86]/25" icon={<DropIcon />} />
       </dl>
       </Lift>
-      <p className="mt-3 text-center text-xs text-spruce/60" aria-live="polite">
+      <p className="mt-3 text-center text-xs text-spruce/75" aria-live="polite">
         {offline || !t ? "Exemple : homme de 35 ans, 180 lb, 5′ 10″, sédentaire." : "Valeurs moyennes pour maintenir ton poids."}
       </p>
     </GlassCard>

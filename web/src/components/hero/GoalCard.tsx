@@ -48,7 +48,7 @@ export function GoalCard() {
             </p>
           )}
         </div>
-        <Lift><GoalChart start={profile.lb} end={goal === "eat" ? profile.lb : target} weeks={goal === "eat" ? 12 : weeks} /></Lift>
+        <Lift className="rounded-2xl bg-white/55 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_22px_30px_-20px_rgba(18,55,42,.5)] ring-1 ring-white/60"><GoalChart start={profile.lb} end={goal === "eat" ? profile.lb : target} weeks={goal === "eat" ? 12 : weeks} /></Lift>
       </div>
       <Lift level={2}>
       <div className={`mt-5 flex items-start gap-3 rounded-2xl border border-white/70 p-3 text-sm shadow-[0_16px_28px_-18px_rgba(18,55,42,.55),inset_0_1px_0_rgba(255,255,255,.8)] ${wrongDirection || fast ? "bg-[#fcefd6]" : "bg-[#e3f2df]"}`} aria-live="polite">
@@ -79,7 +79,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
         <input type="number" inputMode="numeric" min={80} max={500} value={value}
           onChange={(e) => { const n = Number(e.target.value); if (n >= 80 && n <= 500) onChange(n); }}
           className="w-full min-w-0 bg-transparent px-3 py-2 text-[0.95rem] tabular-nums outline-none" />
-        <span className="text-spruce/60">lb</span>
+        <span className="text-spruce/75">lb</span>
       </span>
     </label>
   );
@@ -108,7 +108,7 @@ export function GoalChart({ start, end, weeks }: { start: number; end: number; w
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#12372a" strokeOpacity=".08" />
-            <text x={pad.l - 12} y={y(v) + 3} fontSize="10" textAnchor="end" fill="#12372a" fillOpacity=".55">{Math.round(v)}</text>
+            <text x={pad.l - 12} y={y(v) + 3} fontSize="10" textAnchor="end" fill="#12372a" fillOpacity=".72">{Math.round(v)}</text>
           </g>
         ))}
         <path d={`${d} L${x(1)},${H - pad.b} L${x(0)},${H - pad.b} Z`} fill="url(#goal-fill)" style={draw(700, 600)} />
@@ -123,12 +123,12 @@ export function GoalChart({ start, end, weeks }: { start: number; end: number; w
           <text x="28" y="16" fontSize="12" fontWeight="700" textAnchor="middle" fill="#fff">{Math.round(e)} lb</text>
         </g>
         {[0, 0.5, 1].map((k) => (
-          <text key={k} x={x(k)} y={H - 8} fontSize="10" textAnchor={k === 0 ? "start" : k === 1 ? "end" : "middle"} fill="#12372a" fillOpacity=".55">
+          <text key={k} x={x(k)} y={H - 8} fontSize="10" textAnchor={k === 0 ? "start" : k === 1 ? "end" : "middle"} fill="#12372a" fillOpacity=".72">
             {k === 0 ? "Aujourd'hui" : `${Math.round(weeks * k)} sem.`}
           </text>
         ))}
       </svg>
-      <span className="text-[11px] text-spruce/55">Illustration de ton objectif, pas une prédiction.</span>
+      <span className="text-[11px] text-spruce/70">Illustration de ton objectif, pas une prédiction.</span>
     </figure>
   );
 }

@@ -42,15 +42,15 @@ export function SiteHeader() {
         <Link href="/" className="flex items-center" aria-label="I AM NUTRITION, accueil">
           <BrandLogo light={clear} height={46} />
         </Link>
-        <nav className="hidden items-center gap-8 text-[0.95rem] md:flex" aria-label="Navigation principale">
+        <nav className="hidden items-center gap-8 text-[0.95rem] lg:flex" aria-label="Navigation principale">
           {NAV.map((n) => <Link key={n.href} href={n.href} className={link}>{n.label}</Link>)}
         </nav>
-        <div className="hidden items-center gap-5 md:flex">
+        <div className="hidden items-center gap-5 lg:flex">
           <CartButton light={clear} />
           <Link href="/connexion" className={`text-[0.95rem] ${link}`}>Connexion</Link>
           <Link href="/calculateur" className="btn-primary min-h-11 !py-2 shadow-[0_8px_24px_-8px_rgba(62,142,65,0.7)]">Calculer mes besoins</Link>
         </div>
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
         <CartButton light={clear} />
         <details className="group relative">
           <summary
