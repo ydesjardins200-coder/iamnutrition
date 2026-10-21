@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ActivityLevel, NutritionTargets, Sex } from "@/lib/api";
 import { calcWithFallback } from "@/lib/calc";
 import { MacroOrbit } from "./MacroOrbit";
-import { feetInches, GlassCard, nf0, Segmented, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
+import { feetInches, GlassCard, Lift, nf0, Segmented, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
 
 const LEVELS: { id: ActivityLevel; label: string }[] = [
   { id: "Sedentary", label: "Sédentaire" },
@@ -53,15 +53,17 @@ export function NutritionCalculator() {
             </SelectField>
           </div>
         </form>
-        <div className="flex justify-center">
+        <Lift className="flex justify-center">
           <MacroOrbit kcal={v.kcal} proteinG={v.p} carbG={v.c} fatG={v.f} size={210} />
-        </div>
+        </Lift>
       </div>
+      <Lift level={2}>
       <dl className="mt-5 grid grid-cols-3 gap-2.5">
         <MacroTile label="Protéines" grams={v.p} cls="bg-[#e3f2df] text-[#235c26] ring-[#3e8e41]/25" icon={<LeafIcon />} />
         <MacroTile label="Glucides" grams={v.c} cls="bg-[#fcefd6] text-[#7a4c0c] ring-[#e9a23b]/30" icon={<GrainIcon />} />
         <MacroTile label="Lipides" grams={v.f} cls="bg-[#efe6f2] text-[#5a3b65] ring-[#7d5a86]/25" icon={<DropIcon />} />
       </dl>
+      </Lift>
       <p className="mt-3 text-center text-xs text-spruce/60" aria-live="polite">
         {offline || !t ? "Exemple : homme de 35 ans, 180 lb, 5′ 10″, sédentaire." : "Valeurs moyennes pour maintenir ton poids."}
       </p>
@@ -72,7 +74,7 @@ export function NutritionCalculator() {
 function MacroTile({ label, grams, cls, icon }: { label: string; grams: number; cls: string; icon: React.ReactNode }) {
   const g = useTween(grams);
   return (
-    <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 ring-1 ${cls}`}>
+    <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 ring-1 shadow-[0_16px_28px_-18px_rgba(18,55,42,.55),inset_0_1px_0_rgba(255,255,255,.75)] ${cls}`}>
       <span className="hidden shrink-0 sm:block" aria-hidden>{icon}</span>
       <div className="min-w-0">
         <dd className="font-display text-xl font-bold tabular-nums leading-tight">{nf0.format(g)} g</dd>

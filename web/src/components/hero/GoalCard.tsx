@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GlassCard, nf1, Segmented, SelectField, useHeroProfile, useTween } from "./shared";
+import { GlassCard, Lift, nf1, Segmented, SelectField, useDrawn, useHeroProfile, useTween } from "./shared";
 
 type GoalKind = "lose" | "gain" | "eat";
 const WEEKS = [4, 8, 12, 16, 24, 36, 52];
@@ -48,9 +48,10 @@ export function GoalCard() {
             </p>
           )}
         </div>
-        <GoalChart start={profile.lb} end={goal === "eat" ? profile.lb : target} weeks={goal === "eat" ? 12 : weeks} />
+        <Lift><GoalChart start={profile.lb} end={goal === "eat" ? profile.lb : target} weeks={goal === "eat" ? 12 : weeks} /></Lift>
       </div>
-      <div className={`mt-5 flex items-start gap-3 rounded-2xl p-3 text-sm ${wrongDirection || fast ? "bg-[#fcefd6]" : "bg-[#e3f2df]"}`} aria-live="polite">
+      <Lift level={2}>
+      <div className={`mt-5 flex items-start gap-3 rounded-2xl border border-white/70 p-3 text-sm shadow-[0_16px_28px_-18px_rgba(18,55,42,.55),inset_0_1px_0_rgba(255,255,255,.8)] ${wrongDirection || fast ? "bg-[#fcefd6]" : "bg-[#e3f2df]"}`} aria-live="polite">
         <span className="mt-0.5 shrink-0 text-leaf" aria-hidden>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>
         </span>
@@ -65,6 +66,7 @@ export function GoalCard() {
           )}
         </p>
       </div>
+      </Lift>
     </GlassCard>
   );
 }
@@ -86,6 +88,8 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
 /** Illustrative progression: smooth curve from current to target weight. */
 export function GoalChart({ start, end, weeks }: { start: number; end: number; weeks: number }) {
   const s = useTween(start), e = useTween(end);
+  const drawn = useDrawn(350);
+  const draw = (delay: number, ms = 500): React.CSSProperties => ({ transition: `opacity ${ms}ms ease ${drawn ? delay : 0}ms`, opacity: drawn ? 1 : 0 });
   const W = 300, H = 190, pad = { l: 42, r: 12, t: 16, b: 28 };
   const lo = Math.min(s, e) - 4, hi = Math.max(s, e) + 4;
   const x = (k: number) => pad.l + k * (W - pad.l - pad.r);
@@ -107,11 +111,14 @@ export function GoalChart({ start, end, weeks }: { start: number; end: number; w
             <text x={pad.l - 12} y={y(v) + 3} fontSize="10" textAnchor="end" fill="#12372a" fillOpacity=".55">{Math.round(v)}</text>
           </g>
         ))}
-        <path d={`${d} L${x(1)},${H - pad.b} L${x(0)},${H - pad.b} Z`} fill="url(#goal-fill)" />
-        <path d={d} fill="none" stroke="#3e8e41" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={`${d} L${x(1)},${H - pad.b} L${x(0)},${H - pad.b} Z`} fill="url(#goal-fill)" style={draw(700, 600)} />
+        {/* Progressive drawing of the curve on each display */}
+        <path d={d} fill="none" stroke="#3e8e41" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1}
+          strokeDasharray="1 1" strokeDashoffset={drawn ? 0 : 1}
+          style={{ transition: drawn ? "stroke-dashoffset 1200ms cubic-bezier(.4,.1,.2,1)" : "none", filter: "drop-shadow(0 4px 5px rgba(18,55,42,.25))" }} />
         <circle cx={x(0)} cy={y(s)} r="5" fill="#fff" stroke="#3e8e41" strokeWidth="2.5" />
-        <circle cx={x(1)} cy={y(e)} r="5.5" fill="#3e8e41" />
-        <g transform={`translate(${Math.min(x(1) - 58, W - 70)},${Math.max(4, y(e) - 34)})`}>
+        <circle cx={x(1)} cy={y(e)} r="5.5" fill="#3e8e41" style={draw(1150, 300)} />
+        <g transform={`translate(${Math.min(x(1) - 58, W - 70)},${Math.max(4, y(e) - 34)})`} style={draw(1250, 350)}>
           <rect width="56" height="24" rx="12" fill="#12372a" />
           <text x="28" y="16" fontSize="12" fontWeight="700" textAnchor="middle" fill="#fff">{Math.round(e)} lb</text>
         </g>
