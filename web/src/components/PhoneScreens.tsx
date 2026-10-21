@@ -1,4 +1,5 @@
 /** App screens drawn in code (no images): they show the real interface. */
+import { exerciseCatalog } from "@/lib/engine";
 
 /** Shrinks a screen while keeping its proportions (e.g. 0.6 for a row of 6 phones). */
 export function Scaled({ scale, children }: { scale: number; children: React.ReactNode }) {
@@ -99,6 +100,44 @@ export function ProgressScreen() {
         <div className="rounded-xl bg-paper px-3 py-2"><div className="text-[10px] text-muted">Poids</div><div className="font-semibold">79,2 kg</div></div>
         <div className="rounded-xl bg-paper px-3 py-2"><div className="text-[10px] text-muted">Masse grasse</div><div className="font-semibold">18,1 %</div></div>
       </div>
+    </Phone>
+  );
+}
+
+/** Calories from the engine's exercise catalog (Dom's METs), for a 180 lb profile. */
+const SAMPLE_WORKOUTS: { code: string; label: string; min: number; time: string }[] = [
+  { code: "run_10_12kmh", label: "Course", min: 30, time: "7 h 10" },
+  { code: "weights", label: "Musculation", min: 45, time: "12 h 15" },
+  { code: "walk_5kmh", label: "Marche", min: 20, time: "18 h 30" },
+];
+
+export function ExerciseScreen() {
+  const perHour = Object.fromEntries(exerciseCatalog(180).map((e) => [e.code, e.kcalPerHour]));
+  const rows = SAMPLE_WORKOUTS.map((w) => ({ ...w, kcal: Math.round((perHour[w.code] * w.min) / 60) }));
+  const total = rows.reduce((s, r) => s + r.kcal, 0);
+  const minutes = rows.reduce((s, r) => s + r.min, 0);
+  return (
+    <Phone title="Exercice">
+      <Tabs items={["Aujourd'hui", "Semaine"]} />
+      <div className="flex items-center gap-3 rounded-xl bg-spruce p-3 text-white">
+        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+          <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" strokeOpacity=".15" strokeWidth="5" />
+          <circle cx="22" cy="22" r="18" fill="none" stroke="#9fdc76" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${0.72 * 113} 113`} transform="rotate(-90 22 22)" />
+        </svg>
+        <div>
+          <div className="font-display text-lg font-bold leading-none">{total} kcal</div>
+          <div className="mt-1 text-[10px] text-sprout/80">dépensées · {minutes} min d&apos;activité</div>
+        </div>
+      </div>
+      {rows.map((r) => (
+        <div key={r.code} className="flex items-center justify-between rounded-xl bg-paper px-3 py-2.5">
+          <div>
+            <div className="font-semibold">{r.label}</div>
+            <div className="text-[10px] text-muted">{r.time} · {r.min} min</div>
+          </div>
+          <span className="font-semibold text-leaf">{r.kcal} kcal</span>
+        </div>
+      ))}
     </Phone>
   );
 }

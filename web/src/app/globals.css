@@ -144,3 +144,10 @@ p { text-wrap: pretty; }
 /* ---------- Journey section ---------- */
 .journey-draw { transition: stroke-dashoffset 750ms cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .journey-draw { transition: none; stroke-dashoffset: 0 !important; } }
+
+/* Pricing cards (home): lift on hover, pointer devices only. */
+@media (hover: hover) and (pointer: fine) {
+  .plan-lift { transition: transform 250ms cubic-bezier(.2,.8,.2,1), box-shadow 250ms; }
+  .plan-lift:hover { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) { .plan-lift, .plan-lift:hover { transition: none; transform: none; } }
