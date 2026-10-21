@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityLevel, Sex } from "@/lib/api";
 
 /** Profile shared by the 3 hero cards: weight entered on slide 1 is reused by slides 2 and 3. */
@@ -80,16 +81,116 @@ export const nf0 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
 export const nf1 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
 export const feetInches = (inches: number) => `${Math.floor(inches / 12)}′ ${inches % 12}″`;
 
-/** Floating Glass card. `solid` = more opaque (light background, mobile). */
+export function useMediaQuery(query: string) {
+  const [match, setMatch] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    setMatch(mq.matches);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
+/* ---------- Slide activation: replays the entry and the chart drawing on every display ---------- */
+
+const SlideCtx = createContext<{ active: boolean; activation: number }>({ active: true, activation: 1 });
+
+export function SlideActivation({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const [activation, setActivation] = useState(0);
+  useEffect(() => { if (active) setActivation((n) => n + 1); }, [active]);
+  return <SlideCtx.Provider value={{ active, activation }}>{children}</SlideCtx.Provider>;
+}
+
+export const useSlideActivation = () => useContext(SlideCtx);
+
+/** false then true shortly after each activation of the slide: drives the chart drawing. */
+export function useDrawn(delay = 280) {
+  const { active, activation } = useSlideActivation();
+  const reduced = usePrefersReducedMotion();
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    if (reduced) { setDrawn(true); return; }
+    setDrawn(false);
+    if (!active) return;
+    const t = setTimeout(() => setDrawn(true), delay);
+    return () => clearTimeout(t);
+  }, [active, activation, reduced, delay]);
+  return drawn;
+}
+
+/* ---------- Floating Glass 3D panel ---------- */
+
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+
+/**
+ * Glass panel tilted in 3D (desktop ≥1024 only): rotateY(-5°) rotateX(3°), ±2° extra on hover,
+ * stabilized while typing. Entry 800 ms on each slide display. Flat on mobile and under reduced motion
+ * (the static tilt is kept on desktop, without animation).
+ * Depth levels: panel (0) → <Lift level={1}> charts → <Lift level={2}> stat tiles.
+ */
 export function GlassCard({ children, title, className = "" }: { children: React.ReactNode; title: string; className?: string }) {
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  const finePointer = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const reduced = usePrefersReducedMotion();
+  const { active, activation } = useSlideActivation();
+  const [editing, setEditing] = useState(false);
+  const entry = useRef<HTMLDivElement>(null);
+
+  // Hover: pointer position normalized to -1..1, smoothed by a spring.
+  const mx = useMotionValue(0), my = useMotionValue(0);
+  const sx = useSpring(mx, { stiffness: 140, damping: 20 }), sy = useSpring(my, { stiffness: 140, damping: 20 });
+  const rotateY = useTransform(sx, (v) => (desktop ? -5 + v * 2 : 0));
+  const rotateX = useTransform(sy, (v) => (desktop ? 3 - v * 2 : 0));
+
+  // Layout effect: the starting keyframe is applied before paint (no flash).
+  useLayoutEffect(() => {
+    const el = entry.current;
+    if (!el || !active || reduced) return;
+    const ctrl = animate(el,
+      { opacity: [0, 1], y: [36, 0], rotateX: desktop ? [9, 0] : [0, 0], rotateY: desktop ? [-9, 0] : [0, 0] },
+      { duration: 0.8, ease: EASE });
+    return () => ctrl.stop();
+  }, [active, activation, reduced, desktop]);
+
+  const settle = () => { mx.set(0); my.set(0); };
+  const onMove = (e: React.PointerEvent) => {
+    if (!desktop || !finePointer || reduced || editing) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
+    my.set(((e.clientY - r.top) / r.height) * 2 - 1);
+  };
+  const isField = (t: EventTarget) => ["INPUT", "SELECT", "TEXTAREA"].includes((t as HTMLElement).tagName);
+
   return (
-    <div
-      className={`hero-card rounded-[28px] border border-white/60 bg-white/80 p-5 text-spruce shadow-[0_30px_80px_-30px_rgba(10,30,22,0.55),0_12px_40px_-24px_rgba(62,142,65,0.45)] backdrop-blur-xl transition-transform duration-300 sm:p-7 lg:bg-white/85 lg:hover:-translate-y-[3px] ${className}`}
-    >
-      <h2 className="font-display text-xl font-bold sm:text-[1.35rem]">{title}</h2>
-      <div className="mt-5">{children}</div>
+    <div className="lg:[perspective:1400px]">
+      <div ref={entry} className="lg:[transform-style:preserve-3d]">
+        <motion.div
+          style={{ rotateX, rotateY }}
+          onPointerMove={onMove}
+          onPointerLeave={settle}
+          onFocusCapture={(e) => { if (isField(e.target)) { setEditing(true); settle(); } }}
+          onBlurCapture={(e) => { if (isField(e.target)) setEditing(false); }}
+          className={`glass-3d relative rounded-[30px] p-5 text-spruce sm:p-7 ${className}`}
+        >
+          {/* Layer 0: glass (blur + translucent green-tinted gradient), top reflection, deep shadow */}
+          <span aria-hidden className="glass-3d-surface absolute inset-0 rounded-[30px]" />
+          <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[30px] bg-[linear-gradient(125deg,rgba(255,255,255,.55)_0%,rgba(255,255,255,0)_38%)]" />
+          <div className="relative lg:[transform:translateZ(12px)]">
+            <h2 className="font-display text-xl font-bold sm:text-[1.35rem]">{title}</h2>
+            <div className="mt-5">{children}</div>
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
+}
+
+/** Raised layer of the 3D panel: 1 = charts, 2 = floating stat tiles. */
+export function Lift({ level = 1, className = "", children }: { level?: 1 | 2; className?: string; children: React.ReactNode }) {
+  return <div className={`${level === 1 ? "lift-1" : "lift-2"} ${className}`}>{children}</div>;
 }
 
 export function Slider({ label, value, min, max, step = 1, display, onChange }:

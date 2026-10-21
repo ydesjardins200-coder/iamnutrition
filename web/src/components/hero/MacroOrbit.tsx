@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nf0, useTween } from "./shared";
+import { nf0, useDrawn, useTween } from "./shared";
 
 const SEGMENTS = [
   { key: "protein", light: "#6fc06f", dark: "#2f7232" },
@@ -11,16 +11,22 @@ const SEGMENTS = [
 
 /**
  * Macro ring with relief simulated in SVG (gradients + shadows), no 3D.
- * Drawn in 700 ms on load, values animated on every change.
+ * Segments drawn one after the other on each display of the slide, values animated on every change.
  */
 export function MacroOrbit({ kcal, proteinG, carbG, fatG, size = 220, caption = "calories par jour" }:
   { kcal: number; proteinG: number; carbG: number; fatG: number; size?: number; caption?: string }) {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => { const t = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(t); }, []);
+  const drawn = useDrawn();
+  // Progressive segment reveal (one after the other) on each display; then the tweens take over.
+  const [intro, setIntro] = useState(false);
+  useEffect(() => {
+    if (!drawn) { setIntro(true); return; }
+    const t = setTimeout(() => setIntro(false), 1400);
+    return () => clearTimeout(t);
+  }, [drawn]);
 
   const p = useTween(proteinG * 4), c = useTween(carbG * 4), f = useTween(fatG * 9);
   const total = p + c + f || 1;
-  const shown = useTween(kcal);
+  const shown = useTween(drawn ? kcal : 0, 900);
   const stroke = size * 0.15;
   const r = (size - stroke) / 2 - 6;
   const circ = 2 * Math.PI * r;
@@ -54,7 +60,7 @@ export function MacroOrbit({ kcal, proteinG, carbG, fatG, size = 220, caption = 
             const el = (
               <circle key={SEGMENTS[i].key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${id}-${SEGMENTS[i].key})`}
                 strokeWidth={stroke} strokeDasharray={`${drawn ? len : 0} ${circ}`} strokeDashoffset={-offset}
-                style={{ transition: "stroke-dasharray 700ms cubic-bezier(.2,.8,.2,1)" }} />
+                style={{ transition: intro ? `stroke-dasharray 650ms cubic-bezier(.2,.8,.2,1) ${i * 180}ms` : "none" }} />
             );
             offset += (k / total) * circ;
             return el;

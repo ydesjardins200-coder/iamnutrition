@@ -9,7 +9,7 @@ import objectifs from "@/assets/hero/objectifs.jpg";
 import { ActivityCard } from "./ActivityCard";
 import { GoalCard } from "./GoalCard";
 import { NutritionCalculator } from "./NutritionCalculator";
-import { HeroProfileProvider, usePrefersReducedMotion } from "./shared";
+import { HeroProfileProvider, SlideActivation, usePrefersReducedMotion } from "./shared";
 
 type Trust = { icon: "leaf" | "fork" | "phone" | "run" | "target" | "chart"; text: string };
 
@@ -120,7 +120,7 @@ export function HeroCarousel() {
           <div className="absolute inset-x-0 bottom-0 hidden h-48 bg-[linear-gradient(0deg,rgba(10,30,22,0.6),rgba(10,30,22,0))] lg:block" />
         </div>
 
-        <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,580px)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0 lg:pt-24 xl:px-24">
+        <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0 lg:pt-24 xl:px-24">
           {/* Text column */}
           <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-28 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
             <Counter index={index} onPick={userGo} />
@@ -142,8 +142,8 @@ export function HeroCarousel() {
           {/* Cards: all mounted, only one shown */}
           <div className="relative lg:pb-24">
             {SLIDES.map((s, i) => (
-              <div key={s.id} hidden={i !== index} className="hero-in hero-in-delay">
-                <s.Card />
+              <div key={s.id} hidden={i !== index}>
+                <SlideActivation active={i === index}><s.Card /></SlideActivation>
               </div>
             ))}
           </div>

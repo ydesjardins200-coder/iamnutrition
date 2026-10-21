@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { exercisesWithFallback } from "@/lib/calc";
-import { GlassCard, nf0, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
+import { GlassCard, Lift, nf0, useDrawn, SelectField, Slider, useDebouncedEffect, useHeroProfile, useTween } from "./shared";
 
 /**
  * Activities grouped by type, with the intensity mapped onto the existing catalog codes
@@ -42,8 +42,9 @@ export function ActivityCard() {
   }, [profile.lb], 150);
 
   const kcal = kcalPerHour ? (kcalPerHour[level.code] * minutes) / 60 : null;
-  const shownKcal = useTween(kcal ?? 0);
-  const progress = useTween(Math.min(1, minutes / 90));
+  const drawn = useDrawn();
+  const shownKcal = useTween(drawn ? kcal ?? 0 : 0, 700);
+  const progress = useTween(drawn ? Math.min(1, minutes / 90) : 0, 700);
   const quick = useMemo(() => QUICK.map((c) => ({ code: c, label: QUICK_LABEL[c], kcal: kcalPerHour?.[c] })), [kcalPerHour]);
 
   return (
@@ -59,12 +60,16 @@ export function ActivityCard() {
           </SelectField>
           <p className="text-xs text-spruce/60">Calculé pour {profile.lb} lb, le poids entré à l&apos;étape précédente.</p>
         </div>
-        <ActivityOrbit progress={progress} icon={a.icon} value={kcal === null ? "—" : nf0.format(shownKcal)}
-          caption={kcal === null ? "calcul indisponible" : "calories dépensées (estimation)"} />
+        <Lift>
+          <ActivityOrbit progress={progress} icon={a.icon} value={kcal === null ? "—" : nf0.format(shownKcal)}
+            caption={kcal === null ? "calcul indisponible" : "calories dépensées (estimation)"} />
+        </Lift>
       </div>
+      <Lift level={2}>
       <ul className="mt-5 grid grid-cols-2 gap-2.5">
-        {quick.map((q) => (
-          <li key={q.code} className="flex items-center gap-2.5 rounded-2xl bg-spruce/[0.05] px-3 py-2.5">
+        {quick.map((q, i) => (
+          <li key={q.code} style={{ transitionDelay: drawn ? `${300 + i * 90}ms` : "0ms" }}
+            className={`flex items-center gap-2.5 rounded-2xl border border-white/70 bg-white/70 px-3 py-2.5 shadow-[0_16px_28px_-18px_rgba(18,55,42,.55),inset_0_1px_0_rgba(255,255,255,.8)] transition-[opacity,translate] duration-500 motion-reduce:transition-none ${drawn ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`}>
             <span className="text-leaf"><ActivityIcon name={q.code.startsWith("run") ? "run" : q.code.startsWith("walk") ? "walk" : q.code.startsWith("bike") ? "bike" : "weights"} /></span>
             <span className="text-sm"><span className="font-semibold">{q.label}</span><br />
               <span className="text-xs text-spruce/70">{q.kcal ? `≈ ${nf0.format(Math.round(q.kcal / 10) * 10)} kcal/h` : "—"}</span>
@@ -72,6 +77,7 @@ export function ActivityCard() {
           </li>
         ))}
       </ul>
+      </Lift>
       {offline && <p className="mt-3 text-center text-xs text-spruce/60">Le calcul des calories revient dès que le service est disponible.</p>}
     </GlassCard>
   );
