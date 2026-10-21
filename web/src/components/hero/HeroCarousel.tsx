@@ -26,6 +26,13 @@ interface Slide {
   objectPosition?: string;
   /** Framing below 1024 px (defaults to objectPosition). */
   objectPositionMobile?: string;
+  /** CSS treatment of the photo (no change to the file), e.g. brightening midtones. */
+  photoFilter?: string;
+  /** Opacity of the glass card (0–1): more transparent on light photos, more opaque on dark ones. */
+  glass: number;
+  /** Specific title width/size (separation from the subject). */
+  titleClass?: string;
+  textClass?: string;
   trust: Trust[];
   Card: () => React.ReactElement;
 }
@@ -38,6 +45,7 @@ const SLIDES: Slide[] = [
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: alimentation, photoAlt: "Femme souriante qui mange un bol santé dans une cuisine lumineuse", objectPosition: "44% 35%",
     trust: [{ icon: "leaf", text: "Basé sur les données de Santé Canada", short: "Données de Santé Canada" }, { icon: "fork", text: "Des aliments d'ici, simples et savoureux", short: "Aliments d'ici" }, { icon: "macro", text: "Calories, macros, eau et fibres", short: "Macros, eau et fibres" }],
+    glass: 0.6,
     Card: NutritionCalculator,
   },
   {
@@ -46,6 +54,9 @@ const SLIDES: Slide[] = [
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: activite, photoAlt: "Homme qui court sur un sentier de montagne au-dessus d'un lac, au coucher du soleil", objectPosition: "0% 30%", objectPositionMobile: "33% 30%",
     trust: [{ icon: "run", text: "Des activités pour tous les niveaux", short: "Tous les niveaux" }, { icon: "flame", text: "Ta dépense calculée selon ton poids", short: "Dépense selon ton poids" }, { icon: "dumbbell", text: "Course, vélo, marche, musculation", short: "Course, vélo, muscu" }],
+    glass: 0.64,
+    // Narrower title: keeps the runner's face and torso clear.
+    titleClass: "xl:max-w-[10ch] xl:text-[3.9rem] 2xl:text-[4.3rem]", textClass: "xl:max-w-[25rem]",
     Card: ActivityCard,
   },
   {
@@ -54,6 +65,9 @@ const SLIDES: Slide[] = [
     cta: { href: "/inscription", label: "Créer mon plan gratuit" },
     photo: objectifs, photoAlt: "Randonneur assis sur un rocher qui contemple un lac et les montagnes au coucher du soleil", objectPosition: "52% 55%",
     trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés", short: "Objectifs réalistes" }, { icon: "chart", text: "Un suivi simple et motivant", short: "Suivi motivant" }, { icon: "phone", text: "Accessible sur ton téléphone et ordinateur", short: "Téléphone et ordi" }],
+    glass: 0.8,
+    // Darker photo: midtones brightened in CSS, sunset preserved.
+    photoFilter: "brightness(1.14) contrast(1.04) saturate(1.05)",
     Card: GoalCard,
   },
 ];
@@ -93,7 +107,7 @@ export function HeroCarousel() {
 
   // Immersive photos: scroll parallax (the photo moves slower than the page)
   // + slight pointer parallax on desktop. Disabled under reduced motion.
-  const finePointer = useMediaQuery("(hover: hover) and (pointer: fine) and (min-width: 1024px)");
+  const finePointer = useMediaQuery("(hover: hover) and (pointer: fine) and (min-width: 1280px)");
   const { scrollYProgress } = useScroll({ target: root, offset: ["start start", "end start"] });
   const scrollY = useTransform(scrollYProgress, [0, 1], ["0%", reduced ? "0%" : "9%"]);
   const px = useMotionValue(0), py = useMotionValue(0);
@@ -111,7 +125,7 @@ export function HeroCarousel() {
         ref={root}
         aria-roledescription="carrousel"
         aria-label="Présentation d'I AM NUTRITION"
-        className="relative isolate overflow-hidden bg-paper lg:min-h-[100vh] lg:min-h-[100svh] lg:bg-spruce"
+        className="relative isolate overflow-hidden bg-paper xl:min-h-[100vh] xl:min-h-[100svh] xl:bg-spruce"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocusCapture={() => setPaused(true)}
@@ -120,15 +134,15 @@ export function HeroCarousel() {
         onPointerMove={onPointerMove}
       >
         {/* Backgrounds: photo (or provisional gradient) + contrast overlays per slide */}
-        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] overflow-hidden lg:h-full">
+        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] overflow-hidden xl:h-full">
           <motion.div className="absolute -inset-x-6 -top-[6%] h-[118%]" style={{ y: scrollY }}>
           <motion.div className="absolute inset-0" style={{ x: sx, y: sy }}>
           {SLIDES.map((s, i) => (
             <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden={i !== index}>
               {s.photo ? (
                 <Image src={s.photo} alt={i === index ? s.photoAlt ?? "" : ""} fill priority={i === 0} placeholder="blur" sizes="100vw"
-                  className="object-cover [object-position:var(--op-m)] lg:[object-position:var(--op)]"
-                  style={{ "--op": s.objectPosition ?? "50% 50%", "--op-m": s.objectPositionMobile ?? s.objectPosition ?? "50% 50%" } as React.CSSProperties} />
+                  className="object-cover [object-position:var(--op-m)] xl:[object-position:var(--op)]"
+                  style={{ "--op": s.objectPosition ?? "50% 50%", "--op-m": s.objectPositionMobile ?? s.objectPosition ?? "50% 50%", filter: s.photoFilter } as React.CSSProperties} />
               ) : (
                 <div className="absolute inset-0 bg-spruce" />
               )}
@@ -137,21 +151,23 @@ export function HeroCarousel() {
           </motion.div>
           </motion.div>
           {/* Legibility: dark gradient under the text (left on desktop, bottom on mobile) */}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,30,22,0.55)_0%,rgba(10,30,22,0)_20%,rgba(10,30,22,0.25)_42%,rgba(10,30,22,0.78)_62%,rgba(10,30,22,0.92)_100%)] lg:bg-[linear-gradient(90deg,rgba(10,30,22,0.78)_0%,rgba(10,30,22,0.55)_32%,rgba(10,30,22,0.08)_58%,rgba(10,30,22,0)_70%)]" />
-          <div className="absolute inset-x-0 bottom-0 hidden h-64 bg-[linear-gradient(0deg,rgba(10,30,22,0.75),rgba(10,30,22,0))] lg:block" />
+          {/* Same treatment on all 3 slides: spruce gradient on the left (title), discreet darkening at the bottom (dock). */}
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(12,38,29,0.55)_0%,rgba(12,38,29,0)_20%,rgba(12,38,29,0.25)_42%,rgba(12,38,29,0.78)_62%,rgba(12,38,29,0.92)_100%)] xl:bg-[linear-gradient(90deg,rgba(12,38,29,0.8)_0%,rgba(12,38,29,0.55)_26%,rgba(12,38,29,0.12)_46%,rgba(12,38,29,0)_60%)]" />
+          <div className="absolute inset-x-0 bottom-0 hidden h-56 bg-[linear-gradient(0deg,rgba(12,38,29,0.6),rgba(12,38,29,0))] xl:block" />
+          <div className="absolute inset-x-0 top-0 hidden h-40 bg-[linear-gradient(180deg,rgba(12,38,29,0.45),rgba(12,38,29,0))] xl:block" />
         </div>
 
-        <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0 lg:pt-24 xl:px-24">
+        <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 xl:min-h-[100svh] xl:grid-cols-[minmax(0,1fr)_minmax(0,580px)] 2xl:max-w-[1760px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] 2xl:px-28 xl:items-center xl:gap-12 xl:pb-0 xl:pt-24 xl:px-24">
           {/* Text column */}
-          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-32 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
+          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white xl:min-h-0 xl:justify-center xl:pb-32 xl:pt-0" aria-live={stopped ? "polite" : "off"}>
             <MobileTabs index={index} onPick={userGo} />
             {SLIDES.map((s, i) => (
-              <div key={s.id} hidden={i !== index} className="hero-in mt-6 lg:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
-                <h1 className="font-display text-[2.7rem] font-extrabold leading-[1.02] sm:text-6xl xl:text-[4.6rem]">
+              <div key={s.id} hidden={i !== index} className="hero-in mt-6 xl:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
+                <h1 className={`font-display text-[2.7rem] font-extrabold leading-[1.02] sm:text-6xl xl:text-[4.6rem] ${s.titleClass ?? ""}`}>
                   <span className="block">{s.line1}</span>
                   <span className="block text-[#9fdc76]">{s.line2}</span>
                 </h1>
-                <p className="mt-5 max-w-[34rem] text-[1.05rem] text-white/90 sm:text-lg">{s.text}</p>
+                <p className={`mt-5 max-w-[34rem] text-[1.05rem] text-white/90 sm:text-lg ${s.textClass ?? ""}`}>{s.text}</p>
                 <Link href={s.cta.href} className="btn-primary mt-7 min-h-12 !px-6 text-base shadow-[0_12px_30px_-10px_rgba(62,142,65,0.8)]">
                   {s.cta.label}
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -161,16 +177,18 @@ export function HeroCarousel() {
           </div>
 
           {/* Cards: all mounted, only one shown */}
-          <div className="relative lg:pb-28">
+          <div className="relative xl:pb-28">
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index}>
-                <SlideActivation active={i === index}><s.Card /></SlideActivation>
+                <div style={{ "--glass-a": s.glass } as React.CSSProperties}>
+                  <SlideActivation active={i === index}><s.Card /></SlideActivation>
+                </div>
               </div>
             ))}
           </div>
 
           {/* Mobile: the 3 points of the active slide under the card */}
-          <ul className="grid gap-3 text-sm text-spruce sm:grid-cols-3 lg:hidden">
+          <ul className="grid gap-3 text-sm text-spruce sm:grid-cols-3 xl:hidden">
             {slide.trust.map((t) => (
               <li key={t.text} className="flex items-center gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf/15 text-leaf"><TrustIcon name={t.icon} /></span>
@@ -182,18 +200,18 @@ export function HeroCarousel() {
 
         {/* Desktop: floating dock = slide navigation. The active section opens up
             (white pill sliding over, 3 points, autoplay progress ring). */}
-        <nav aria-label="Choisir une diapositive" className="absolute inset-x-0 bottom-7 hidden justify-center px-6 lg:flex">
+        <nav aria-label="Choisir une diapositive" className="absolute inset-x-0 bottom-7 hidden justify-center px-6 xl:flex">
           <LayoutGroup>
-            <div className="flex items-center gap-1 rounded-full border border-white/20 bg-[rgba(6,22,16,0.5)] p-2 shadow-[0_30px_60px_-25px_rgba(0,0,0,.75)] backdrop-blur-xl">
+            <div className="relative flex items-center gap-1.5 rounded-full border border-white/15 bg-[linear-gradient(180deg,rgba(18,55,42,.55),rgba(6,22,16,.6))] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_30px_60px_-25px_rgba(0,0,0,.75)] backdrop-blur-2xl backdrop-saturate-150">
               {SLIDES.map((s, i) => {
                 const on = i === index;
                 return (
                   <motion.button key={s.id} layout type="button" onClick={() => userGo(i)} aria-current={on ? "true" : undefined}
                     aria-label={`${s.name} : ${s.trust.map((t) => t.text).join(", ")}`}
                     transition={{ layout: { duration: reduced ? 0 : 0.45, ease: [0.2, 0.8, 0.2, 1] } }}
-                    className={`relative flex min-h-12 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9fdc76] ${on ? "gap-4 py-2 pl-6 pr-2.5 text-spruce" : "gap-2.5 px-5 py-2.5 text-white/80 transition-colors hover:text-white"}`}>
-                    {on && <motion.span layoutId="dock-active" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-white shadow-[0_10px_24px_-10px_rgba(0,0,0,.45)]"
-                      transition={{ duration: reduced ? 0 : 0.45, ease: [0.2, 0.8, 0.2, 1] }} />}
+                    className={`relative flex min-h-12 items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9fdc76] ${on ? "gap-4 py-2 pl-6 pr-2.5 text-spruce" : "gap-2.5 px-5 py-2.5 text-white/85 transition-colors hover:bg-white/[0.06] hover:text-white"}`}>
+                    {on && <motion.span layoutId="dock-active" aria-hidden className="absolute inset-0 -z-10 rounded-full bg-[linear-gradient(180deg,#fff,#f1f7ee)] shadow-[inset_0_-1px_0_rgba(18,55,42,.08),0_10px_24px_-10px_rgba(0,0,0,.5)]"
+                      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 34 }} />}
                     {!on && <span className="text-[#9fdc76]"><TrustIcon name={s.trust[0].icon} size={18} /></span>}
                     <motion.span layout="position" className="font-display text-[1.05rem] font-bold">{s.name}</motion.span>
                     {on && (
@@ -218,11 +236,11 @@ export function HeroCarousel() {
 
         {/* Arrows (desktop) */}
         <button type="button" onClick={() => userGo(index - 1)} aria-label="Diapositive précédente"
-          className="absolute left-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/35 backdrop-blur transition hover:bg-white/25 lg:grid xl:left-6">
+          className="absolute left-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/35 backdrop-blur transition hover:bg-white/25 xl:grid xl:left-6">
           <Chevron dir="left" />
         </button>
         <button type="button" onClick={() => userGo(index + 1)} aria-label="Diapositive suivante"
-          className="absolute right-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/35 backdrop-blur transition hover:bg-white/25 lg:grid xl:right-6">
+          className="absolute right-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/35 backdrop-blur transition hover:bg-white/25 xl:grid xl:right-6">
           <Chevron dir="right" />
         </button>
       </section>
@@ -233,7 +251,7 @@ export function HeroCarousel() {
 /** Mobile: the 3 sections (Nutrition, Exercice, Objectifs) as slide navigation. */
 function MobileTabs({ index, onPick }: { index: number; onPick: (i: number) => void }) {
   return (
-    <div className="grid grid-cols-3 gap-1 rounded-full bg-white/12 p-1 ring-1 ring-white/25 backdrop-blur lg:hidden" role="group" aria-label="Choisir une diapositive">
+    <div className="grid grid-cols-3 gap-1 rounded-full bg-white/12 p-1 ring-1 ring-white/25 backdrop-blur xl:hidden" role="group" aria-label="Choisir une diapositive">
       {SLIDES.map((s, i) => (
         <button key={s.id} type="button" onClick={() => onPick(i)} aria-current={i === index ? "true" : undefined}
           className={`min-h-11 rounded-full px-2 text-sm font-semibold transition-colors ${i === index ? "bg-white text-spruce shadow" : "text-white/85"}`}>

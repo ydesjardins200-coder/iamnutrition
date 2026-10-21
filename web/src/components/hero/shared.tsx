@@ -131,7 +131,7 @@ const EASE = [0.2, 0.8, 0.2, 1] as const;
  * Depth levels: panel (0) → <Lift level={1}> charts → <Lift level={2}> stat tiles.
  */
 export function GlassCard({ children, title, className = "" }: { children: React.ReactNode; title: string; className?: string }) {
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery("(min-width: 1280px)");
   const finePointer = useMediaQuery("(hover: hover) and (pointer: fine)");
   const reduced = usePrefersReducedMotion();
   const { active, activation } = useSlideActivation();
@@ -141,16 +141,16 @@ export function GlassCard({ children, title, className = "" }: { children: React
   // Hover: pointer position normalized to -1..1, smoothed by a spring.
   const mx = useMotionValue(0), my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 140, damping: 20 }), sy = useSpring(my, { stiffness: 140, damping: 20 });
-  const rotateY = useTransform(sx, (v) => (desktop ? -5 + v * 2 : 0));
-  const rotateX = useTransform(sy, (v) => (desktop ? 3 - v * 2 : 0));
+  const rotateY = useTransform(sx, (v) => (desktop ? -4 + v * 2 : 0));
+  const rotateX = useTransform(sy, (v) => (desktop ? 2 - v * 2 : 0));
 
   // Layout effect: the starting keyframe is applied before paint (no flash).
   useLayoutEffect(() => {
     const el = entry.current;
     if (!el || !active || reduced) return;
     const ctrl = animate(el,
-      { opacity: [0, 1], y: [36, 0], rotateX: desktop ? [9, 0] : [0, 0], rotateY: desktop ? [-9, 0] : [0, 0] },
-      { duration: 0.8, ease: EASE });
+      { opacity: [0, 1], y: [28, 0], rotateX: desktop ? [8, 0] : [0, 0], rotateY: desktop ? [-10, 0] : [0, 0] },
+      { duration: 0.85, ease: EASE });
     return () => ctrl.stop();
   }, [active, activation, reduced, desktop]);
 
@@ -164,21 +164,23 @@ export function GlassCard({ children, title, className = "" }: { children: React
   const isField = (t: EventTarget) => ["INPUT", "SELECT", "TEXTAREA"].includes((t as HTMLElement).tagName);
 
   return (
-    <div className="lg:[perspective:1400px]">
-      <div ref={entry} className="lg:[transform-style:preserve-3d]">
+    <div className="relative xl:[perspective:1400px]">
+      {/* Contact shadow under the floating card (does not tilt) */}
+      <span aria-hidden className="pointer-events-none absolute inset-x-[10%] -bottom-10 hidden h-16 rounded-[50%] bg-[radial-gradient(closest-side,rgba(4,18,12,.55),transparent)] blur-md xl:block" />
+      <div ref={entry} className="xl:[transform-style:preserve-3d]">
         <motion.div
           style={{ rotateX, rotateY }}
           onPointerMove={onMove}
           onPointerLeave={settle}
           onFocusCapture={(e) => { if (isField(e.target)) { setEditing(true); settle(); } }}
           onBlurCapture={(e) => { if (isField(e.target)) setEditing(false); }}
-          className={`glass-3d relative rounded-[30px] p-5 text-spruce sm:p-7 ${className}`}
+          className={`glass-3d relative rounded-[28px] p-5 text-spruce sm:p-7 ${className}`}
         >
           {/* Layer 0: glass (blur + translucent green-tinted gradient), top reflection, deep shadow */}
-          <span aria-hidden className="glass-3d-surface absolute inset-0 rounded-[30px]" />
-          <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
-          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[30px] bg-[linear-gradient(125deg,rgba(255,255,255,.55)_0%,rgba(255,255,255,0)_38%)]" />
-          <div className="relative lg:[transform:translateZ(12px)]">
+          <span aria-hidden className="glass-3d-surface absolute inset-0 rounded-[28px]" />
+          <span aria-hidden className="glass-3d-edge pointer-events-none absolute inset-0 rounded-[28px]" />
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[28px] bg-[linear-gradient(125deg,rgba(255,255,255,.45)_0%,rgba(255,255,255,0)_34%)]" />
+          <div className="relative xl:[transform:translateZ(12px)]">
             <h2 className="font-display text-xl font-bold sm:text-[1.35rem]">{title}</h2>
             <div className="mt-5">{children}</div>
           </div>

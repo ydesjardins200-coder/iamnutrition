@@ -58,11 +58,13 @@ export function ActivityCard() {
           <SelectField label="Intensité" value={String(levelIdx)} onChange={(v) => { setLevelIdx(Number(v)); touch(); }}>
             {a.levels.map((l, i) => <option key={l.code} value={i}>{l.label}</option>)}
           </SelectField>
-          <p className="text-xs text-spruce/60">Calculé pour {profile.lb} lb, le poids entré à l&apos;étape précédente.</p>
+          <p className="text-xs text-spruce/75">Calculé pour {profile.lb} lb, le poids entré à l&apos;étape précédente.</p>
         </div>
-        <Lift>
+        <Lift className="flex justify-center">
+          <div className="rounded-full bg-[radial-gradient(circle_at_40%_30%,rgba(255,255,255,.75),rgba(255,255,255,.28)_70%)] p-2.5 shadow-[inset_0_2px_8px_rgba(18,55,42,.14),inset_0_-1px_0_rgba(255,255,255,.8),0_24px_34px_-18px_rgba(18,55,42,.5)]">
           <ActivityOrbit progress={progress} icon={a.icon} value={kcal === null ? "—" : nf0.format(shownKcal)}
-            caption={kcal === null ? "calcul indisponible" : "calories dépensées (estimation)"} />
+            caption={kcal === null ? "calcul indisponible" : "calories dépensées (estimation)"} size={190} />
+          </div>
         </Lift>
       </div>
       <Lift level={2}>
@@ -78,7 +80,7 @@ export function ActivityCard() {
         ))}
       </ul>
       </Lift>
-      {offline && <p className="mt-3 text-center text-xs text-spruce/60">Le calcul des calories revient dès que le service est disponible.</p>}
+      {offline && <p className="mt-3 text-center text-xs text-spruce/75">Le calcul des calories revient dès que le service est disponible.</p>}
     </GlassCard>
   );
 }
