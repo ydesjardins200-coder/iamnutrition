@@ -1,8 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { api, ApiError, type Plan } from "@/lib/api";
+import { useCheckout } from "@/lib/useCheckout";
 import Link from "next/link";
 import { FREE_FEATURES, PREMIUM_FEATURES } from "@/lib/content";
 import { PLANS } from "@/lib/format";
@@ -13,23 +11,7 @@ const PAID_SHORT = ["Tout le plan Gratuit", ...PREMIUM_FEATURES.slice(0, 4)];
 
 /** The 3 Premium plans. "Choisir" opens Stripe Checkout (or sign-up if not logged in). */
 export function PlanCards({ withFree = false, glass = false }: { withFree?: boolean; glass?: boolean }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState<Plan | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function choose(plan: Plan) {
-    setBusy(plan); setError(null);
-    try {
-      window.location.href = (await api.checkout(plan)).url;
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) { router.push(`/inscription?suivant=${encodeURIComponent("/tarifs")}`); return; }
-      if (err instanceof ApiError && err.status === 409) { router.push("/app/abonnement"); return; }
-      setError(err instanceof ApiError && err.status >= 500
-        ? "Le paiement n'est pas disponible pour le moment. Réessaie dans quelques minutes."
-        : err instanceof Error ? err.message : "Le paiement n'est pas disponible pour le moment.");
-      setBusy(null);
-    }
-  }
+  const { busy, error, choose } = useCheckout();
 
   return (
     <div>

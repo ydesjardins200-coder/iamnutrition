@@ -19,7 +19,7 @@ export const PREMIUM_FEATURES = [
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Est-ce que c'est gratuit?",
-    a: "Le calcul de tes besoins, le journal alimentaire et le suivi de ton poids sont gratuits. Premium ajoute le plan de repas hebdomadaire, les recettes, les analyses avancées, le coaching et les défis, à partir de 6,66 $ par mois.",
+    a: "Le calcul de tes besoins, le journal alimentaire et le suivi de ton poids sont gratuits. Premium ajoute le plan de repas hebdomadaire, les recettes, les analyses avancées, le coaching et les défis, à partir de 6,67 $ par mois.",
   },
   {
     q: "Sur quoi reposent les calculs?",

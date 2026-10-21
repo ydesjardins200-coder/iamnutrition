@@ -24,5 +24,5 @@ export const feetInchesToCm = (feet: number, inches: number) => feet * 30.48 + i
 export const PLANS: { id: Plan; label: string; price: string; perMonth: string; badge?: string }[] = [
   { id: "monthly", label: "1 mois", price: "9,99 $", perMonth: "9,99 $/mois" },
   { id: "six_months", label: "6 mois", price: "49,99 $", perMonth: "8,33 $/mois" },
-  { id: "yearly", label: "12 mois", price: "79,99 $", perMonth: "6,66 $/mois", badge: "Meilleur choix" },
+  { id: "yearly", label: "12 mois", price: "79,99 $", perMonth: "6,67 $/mois", badge: "Meilleur choix" },
 ];

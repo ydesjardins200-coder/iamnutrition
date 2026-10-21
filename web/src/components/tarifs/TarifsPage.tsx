@@ -1,108 +1,231 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import heroPhoto from "@/assets/heroes/tarifs.jpg";
-import { PLANS } from "@/lib/format";
-import { CtaBand, PhotoHero, StickyCta } from "../marketing/PhotoHero";
 import { useId, useState } from "react";
-import { PlanCards } from "../PlanCards";
-import { PremiumPanel } from "../PricingSection";
-import { Arrow, Bullet, Glass, Reveal, StatusChip } from "../marketing/Blocks";
-import { ProgressScreen } from "../phone/PocketScreens";
+import bowl from "@/assets/heroes/tarifs-bol.jpg";
+import { FREE_FEATURES } from "@/lib/content";
+import { PLANS } from "@/lib/format";
+import { useCheckout } from "@/lib/useCheckout";
+import { usePrefersReducedMotion } from "../hero/shared";
+import { Arrow, Reveal, StatusChip, type Status } from "../marketing/Blocks";
+import { StickyCta } from "../marketing/PhotoHero";
+import { LogScreen } from "../phone/PocketScreens";
+import { motion } from "motion/react";
 
-/**
- * /tarifs: 4 plans (real data PLANS + Stripe checkout via PlanCards), Premium benefits,
- * why Premium (honest status: features in development), FAQ based on the
- * conditions of use and the real billing (Stripe Checkout + Abonnement portal).
+/*
+ * /tarifs V2: choose a plan quickly and with confidence.
+ * Real data: PLANS (lib/format.ts) + Stripe checkout (useCheckout). 4 offers only.
+ * Premium benefits listed ONCE (not repeated on every card), with their real status.
  */
+
+const TAGLINE: Record<string, string> = { monthly: "Flexibilité maximale", six_months: "Pour bâtir l'habitude", yearly: "Le plus avantageux" };
+const BILLING: Record<string, string> = { monthly: "Facturé 9,99 $ chaque mois", six_months: "Facturé 49,99 $ tous les 6 mois", yearly: "Facturé 79,99 $ tous les 12 mois" };
+
+/** Premium benefits (same list as lib/content PREMIUM_FEATURES) with real availability. */
+const PREMIUM: { label: string; status: Status; icon: string }[] = [
+  { label: "Plan de repas hebdomadaire et liste d'épicerie", status: "dev", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
+  { label: "Analyses avancées de tes progrès", status: "dev", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
+  { label: "Recettes exclusives", status: "dev", icon: "M5 11h14a7 7 0 0 1-14 0ZM9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3" },
+  { label: "Coaching personnalisé par IA", status: "venir", icon: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z" },
+  { label: "Défis et contenu exclusif", status: "venir", icon: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0ZM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" },
+  { label: "Support prioritaire", status: "venir", icon: "M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-1L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5Z" },
+];
+
+/** Gratuit vs Premium comparison (real status). */
+const COMPARE: { label: string; free: boolean; status: Status }[] = [
+  { label: "Calcul de tes calories, protéines, glucides, lipides, eau et fibres", free: true, status: "dispo" },
+  { label: "Recherche parmi plus de 1 100 aliments de Santé Canada", free: true, status: "dispo" },
+  { label: "Dépense selon ton activité", free: true, status: "dispo" },
+  { label: "Journal alimentaire de la journée", free: true, status: "dev" },
+  { label: "Suivi du poids, de l'eau et des habitudes", free: true, status: "dev" },
+  ...PREMIUM.filter((p) => p.label !== "Support prioritaire").map((p) => ({ label: p.label, free: false, status: p.status })),
+  { label: "Support prioritaire", free: false, status: "venir" },
+];
+
 const FAQ = [
   { q: "Est-ce que je peux annuler mon abonnement?", a: "Oui, en tout temps, à partir de la page Abonnement de ton compte. Ton accès Premium reste actif jusqu'à la fin de la période déjà payée." },
-  { q: "Que paie-t-on pour 6 mois ou 12 mois?", a: "Le prix affiché est le total de la période : 49,99 $ pour 6 mois (environ 8,33 $ par mois) ou 79,99 $ pour 12 mois (environ 6,66 $ par mois), taxes en sus. Le forfait 1 mois coûte 9,99 $ par mois." },
-  { q: "Est-ce que l'abonnement se renouvelle?", a: "Oui, il se renouvelle automatiquement à la fin de chaque période, au prix alors en vigueur. Nous t'avisons de tout changement de prix à l'avance." },
-  { q: "Comment se fait le paiement?", a: "Par carte, sur la page de paiement sécurisée de Stripe. Nous ne conservons pas tes numéros de carte." },
-  { q: "Est-ce que je peux changer de forfait?", a: "Tu gères ton abonnement à partir de la page Abonnement, qui ouvre le portail sécurisé de Stripe. Tu peux aussi annuler, puis choisir un autre forfait à la fin de ta période." },
-  { q: "Qu'arrive-t-il à mes données?", a: "Tes données sont chiffrées, ne sont jamais vendues et servent seulement à calculer tes recommandations. Tu peux les consulter, les corriger ou supprimer ton compte en tout temps." },
+  { q: "Que se passe-t-il à la fin de ma période?", a: "L'abonnement se renouvelle automatiquement pour la même durée, au prix alors en vigueur. Nous t'avisons de tout changement de prix à l'avance. Si tu as annulé, ton compte revient au forfait Gratuit." },
+  { q: "Les taxes sont-elles incluses?", a: "Non. Les prix sont en dollars canadiens, taxes en sus (TPS et TVQ au Québec). Le total avec taxes s'affiche avant de payer." },
+  { q: "Quelles méthodes de paiement sont acceptées?", a: "Les cartes de crédit, sur la page de paiement sécurisée de Stripe. Nous ne conservons pas tes numéros de carte." },
+  { q: "Puis-je changer de forfait plus tard?", a: "Tu gères ton abonnement à partir de la page Abonnement, qui ouvre le portail sécurisé de Stripe. Tu peux aussi annuler, puis choisir un autre forfait à la fin de ta période." },
+  { q: "Quelles fonctionnalités sont disponibles maintenant?", a: "Le calcul de tes besoins, la recherche d'aliments et la dépense selon ton activité sont disponibles. Le journal quotidien, le suivi du poids et les fonctions Premium sont en développement : leur statut est indiqué sur cette page." },
 ];
 
 export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
+  const reduced = usePrefersReducedMotion();
+  const item = (i: number) => ({
+    initial: reduced ? false : { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.6, delay: 0.1 + i * 0.08, ease: [0.2, 0.8, 0.2, 1] as const },
+  });
+
   return (
-    <div className="relative isolate overflow-hidden">
-      <div aria-hidden className="pricing-bg absolute inset-x-0 bottom-0 top-[88svh] -z-10" />
+    <div className="tarifs-v2 relative isolate overflow-hidden">
       <StickyCta text="Gratuit pour commencer." primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "#forfaits", label: "Voir les forfaits" }} />
 
-      <PhotoHero image={heroPhoto} alt="Repas santé et téléphone sur une table de café" position="40% 50%"
-        kicker="Tarifs" title="Un plan qui évolue" accent="avec toi."
-        text="Commence gratuitement. Passe à Premium quand tu veux : un seul Premium, trois durées, annulable en tout temps."
-        primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "#forfaits", label: "Voir les forfaits" }}
-        trust={["Gratuit pour commencer", "Annulable en tout temps", "Paiement sécurisé par Stripe"]}
-        aside={<PriceTeaser />} />
-      {notice && <div className="mx-auto max-w-[1240px] px-6 pt-6 sm:px-8">{notice}</div>}
+      {/* ---------- Hero (light, food photo secondary) ---------- */}
+      <section className="relative">
+        <motion.div aria-hidden initial={reduced ? false : { opacity: 0, x: 40, scale: 1.04 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
+          className="absolute inset-y-0 right-0 hidden w-[48%] lg:block">
+          <Image src={bowl} alt="" fill priority placeholder="blur" sizes="48vw" className="object-cover object-[50%_45%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,#f4f7f1_0%,rgba(244,247,241,.75)_16%,rgba(244,247,241,0)_42%),linear-gradient(0deg,#f4f7f1_0%,rgba(244,247,241,0)_30%),linear-gradient(180deg,#f4f7f1_0%,rgba(244,247,241,0)_18%)]" />
+        </motion.div>
+        <div className="relative mx-auto max-w-[1240px] px-6 pb-12 pt-12 sm:px-8 lg:min-h-[520px] lg:pb-16 lg:pt-20">
+          <motion.p {...item(0)} className="text-sm font-semibold text-leaf">Tarifs</motion.p>
+          <motion.h1 {...item(1)} className="mt-3 max-w-[16ch] font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl xl:text-[4.2rem]">Une meilleure version de toi, à ton rythme.</motion.h1>
+          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Commence gratuitement et passe à Premium quand tu veux. Un seul Premium, trois durées : seule la durée change.</motion.p>
+          <motion.div {...item(3)} className="mt-8 flex flex-wrap gap-3">
+            <a href="#forfaits" className="btn-primary min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Voir les forfaits <Arrow /></a>
+            <Link href="/calculateur" className="btn-ghost min-h-12 border-white bg-white/80 !px-6">Calculer mes besoins</Link>
+          </motion.div>
+          <motion.ul {...item(4)} className="mt-10 grid max-w-xl grid-cols-2 gap-4 sm:grid-cols-4">
+            {[["Gratuit pour commencer", "M5 19c0-8 5.5-13 14-14-.5 8.5-5.5 13.5-14 14ZM5 19c3-4 6-7 10-9"], ["Annulable en tout temps", "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"], ["Paiement sécurisé par Stripe", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"], ["Sur téléphone et ordinateur", "M7 2.5h10v19H7zM11 18.5h2"]].map(([t, d]) => (
+              <li key={t} className="flex flex-col items-start gap-2 text-sm text-spruce">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white bg-white/80 text-leaf shadow-[0_8px_16px_-12px_rgba(18,55,42,.6)]">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+                </span>{t}
+              </li>
+            ))}
+          </motion.ul>
+          {notice && <div className="mt-6 max-w-lg">{notice}</div>}
+        </div>
+      </section>
 
       {/* ---------- 4 plans ---------- */}
-      <section id="forfaits" aria-label="Forfaits" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pt-16 sm:px-8 lg:pt-20">
-        <Reveal className="mb-10 max-w-2xl"><h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Choisis ton forfait.</h2><p className="mt-3 text-lg text-spruce/75">Les 3 forfaits Premium donnent accès aux mêmes fonctions : seule la durée change.</p></Reveal>
-        <Reveal><PlanCards withFree glass /></Reveal>
-        <Reveal delay={1} className="mt-6"><PremiumPanel /></Reveal>
+      <section id="forfaits" aria-labelledby="forfaits-titre" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pt-8 sm:px-8">
+        <h2 id="forfaits-titre" className="sr-only">Forfaits</h2>
+        <PlanGrid />
       </section>
 
-      {/* ---------- Why Premium ---------- */}
-      <section className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
+      {/* ---------- Premium includes (once) ---------- */}
+      <section aria-labelledby="inclus" className="mx-auto max-w-[1240px] px-6 pt-8 sm:px-8">
         <Reveal>
-          <h2 className="font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Pourquoi passer à Premium?</h2>
-          <p className="mt-4 max-w-lg text-lg text-spruce/75">Le gratuit te donne tes besoins et le suivi de base. Premium t&apos;aide à passer à l&apos;action, semaine après semaine.</p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            {[
-              { t: "Planifier", d: "Un plan de repas pour la semaine et la liste d'épicerie." },
-              { t: "Suivre", d: "Des analyses de tes progrès au fil des semaines." },
-              { t: "Ajuster", d: "Des recommandations qui suivent ton évolution." },
-            ].map((b) => (
-              <Glass key={b.t} className="p-5">
-                <h3 className="font-display text-lg font-bold text-spruce">{b.t}</h3>
-                <p className="mt-1.5 text-sm text-spruce/75">{b.d}</p>
-              </Glass>
-            ))}
+          <div className="plan-glass rounded-[26px] p-6 sm:p-8">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 id="inclus" className="font-display text-2xl font-bold text-spruce sm:text-3xl">Tous les forfaits Premium incluent</h2>
+              <p className="text-sm text-spruce/65">En plus de tout ce qui est gratuit.</p>
+            </div>
+            <ul className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {PREMIUM.map((p) => (
+                <li key={p.label} className="flex items-start gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout/70 text-spruce">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={p.icon} /></svg>
+                  </span>
+                  <span><span className="block font-semibold text-spruce">{p.label}</span><span className="mt-1 block"><StatusChip s={p.status} /></span></span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="mt-6 space-y-2.5">
-            <Bullet>Les fonctions Premium sont en développement <StatusChip s="dev" small /></Bullet>
-            <Bullet>Le calcul de tes besoins et la recherche d&apos;aliments sont déjà disponibles <StatusChip s="dispo" small /></Bullet>
-          </ul>
-          <Link href="/fonctionnalites" className="btn-ghost mt-8 min-h-12 border-white bg-white/80 !px-6">Voir toutes les fonctionnalités <Arrow /></Link>
-        </Reveal>
-        <Reveal delay={1} className="flex justify-center">
-          <div className="drop-shadow-[0_30px_40px_rgba(18,55,42,.22)]" style={{ zoom: 0.8 }}><ProgressScreen /></div>
         </Reveal>
       </section>
 
-      <div className="mx-auto max-w-[1240px] px-6 pb-20 sm:px-8">
-        <Reveal><CtaBand title="Pas encore prêt pour Premium?" text="Commence avec le gratuit : tes besoins, la recherche d'aliments et le suivi de base."
-          primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "/calculateur", label: "Calculer mes besoins" }} /></Reveal>
-      </div>
+      {/* ---------- Comparison table ---------- */}
+      <section aria-labelledby="comparer" className="mx-auto max-w-[1000px] px-6 py-20 sm:px-8 lg:py-28">
+        <Reveal>
+          <h2 id="comparer" className="text-center font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Gratuit ou Premium?</h2>
+          <p className="mx-auto mt-3 max-w-xl text-center text-lg text-spruce/75">Ce que chaque formule comprend, et où en est chaque fonction.</p>
+          <div className="plan-glass mt-10 overflow-hidden rounded-[26px]">
+            <table className="w-full text-left">
+              <caption className="sr-only">Comparaison des fonctions Gratuit et Premium</caption>
+              <thead>
+                <tr className="border-b border-spruce/10 font-display text-base sm:text-lg">
+                  <th scope="col" className="p-4 font-bold text-spruce sm:px-6">Fonction</th>
+                  <th scope="col" className="w-20 p-4 text-center font-bold text-spruce sm:w-28">Gratuit</th>
+                  <th scope="col" className="w-20 bg-spruce p-4 text-center font-bold text-white sm:w-28">Premium</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE.map((r) => (
+                  <tr key={r.label} className="border-b border-spruce/[0.07] last:border-0">
+                    <th scope="row" className="p-4 font-normal text-spruce sm:px-6">
+                      <span className="block text-[0.95rem]">{r.label}</span>
+                      {r.status !== "dispo" && <span className="mt-1 block"><StatusChip s={r.status} /></span>}
+                    </th>
+                    <td className="p-4 text-center">{r.free ? <Check /> : <span className="text-spruce/35" aria-label="Non inclus">—</span>}</td>
+                    <td className="bg-spruce/[0.04] p-4 text-center"><Check /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* ---------- Contextual CTA (phone) ---------- */}
+      <section className="mx-auto max-w-[1240px] px-6 sm:px-8">
+        <Reveal>
+          <div className="plan-glass grid items-center gap-8 overflow-hidden rounded-[30px] p-6 sm:p-10 lg:grid-cols-[auto_1fr] lg:gap-14">
+            <div className="mx-auto hidden -mb-24 rotate-[-4deg] drop-shadow-[0_30px_40px_rgba(18,55,42,.22)] sm:block" style={{ zoom: 0.72 }}><LogScreen /></div>
+            <div>
+              <p className="text-sm font-semibold text-leaf">Prêt à commencer?</p>
+              <h2 className="mt-2 font-display text-3xl font-bold leading-tight text-spruce sm:text-[2.4rem]">Calcule tes besoins et découvre I AM NUTRITION.</h2>
+              <p className="mt-3 max-w-lg text-lg text-spruce/75">Deux minutes, gratuit, sans compte. Tu passeras à Premium quand tu seras prêt.</p>
+              <Link href="/calculateur" className="btn-primary mt-7 min-h-12 !px-6 text-base">Calculer mes besoins gratuitement <Arrow /></Link>
+            </div>
+          </div>
+        </Reveal>
+      </section>
 
       {/* ---------- FAQ ---------- */}
-      <section className="mx-auto max-w-[1240px] px-6 pb-20 sm:px-8 lg:pb-24" aria-labelledby="faq-tarifs">
+      <section className="mx-auto max-w-[1240px] px-6 pb-8 pt-20 sm:px-8 lg:pt-28" aria-labelledby="faq-tarifs">
         <Reveal>
-          <h2 id="faq-tarifs" className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Tout ce que tu dois savoir.</h2>
+          <p className="text-sm font-semibold text-leaf">Questions fréquentes</p>
+          <h2 id="faq-tarifs" className="mt-2 font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Tout ce que tu dois savoir.</h2>
           <FaqGrid />
-          <p className="mt-5 text-sm text-spruce/65">Les détails sont dans nos <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link> et notre <Link href="/confidentialite" className="underline">politique de confidentialité</Link>.</p>
-        </Reveal>
-      </section>
-
-      {/* ---------- Final CTA ---------- */}
-      <section className="mx-auto max-w-[1240px] px-6 pb-8 sm:px-8">
-        <Reveal>
-          <div className="flex flex-col items-start gap-6 rounded-[32px] bg-[radial-gradient(circle_at_85%_15%,#2f6e48,#12372a_55%,#0b2419)] p-8 text-white shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)] sm:p-12 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-display text-3xl font-bold sm:text-[2.6rem]">Prêt à commencer?</h2>
-              <p className="mt-3 max-w-xl text-sprout/85">Crée ton compte gratuit. Tu pourras passer à Premium quand tu veux.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link href="/inscription" className="btn-light min-h-12 !px-7">Commencer gratuitement <Arrow /></Link>
-              <a href="#forfaits" className="btn-ghost min-h-12 border-white/40 bg-transparent !px-6 text-white hover:bg-white/10">Voir les forfaits</a>
-            </div>
-          </div>
+          <p className="mt-5 text-sm text-spruce/65">
+            Les détails sont dans nos <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link> et notre{" "}
+            <Link href="/confidentialite" className="underline">politique de confidentialité</Link>. Tu veux en savoir plus sur l&apos;app?{" "}
+            <Link href="/fonctionnalites" className="underline">Voir les fonctionnalités</Link>.
+          </p>
         </Reveal>
       </section>
     </div>
+  );
+}
+
+/** 4 cards: price, monthly equivalent, billing period; free card lists its features; paid cards point to the shared list. */
+function PlanGrid() {
+  const { busy, error, choose } = useCheckout();
+  return (
+    <>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <li className="plan-glass plan-lift flex flex-col rounded-[26px] p-6">
+          <h3 className="font-display text-xl font-bold text-spruce">Gratuit</h3>
+          <p className="mt-3 font-display text-[2.6rem] font-extrabold leading-none tracking-tight text-spruce">0 $</p>
+          <p className="mt-2 text-sm text-spruce/70">Pour commencer, sans carte</p>
+          <ul className="mt-6 space-y-2.5 text-sm text-spruce">
+            {FREE_FEATURES.map((f) => <li key={f} className="flex gap-2"><Check small />{f}</li>)}
+          </ul>
+          <div className="mt-auto pt-6"><Link href="/inscription" className="btn-ghost min-h-12 w-full border-leaf/40 bg-white/85 text-spruce">Commencer gratuitement</Link><p className="mt-3 min-h-[2.6em] text-center text-xs text-spruce/60">Aucune carte requise</p></div>
+        </li>
+        {PLANS.map((p) => {
+          const best = Boolean(p.badge);
+          return (
+            <li key={p.id} className={`relative flex flex-col rounded-[26px] p-6 ${best ? "plan-best plan-lift text-white" : "plan-glass plan-lift"}`}>
+              {best && <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#9fdc76] px-3.5 py-1 text-xs font-bold text-spruce shadow">{p.badge}</span>}
+              <h3 className={`font-display text-xl font-bold ${best ? "text-sprout" : "text-spruce"}`}>{p.label}</h3>
+              <p className={`mt-3 font-display text-[2.6rem] font-extrabold leading-none tracking-tight ${best ? "" : "text-spruce"}`}>{p.price}</p>
+              <p className={`mt-2 text-sm font-semibold ${best ? "text-[#9fdc76]" : "text-leaf"}`}>{p.id === "monthly" ? "par mois" : `soit ${p.perMonth}`}</p>
+              <p className={`mt-1 text-sm ${best ? "text-sprout/80" : "text-spruce/70"}`}>{TAGLINE[p.id]}</p>
+              <ul className={`mt-6 space-y-2.5 text-sm ${best ? "text-white/90" : "text-spruce"}`}>
+                <li className="flex gap-2"><Check small light={best} />Tout le forfait Gratuit</li>
+                <li className="flex gap-2"><Check small light={best} />Toutes les fonctions Premium</li>
+              </ul>
+              <div className="mt-auto pt-6">
+                <button type="button" onClick={() => choose(p.id)} disabled={busy !== null}
+                  className={`${best ? "btn-light" : "btn-primary"} min-h-12 w-full`}>
+                  {busy === p.id ? "Ouverture du paiement…" : `Choisir ${p.label}`}
+                </button>
+                <p className={`mt-3 min-h-[2.6em] text-center text-xs ${best ? "text-sprout/75" : "text-spruce/60"}`}>{BILLING[p.id]}, taxes en sus</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p role="alert" className="error mx-auto mt-5 max-w-lg text-center">{error}</p>}
+      <p className="mt-5 text-center text-sm text-spruce/65">Prix en dollars canadiens, taxes en sus. Renouvellement automatique, annulable en tout temps.</p>
+    </>
   );
 }
 
@@ -132,16 +255,7 @@ function FaqGrid() {
   );
 }
 
-/** Floating hero card: the "Meilleur choix" plan (real prices, PLANS). */
-function PriceTeaser() {
-  const best = PLANS.find((p) => p.badge) ?? PLANS[PLANS.length - 1];
-  return (
-    <div className="plan-best w-[320px] rounded-[26px] p-6 text-white">
-      <div className="flex items-center justify-between"><span className="font-display text-lg font-bold text-sprout">{best.label}</span><span className="rounded-full bg-citrus px-2.5 py-0.5 text-xs font-bold text-spruce">{best.badge}</span></div>
-      <div className="mt-3 font-display text-5xl font-extrabold tracking-tight">{best.price}</div>
-      <div className="mt-1 text-sm text-sprout/85">soit {best.perMonth}, taxes en sus</div>
-      <a href="#forfaits" className="btn-light mt-5 min-h-11 w-full">Comparer les forfaits</a>
-      <p className="mt-3 text-center text-xs text-sprout/70">Ou commence gratuitement, sans carte.</p>
-    </div>
-  );
-}
+const Check = ({ small = false, light = false }: { small?: boolean; light?: boolean }) => (
+  <svg width={small ? 16 : 20} height={small ? 16 : 20} viewBox="0 0 24 24" fill="none" stroke={light ? "#9fdc76" : "#3e8e41"} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+    className={`${small ? "mt-0.5 shrink-0" : "inline"}`} aria-label={small ? undefined : "Inclus"} aria-hidden={small ? true : undefined} role={small ? undefined : "img"}><path d="m5 12 5 5L20 7" /></svg>
+);
