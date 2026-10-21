@@ -1,4 +1,5 @@
-# Netlify: Base directory = web (set in the UI), the Next.js runtime is detected automatically.
+# Netlify: Base directory = web (set in the UI).
+# In the UI, leave "Functions directory" EMPTY: the Next.js runtime manages its own functions.
 [build]
   command = "npm run build"
   publish = ".next"
@@ -6,3 +7,7 @@
 [build.environment]
   NODE_VERSION = "22"
   # API_URL = public URL of the Railway API (set in the Netlify UI)
+
+# Netlify Next.js runtime (SSR, middleware, rewrites /api → Railway).
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
