@@ -3,7 +3,9 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import activite from "@/assets/hero/activite.jpg";
 import alimentation from "@/assets/hero/alimentation.jpg";
+import objectifs from "@/assets/hero/objectifs.jpg";
 import { ActivityCard } from "./ActivityCard";
 import { GoalCard } from "./GoalCard";
 import { NutritionCalculator } from "./NutritionCalculator";
@@ -41,6 +43,7 @@ const SLIDES: Slide[] = [
     id: "activite", name: "Activité", line1: "Bouge à ton rythme.", line2: "Progresse pour vrai.",
     text: "Combine une alimentation adaptée avec une activité physique que tu aimes. Des résultats durables, sans pression.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
+    photo: activite, photoAlt: "Homme qui court sur un sentier de montagne", objectPosition: "58% 30%",
     trust: [SCIENCE, { icon: "run", text: "Des activités pour tous les niveaux" }, PHONE],
     Card: ActivityCard,
   },
@@ -48,6 +51,7 @@ const SLIDES: Slide[] = [
     id: "objectifs", name: "Objectifs", line1: "Tes objectifs. Ton rythme.", line2: "Ton plan.",
     text: "Que tu veuilles perdre du poids, prendre de la masse ou simplement mieux manger, on t'aide à avancer avec un plan clair et réaliste.",
     cta: { href: "/inscription", label: "Créer mon plan gratuit" },
+    photo: objectifs, photoAlt: "Randonneuse assise sur un rocher qui regarde le coucher du soleil sur un lac", objectPosition: "50% 45%",
     trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés" }, { icon: "chart", text: "Un suivi simple et motivant" }, PHONE],
     Card: GoalCard,
   },
@@ -107,7 +111,7 @@ export function HeroCarousel() {
                 <Image src={s.photo} alt={i === index ? s.photoAlt ?? "" : ""} fill priority={i === 0} placeholder="blur" sizes="100vw"
                   className="object-cover" style={{ objectPosition: s.objectPosition }} />
               ) : (
-                <div className={`absolute inset-0 ${s.id === "activite" ? "hero-bg-activity" : "hero-bg-goals"}`} />
+                <div className="absolute inset-0 bg-spruce" />
               )}
             </div>
           ))}

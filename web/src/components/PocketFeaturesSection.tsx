@@ -60,8 +60,8 @@ export function PocketFeaturesSection() {
 
   return (
     <section ref={root} aria-labelledby="poche-titre" className="relative isolate overflow-hidden py-24 sm:py-28 xl:py-32">
-      {/* Very light green halo + decorative curve behind the phones */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_55%_at_50%_45%,rgba(62,142,65,0.10),transparent_70%)]" />
+      {/* Vector botanical background (scalable SVG) + decorative curve behind the phones */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-20 bg-[url('/backgrounds/poche.svg')] bg-cover bg-center" />
       <svg aria-hidden viewBox="0 0 1440 180" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-[46%] -z-10 hidden h-40 w-full opacity-30 xl:block">
         <path d="M0 110 C200 5 290 160 480 90 S770 15 960 95 S1260 155 1440 55" stroke="#7CE889" strokeWidth="14" fill="none" opacity=".35" style={{ filter: "blur(8px)" }} />
         <path d="M0 110 C200 5 290 160 480 90 S770 15 960 95 S1260 155 1440 55" stroke="#6CD57B" strokeWidth="3" fill="none" />

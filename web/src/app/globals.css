@@ -121,20 +121,6 @@ p { text-wrap: pretty; }
 .hero-in { animation: hero-in 550ms cubic-bezier(.2,.8,.2,1) both; }
 .hero-in-delay { animation-delay: 90ms; }
 
-/* Provisional backgrounds for slides 2 and 3 (pending the photos) */
-.hero-bg-activity {
-  background:
-    radial-gradient(900px 520px at 72% 38%, rgba(62,142,65,0.55), transparent 62%),
-    radial-gradient(700px 420px at 12% 85%, rgba(233,162,59,0.22), transparent 60%),
-    linear-gradient(135deg, #0c271d 0%, #12372a 45%, #1d4a39 100%);
-}
-.hero-bg-goals {
-  background:
-    radial-gradient(900px 520px at 70% 30%, rgba(233,162,59,0.38), transparent 60%),
-    radial-gradient(700px 420px at 20% 80%, rgba(125,90,134,0.35), transparent 60%),
-    linear-gradient(135deg, #0c271d 0%, #12372a 50%, #2a3d2c 100%);
-}
-
 /* Hero sliders: thin track, large hit area (44px total with the label) */
 .hero-range { -webkit-appearance: none; appearance: none; background: transparent; }
 .hero-range:focus-visible { outline: none; }
