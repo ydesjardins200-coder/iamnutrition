@@ -258,3 +258,13 @@ p { text-wrap: pretty; }
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 6px rgb(214 235 196 / .18), 0 34px 60px -28px rgb(18 55 42 / .75);
 }
 @media (min-width: 1280px) { .plan-best { transform: translateY(-8px); } .plan-best.plan-lift:hover { transform: translateY(-12px); } }
+
+/* ---------- /fonctionnalites ---------- */
+.features-bg { background: #f4f7f1 url("/images/features/fond-mobile.webp") center top / cover no-repeat; }
+@media (min-width: 768px) { .features-bg { background-image: url("/images/features/fond-desktop.webp"); background-size: 100% auto; background-repeat: repeat-y; } }
+/* Light sage band with low, discreet waves at the top and bottom. */
+.features-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .32) 18%, rgb(214 235 196 / .32) 82%, rgb(214 235 196 / 0) 100%); }
+.features-tint::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 64px; pointer-events: none;
+  background: url("/backgrounds/vague-fonctionnalites.svg") center / 100% 100% no-repeat; opacity: .5; transform: scaleY(-1);
+}
