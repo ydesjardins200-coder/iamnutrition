@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { BodyForm, emptyBody, type BodyValues } from "@/components/BodyForm";
 import { TargetsView } from "@/components/TargetsView";
-import { api, type NutritionTargets } from "@/lib/api";
+import type { NutritionTargets } from "@/lib/api";
+import { calcWithFallback } from "@/lib/calc";
 
 export default function CalculatorPage() {
   const [age, setAge] = useState(30);
@@ -17,7 +18,7 @@ export default function CalculatorPage() {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      setResult(await api.calc({ age, ...body }));
+      setResult(await calcWithFallback({ age, ...body }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     } finally {
