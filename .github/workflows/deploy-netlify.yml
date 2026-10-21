@@ -1,0 +1,25 @@
+name: Deploy Netlify (production)
+
+# Triggers a production Netlify build on every push to main that touches the site.
+# Netlify was not reacting on its own to merges to main; this workflow makes it explicit.
+# Secret required: NETLIFY_BUILD_HOOK (Netlify > Project configuration > Build & deploy > Build hooks).
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/deploy-netlify.yml"]
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Netlify build hook
+        env:
+          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::NETLIFY_BUILD_HOOK secret not set: no deploy triggered."
+            exit 0
+          fi
+          curl -fsS -X POST -d '{}' "$HOOK?trigger_title=GitHub%20main%20${GITHUB_SHA::7}"
+          echo "Netlify build triggered for ${GITHUB_SHA::7}"
