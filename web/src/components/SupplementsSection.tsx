@@ -3,12 +3,15 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import podium from "@/assets/supplements/fond-podium.jpg";
+import { formatMoney } from "@/lib/shop";
 import { SUPPLEMENT_PRODUCTS as PRODUCTS } from "@/lib/supplements";
+import { useCart } from "./shop/CartProvider";
 
 /**
  * "Nos suppléments" section.
- * Desktop ≥1280: 16:9 stage, the podium photo (square) is framed so that the stone podium
- * is always at the same place (top at ~66 %, front face 70–91 %); the 9 products stand on it.
+ * Desktop ≥1280: compact 2:1 stage, the podium photo (square) is framed so that the stone podium
+ * is always at the same place (top at ~66 %, front face 70–96 %); the 9 products stand on it.
+ * Clicking a product opens the purchase drawer.
  * Below: scroll-snap carousel of glass cards on the same photo.
  * The background contains no product: the photos (lib/supplements.ts) are placed on top.
  */
@@ -17,6 +20,7 @@ export function SupplementsSection() {
   const track = useRef<HTMLUListElement>(null);
   const [visible, setVisible] = useState(false);
   const [active, setActive] = useState(0);
+  const { openWith, qty } = useCart();
 
   useEffect(() => {
     const el = root.current;
@@ -55,25 +59,34 @@ export function SupplementsSection() {
   });
 
   const header = (
-    <>
-      <h2 id="supplements" className="font-display text-4xl font-bold text-spruce sm:text-5xl">Nos suppléments</h2>
-      <p className="mt-3 text-base text-spruce/75 sm:text-lg">Des produits de qualité pour t&apos;accompagner dans ton parcours.</p>
-    </>
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h2 id="supplements" className="font-display text-4xl font-bold text-spruce sm:text-5xl">Nos suppléments</h2>
+        <p className="mt-3 text-base text-spruce/75 sm:text-lg">Des produits de qualité pour t&apos;accompagner dans ton parcours.</p>
+      </div>
+      <button type="button" onClick={() => openWith()}
+        className="btn-primary min-h-12 shrink-0 gap-2 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8Z" /><path d="M9 10V6a3 3 0 0 1 6 0v4" /></svg>
+        Acheter nos produits
+      </button>
+    </div>
   );
 
   return (
     <section ref={root} aria-labelledby="supplements" className="relative overflow-hidden bg-paper">
       {/* ---------- Desktop: 16:9 stage, podium framed at a fixed position ---------- */}
-      <div className="relative hidden aspect-video w-full xl:block">
-        <Image src={podium} alt="" fill sizes="100vw" quality={82} placeholder="blur" className="object-cover object-[50%_69%]" />
+      <div className="relative hidden aspect-[2/1] w-full xl:block">
+        <Image src={podium} alt="" fill sizes="100vw" quality={82} placeholder="blur" className="object-cover object-[50%_68.7%]" />
         {/* Legibility of the title on the mountains */}
-        <div aria-hidden className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-paper/90 via-paper/55 to-transparent" />
-        <div {...reveal(0, "absolute inset-x-0 top-[6%] mx-auto max-w-[1440px] px-20")}>{header}</div>
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[46%] bg-gradient-to-b from-paper/92 via-paper/60 to-transparent" />
+        <div {...reveal(0, "absolute inset-x-0 top-[11%] mx-auto max-w-[1440px] px-20")}>{header}</div>
 
         {/* Products on the top of the podium (base at 66 %), labels on its front face. */}
         <ul className="absolute bottom-[9%] left-[13%] right-[12%] top-[36%] grid grid-cols-9 gap-[0.9%]">
           {PRODUCTS.map((p, i) => (
             <li key={p.name} {...reveal(i + 1, "group relative")}>
+              <button type="button" onClick={() => openWith(p.id)} aria-label={`${p.name} (${p.brand}) : ajouter au panier`}
+                className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-leaf" />
               <div className="absolute inset-x-0 top-0 bottom-[45.5%] flex items-end justify-center">
                 <span aria-hidden className="absolute bottom-[-6px] left-1/2 h-4 w-[70%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(18,55,42,.45),transparent)] transition-[transform,opacity] duration-300 group-hover:scale-90 group-hover:opacity-70 motion-reduce:transition-none" />
                 <Product p={p} className="relative max-h-[82%] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none" sizes="(min-width:1280px) 10vw, 200px" />
@@ -81,15 +94,18 @@ export function SupplementsSection() {
               <div className="absolute inset-x-0 top-[61%] flex min-h-[88px] flex-col justify-center rounded-2xl border border-white/70 bg-white/60 px-1 py-2 text-center shadow-[0_8px_20px_-12px_rgba(18,55,42,.45)] backdrop-blur-md">
                 <div lang="fr" className="hyphens-auto font-display text-[clamp(12px,1.02vw,15px)] font-bold leading-tight text-spruce">{p.name}</div>
                 <div className="mt-0.5 text-[11px] font-medium tracking-wide text-spruce/70">{p.brand}</div>
+                {p.priceCents !== null && <div className="mt-0.5 text-[12px] font-bold text-spruce">{formatMoney(p.priceCents)}</div>}
                 {p.photoPending && <Pending />}
+                {qty(p.id) > 0 && <span className="absolute -right-1.5 -top-2 grid h-6 min-w-6 place-items-center rounded-full bg-leaf px-1.5 text-[11px] font-bold text-white shadow">{qty(p.id)}</span>}
               </div>
+              <span aria-hidden className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 rounded-full bg-spruce px-3 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">+ Panier</span>
             </li>
           ))}
         </ul>
       </div>
 
       {/* ---------- Mobile / tablet: carousel ---------- */}
-      <div className="relative py-16 xl:hidden">
+      <div className="relative py-14 xl:hidden">
         <Image src={podium} alt="" fill sizes="100vw" quality={75} className="object-cover object-[50%_60%]" placeholder="blur" />
         <div aria-hidden className="absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-paper/95 via-paper/70 to-transparent" />
         <div {...reveal(0, "container-site relative")}>{header}</div>
@@ -102,7 +118,7 @@ export function SupplementsSection() {
           role="region"
           aria-roledescription="carrousel"
           aria-label="Nos suppléments (flèches gauche et droite pour défiler)"
-          className="relative mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-[calc(50%-130px)] pb-4 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-leaf/60 sm:px-8 [&::-webkit-scrollbar]:hidden"
+          className="relative mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-[calc(50%-130px)] pb-4 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-leaf/60 sm:px-8 [&::-webkit-scrollbar]:hidden"
         >
           {PRODUCTS.map((p, i) => (
             <li key={p.name} aria-label={`${i + 1} sur ${PRODUCTS.length}`} {...reveal(i + 1, "w-[260px] shrink-0 snap-center")}>
@@ -115,8 +131,13 @@ export function SupplementsSection() {
                 <div className="mt-5 text-center">
                   <div className="font-display text-lg font-bold text-spruce">{p.name}</div>
                   <div className="text-xs font-medium tracking-wide text-spruce/65">{p.brand}</div>
+                  {p.priceCents !== null && <div className="mt-1 font-bold text-spruce">{formatMoney(p.priceCents)}</div>}
                   {p.photoPending && <Pending />}
                 </div>
+                <button type="button" onClick={() => openWith(p.id)}
+                  className="mt-4 min-h-11 w-full rounded-full bg-spruce px-4 text-sm font-semibold text-white transition hover:bg-leaf">
+                  {qty(p.id) > 0 ? `Dans ton panier (${qty(p.id)})` : "Ajouter au panier"}
+                </button>
               </div>
             </li>
           ))}

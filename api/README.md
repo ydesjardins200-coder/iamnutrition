@@ -63,3 +63,20 @@ Every value in `NutritionSettings` can be overridden through configuration, e.g.
 Nutrition__GoalAdjustmentPct__Lose=-0.20
 Nutrition__MinKcalFemale=1200
 ```
+
+## Shop (supplements)
+
+Prices charged come **only** from the `Shop` section (environment variables on Railway), never from the browser:
+
+```
+Shop__ShippingCents=1200                     # flat shipping fee (cents CAD)
+Shop__FreeShippingFromCents=10000            # optional: free shipping from this subtotal
+Shop__Products__proteine__PriceCents=5999
+Shop__Products__greens__PriceCents=...
+# ids: proteine, greens, electrolytes, pre-entrainement, creatine, esto-control, probio-7, cool-down, synermag
+```
+
+As long as a price or the shipping fee is missing, `POST /api/shop/checkout` returns 503 ("La boutique n'est pas encore ouverte").
+The same prices must be entered in `web/src/lib/supplements.ts` (`priceCents`) for display; on mismatch the API returns 409.
+Payment: Stripe Checkout `mode=payment`, guest or logged in, delivery address and phone collected by Stripe,
+taxes via Stripe Tax if `Stripe__AutomaticTax=true`. Orders are visible in the Stripe dashboard.
