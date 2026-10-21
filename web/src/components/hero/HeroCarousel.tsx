@@ -160,7 +160,6 @@ export function HeroCarousel() {
         <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 xl:min-h-[100svh] xl:grid-cols-[minmax(0,1fr)_minmax(0,580px)] 2xl:max-w-[1760px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] 2xl:px-28 xl:items-center xl:gap-12 xl:pb-0 xl:pt-24 xl:px-24">
           {/* Text column */}
           <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white xl:min-h-0 xl:justify-center xl:pb-32 xl:pt-0" aria-live={stopped ? "polite" : "off"}>
-            <MobileTabs index={index} onPick={userGo} />
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index} className="hero-in mt-6 xl:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
                 <h1 className={`font-display text-[2.7rem] font-extrabold leading-[1.02] sm:text-6xl xl:text-[4.6rem] ${s.titleClass ?? ""}`}>
@@ -174,6 +173,8 @@ export function HeroCarousel() {
                 </Link>
               </div>
             ))}
+            {/* Slide selector (mobile/tablet): under the text, like the dock on desktop. */}
+            <div className="mt-8"><MobileTabs index={index} onPick={userGo} /></div>
           </div>
 
           {/* Cards: all mounted, only one shown */}
