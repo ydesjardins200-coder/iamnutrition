@@ -1,21 +1,11 @@
 import Link from "next/link";
 import { SITE } from "@/lib/site";
+import { BrandLogo } from "./BrandLogo";
 
-/** Provisional mark: a "plate" split into the three macro colors. */
-export function PlateMark({ size = 28 }: { size?: number }) {
+export function Logo({ className = "", light = false, height = 40 }: { className?: string; light?: boolean; height?: number }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/icon.svg" alt="" width={size} height={size} />
-  );
-}
-
-export function Logo({ className = "", light = false }: { className?: string; light?: boolean }) {
-  return (
-    <Link href="/" className={`flex items-center gap-2.5 ${className}`} aria-label="I AM NUTRITION, accueil">
-      <PlateMark />
-      <span className={`font-display text-[1.15rem] font-extrabold tracking-tight ${light ? "text-white" : "text-spruce"}`}>
-        I AM <span className="font-semibold">nutrition</span>
-      </span>
+    <Link href="/" className={`flex items-center ${className}`} aria-label="I AM NUTRITION, accueil">
+      <BrandLogo light={light} height={height} />
     </Link>
   );
 }
@@ -63,7 +53,7 @@ export function SiteFooter() {
     <footer className="mt-28 bg-spruce text-sprout">
       <div className="container-site grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[1.3fr_repeat(4,1fr)]">
         <div className="col-span-2 flex flex-col gap-4 md:col-span-1">
-          <Logo light />
+          <Logo light height={52} />
           <p className="max-w-xs text-sm text-sprout/75">
             Nutrition, entraînement et habitudes. Conçu au Québec, avec les valeurs nutritives de Santé Canada.
           </p>
