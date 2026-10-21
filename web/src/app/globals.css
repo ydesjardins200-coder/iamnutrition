@@ -264,6 +264,15 @@ p { text-wrap: pretty; }
 @media (min-width: 768px) { .features-bg { background-image: url("/images/features/fond-desktop.webp"); background-size: 100% auto; background-repeat: repeat-y; } }
 /* Light sage band with low, discreet waves at the top and bottom. */
 .features-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .32) 18%, rgb(214 235 196 / .32) 82%, rgb(214 235 196 / 0) 100%); }
+/* V2: continuous light background, soft sage halos, no repeated bands. */
+.features-v2 {
+  background:
+    radial-gradient(900px 600px at 88% 6%, rgb(214 235 196 / .75), transparent 70%),
+    radial-gradient(700px 520px at 6% 34%, rgb(214 235 196 / .45), transparent 70%),
+    radial-gradient(800px 600px at 92% 62%, rgb(214 235 196 / .4), transparent 70%),
+    radial-gradient(700px 520px at 10% 88%, rgb(214 235 196 / .4), transparent 70%),
+    #f4f7f1;
+}
 .features-tint::before {
   content: ""; position: absolute; inset: 0 0 auto; height: 64px; pointer-events: none;
   background: url("/backgrounds/vague-fonctionnalites.svg") center / 100% 100% no-repeat; opacity: .5; transform: scaleY(-1);
