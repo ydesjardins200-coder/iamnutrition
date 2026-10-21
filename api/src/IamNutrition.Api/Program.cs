@@ -73,6 +73,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 
 // ---------- Stripe ----------
 builder.Services.Configure<StripeOptions>(config.GetSection("Stripe"));
+builder.Services.Configure<IamNutrition.Api.Shop.ShopOptions>(config.GetSection("Shop"));
 builder.Services.AddSingleton<IStripeClient>(sp =>
 {
     var o = sp.GetRequiredService<IOptions<StripeOptions>>().Value;
@@ -121,6 +122,7 @@ app.MapAccount();
 app.MapNutrition();
 app.MapFoods();
 app.MapBilling();
+IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 
 // ---------- Startup: migrations + seed ----------
 using (var scope = app.Services.CreateScope())

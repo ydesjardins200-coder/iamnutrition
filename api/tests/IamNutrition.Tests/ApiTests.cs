@@ -175,6 +175,13 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Shop_checkout_is_public_and_closed_until_prices_are_set()
+    {
+        var res = await factory.NewClient().PostAsJsonAsync("/api/shop/checkout", new { items = new[] { new { id = "proteine", qty = 1, unitPriceCents = 0 } } });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, res.StatusCode);
+    }
+
+    [Fact]
     public async Task Stripe_webhook_rejects_bad_signature()
     {
         var c = factory.NewClient();

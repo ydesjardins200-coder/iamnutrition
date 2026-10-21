@@ -117,5 +117,8 @@ export const api = {
 
   billingStatus: () => request<BillingStatus>("/billing/status"),
   checkout: (plan: Plan) => request<{ url: string }>("/billing/checkout", { method: "POST", body: json({ plan }) }),
+  /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
+  shopCheckout: (items: { id: string; qty: number; unitPriceCents: number }[]) =>
+    request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items }) }),
   portal: () => request<{ url: string }>("/billing/portal", { method: "POST" }),
 };

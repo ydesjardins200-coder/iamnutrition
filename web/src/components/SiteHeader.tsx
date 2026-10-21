@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
+import { CartButton } from "./shop/CartDrawer";
 
 const NAV = [
   { href: "/fonctionnalites", label: "Fonctionnalités" },
@@ -44,11 +45,14 @@ export function SiteHeader() {
         <nav className="hidden items-center gap-8 text-[0.95rem] md:flex" aria-label="Navigation principale">
           {NAV.map((n) => <Link key={n.href} href={n.href} className={link}>{n.label}</Link>)}
         </nav>
-        <div className="hidden items-center gap-6 md:flex">
+        <div className="hidden items-center gap-5 md:flex">
+          <CartButton light={clear} />
           <Link href="/connexion" className={`text-[0.95rem] ${link}`}>Connexion</Link>
           <Link href="/calculateur" className="btn-primary min-h-11 !py-2 shadow-[0_8px_24px_-8px_rgba(62,142,65,0.7)]">Calculer mes besoins</Link>
         </div>
-        <details className="group relative md:hidden">
+        <div className="flex items-center gap-2 md:hidden">
+        <CartButton light={clear} />
+        <details className="group relative">
           <summary
             className={`flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full ${clear ? "bg-white/15 text-white ring-1 ring-white/40 backdrop-blur" : "border border-line bg-surface"}`}
             aria-label="Menu"
@@ -61,6 +65,7 @@ export function SiteHeader() {
             <Link href="/calculateur" className="btn-primary mt-2">Calculer mes besoins</Link>
           </div>
         </details>
+        </div>
       </div>
     </header>
   );
