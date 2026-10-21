@@ -23,6 +23,8 @@ interface Slide {
   photo?: StaticImageData;
   photoAlt?: string;
   objectPosition?: string;
+  /** Framing below 1024 px (defaults to objectPosition). */
+  objectPositionMobile?: string;
   trust: Trust[];
   Card: () => React.ReactElement;
 }
@@ -43,7 +45,7 @@ const SLIDES: Slide[] = [
     id: "activite", name: "Activité", line1: "Bouge à ton rythme.", line2: "Progresse pour vrai.",
     text: "Combine une alimentation adaptée avec une activité physique que tu aimes. Des résultats durables, sans pression.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
-    photo: activite, photoAlt: "Homme qui court sur un sentier de montagne", objectPosition: "70% 30%",
+    photo: activite, photoAlt: "Homme qui court sur un sentier de montagne au-dessus d'un lac, au coucher du soleil", objectPosition: "0% 30%", objectPositionMobile: "33% 30%",
     trust: [SCIENCE, { icon: "run", text: "Des activités pour tous les niveaux" }, PHONE],
     Card: ActivityCard,
   },
@@ -109,7 +111,8 @@ export function HeroCarousel() {
             <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden={i !== index}>
               {s.photo ? (
                 <Image src={s.photo} alt={i === index ? s.photoAlt ?? "" : ""} fill priority={i === 0} placeholder="blur" sizes="100vw"
-                  className="object-cover" style={{ objectPosition: s.objectPosition }} />
+                  className="object-cover [object-position:var(--op-m)] lg:[object-position:var(--op)]"
+                  style={{ "--op": s.objectPosition ?? "50% 50%", "--op-m": s.objectPositionMobile ?? s.objectPosition ?? "50% 50%" } as React.CSSProperties} />
               ) : (
                 <div className="absolute inset-0 bg-spruce" />
               )}
