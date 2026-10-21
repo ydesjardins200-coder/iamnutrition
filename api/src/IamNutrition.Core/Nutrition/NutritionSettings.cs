@@ -16,6 +16,7 @@ public sealed class NutritionSettings
         [ActivityLevel.LightlyActive] = 1.375,
         [ActivityLevel.Active] = 1.55,
         [ActivityLevel.VeryActive] = 1.725,
+        [ActivityLevel.ExtraActive] = 1.9,
     };
 
     public Dictionary<ActivityLevel, double> ActivityFactorsFemale { get; set; } = new()
@@ -24,6 +25,7 @@ public sealed class NutritionSettings
         [ActivityLevel.LightlyActive] = 1.375,
         [ActivityLevel.Active] = 1.55,
         [ActivityLevel.VeryActive] = 1.725,
+        [ActivityLevel.ExtraActive] = 1.9,
     };
 
     /// <summary>Exercise catalog (METs). Excel: "Kcal exercice".</summary>
@@ -57,22 +59,42 @@ public sealed class NutritionSettings
     public double WaterOzPerLb { get; set; } = 0.5;
 
     /// <summary>
-    /// Calorie adjustment by goal, as a fraction of maintenance (e.g. -0.20).
-    /// 0 for now: Dominic is sending the exact calculation.
+    /// Default calorie adjustment by goal, as a fraction of maintenance.
+    /// Dominic's document "Règles de calcul et recommandations B2B/B2C" (2026-10-21): loss -15 %, maintenance 0 %, gain +10 %.
     /// </summary>
     public Dictionary<Goal, double> GoalAdjustmentPct { get; set; } = new()
     {
         [Goal.Maintain] = 0,
-        [Goal.Lose] = 0,
-        [Goal.Gain] = 0,
+        [Goal.Lose] = -0.15,
+        [Goal.Gain] = 0.10,
     };
 
-    /// <summary>Minimum calories (null = no floor). Pending with Dominic.</summary>
+    /// <summary>Allowed choices by goal (same document): loss -10 to -20 %, gain +5 to +15 %.</summary>
+    public Dictionary<Goal, AdjustmentRange> GoalAdjustmentRange { get; set; } = new()
+    {
+        [Goal.Maintain] = new(0, 0),
+        [Goal.Lose] = new(-0.20, -0.10),
+        [Goal.Gain] = new(0.05, 0.15),
+    };
+
+    /// <summary>
+    /// Alert thresholds (kcal/day): a lower target raises an alert but is not modified.
+    /// These thresholds never guarantee the safety of a plan (Dominic's document, section 3).
+    /// </summary>
+    public double LowKcalAlertMale { get; set; } = 1500;
+    public double LowKcalAlertFemale { get; set; } = 1200;
+
+    /// <summary>Minimum calories (null = no floor). No automatic floor: alert only.</summary>
     public double? MinKcalMale { get; set; }
     public double? MinKcalFemale { get; set; }
+
+    /// <summary>Minimum age for a calculation: minors need a specialized path (Dominic's document, section 3).</summary>
+    public int MinAge { get; set; } = 18;
 
     public double SleepMinHours { get; set; } = 7;
     public double SleepMaxHours { get; set; } = 9;
 }
 
 public sealed record ExerciseActivity(string Label, double Met);
+
+public sealed record AdjustmentRange(double Min, double Max);

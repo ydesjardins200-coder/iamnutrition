@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compute, exerciseCatalog, feetInchesToCm, lbToKg } from "./engine";
+import { bmr, compute, exerciseCatalog, feetInchesToCm, lbToKg } from "./engine";
 
 // Same fixture as the C# tests (ExcelParityTests): 8 profiles recalculated in Dom's Excel.
 const cases = JSON.parse(
@@ -28,6 +28,25 @@ describe("backup engine: parity with Dom's Excel", () => {
       close(t.carbG.min, e.carbMinG); close(t.carbG.max, e.carbMaxG);
       close(t.waterL, e.waterL);
     });
+  });
+});
+
+describe("backup engine: Dominic's rules (B2B/B2C document)", () => {
+  const base = { age: 35, sex: "M" as const, weightKg: lbToKg(180), heightCm: feetInchesToCm(5, 10), activityLevel: "Sedentary" as const };
+  it("loss -15 %, gain +10 % by default", () => {
+    const m = compute(base).maintenanceKcal;
+    expect(compute({ ...base, goal: "Lose" }).targetKcal).toBeCloseTo(m * 0.85, 6);
+    expect(compute({ ...base, goal: "Gain" }).targetKcal).toBeCloseTo(m * 1.1, 6);
+  });
+  it("choice within the range, refused outside", () => {
+    expect(compute({ ...base, goal: "Lose", goalAdjustmentPct: -0.1 }).goalAdjustmentPct).toBe(-0.1);
+    expect(() => compute({ ...base, goal: "Lose", goalAdjustmentPct: -0.25 })).toThrow();
+  });
+  it("factor 1.9, alert under 1,500 kcal (M), minors refused", () => {
+    expect(compute({ ...base, activityLevel: "ExtraActive" }).activityFactor).toBe(1.9);
+    expect(compute({ ...base, activityFactorOverride: 1499 / bmr(base) }).lowKcalAlert).toBe(true);
+    expect(compute({ ...base, activityFactorOverride: 1500 / bmr(base) }).lowKcalAlert).toBe(false);
+    expect(() => compute({ ...base, age: 17 })).toThrow();
   });
 });
 

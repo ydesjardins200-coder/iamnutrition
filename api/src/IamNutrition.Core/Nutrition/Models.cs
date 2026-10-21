@@ -2,9 +2,9 @@ namespace IamNutrition.Core.Nutrition;
 
 public enum Sex { M, F }
 
-public enum ActivityLevel { Sedentary, LightlyActive, Active, VeryActive }
+public enum ActivityLevel { Sedentary, LightlyActive, Active, VeryActive, ExtraActive }
 
-/// <summary>Weight goal. Calorie adjustment is set in <see cref="NutritionSettings.GoalAdjustmentPct"/> (rule pending with Dominic).</summary>
+/// <summary>Weight goal. Calorie adjustment: <see cref="NutritionSettings.GoalAdjustmentPct"/> (default) and <see cref="NutritionSettings.GoalAdjustmentRange"/> (allowed choices).</summary>
 public enum Goal { Maintain, Lose, Gain }
 
 /// <summary>Food group, matching the three blocks of the Excel "Liste Macro" sheet.</summary>
@@ -27,7 +27,9 @@ public sealed record NutritionProfile(
     double HeightCm,
     ActivityLevel ActivityLevel,
     Goal Goal = Goal.Maintain,
-    double? ActivityFactorOverride = null);
+    double? ActivityFactorOverride = null,
+    /// <summary>Adjustment chosen by the user or the coach (e.g. -0.10), within the goal's range. null = default.</summary>
+    double? GoalAdjustmentPct = null);
 
 /// <summary>Minutes per day for an activity in the exercise catalog.</summary>
 public sealed record ExerciseMinutes(string ActivityCode, double MinutesPerDay);
@@ -52,7 +54,11 @@ public sealed record NutritionTargets(
     double WaterL,
     double WaterCups,
     double FibreG,
-    Range SleepHours);
+    Range SleepHours,
+    /// <summary>Applied adjustment (e.g. -0.15 for loss).</summary>
+    double GoalAdjustmentPct = 0,
+    /// <summary>Target below the alert threshold (1,200 kcal F / 1,500 kcal M): to show, never a guarantee of safety.</summary>
+    bool LowKcalAlert = false);
 
 /// <summary>Nutritional values of a food for its reference portion.</summary>
 public sealed record FoodNutrients(

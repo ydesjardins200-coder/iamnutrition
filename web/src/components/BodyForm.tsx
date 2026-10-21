@@ -11,6 +11,8 @@ export interface BodyValues {
   weightKg: number;
   activityLevel: ActivityLevel;
   goal: Goal;
+  /** Pace chosen within the goal range (null = recommended default). Calculator only for now. */
+  goalAdjustmentPct?: number | null;
   exercises: Exercise[];
 }
 
@@ -22,13 +24,29 @@ const GOALS: { id: Goal; label: string }[] = [
   { id: "Gain", label: "Prendre de la masse" },
 ];
 
+/** Pace by goal (Dominic's document): loss -10 to -20 %, gain +5 to +15 %. */
+const PACES: Partial<Record<Goal, { pct: number; label: string }[]>> = {
+  Lose: [{ pct: -0.1, label: "Graduel −10 %" }, { pct: -0.15, label: "Recommandé −15 %" }, { pct: -0.2, label: "Soutenu −20 %" }],
+  Gain: [{ pct: 0.05, label: "Graduel +5 %" }, { pct: 0.1, label: "Recommandé +10 %" }, { pct: 0.15, label: "Soutenu +15 %" }],
+};
+
+/** Levels if the API does not answer (same labels as /api/meta/activity-levels). */
+const LEVELS_FALLBACK: ActivityLevelInfo[] = [
+  { code: "Sedentary", label: "Sédentaire : activités normales de la vie de tous les jours", factorMale: 1.2, factorFemale: 1.2 },
+  { code: "LightlyActive", label: "Peu actif : marche de 3 à 5 km par jour et tâches quotidiennes", factorMale: 1.375, factorFemale: 1.375 },
+  { code: "Active", label: "Actif : plus de 5 km de marche par jour + 60 min d'activité modérée", factorMale: 1.55, factorFemale: 1.55 },
+  { code: "VeryActive", label: "Très actif : 10 km de marche par jour + 60 min d'activité vigoureuse", factorMale: 1.725, factorFemale: 1.725 },
+  { code: "ExtraActive", label: "Extrêmement actif : entraînement intense quotidien ou travail très physique", factorMale: 1.9, factorFemale: 1.9 },
+];
+
 export type BodyPart = "measures" | "activity" | "goal" | "exercises";
 const ALL_PARTS: BodyPart[] = ["measures", "activity", "goal", "exercises"];
 
-export function BodyForm({ value, onChange, parts = ALL_PARTS }: { value: BodyValues; onChange: (v: BodyValues) => void; parts?: BodyPart[] }) {
+/** `pace`: shows the pace choice (calculator; not yet saved in the profile). */
+export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false }: { value: BodyValues; onChange: (v: BodyValues) => void; parts?: BodyPart[]; pace?: boolean }) {
   const show = (p: BodyPart) => parts.includes(p);
   const [imperial, setImperial] = useState(true);
-  const [levels, setLevels] = useState<ActivityLevelInfo[]>([]);
+  const [levels, setLevels] = useState<ActivityLevelInfo[]>(LEVELS_FALLBACK);
   const [catalog, setCatalog] = useState<ExerciseInfo[]>([]);
 
   useEffect(() => {
@@ -100,12 +118,28 @@ export function BodyForm({ value, onChange, parts = ALL_PARTS }: { value: BodyVa
       {show("goal") && <div className="field"><span>Objectif</span>
         <div className="grid grid-cols-3 gap-2">
           {GOALS.map((g) => (
-            <button key={g.id} type="button" onClick={() => set("goal", g.id)}
+            <button key={g.id} type="button" onClick={() => onChange({ ...value, goal: g.id, goalAdjustmentPct: null })}
               className={`rounded-xl border px-2 py-2 text-xs sm:text-sm ${value.goal === g.id ? "border-brand bg-brand-soft font-semibold text-brand-strong" : "border-line bg-surface text-muted"}`}>
               {g.label}
             </button>
           ))}
         </div>
+        {pace && PACES[value.goal] && (
+          <div className="mt-3">
+            <span className="text-sm text-muted">Rythme</span>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {PACES[value.goal]!.map((p) => {
+                const on = (value.goalAdjustmentPct ?? (value.goal === "Lose" ? -0.15 : 0.1)) === p.pct;
+                return (
+                  <button key={p.pct} type="button" onClick={() => set("goalAdjustmentPct", p.pct)} aria-pressed={on}
+                    className={`min-h-11 rounded-xl border px-2 py-2 text-xs sm:text-sm ${on ? "border-brand bg-brand-soft font-semibold text-brand-strong" : "border-line bg-surface text-muted"}`}>
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>}
 
       {show("exercises") && <details open={parts.length === 1} className="rounded-xl border border-line bg-surface p-4">

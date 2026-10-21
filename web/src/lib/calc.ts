@@ -5,6 +5,7 @@ export interface CalcInput {
   age: number; sex: Sex; activityLevel: ActivityLevel; goal: Goal;
   weightLb?: number; heightFeet?: number; heightInches?: number; weightKg?: number; heightCm?: number;
   exercises?: { activityCode: string; minutesPerDay: number }[];
+  goalAdjustmentPct?: number | null;
 }
 
 /** API down or unreachable (network, 5xx, proxy). A 400 (invalid input) is not masked. */
@@ -18,7 +19,7 @@ export async function calcWithFallback(input: CalcInput): Promise<NutritionTarge
     if (!unreachable(err)) throw err;
     const kg = input.weightKg ?? lbToKg(input.weightLb ?? 0);
     const cm = input.heightCm ?? feetInchesToCm(input.heightFeet ?? 0, input.heightInches ?? 0);
-    return compute({ age: input.age, sex: input.sex, weightKg: kg, heightCm: cm, activityLevel: input.activityLevel, goal: input.goal }, input.exercises ?? []);
+    return compute({ age: input.age, sex: input.sex, weightKg: kg, heightCm: cm, activityLevel: input.activityLevel, goal: input.goal, goalAdjustmentPct: input.goalAdjustmentPct }, input.exercises ?? []);
   }
 }
 

@@ -11,6 +11,7 @@ const LEVELS: { id: ActivityLevel; label: string }[] = [
   { id: "LightlyActive", label: "Peu actif" },
   { id: "Active", label: "Actif" },
   { id: "VeryActive", label: "Très actif" },
+  { id: "ExtraActive", label: "Extrêmement actif" },
 ];
 
 const HEIGHTS = Array.from({ length: 80 - 56 + 1 }, (_, i) => 56 + i);
@@ -42,7 +43,7 @@ export function NutritionCalculator() {
         <form className="flex flex-col gap-3" onSubmit={(e) => e.preventDefault()} aria-label="Calculateur nutritionnel">
           <Segmented<Sex> label="Sexe" value={profile.sex} onChange={(sex) => setProfile({ sex })}
             options={[{ id: "F", label: "Femme" }, { id: "M", label: "Homme" }]} />
-          <Slider label="Âge" value={profile.age} min={16} max={80} display={`${profile.age} ans`} onChange={(age) => setProfile({ age })} />
+          <Slider label="Âge" value={profile.age} min={18} max={80} display={`${profile.age} ans`} onChange={(age) => setProfile({ age })} />
           <Slider label="Poids (lb)" value={profile.lb} min={90} max={330} display={`${profile.lb} lb`} onChange={(lb) => setProfile({ lb })} />
           <div className="grid grid-cols-2 gap-3">
             <SelectField label="Taille" value={String(profile.heightIn)} onChange={(v) => setProfile({ heightIn: Number(v) })}>

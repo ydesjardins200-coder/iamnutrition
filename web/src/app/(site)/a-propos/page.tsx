@@ -28,6 +28,17 @@ export default function AboutPage() {
           </div>
         ))}
       </section>
+      <section className="container-site mt-16" aria-labelledby="sources">
+        <h2 id="sources" className="text-2xl font-bold">Nos sources</h2>
+        <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-muted">
+          <li>
+            Valeurs nutritives des aliments : <a className="underline" href="https://www.canada.ca/fr/sante-canada/services/aliments-nutrition/saine-alimentation/donnees-nutritionnelles/fichier-canadien-elements-nutritifs.html" target="_blank" rel="noopener noreferrer">Fichier canadien sur les éléments nutritifs</a>,
+            Santé Canada. Contient de l&apos;information visée par la <a className="underline" href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" target="_blank" rel="noopener noreferrer">Licence du gouvernement ouvert – Canada</a>.
+          </li>
+          <li>Métabolisme de base : équation de Mifflin-St Jeor, avec des facteurs d&apos;activité usuels (estimations).</li>
+          <li>Les recommandations de l&apos;application sont générales et ne remplacent pas l&apos;avis d&apos;un professionnel de la santé.</li>
+        </ul>
+      </section>
       <section className="container-site mt-24">
         <div className="flex flex-col items-start gap-6 rounded-[32px] bg-sprout-2 p-8 sm:p-12 lg:flex-row lg:items-center lg:justify-between">
           <h2 className="max-w-xl text-3xl font-bold">Une question, une idée, un partenariat?</h2>

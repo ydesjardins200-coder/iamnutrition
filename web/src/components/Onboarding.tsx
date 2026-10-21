@@ -13,6 +13,14 @@ const STEPS: { title: string; lead: string; parts?: BodyPart[] }[] = [
   { title: "Tes entraînements", lead: "Indique tes minutes par jour, en moyenne. Tu peux passer cette étape.", parts: ["exercises"] },
 ];
 
+/** Age in full years on today's date (YYYY-MM-DD). */
+function ageFrom(iso: string) {
+  const b = new Date(iso + "T00:00:00");
+  if (Number.isNaN(b.getTime())) return 0;
+  const n = new Date();
+  return n.getFullYear() - b.getFullYear() - (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate()) ? 1 : 0);
+}
+
 /** First profile: 4 short steps, then the dashboard. */
 export function Onboarding() {
   const router = useRouter();
@@ -21,6 +29,7 @@ export function Onboarding() {
   const [firstName, setFirstName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [consent, setConsent] = useState(false);
+  const [special, setSpecial] = useState(false);
   const [body, setBody] = useState<BodyValues>(emptyBody);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,10 +39,16 @@ export function Onboarding() {
   async function next(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (step === 0 && ageFrom(birthDate) < 18) {
+      setError("Le calcul est offert à partir de 18 ans. Avant cet âge, un professionnel de la santé pourra t'accompagner.");
+      return;
+    }
+    if (step === 0 && special) return;
     if (!last) { setStep(step + 1); return; }
     setBusy(true);
     try {
-      await api.saveProfile({ firstName, lastName: null, birthDate, ...body });
+      const { goalAdjustmentPct: _pace, ...profileBody } = body; void _pace;
+      await api.saveProfile({ firstName, lastName: null, birthDate, ...profileBody });
       await reload();
       router.push("/app");
     } catch (err) {
@@ -63,6 +78,16 @@ export function Onboarding() {
               <input className="input" type="date" required value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
             </label>
             <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" checked={special} onChange={(e) => setSpecial(e.target.checked)} className="mt-1 accent-[var(--leaf)]" />
+              <span>Je suis enceinte ou j&apos;allaite, ou j&apos;ai une condition médicale qui touche mon alimentation.</span>
+            </label>
+            {special && (
+              <div className="rounded-xl bg-[#fcefd6] p-4 text-sm text-[#5c3a0a]" role="status">
+                Dans ta situation, les besoins sont différents : une nutritionniste ou ton médecin pourra établir des cibles adaptées.
+                Nous ne calculons pas de cibles dans ce cas.
+              </div>
+            )}
+            <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-[var(--leaf)]" />
               <span>
                 J&apos;accepte que mes renseignements de santé (poids, taille, activité, alimentation) servent à calculer mes recommandations,
@@ -80,7 +105,7 @@ export function Onboarding() {
         {step > 0
           ? <button type="button" className="btn-ghost" onClick={() => setStep(step - 1)}>Retour</button>
           : <span />}
-        <button className="btn-primary !px-7" disabled={busy}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
+        <button className="btn-primary !px-7" disabled={busy || (step === 0 && special)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
       </div>
     </form>
   );

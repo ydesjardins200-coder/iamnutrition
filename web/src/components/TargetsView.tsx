@@ -26,9 +26,16 @@ export function TargetsView({ t }: { t: NutritionTargets }) {
           <p className="pt-1 text-xs text-sprout/70">
             Métabolisme de base {kcal(t.bmrKcal)} × {factor(t.activityFactor)}
             {t.exerciseKcal > 0 && <> + exercices {kcal(t.exerciseKcal)}</>}
+            {t.goalAdjustmentPct ? <> · ajusté de {t.goalAdjustmentPct > 0 ? "+" : "−"}{Math.round(Math.abs(t.goalAdjustmentPct) * 100)} % pour ton objectif</> : null}
           </p>
         </div>
       </div>
+      {t.lowKcalAlert && (
+        <div role="alert" className="flex gap-3 rounded-2xl border border-[#e9a23b]/40 bg-[#fcefd6] p-4 text-sm text-[#5c3a0a]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mt-0.5 shrink-0" aria-hidden><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>
+          <p><strong>Cible très basse.</strong> Elle est sous le seuil d&apos;alerte de {kcal(1200)} pour les femmes et {kcal(1500)} pour les hommes. Choisis un rythme plus graduel ou parle à un professionnel de la santé avant de la suivre.</p>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="card"><div className="text-sm text-muted">Eau</div><div className="font-display text-2xl font-bold">{liters(t.waterL)}</div><div className="text-xs text-muted">environ {Math.round(t.waterCups)} tasses de 250 ml</div></div>
         <div className="card"><div className="text-sm text-muted">Fibres</div><div className="font-display text-2xl font-bold">{grams(t.fibreG)}</div><div className="text-xs text-muted">par jour</div></div>
