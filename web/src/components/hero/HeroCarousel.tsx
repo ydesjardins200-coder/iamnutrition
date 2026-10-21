@@ -2,6 +2,7 @@
 
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import activite from "@/assets/hero/activite.jpg";
 import alimentation from "@/assets/hero/alimentation.jpg";
@@ -9,9 +10,9 @@ import objectifs from "@/assets/hero/objectifs.jpg";
 import { ActivityCard } from "./ActivityCard";
 import { GoalCard } from "./GoalCard";
 import { NutritionCalculator } from "./NutritionCalculator";
-import { HeroProfileProvider, SlideActivation, usePrefersReducedMotion } from "./shared";
+import { HeroProfileProvider, SlideActivation, useMediaQuery, usePrefersReducedMotion } from "./shared";
 
-type Trust = { icon: "leaf" | "fork" | "phone" | "run" | "target" | "chart"; text: string };
+type Trust = { icon: "leaf" | "fork" | "phone" | "run" | "target" | "chart" | "macro" | "flame" | "dumbbell"; text: string };
 
 interface Slide {
   id: string;
@@ -29,24 +30,22 @@ interface Slide {
   Card: () => React.ReactElement;
 }
 
-const PHONE: Trust = { icon: "phone", text: "Accessible sur ton téléphone et ordinateur" };
-const SCIENCE: Trust = { icon: "leaf", text: "Basé sur la science et les données de Santé Canada" };
 
 const SLIDES: Slide[] = [
   {
-    id: "alimentation", name: "Alimentation", line1: "Mange mieux.", line2: "Sans te priver.",
+    id: "alimentation", name: "Nutrition", line1: "Mange mieux.", line2: "Sans te priver.",
     text: "Un plan adapté à tes besoins, avec des aliments simples et équilibrés. Bien manger peut être facile et savoureux.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: alimentation, photoAlt: "Femme souriante qui mange un bol santé dans une cuisine lumineuse", objectPosition: "44% 35%",
-    trust: [SCIENCE, { icon: "fork", text: "Des aliments d'ici, simples et savoureux" }, PHONE],
+    trust: [{ icon: "leaf", text: "Basé sur les données de Santé Canada" }, { icon: "fork", text: "Des aliments d'ici, simples et savoureux" }, { icon: "macro", text: "Calories, macros, eau et fibres" }],
     Card: NutritionCalculator,
   },
   {
-    id: "activite", name: "Activité", line1: "Bouge à ton rythme.", line2: "Progresse pour vrai.",
+    id: "activite", name: "Exercice", line1: "Bouge à ton rythme.", line2: "Progresse pour vrai.",
     text: "Combine une alimentation adaptée avec une activité physique que tu aimes. Des résultats durables, sans pression.",
     cta: { href: "/calculateur", label: "Calculer mes besoins gratuitement" },
     photo: activite, photoAlt: "Homme qui court sur un sentier de montagne au-dessus d'un lac, au coucher du soleil", objectPosition: "0% 30%", objectPositionMobile: "33% 30%",
-    trust: [SCIENCE, { icon: "run", text: "Des activités pour tous les niveaux" }, PHONE],
+    trust: [{ icon: "run", text: "Des activités pour tous les niveaux" }, { icon: "flame", text: "Ta dépense calculée selon ton poids" }, { icon: "dumbbell", text: "Course, vélo, marche, musculation" }],
     Card: ActivityCard,
   },
   {
@@ -54,7 +53,7 @@ const SLIDES: Slide[] = [
     text: "Que tu veuilles perdre du poids, prendre de la masse ou simplement mieux manger, on t'aide à avancer avec un plan clair et réaliste.",
     cta: { href: "/inscription", label: "Créer mon plan gratuit" },
     photo: objectifs, photoAlt: "Randonneur assis sur un rocher qui contemple un lac et les montagnes au coucher du soleil", objectPosition: "52% 55%",
-    trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés" }, { icon: "chart", text: "Un suivi simple et motivant" }, PHONE],
+    trust: [{ icon: "target", text: "Des objectifs réalistes et personnalisés" }, { icon: "chart", text: "Un suivi simple et motivant" }, { icon: "phone", text: "Accessible sur ton téléphone et ordinateur" }],
     Card: GoalCard,
   },
 ];
@@ -92,6 +91,20 @@ export function HeroCarousel() {
 
   const slide = SLIDES[index];
 
+  // Immersive photos: scroll parallax (the photo moves slower than the page)
+  // + slight pointer parallax on desktop. Disabled under reduced motion.
+  const finePointer = useMediaQuery("(hover: hover) and (pointer: fine) and (min-width: 1024px)");
+  const { scrollYProgress } = useScroll({ target: root, offset: ["start start", "end start"] });
+  const scrollY = useTransform(scrollYProgress, [0, 1], ["0%", reduced ? "0%" : "9%"]);
+  const px = useMotionValue(0), py = useMotionValue(0);
+  const sx = useSpring(px, { stiffness: 60, damping: 20 }), sy = useSpring(py, { stiffness: 60, damping: 20 });
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!finePointer || reduced) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    px.set(-(((e.clientX - r.left) / r.width) * 2 - 1) * 14);
+    py.set(-(((e.clientY - r.top) / r.height) * 2 - 1) * 8);
+  };
+
   return (
     <HeroProfileProvider onInteract={stop}>
       <section
@@ -104,9 +117,12 @@ export function HeroCarousel() {
         onFocusCapture={() => setPaused(true)}
         onBlurCapture={(e) => { if (!root.current?.contains(e.relatedTarget as Node)) setPaused(false); }}
         onKeyDown={onKeyDown}
+        onPointerMove={onPointerMove}
       >
         {/* Backgrounds: photo (or provisional gradient) + contrast overlays per slide */}
-        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] lg:h-full">
+        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] overflow-hidden lg:h-full">
+          <motion.div className="absolute -inset-x-6 -top-[6%] h-[118%]" style={{ y: scrollY }}>
+          <motion.div className="absolute inset-0" style={{ x: sx, y: sy }}>
           {SLIDES.map((s, i) => (
             <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden={i !== index}>
               {s.photo ? (
@@ -118,17 +134,19 @@ export function HeroCarousel() {
               )}
             </div>
           ))}
+          </motion.div>
+          </motion.div>
           {/* Legibility: dark gradient under the text (left on desktop, bottom on mobile) */}
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,30,22,0.55)_0%,rgba(10,30,22,0)_20%,rgba(10,30,22,0.25)_42%,rgba(10,30,22,0.78)_62%,rgba(10,30,22,0.92)_100%)] lg:bg-[linear-gradient(90deg,rgba(10,30,22,0.78)_0%,rgba(10,30,22,0.55)_32%,rgba(10,30,22,0.08)_58%,rgba(10,30,22,0)_70%)]" />
-          <div className="absolute inset-x-0 bottom-0 hidden h-48 bg-[linear-gradient(0deg,rgba(10,30,22,0.6),rgba(10,30,22,0))] lg:block" />
+          <div className="absolute inset-x-0 bottom-0 hidden h-64 bg-[linear-gradient(0deg,rgba(10,30,22,0.75),rgba(10,30,22,0))] lg:block" />
         </div>
 
         <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0 lg:pt-24 xl:px-24">
           {/* Text column */}
-          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-28 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
-            <Counter index={index} onPick={userGo} />
+          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white lg:min-h-0 lg:justify-center lg:pb-44 lg:pt-0" aria-live={stopped ? "polite" : "off"}>
+            <MobileTabs index={index} onPick={userGo} />
             {SLIDES.map((s, i) => (
-              <div key={s.id} hidden={i !== index} className="hero-in mt-6" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
+              <div key={s.id} hidden={i !== index} className="hero-in mt-6 lg:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
                 <h1 className="font-display text-[2.7rem] font-extrabold leading-[1.02] sm:text-6xl xl:text-[4.6rem]">
                   <span className="block">{s.line1}</span>
                   <span className="block text-[#9fdc76]">{s.line2}</span>
@@ -143,7 +161,7 @@ export function HeroCarousel() {
           </div>
 
           {/* Cards: all mounted, only one shown */}
-          <div className="relative lg:pb-24">
+          <div className="relative lg:pb-40">
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index}>
                 <SlideActivation active={i === index}><s.Card /></SlideActivation>
@@ -151,16 +169,51 @@ export function HeroCarousel() {
             ))}
           </div>
 
-          {/* Trust: bottom-left on desktop, under the card on mobile */}
-          <ul className="grid gap-3 text-sm text-spruce sm:grid-cols-3 lg:absolute lg:bottom-10 lg:left-16 lg:max-w-[46rem] lg:gap-8 lg:text-white xl:left-24">
+          {/* Mobile: the 3 points of the active slide under the card */}
+          <ul className="grid gap-3 text-sm text-spruce sm:grid-cols-3 lg:hidden">
             {slide.trust.map((t) => (
               <li key={t.text} className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf/15 text-leaf lg:bg-white/15 lg:text-[#9fdc76] lg:backdrop-blur"><TrustIcon name={t.icon} /></span>
-                <span className="leading-snug lg:text-white/90">{t.text}</span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf/15 text-leaf"><TrustIcon name={t.icon} /></span>
+                <span className="leading-snug">{t.text}</span>
               </li>
             ))}
           </ul>
         </div>
+
+        {/* Desktop: full-width bar, 3 groups (Nutrition, Exercice, Objectifs) = slide navigation */}
+        <nav aria-label="Choisir une diapositive" className="absolute inset-x-0 bottom-0 hidden border-t border-white/15 bg-[rgba(6,22,16,0.42)] backdrop-blur-md lg:block">
+          <div className="mx-auto grid max-w-[1440px] grid-cols-3 gap-8 px-16 xl:px-24">
+            {SLIDES.map((s, i) => {
+              const on = i === index;
+              return (
+                <button key={s.id} type="button" onClick={() => userGo(i)} aria-current={on ? "true" : undefined}
+                  aria-label={`${s.name} : ${s.trust.map((t) => t.text).join(", ")}`}
+                  className={`group relative flex flex-col justify-start pb-5 pt-5 text-left text-white transition-opacity duration-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9fdc76] ${on ? "opacity-100" : "opacity-55 hover:opacity-90"}`}>
+                  {/* Progress line: fills during autoplay */}
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] overflow-hidden rounded-full bg-white/15">
+                    {on && (
+                      <span key={`${index}-${stopped || reduced}`}
+                        className={`block h-full rounded-full bg-[#9fdc76] ${stopped || reduced ? "w-full" : "hero-progress"}`}
+                        style={{ animationDuration: `${AUTOPLAY_MS}ms`, animationPlayState: paused ? "paused" : "running" }} />
+                    )}
+                  </span>
+                  <span className="flex items-baseline gap-2.5 font-display text-lg font-bold">
+                    <span className="text-sm tabular-nums text-white/55">{String(i + 1).padStart(2, "0")}</span>
+                    <span className={on ? "text-white" : "text-white/90"}>{s.name}</span>
+                  </span>
+                  <span className="mt-3 grid grid-cols-3 gap-2.5">
+                    {s.trust.map((t) => (
+                      <span key={t.text} className="flex items-start gap-2">
+                        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${on ? "bg-[#9fdc76]/20 text-[#9fdc76]" : "bg-white/10 text-white/80"}`}><TrustIcon name={t.icon} size={15} /></span>
+                        <span className="text-[12.5px] leading-snug text-white/85">{t.text}</span>
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
 
         {/* Arrows (desktop) */}
         <button type="button" onClick={() => userGo(index - 1)} aria-label="Diapositive précédente"
@@ -176,22 +229,16 @@ export function HeroCarousel() {
   );
 }
 
-function Counter({ index, onPick }: { index: number; onPick: (i: number) => void }) {
+/** Mobile: the 3 sections (Nutrition, Exercice, Objectifs) as slide navigation. */
+function MobileTabs({ index, onPick }: { index: number; onPick: (i: number) => void }) {
   return (
-    <div className="flex items-center gap-4">
-      <button type="button" onClick={() => onPick(index - 1)} aria-label="Diapositive précédente"
-        className="grid h-11 w-11 place-items-center rounded-full bg-white/12 ring-1 ring-white/35 backdrop-blur lg:hidden"><Chevron dir="left" /></button>
-      <span className="font-display text-lg tabular-nums"><strong className="text-xl">{String(index + 1).padStart(2, "0")}</strong> <span className="text-white/70">/ {String(SLIDES.length).padStart(2, "0")}</span></span>
-      <div className="flex items-center gap-1.5">
-        {SLIDES.map((s, i) => (
-          <button key={s.id} type="button" onClick={() => onPick(i)} aria-label={`Aller à la diapositive ${i + 1} : ${s.name}`} aria-current={i === index}
-            className="grid h-11 place-items-center px-0.5">
-            <span className={`block h-1 rounded-full transition-all duration-300 ${i === index ? "w-10 bg-white" : "w-6 bg-white/40"}`} />
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={() => onPick(index + 1)} aria-label="Diapositive suivante"
-        className="grid h-11 w-11 place-items-center rounded-full bg-white/12 ring-1 ring-white/35 backdrop-blur lg:hidden"><Chevron dir="right" /></button>
+    <div className="grid grid-cols-3 gap-1 rounded-full bg-white/12 p-1 ring-1 ring-white/25 backdrop-blur lg:hidden" role="group" aria-label="Choisir une diapositive">
+      {SLIDES.map((s, i) => (
+        <button key={s.id} type="button" onClick={() => onPick(i)} aria-current={i === index ? "true" : undefined}
+          className={`min-h-11 rounded-full px-2 text-sm font-semibold transition-colors ${i === index ? "bg-white text-spruce shadow" : "text-white/85"}`}>
+          {s.name}
+        </button>
+      ))}
     </div>
   );
 }
@@ -200,13 +247,16 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d={dir === "left" ? "M19 12H5M11 6l-6 6 6 6" : "M5 12h14M13 6l6 6-6 6"} /></svg>;
 }
 
-function TrustIcon({ name }: { name: Trust["icon"] }) {
-  const p = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+function TrustIcon({ name, size = 20 }: { name: Trust["icon"]; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (name) {
     case "leaf": return <svg {...p}><path d="M5 19c0-8 5.5-13 14-14-.5 8.5-5.5 13.5-14 14Z" /><path d="M5 19c3-4 6-7 10-9" /></svg>;
     case "fork": return <svg {...p}><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1.5-2.5 4-2.5 7H17V3Zm1 7v11" /></svg>;
     case "phone": return <svg {...p}><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>;
     case "run": return <svg {...p}><circle cx="14" cy="4.5" r="1.8" /><path d="m6 21 3.5-5.5 3 2.5V22M9.5 15.5 11 10l-3 1-2 3M11 10l3.5 1 2 3.5 3 .5" /></svg>;
+    case "macro": return <svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5V12l6 6" /></svg>;
+    case "flame": return <svg {...p}><path d="M12 21c-3.9 0-6.5-2.6-6.5-6 0-3.7 3-5.6 3.6-9.2 2 1.3 3 3.2 3 5 1-.6 1.7-1.6 1.9-2.8 2 1.6 4.5 4.2 4.5 7 0 3.4-2.6 6-6.5 6Z" /></svg>;
+    case "dumbbell": return <svg {...p}><path d="M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12" /></svg>;
     case "target": return <svg {...p}><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>;
     default: return <svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
   }
