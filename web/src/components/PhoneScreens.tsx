@@ -1,5 +1,14 @@
 /** App screens drawn in code (no images): they show the real interface. */
 
+/** Shrinks a screen while keeping its proportions (e.g. 0.6 for a row of 6 phones). */
+export function Scaled({ scale, children }: { scale: number; children: React.ReactNode }) {
+  return (
+    <div style={{ width: 230 * scale, height: 456 * scale }} className="shrink-0">
+      <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: 230 }}>{children}</div>
+    </div>
+  );
+}
+
 export function Phone({ children, title, className = "" }: { children: React.ReactNode; title: string; className?: string }) {
   return (
     <div className={`w-[230px] shrink-0 rounded-[34px] bg-spruce p-2 shadow-[0_24px_50px_-24px_rgba(18,55,42,0.55)] ${className}`}>

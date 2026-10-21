@@ -13,3 +13,6 @@ export const IconRefresh = () => <svg {...base}><path d="M20 11a8 8 0 0 0-14.6-4
 export const IconCheck = ({ className = "" }: { className?: string }) => (
   <svg {...base} width={18} height={18} className={className}><path d="m5 12.5 4.5 4.5L19 7.5" strokeWidth={2.2} /></svg>
 );
+export const IconMaple = () => <svg {...base}><path d="M12 3l1.6 3.4 2.4-1-.6 4.1 3.1-1.9-.3 2.4 2.3.9-3.8 3.2.7 1.6-4.4-.7L12 21l-1-6-4.4.7.7-1.6-3.8-3.2 2.3-.9-.3-2.4 3.1 1.9L8 5.4l2.4 1L12 3Z" /></svg>;
+export const IconClipboard = () => <svg {...base}><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3.5h6v1M9 11h6M9 15h4" /></svg>;
+export const IconArrow = ({ className = "" }: { className?: string }) => <svg {...base} width={40} height={16} viewBox="0 0 40 16" className={className}><path d="M2 8h34M30 3l6 5-6 5" strokeDasharray="0" /></svg>;
