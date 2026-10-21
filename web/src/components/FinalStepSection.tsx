@@ -58,7 +58,7 @@ export function FinalStepSection() {
 
           <div {...reveal(4, "relative min-h-[420px] overflow-hidden rounded-[28px] shadow-[0_30px_60px_-34px_rgba(18,55,42,.8)]")}>
             <Image src={photo} alt="Randonneuse assise sur un rocher qui contemple un lac et les montagnes au coucher du soleil"
-              fill sizes="(min-width:1024px) 50vw, 100vw" placeholder="blur" className="object-cover object-[30%_35%]" />
+              fill sizes="(min-width:1024px) 50vw, 100vw" placeholder="blur" className="object-cover object-[45%_40%]" />
             <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(18,55,42,0)_30%,rgba(18,55,42,.55)_62%,rgba(18,55,42,.9)_100%)]" />
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-5 p-6 text-white sm:p-8">
               <h2 className="max-w-md font-display text-3xl font-bold leading-tight sm:text-4xl">Tes besoins en deux minutes. Gratuitement.</h2>
