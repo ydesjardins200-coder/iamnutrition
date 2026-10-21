@@ -1,23 +1,27 @@
 "use client";
 
+import { motion } from "motion/react";
 import Link from "next/link";
-import heroPhoto from "@/assets/heroes/professionnels.jpg";
-import { CtaBand, PhotoHero, StickyCta } from "../marketing/PhotoHero";
-import { Arrow, Bullet, Glass, Kicker, Reveal, StatusChip } from "../marketing/Blocks";
+import { useRef, useState } from "react";
+import { StickyCta } from "../marketing/PhotoHero";
+import { Arrow, Bullet, Glass, Reveal, StatusChip } from "../marketing/Blocks";
+import { usePrefersReducedMotion } from "../hero/shared";
+import { PlanScreen } from "../phone/PocketScreens";
+import { ProAccessForm } from "./ProAccessForm";
 import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./ProScreens";
 
 /*
- * Pro portal: phase 2, NOT built yet (/pro shows a placeholder).
- * Already real and shared with the portal: the needs calculation engine (identical to Dominic's Excel)
- * and the database of 1,100+ foods. Everything else is presented as "prévu".
- * CTA: /contact (existing route) — no fake form or fake confirmation.
+ * /professionnels V2. Goal: qualified pro access requests (form #acces → POST /api/pro/access-requests).
+ * Pro portal: phase 2, NOT built yet. Real today: the needs calculation engine (identical to Dominic's
+ * Excel) and the database of 1,100+ foods. Everything else is "Prévu au portail".
+ * No time savings, dates or client results promised.
  */
 
 const STEPS = [
-  { n: "01", title: "Évaluation", text: "Comprendre le profil et les objectifs du client.", points: ["Informations générales", "Habitudes alimentaires", "Antécédents et objectifs"], icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
-  { n: "02", title: "Calcul", text: "Estimer les besoins nutritionnels.", points: ["Calories et macronutriments", "Eau et fibres", "Ajustement selon l'objectif"], icon: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
-  { n: "03", title: "Plan de repas", text: "Construire un plan adapté aux préférences.", points: ["Plan de la semaine", "Plan par équivalences", "Liste d'épicerie"], icon: "M4 3v8a3 3 0 0 0 6 0V3M7 3v18M18 3v18M18 3c-5 4-5 9 0 11" },
-  { n: "04", title: "Suivi", text: "Visualiser les progrès et ajuster le plan.", points: ["Révisions régulières", "Questionnaire de suivi", "Ajustements du plan"], icon: "M3 20h18M5 17l5-5 4 3 5-8" },
+  { n: "01", title: "Évaluation", text: "Questionnaire d'évaluation et objectifs du client.", nav: 2, icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
+  { n: "02", title: "Calcul", text: "Calories, macros, eau et fibres selon le profil.", nav: 1, icon: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
+  { n: "03", title: "Plan de repas", text: "Plan de la semaine et liste d'épicerie.", nav: 3, icon: "M4 3v8a3 3 0 0 0 6 0V3M7 3v18M18 3v18M18 3c-5 4-5 9 0 11" },
+  { n: "04", title: "Suivi", text: "Graphiques, notes et ajustements du plan.", nav: 4, icon: "M3 20h18M5 17l5-5 4 3 5-8" },
 ];
 
 const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: string }[] = [
@@ -29,137 +33,171 @@ const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: str
   { title: "Export PDF", text: "Le plan à remettre au client.", status: "prevu", icon: "M6 2h8l5 5v15H6zM14 2v6h5M9 15h6M9 18h5" },
 ];
 
+const FAQ = [
+  ["Quand le portail ouvre-t-il?", "Il est en préparation. On ne donne pas de date pour l'instant : laisse ton courriel et on t'écrit dès l'ouverture."],
+  ["Qui peut demander un accès?", "Les professionnels qui accompagnent des clients en nutrition ou en activité physique : nutritionnistes, kinésiologues, entraîneurs, naturopathes et autres intervenants."],
+  ["Le calcul est-il le même que dans l'app?", "Oui. Le portail utilise le même moteur de calcul que l'app, vérifié contre la méthode d'origine."],
+  ["Combien coûtera le portail?", "Le prix n'est pas encore fixé. Faire une demande ne t'engage à rien."],
+  ["Que faites-vous de mes renseignements?", "Ton nom, ton courriel et ton type de pratique servent seulement à te contacter au sujet du portail. Tu peux demander leur suppression en tout temps."],
+] as const;
+
 export function ProPage() {
+  const reduced = usePrefersReducedMotion();
+  const item = (i: number) => ({
+    initial: reduced ? false : { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.6, delay: 0.1 + i * 0.08, ease: [0.2, 0.8, 0.2, 1] as const },
+  });
+
   return (
     <div className="relative isolate overflow-hidden">
-      <div aria-hidden className="pro-bg absolute inset-x-0 bottom-0 top-[88svh] -z-10" />
-      <StickyCta text="Le portail pro ouvre bientôt." primary={{ href: "/contact", label: "Demander un accès pro" }} />
-      <PhotoHero image={heroPhoto} alt="Une professionnelle discute de nutrition avec sa cliente dans une cuisine lumineuse" position="55% 45%"
-        kicker="Pour les professionnels" title="Ta méthode." accent="Un espace pour tout gérer."
-        text="De l'évaluation au suivi, accompagne chaque client avec un portail complet, simple et intuitif. Le portail ouvre bientôt : réserve ta place."
-        primary={{ href: "/contact", label: "Demander un accès pro" }} secondary={{ href: "#suite", label: "Découvrir le portail" }}
-        trust={["Le même calcul que la méthode d'origine", "Plus de 1 100 aliments d'ici", "Données protégées (Loi 25)"]} />
+      <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
+      <StickyCta text="Le portail pro est en préparation." primary={{ href: "#acces", label: "Demander un accès pro" }} />
 
-      {/* ---------- Portal preview ---------- */}
-      <section id="suite" className="mx-auto grid max-w-[1240px] scroll-mt-24 items-center gap-12 px-6 pb-16 pt-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:pb-24 lg:pt-28">
+      {/* ---------------- Hero ---------------- */}
+      <section className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-6 pb-14 pt-10 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:pb-20 lg:pt-16">
+        <div>
+          <motion.p {...item(0)} className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Pour les professionnels</motion.p>
+          <motion.h1 {...item(1)} className="mt-3 font-display text-[2.5rem] font-extrabold leading-[1.03] text-spruce sm:text-[3.4rem] xl:text-[3.9rem]">
+            Un outil complet pour mieux accompagner tes clients.
+          </motion.h1>
+          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est en préparation : demande ton accès.</motion.p>
+          <motion.div {...item(3)} className="mt-6"><StatusChip s="prevu" /></motion.div>
+          <motion.div {...item(4)} className="mt-6 flex flex-wrap items-center gap-4">
+            <a href="#acces" className="btn-primary min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Demander un accès pro <Arrow /></a>
+            <a href="#parcours" className="inline-flex min-h-12 items-center font-semibold text-spruce underline-offset-4 hover:underline">Voir l&apos;aperçu du portail</a>
+          </motion.div>
+          <motion.ul {...item(5)} className="mt-9 grid max-w-lg grid-cols-3 gap-3 text-center text-[13px] leading-snug text-spruce">
+            {[["Même calcul que la méthode d'origine", "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2"], ["1 100+ aliments de Santé Canada", "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"], ["Pensé pour la Loi 25", "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"]].map(([t, d]) => (
+              <li key={t} className="flex flex-col items-center gap-2">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white bg-white/80 text-leaf shadow-[0_8px_16px_-12px_rgba(18,55,42,.6)]"><Svg d={d} /></span>{t}
+              </li>
+            ))}
+          </motion.ul>
+        </div>
+        <motion.div initial={reduced ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
+          <Laptop active={1}><HeroDashboard /></Laptop>
+        </motion.div>
+      </section>
+
+      {/* ---------------- Journey + central demo ---------------- */}
+      <Journey />
+
+      {/* ---------------- Pro + client ---------------- */}
+      <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:py-28">
         <Reveal>
-          <h2 className="font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Un aperçu du portail.</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">Tes clients, leurs besoins, leurs plans et leur suivi, au même endroit.</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Une expérience connectée</p>
+          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Toi et tes clients, sur la même plateforme.</h2>
+          <p className="mt-4 max-w-md text-lg text-spruce/75">Tu bâtis le plan dans le portail; ton client le retrouve dans l&apos;app I AM NUTRITION. Tu gardes une vue d&apos;ensemble sur son parcours.</p>
+          <div className="mt-4"><StatusChip s="prevu" /></div>
           <ul className="mt-6 space-y-3">
-            {["Un dossier par client", "Le même calcul que la méthode d'origine", "Plans de repas flexibles", "Suivi des révisions"].map((b) => <Bullet key={b}>{b}</Bullet>)}
+            {["Dossier complet par client", "Plan de repas partagé avec l'app", "Suivi des révisions et notes", "Accès sécurisé, réservé aux professionnels"].map((b) => <Bullet key={b}>{b}</Bullet>)}
           </ul>
-          <Link href="/contact" className="btn-primary mt-8 min-h-12 !px-6">Réserver ma place <Arrow /></Link>
+          <a href="#acces" className="btn-primary mt-8 min-h-12 !px-6">Demander un accès pro <Arrow /></a>
         </Reveal>
-        <Reveal delay={1}><Laptop active={1}><HeroDashboard /></Laptop></Reveal>
-      </section>
-
-      {/* ---------- Process ---------- */}
-      <section id="processus" className="pro-tint relative scroll-mt-24 py-20 lg:py-28">
-        <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
-          <Reveal className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Un processus simple et efficace</h2>
-            <p className="mt-3 text-lg text-spruce/75">De la première rencontre au suivi, chaque étape a sa place dans le portail.</p>
-          </Reveal>
-          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map((s, i) => (
-              <li key={s.n} className="relative">
-                <Reveal delay={i} className="h-full">
-                  <Glass className="relative h-full p-5 pt-7">
-                    <span className="absolute -top-3.5 left-5 grid h-8 w-8 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#6fc06f,#3e8e41_50%,#1f5a2a)] font-display text-sm font-bold text-white ring-4 ring-white/80">{s.n}</span>
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sprout/70 text-spruce"><Svg d={s.icon} /></span>
-                      <h3 className="font-display text-xl font-bold text-spruce">{s.title}</h3>
-                    </div>
-                    <p className="mt-2 text-sm text-spruce/75">{s.text}</p>
-                    <ul className="mt-3 space-y-1.5 text-sm text-spruce">{s.points.map((p) => <li key={p} className="flex gap-2"><span className="text-leaf">✓</span>{p}</li>)}</ul>
-                  </Glass>
-                </Reveal>
-                {i < STEPS.length - 1 && <span aria-hidden className="absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 text-leaf lg:block"><Arrow /></span>}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* ---------- Client management ---------- */}
-      <Split title="Tout au même endroit." kicker="Gestion des clients" icon="M8 8a3 3 0 1 0 0-.01M2 20v-2a6 6 0 0 1 12 0v2M16 9a2.5 2.5 0 1 0 0-.01M14 15a5 5 0 0 1 8 4v1"
-        text="Centralise les informations de tes clients : évaluation, besoins, plan de repas, suivi et notes, dans un seul dossier."
-        bullets={["Dossier complet par client", "Historique des évaluations et des révisions", "Objectifs, préférences et notes"]}
-        visual={<Laptop active={1}><ClientFile /></Laptop>} hint="Clique sur les onglets du dossier." />
-
-      {/* ---------- Meal plans ---------- */}
-      <Split reverse tint title="Des plans simples et flexibles." kicker="Plans de repas" icon="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M18 3v18M18 3c-5 4-5 9 0 11"
-        text="Bâtis le plan de la semaine, ou un plan d'une journée par équivalences. Les totaux se comparent aux cibles du client pendant que tu travailles."
-        bullets={["Plus de 1 100 aliments de Santé Canada", "Deux méthodes : semaine ou équivalences", "Liste d'épicerie à partir du plan"]}
-        visual={<Laptop active={3}><MealPlanMini /></Laptop>} />
-
-      {/* ---------- Follow-up ---------- */}
-      <Split title="Des progrès faciles à visualiser." kicker="Suivi et progression" icon="M3 20h18M5 17l5-5 4 3 5-8"
-        text="À chaque révision, le client répond au questionnaire de suivi et tu ajustes son plan à partir de ses résultats."
-        bullets={["Graphiques de progression", "Poids et mensurations", "Notes et ajustements du plan"]}
-        visual={<Laptop active={4}><FollowUp /></Laptop>} />
-
-      <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
-        <Reveal><CtaBand title="Tu veux faire partie des premiers?" text="Écris-nous : on te contacte dès l'ouverture du portail."
-          primary={{ href: "/contact", label: "Demander un accès pro" }} secondary={{ href: "/fonctionnalites", label: "Voir l'app client" }} /></Reveal>
-      </div>
-
-      {/* ---------- Tools ---------- */}
-      <section className="pro-tint relative py-20 lg:py-28">
-        <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
-          <Reveal className="max-w-2xl">
-            <h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Des outils pour ta pratique.</h2>
-            <p className="mt-3 text-lg text-spruce/75">Deux sont déjà en place dans l&apos;app. Les autres arrivent avec le portail.</p>
-          </Reveal>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TOOLS.map((t, i) => (
-              <li key={t.title}>
-                <Reveal delay={i % 3} className="h-full">
-                  <Glass className="flex h-full gap-4 p-5">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout/70 text-spruce"><Svg d={t.icon} /></span>
-                    <div>
-                      <h3 className="font-semibold text-spruce">{t.title}</h3>
-                      <p className="mt-1 text-sm text-spruce/70">{t.text}</p>
-                      <div className="mt-2.5"><StatusChip s={t.status} /></div>
-                    </div>
-                  </Glass>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ---------- Final CTA ---------- */}
-      <section className="mx-auto max-w-[1240px] px-6 pb-8 pt-20 sm:px-8 lg:pt-28">
-        <Reveal>
-          <div className="flex flex-col items-start gap-6 overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_85%_15%,#2f6e48,#12372a_55%,#0b2419)] p-8 text-white shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)] sm:p-12 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-display text-3xl font-bold sm:text-[2.6rem]">Le portail pro ouvre bientôt.</h2>
-              <p className="mt-3 max-w-xl text-sprout/85">Écris-nous pour faire partie des premiers professionnels à l&apos;utiliser.</p>
-            </div>
-            <Link href="/contact" className="btn-light min-h-12 shrink-0 !px-7">Demander un accès pro <Arrow /></Link>
+        <Reveal delay={1} className="relative pb-10 sm:pb-0 sm:pr-20">
+          <Laptop active={4}><FollowUp /></Laptop>
+          <div className="absolute -bottom-2 right-0 hidden drop-shadow-[0_30px_40px_rgba(18,55,42,.25)] sm:block" style={{ zoom: 0.62 }}>
+            <PlanScreen />
           </div>
+        </Reveal>
+      </section>
+
+      {/* ---------------- Tools ---------------- */}
+      <section className="relative mx-auto max-w-[1240px] px-6 pb-20 sm:px-8 lg:pb-28">
+        <Reveal className="max-w-2xl">
+          <h2 className="font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Des outils pour ta pratique.</h2>
+          <p className="mt-3 text-lg text-spruce/75">Deux sont déjà en place dans l&apos;app. Les autres arrivent avec le portail.</p>
+        </Reveal>
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TOOLS.map((t, i) => (
+            <li key={t.title}>
+              <Reveal delay={i % 3} className="h-full">
+                <Glass className="flex h-full gap-4 p-5">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout/70 text-spruce"><Svg d={t.icon} /></span>
+                  <div>
+                    <h3 className="font-semibold text-spruce">{t.title}</h3>
+                    <p className="mt-1 text-sm text-spruce/70">{t.text}</p>
+                    <div className="mt-2.5"><StatusChip s={t.status} /></div>
+                  </div>
+                </Glass>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ---------------- Form + FAQ ---------------- */}
+      <section id="acces" className="relative mx-auto grid max-w-[1240px] scroll-mt-24 gap-10 px-6 pb-20 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:pb-28">
+        <Reveal>
+          <div className="overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_85%_10%,#2f6e48,#12372a_55%,#0b2419)] p-1.5 shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)]">
+            <div className="px-6 pb-5 pt-7 text-white sm:px-8">
+              <h2 className="font-display text-3xl font-bold sm:text-[2.4rem]">Demande ton accès pro.</h2>
+              <p className="mt-2 max-w-md text-sprout/85">Trois champs, aucun engagement. On t&apos;écrit dès l&apos;ouverture du portail.</p>
+            </div>
+            <div className="rounded-[26px] bg-paper p-6 sm:p-8"><ProAccessForm /></div>
+          </div>
+        </Reveal>
+        <Reveal delay={1}>
+          <h2 className="font-display text-2xl font-bold text-spruce sm:text-3xl">Questions fréquentes</h2>
+          <div className="mt-5 divide-y divide-spruce/10 rounded-[22px] bg-white/70 px-5 ring-1 ring-white">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group py-4">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-spruce [&::-webkit-details-marker]:hidden">
+                  {q}<span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sprout text-leaf transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-2 text-spruce/75">{a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="mt-5 text-sm text-spruce/65">Tu cherches l&apos;app pour toi-même? <Link href="/fonctionnalites" className="font-semibold text-spruce underline">Voir les fonctionnalités</Link> ou <Link href="/calculateur" className="font-semibold text-spruce underline">calculer tes besoins</Link>.</p>
         </Reveal>
       </section>
     </div>
   );
 }
 
-function Split({ title, kicker, icon, text, bullets, visual, reverse = false, tint = false, hint }: {
-  title: string; kicker: string; icon: string; text: string; bullets: string[]; visual: React.ReactNode; reverse?: boolean; tint?: boolean; hint?: string;
-}) {
+function Journey() {
+  const [step, setStep] = useState(0);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const S = STEPS[step];
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const next = e.key === "ArrowRight" ? (i + 1) % STEPS.length : e.key === "ArrowLeft" ? (i + STEPS.length - 1) % STEPS.length : e.key === "Home" ? 0 : e.key === "End" ? STEPS.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault(); setStep(next); refs.current[next]?.focus();
+  };
   return (
-    <section className={`relative ${tint ? "pro-tint" : ""}`}>
-      <div className={`mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:gap-14 lg:py-28 ${reverse ? "lg:grid-cols-[1.2fr_0.8fr]" : "lg:grid-cols-[0.8fr_1.2fr]"}`}>
-        <Reveal className={reverse ? "lg:order-2" : ""}>
-          <div className="flex flex-wrap items-center gap-3"><Kicker icon={<Svg d={icon} />} label={kicker} /><StatusChip s="prevu" /></div>
-          <h2 className="mt-4 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">{title}</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">{text}</p>
-          <ul className="mt-6 space-y-3">{bullets.map((b) => <Bullet key={b}>{b}</Bullet>)}</ul>
-          {hint && <p className="mt-5 text-sm text-spruce/60">{hint}</p>}
+    <section id="parcours" className="relative scroll-mt-24 bg-white/45 py-20 lg:py-28">
+      <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
+        <Reveal className="max-w-2xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Un parcours simple</p>
+          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Tout ce qu&apos;il te faut, au même endroit.</h2>
+          <p className="mt-4 text-lg text-spruce/75">De l&apos;évaluation au suivi, chaque étape a sa place dans le portail. Choisis une étape pour la voir.</p>
         </Reveal>
-        <Reveal delay={1} className={reverse ? "lg:order-1" : ""}>{visual}</Reveal>
+        <div role="tablist" aria-label="Étapes du parcours" className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {STEPS.map((s, i) => {
+            const on = i === step;
+            return (
+              <button key={s.n} ref={(el) => { refs.current[i] = el; }} type="button" role="tab" id={`step-${s.n}`} aria-selected={on} aria-controls="parcours-panel" tabIndex={on ? 0 : -1}
+                onClick={() => setStep(i)} onKeyDown={(e) => onKey(e, i)}
+                className={`relative flex flex-col items-start gap-2 rounded-[22px] p-4 text-left transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf sm:p-5 ${on ? "bg-spruce text-white shadow-[0_20px_40px_-24px_rgba(18,55,42,.9)]" : "plan-glass text-spruce hover:-translate-y-0.5"}`}>
+                <span className={`grid h-9 w-9 place-items-center rounded-full font-display text-sm font-bold ${on ? "bg-leaf text-white" : "bg-sprout text-leaf"}`}>{s.n}</span>
+                <span className="font-display text-lg font-bold">{s.title}</span>
+                <span className={`text-sm ${on ? "text-sprout/85" : "text-spruce/70"}`}>{s.text}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div id="parcours-panel" role="tabpanel" aria-labelledby={`step-${S.n}`} className="mt-10">
+          <div key={step} className="fx-rise">
+            <Laptop active={S.nav}>
+              {step === 0 && <ClientFile initial={1} />}
+              {step === 1 && <ClientFile initial={0} />}
+              {step === 2 && <MealPlanMini />}
+              {step === 3 && <FollowUp />}
+            </Laptop>
+          </div>
+        </div>
       </div>
     </section>
   );

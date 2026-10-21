@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -93,6 +94,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripePriceId).HasMaxLength(64);
             e.Property(x => x.Status).HasMaxLength(24);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProAccessRequest>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.PracticeType).HasMaxLength(30);
+            e.HasIndex(x => x.Email).IsUnique();
         });
     }
 }

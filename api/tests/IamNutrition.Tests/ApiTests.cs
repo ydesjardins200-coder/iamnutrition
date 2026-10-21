@@ -76,6 +76,33 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Pro_access_request_validates_dedupes_and_ignores_honeypot()
+    {
+        var c = factory.NewClient();
+        var bad = await c.PostAsJsonAsync("/api/pro/access-requests", new { name = "A", email = "pas-un-courriel", practiceType = "x", consent = false });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var errs = (await bad.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        foreach (var k in new[] { "name", "email", "practiceType", "consent" }) Assert.True(errs.TryGetProperty(k, out _), k);
+
+        var body = new { name = "Julie Tremblay", email = "Julie@Clinique.test", practiceType = "kinesiologue", consent = true };
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/api/pro/access-requests", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/api/pro/access-requests", body with { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsJsonAsync("/api/pro/access-requests",
+            new { name = "Bot", email = "bot@spam.test", practiceType = "autre", consent = true, website = "http://spam" })).StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rows = await db.ProAccessRequests.ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal("julie@clinique.test", rows[0].Email);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/admin/pro-access-requests")).StatusCode);
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/pro-access-requests");
+        Assert.Equal(1, list.GetArrayLength());
+    }
+
+    [Fact]
     public async Task Anonymous_is_rejected_on_private_routes()
     {
         var c = factory.NewClient();

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 const TOPICS = [
   { title: "Soutien", text: "Un problème avec ton compte ou ton abonnement?", subject: "Soutien" },
-  { title: "Accès professionnel", text: "Kinésiologue, entraîneur ou intervenant en nutrition? Demande ton accès au portail pro.", subject: "Accès professionnel" },
+  { title: "Accès professionnel", text: "Kinésiologue, entraîneur ou intervenant en nutrition? Remplis le formulaire sur la page Professionnels.", subject: "Accès professionnel" },
   { title: "Partenariats et médias", text: "Gyms, entreprises, entrevues.", subject: "Partenariat" },
 ];
 
