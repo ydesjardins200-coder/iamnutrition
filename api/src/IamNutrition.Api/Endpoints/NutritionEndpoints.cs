@@ -1,0 +1,126 @@
+using IamNutrition.Api.Auth;
+using IamNutrition.Api.Data;
+using IamNutrition.Core.Nutrition;
+using Microsoft.EntityFrameworkCore;
+
+namespace IamNutrition.Api.Endpoints;
+
+public static class NutritionEndpoints
+{
+    public sealed record ExerciseDto(string ActivityCode, double MinutesPerDay);
+
+    /// <summary>Calculator input. Metric or imperial: provide either kg/cm or lb/feet/inches.</summary>
+    public sealed record CalcRequest(
+        int Age, Sex Sex, ActivityLevel ActivityLevel, Goal Goal,
+        double? WeightKg, double? HeightCm,
+        double? WeightLb, double? HeightFeet, double? HeightInches,
+        List<ExerciseDto>? Exercises);
+
+    public sealed record ProfileDto(
+        string FirstName, string? LastName, DateOnly BirthDate, Sex Sex,
+        double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal,
+        List<ExerciseDto> Exercises);
+
+    public static void MapNutrition(this IEndpointRouteBuilder app)
+    {
+        var meta = app.MapGroup("/api/meta").WithTags("Meta").AllowAnonymous();
+        meta.MapGet("/exercises", (NutritionEngine e) =>
+            e.Settings.Exercises.Select(x => new { code = x.Key, label = x.Value.Label, met = x.Value.Met }));
+        meta.MapGet("/activity-levels", (NutritionEngine e) => Enum.GetValues<ActivityLevel>().Select(l => new
+        {
+            code = l,
+            factorMale = e.Settings.ActivityFactorsMale[l],
+            factorFemale = e.Settings.ActivityFactorsFemale[l],
+            label = l switch
+            {
+                ActivityLevel.Sedentary => "Sédentaire : activités normales de la vie de tous les jours",
+                ActivityLevel.LightlyActive => "Peu actif : marche de 3 à 5 km par jour et tâches quotidiennes",
+                ActivityLevel.Active => "Actif : plus de 5 km de marche par jour + 60 min d'activité modérée",
+                _ => "Très actif : 10 km de marche par jour + 60 min d'activité vigoureuse",
+            },
+        }));
+
+        // Public calculator (onboarding / landing page): nothing is saved.
+        app.MapPost("/api/calc", (CalcRequest r, NutritionEngine engine) =>
+        {
+            var kg = r.WeightKg ?? (r.WeightLb is { } lb ? NutritionEngine.LbToKg(lb) : (double?)null);
+            var cm = r.HeightCm ?? (r.HeightFeet is { } ft ? NutritionEngine.FeetInchesToCm(ft, r.HeightInches ?? 0) : (double?)null);
+            if (kg is null || cm is null) return Results.Problem("Poids et taille requis.", statusCode: 400);
+            return Compute(engine, new NutritionProfile(r.Age, r.Sex, kg.Value, cm.Value, r.ActivityLevel, r.Goal), r.Exercises);
+        }).WithTags("Nutrition").AllowAnonymous().RequireRateLimiting("public");
+
+        var me = app.MapGroup("/api/profile").WithTags("Profile").RequireAuthorization();
+
+        me.MapGet("/", async (HttpContext http, AppDbContext db) =>
+            await LoadOwnAsync(db, http.User.UserId()) is { } p ? Results.Ok(ToDto(p)) : Results.NotFound());
+
+        me.MapPut("/", async (ProfileDto dto, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            if (Validate(dto, engine, clock) is { } err) return Results.Problem(err, statusCode: 400);
+            var userId = http.User.UserId();
+            var p = await LoadOwnAsync(db, userId);
+            if (p is null) { p = new Profile { UserId = userId }; db.Profiles.Add(p); }
+            Apply(p, dto);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(p));
+        });
+
+        me.MapGet("/targets", async (HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await LoadOwnAsync(db, http.User.UserId());
+            if (p is null) return Results.NotFound();
+            var np = new NutritionProfile(p.AgeOn(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)), p.Sex, p.WeightKg, p.HeightCm, p.ActivityLevel, p.Goal);
+            return Compute(engine, np, p.Exercises.Select(e => new ExerciseDto(e.ActivityCode, e.MinutesPerDay)).ToList());
+        });
+    }
+
+    private static IResult Compute(NutritionEngine engine, NutritionProfile p, List<ExerciseDto>? exercises)
+    {
+        try
+        {
+            return Results.Ok(engine.Compute(p, exercises?.Select(e => new ExerciseMinutes(e.ActivityCode, e.MinutesPerDay))));
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.Problem(ex.Message, statusCode: 400);
+        }
+    }
+
+    private static Task<Profile?> LoadOwnAsync(AppDbContext db, Guid userId) =>
+        db.Profiles.Include(p => p.Exercises).FirstOrDefaultAsync(p => p.UserId == userId);
+
+    internal static string? Validate(ProfileDto d, NutritionEngine engine, TimeProvider clock)
+    {
+        if (string.IsNullOrWhiteSpace(d.FirstName)) return "Prénom requis.";
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var age = new Profile { BirthDate = d.BirthDate }.AgeOn(today);
+        if (age is < 14 or > 100) return "Âge hors limites (14 à 100 ans).";
+        if (d.WeightKg is < 25 or > 350) return "Poids hors limites.";
+        if (d.HeightCm is < 100 or > 250) return "Taille hors limites.";
+        foreach (var e in d.Exercises)
+        {
+            if (!engine.Settings.Exercises.ContainsKey(e.ActivityCode)) return $"Activité inconnue : {e.ActivityCode}";
+            if (e.MinutesPerDay is < 0 or > 600) return "Durée d'exercice invalide.";
+        }
+        return null;
+    }
+
+    private static void Apply(Profile p, ProfileDto d)
+    {
+        p.FirstName = d.FirstName.Trim();
+        p.LastName = d.LastName?.Trim();
+        p.BirthDate = d.BirthDate;
+        p.Sex = d.Sex;
+        p.HeightCm = d.HeightCm;
+        p.WeightKg = d.WeightKg;
+        p.ActivityLevel = d.ActivityLevel;
+        p.Goal = d.Goal;
+        p.Exercises.Clear();
+        p.Exercises.AddRange(d.Exercises.Where(e => e.MinutesPerDay > 0)
+            .Select(e => new ProfileExercise { ActivityCode = e.ActivityCode, MinutesPerDay = e.MinutesPerDay }));
+        p.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static ProfileDto ToDto(Profile p) => new(p.FirstName, p.LastName, p.BirthDate, p.Sex, p.HeightCm, p.WeightKg,
+        p.ActivityLevel, p.Goal, p.Exercises.Select(e => new ExerciseDto(e.ActivityCode, e.MinutesPerDay)).ToList());
+}

@@ -1,0 +1,121 @@
+// HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
+
+export type Sex = "M" | "F";
+export type ActivityLevel = "Sedentary" | "LightlyActive" | "Active" | "VeryActive";
+export type Goal = "Maintain" | "Lose" | "Gain";
+export type FoodGroup = "Protein" | "Carb" | "Fat";
+export type FoodUnit = "Gram" | "Milliliter" | "Unit";
+export type Plan = "monthly" | "six_months" | "yearly";
+
+export interface Range { min: number; max: number; mid: number }
+
+export interface NutritionTargets {
+  bmrKcal: number;
+  activityFactor: number;
+  exerciseKcal: number;
+  maintenanceKcal: number;
+  targetKcal: number;
+  proteinG: Range;
+  proteinRefG: number;
+  fatG: Range;
+  carbG: Range;
+  waterL: number;
+  waterCups: number;
+  fibreG: number;
+  sleepHours: Range;
+}
+
+export interface Exercise { activityCode: string; minutesPerDay: number }
+
+export interface Profile {
+  firstName: string;
+  lastName?: string | null;
+  birthDate: string; // YYYY-MM-DD
+  sex: Sex;
+  heightCm: number;
+  weightKg: number;
+  activityLevel: ActivityLevel;
+  goal: Goal;
+  exercises: Exercise[];
+}
+
+export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean }
+
+export interface Food {
+  id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;
+  kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number | null;
+}
+
+export interface NutrientTotals { kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number }
+
+export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
+
+export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
+export interface ExerciseInfo { code: string; label: string; met: number }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public body?: unknown) { super(message); }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+  });
+  if (!res.ok) {
+    let body: unknown;
+    try { body = await res.json(); } catch { /* empty */ }
+    throw new ApiError(res.status, messageFrom(body) ?? `Erreur ${res.status}`, body);
+  }
+  if (res.status === 204 || res.headers.get("content-length") === "0") return undefined as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** Extracts a readable message (ProblemDetails, Identity validation errors). */
+function messageFrom(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const b = body as { detail?: string; title?: string; errors?: Record<string, string[]> };
+  if (b.errors) {
+    const first = Object.values(b.errors).flat()[0];
+    if (first) return translateIdentity(first);
+  }
+  return b.detail ?? b.title;
+}
+
+function translateIdentity(msg: string): string {
+  if (/is already taken/i.test(msg)) return "Ce courriel est déjà utilisé.";
+  if (/at least (\d+) characters/i.test(msg)) return `Le mot de passe doit contenir au moins ${msg.match(/(\d+)/)?.[1]} caractères.`;
+  if (/must have at least one digit/i.test(msg)) return "Le mot de passe doit contenir au moins un chiffre.";
+  if (/must have at least one lowercase/i.test(msg)) return "Le mot de passe doit contenir au moins une minuscule.";
+  if (/is invalid/i.test(msg)) return "Courriel invalide.";
+  return msg;
+}
+
+const json = (body: unknown) => JSON.stringify(body);
+
+export const api = {
+  register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
+  login: (email: string, password: string) =>
+    request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  me: () => request<Me>("/me"),
+
+  activityLevels: () => request<ActivityLevelInfo[]>("/meta/activity-levels"),
+  exercises: () => request<ExerciseInfo[]>("/meta/exercises"),
+  calc: (body: Record<string, unknown>) => request<NutritionTargets>("/calc", { method: "POST", body: json(body) }),
+
+  getProfile: () => request<Profile>("/profile"),
+  saveProfile: (p: Profile) => request<Profile>("/profile", { method: "PUT", body: json(p) }),
+  targets: () => request<NutritionTargets>("/profile/targets"),
+
+  searchFoods: (q: string, group?: FoodGroup) =>
+    request<Food[]>(`/foods?q=${encodeURIComponent(q)}${group ? `&group=${group}` : ""}&take=20`),
+  computeFoods: (items: { foodId: number; quantity: number }[]) =>
+    request<NutrientTotals>("/foods/compute", { method: "POST", body: json(items) }),
+
+  billingStatus: () => request<BillingStatus>("/billing/status"),
+  checkout: (plan: Plan) => request<{ url: string }>("/billing/checkout", { method: "POST", body: json({ plan }) }),
+  portal: () => request<{ url: string }>("/billing/portal", { method: "POST" }),
+};

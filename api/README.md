@@ -1,0 +1,65 @@
+# API: ASP.NET Core 8
+
+## Structure
+```
+src/IamNutrition.Core   Nutrition engine (no dependencies), reproduces Dom's Excel
+src/IamNutrition.Api    Minimal APIs, EF Core/Npgsql, Identity (cookie), Stripe
+tests/                  xUnit: Excel parity, engine, API integration (real Postgres)
+```
+
+## Commands
+```bash
+dotnet tool restore
+dotnet test                                   # needs Postgres (TEST_PG, default Host=localhost;Username=postgres;Password=dev)
+dotnet run --project src/IamNutrition.Api     # http://localhost:5080, Swagger at /swagger
+dotnet ef migrations add <Name> -p src/IamNutrition.Api -s src/IamNutrition.Api -o Data/Migrations
+```
+Migrations are applied automatically at startup. The food list is imported if the table is empty.
+
+## Endpoints (summary)
+| Route | Access | Description |
+|---|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login?useCookies=true` | public | Identity (httpOnly cookie `iam_session`) |
+| `POST /api/auth/logout` | user | |
+| `GET /api/me` | user | id, email, roles, premium, hasProfile |
+| `POST /api/calc` | public (30/min/IP) | Calculator without an account (metric or imperial) |
+| `GET/PUT /api/profile`, `GET /api/profile/targets` | user | Profile + targets |
+| `GET /api/foods?q=&group=` · `POST /api/foods/compute` | user | Accent-insensitive search, totals |
+| `GET /api/meta/exercises`, `/api/meta/activity-levels` | public | Catalogs |
+| `GET /api/billing/status` · `POST /api/billing/checkout` · `POST /api/billing/portal` | user | Stripe |
+| `POST /api/billing/webhook` | Stripe | Signature verified |
+| `POST /api/admin/users/{email}/roles` | admin | Grant `pro` / `admin` |
+
+## Deploying on Railway
+1. New project → **Deploy from GitHub repo** → `iamnutrition`. In the service: **Settings → Root Directory = `/api`** (railway.json + Dockerfile are picked up automatically).
+2. Add a **Postgres** service to the same project. In the API: variable `DATABASE_URL = ${{Postgres.DATABASE_URL}}` (private network, no TLS).
+3. Region: **US East (Virginia)** for the API and the DB.
+4. Variables:
+   ```
+   App__WebUrl=https://<site>.netlify.app
+   Admin__Email=...            Admin__Password=...
+   Stripe__SecretKey=sk_test_...
+   Stripe__WebhookSecret=whsec_...
+   Stripe__Prices__Monthly=price_...   Stripe__Prices__SixMonths=price_...   Stripe__Prices__Yearly=price_...
+   Stripe__AutomaticTax=false   (true once Stripe Tax is configured)
+   ```
+5. Generate a public domain (Settings → Networking). This is the `API_URL` used by Netlify.
+
+## Stripe setup (test mode)
+1. **Product** "I AM NUTRITION Premium" with 3 recurring prices in CAD:
+   - $9.99 every **1 month** → `Stripe__Prices__Monthly`
+   - $49.99 every **6 months** → `Stripe__Prices__SixMonths`
+   - $79.99 every **1 year** → `Stripe__Prices__Yearly`
+2. **Webhook** → `https://<api>/api/billing/webhook`, events:
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`.
+   Copy the signing secret → `Stripe__WebhookSecret`.
+3. **Customer portal** (Settings → Billing → Customer portal): enable cancellation and plan changes between the 3 prices.
+4. **Taxes:** register for GST/QST, enable Stripe Tax, then `Stripe__AutomaticTax=true`.
+
+## Nutrition settings
+Every value in `NutritionSettings` can be overridden through configuration, e.g.:
+```
+Nutrition__GoalAdjustmentPct__Lose=-0.20
+Nutrition__MinKcalFemale=1200
+```

@@ -1,0 +1,138 @@
+using IamNutrition.Core.Nutrition;
+using Microsoft.AspNetCore.Identity;
+
+namespace IamNutrition.Api.Data;
+
+public sealed class AppUser : IdentityUser<Guid>
+{
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Nutrition profile. Either belongs to a user (UserId) or is a pro's client without an account (ProUserId).
+/// Units are always metric.
+/// </summary>
+public sealed class Profile
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? UserId { get; set; }
+    public Guid? ProUserId { get; set; }
+    public string FirstName { get; set; } = "";
+    public string? LastName { get; set; }
+    public DateOnly BirthDate { get; set; }
+    public Sex Sex { get; set; }
+    public double HeightCm { get; set; }
+    public double WeightKg { get; set; }
+    public ActivityLevel ActivityLevel { get; set; }
+    public Goal Goal { get; set; }
+    public List<ProfileExercise> Exercises { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public int AgeOn(DateOnly date)
+    {
+        var age = date.Year - BirthDate.Year;
+        if (BirthDate > date.AddYears(-age)) age--;
+        return age;
+    }
+}
+
+public sealed class ProfileExercise
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public string ActivityCode { get; set; } = "";
+    public double MinutesPerDay { get; set; }
+}
+
+public sealed class Food
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Lowercase name without accents (œ → oe), used for search.</summary>
+    public string NormalizedName { get; set; } = "";
+    public FoodGroup Group { get; set; }
+    public FoodUnit Unit { get; set; }
+    /// <summary>Reference portion, in <see cref="Unit"/>.</summary>
+    public double Portion { get; set; }
+    public double Kcal { get; set; }
+    public double ProteinG { get; set; }
+    public double CarbG { get; set; }
+    public double FatG { get; set; }
+    public double? FibreG { get; set; }
+    public string? Barcode { get; set; }
+    /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
+    public string Source { get; set; } = "dom-excel";
+    public bool IsActive { get; set; } = true;
+
+    public FoodNutrients ToNutrients() => new(Portion, Kcal, ProteinG, CarbG, FatG, FibreG);
+}
+
+public enum MealType { Breakfast, Lunch, Dinner, Snack }
+
+public sealed class FoodLogEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public DateOnly Date { get; set; }
+    public MealType Meal { get; set; }
+    public int FoodId { get; set; }
+    public Food? Food { get; set; }
+    public double Quantity { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WeightLogEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public DateOnly Date { get; set; }
+    public double WeightKg { get; set; }
+    public double? BodyFatPct { get; set; }
+}
+
+public enum MealPlanKind { Weekly, SingleDay }
+
+public sealed class MealPlan
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public string Name { get; set; } = "";
+    public MealPlanKind Kind { get; set; }
+    public string? Notes { get; set; }
+    public List<MealPlanItem> Items { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A slot in the plan. Same structure as the Excel: per meal, typed slots (A, A, Q, I, I, I) + snacks (A, Q, I).</summary>
+public sealed class MealPlanItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid MealPlanId { get; set; }
+    /// <summary>0 = Monday … 6 = Sunday (always 0 for a single-day plan).</summary>
+    public int DayIndex { get; set; }
+    public MealType Meal { get; set; }
+    public int Slot { get; set; }
+    public FoodGroup SlotGroup { get; set; }
+    public bool IsSnack { get; set; }
+    public int FoodId { get; set; }
+    public Food? Food { get; set; }
+    public double Quantity { get; set; }
+}
+
+public sealed class Subscription
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public string StripeCustomerId { get; set; } = "";
+    public string? StripeSubscriptionId { get; set; }
+    public string? StripePriceId { get; set; }
+    /// <summary>Stripe status: active, trialing, past_due, canceled, incomplete…</summary>
+    public string Status { get; set; } = "none";
+    public DateTimeOffset? CurrentPeriodEnd { get; set; }
+    public bool CancelAtPeriodEnd { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public bool IsPremium(DateTimeOffset now) =>
+        Status is "active" or "trialing" && (CurrentPeriodEnd is null || CurrentPeriodEnd > now);
+}

@@ -1,0 +1,98 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace IamNutrition.Api.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
+{
+    /// <summary>Data Protection keys (session cookies): persisted so they survive redeploys.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<Profile> Profiles => Set<Profile>();
+    public DbSet<ProfileExercise> ProfileExercises => Set<ProfileExercise>();
+    public DbSet<Food> Foods => Set<Food>();
+    public DbSet<FoodLogEntry> FoodLog => Set<FoodLogEntry>();
+    public DbSet<WeightLogEntry> WeightLog => Set<WeightLogEntry>();
+    public DbSet<MealPlan> MealPlans => Set<MealPlan>();
+    public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+
+        b.Entity<Profile>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");
+            e.HasIndex(x => x.ProUserId);
+            e.Property(x => x.FirstName).HasMaxLength(100);
+            e.Property(x => x.LastName).HasMaxLength(100);
+            e.Property(x => x.Sex).HasConversion<string>().HasMaxLength(1);
+            e.Property(x => x.ActivityLevel).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(20);
+            e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ProfileExercise>(e => e.Property(x => x.ActivityCode).HasMaxLength(40));
+
+        b.Entity<Food>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(300);
+            e.Property(x => x.NormalizedName).HasMaxLength(300);
+            e.Property(x => x.Group).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Unit).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Source).HasMaxLength(20);
+            e.Property(x => x.Barcode).HasMaxLength(20);
+            e.HasIndex(x => x.NormalizedName);
+            e.HasIndex(x => x.Barcode);
+            e.HasIndex(x => new { x.Group, x.IsActive });
+        });
+
+        b.Entity<FoodLogEntry>(e =>
+        {
+            e.Property(x => x.Meal).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<WeightLogEntry>(e =>
+        {
+            e.HasIndex(x => new { x.ProfileId, x.Date }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MealPlan>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.ProfileId);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.MealPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MealPlanItem>(e =>
+        {
+            e.Property(x => x.Meal).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.SlotGroup).HasConversion<string>().HasMaxLength(10);
+            e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Subscription>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.HasIndex(x => x.StripeCustomerId).IsUnique();
+            e.HasIndex(x => x.StripeSubscriptionId);
+            e.Property(x => x.StripeCustomerId).HasMaxLength(64);
+            e.Property(x => x.StripeSubscriptionId).HasMaxLength(64);
+            e.Property(x => x.StripePriceId).HasMaxLength(64);
+            e.Property(x => x.Status).HasMaxLength(24);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

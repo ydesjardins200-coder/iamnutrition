@@ -1,0 +1,28 @@
+import type { FoodUnit, Plan } from "./api";
+
+const nf0 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
+
+export const kcal = (n: number) => `${nf0.format(n)} kcal`;
+export const grams = (n: number) => `${nf0.format(n)} g`;
+export const liters = (n: number) => `${nf1.format(n)} L`;
+export const num1 = (n: number) => nf1.format(n);
+export const factor = (n: number) => new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 3 }).format(n);
+
+export const unitLabel: Record<FoodUnit, string> = { Gram: "g", Milliliter: "ml", Unit: "unité(s)" };
+
+export const LB_PER_KG = 1 / 0.45359237;
+export const kgToLb = (kg: number) => kg * LB_PER_KG;
+export const lbToKg = (lb: number) => lb / LB_PER_KG;
+export const cmToFeetInches = (cm: number) => {
+  const totalIn = cm / 2.54;
+  const feet = Math.floor(totalIn / 12);
+  return { feet, inches: Math.round((totalIn - feet * 12) * 10) / 10 };
+};
+export const feetInchesToCm = (feet: number, inches: number) => feet * 30.48 + inches * 2.54;
+
+export const PLANS: { id: Plan; label: string; price: string; perMonth: string; badge?: string }[] = [
+  { id: "monthly", label: "1 mois", price: "9,99 $", perMonth: "9,99 $/mois" },
+  { id: "six_months", label: "6 mois", price: "49,99 $", perMonth: "8,33 $/mois" },
+  { id: "yearly", label: "12 mois", price: "79,99 $", perMonth: "6,66 $/mois", badge: "Meilleur choix" },
+];

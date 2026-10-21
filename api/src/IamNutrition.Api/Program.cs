@@ -1,0 +1,140 @@
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using IamNutrition.Api.Auth;
+using IamNutrition.Api.Billing;
+using IamNutrition.Api.Data;
+using IamNutrition.Api.Endpoints;
+using IamNutrition.Core.Nutrition;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Stripe;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+// Railway provides PORT.
+if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
+// ---------- Data ----------
+builder.Services.AddDbContext<AppDbContext>(o =>
+{
+    var cs = DatabaseUrl.Resolve(config);
+    if (cs is not null) o.UseNpgsql(cs, npg => npg.EnableRetryOnFailure(3));
+    else if (builder.Environment.IsEnvironment("Testing")) { /* configured by the tests */ }
+    else throw new InvalidOperationException("ConnectionStrings:Default ou DATABASE_URL manquant.");
+});
+
+// ---------- Nutrition engine ----------
+builder.Services.Configure<NutritionSettings>(config.GetSection("Nutrition"));
+builder.Services.AddSingleton(sp => new NutritionEngine(sp.GetRequiredService<IOptions<NutritionSettings>>().Value));
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Data Protection keys in Postgres: sessions survive redeploys.
+builder.Services.AddDataProtection().SetApplicationName("iamnutrition").PersistKeysToDbContext<AppDbContext>();
+
+// ---------- Auth (Identity, httpOnly cookie) ----------
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin));
+    o.AddPolicy(Policies.Pro, p => p.RequireRole(Roles.Pro, Roles.Admin));
+    o.AddPolicy(Policies.Premium, p => p.AddRequirements(new PremiumRequirement()));
+});
+builder.Services.AddScoped<IAuthorizationHandler, PremiumHandler>();
+
+builder.Services.AddIdentityApiEndpoints<AppUser>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        o.Password.RequiredLength = 8;
+        o.Password.RequireNonAlphanumeric = false;
+        o.Password.RequireUppercase = false;
+        o.Lockout.MaxFailedAccessAttempts = 8;
+    })
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<AppDbContext>();
+
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "iam_session";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    o.ExpireTimeSpan = TimeSpan.FromDays(30);
+    o.SlidingExpiration = true;
+    // API: 401/403 instead of redirects.
+    o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+});
+
+// ---------- Stripe ----------
+builder.Services.Configure<StripeOptions>(config.GetSection("Stripe"));
+builder.Services.AddSingleton<IStripeClient>(sp =>
+{
+    var o = sp.GetRequiredService<IOptions<StripeOptions>>().Value;
+    return new StripeClient(o.IsConfigured ? o.SecretKey : "sk_test_not_configured");
+});
+
+// ---------- HTTP ----------
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins((config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/'))
+    .AllowCredentials().AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddProblemDetails();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o => o.SupportNonNullableReferenceTypes());
+
+var app = builder.Build();
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+if (!app.Environment.IsProduction())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous().ExcludeFromDescription();
+app.MapGroup("/api/auth").WithTags("Auth").MapIdentityApi<AppUser>();
+app.MapAccount();
+app.MapNutrition();
+app.MapFoods();
+app.MapBilling();
+
+// ---------- Startup: migrations + seed ----------
+using (var scope = app.Services.CreateScope())
+{
+    var sp = scope.ServiceProvider;
+    var db = sp.GetRequiredService<AppDbContext>();
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+    if (db.Database.IsRelational()) await db.Database.MigrateAsync();
+    else await db.Database.EnsureCreatedAsync();
+    var seeded = await FoodSeeder.SeedAsync(db, app.Environment.ContentRootPath);
+    if (seeded > 0) log.LogInformation("{Count} aliments importés", seeded);
+    await IdentitySeeder.SeedAsync(sp, config, log);
+}
+
+app.Run();
+
+public partial class Program;

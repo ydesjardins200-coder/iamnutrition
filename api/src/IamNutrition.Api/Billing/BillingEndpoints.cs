@@ -1,0 +1,159 @@
+using IamNutrition.Api.Auth;
+using IamNutrition.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Stripe;
+using Stripe.Checkout;
+using Subscription = IamNutrition.Api.Data.Subscription;
+
+namespace IamNutrition.Api.Billing;
+
+public static class BillingEndpoints
+{
+    public sealed record CheckoutRequest(string Plan);
+    public sealed record UrlResponse(string Url);
+    public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd);
+
+    public static void MapBilling(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/billing").WithTags("Billing");
+
+        g.MapGet("/status", async (HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, TimeProvider clock) =>
+        {
+            var userId = http.User.UserId();
+            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
+            return sub is null
+                ? new BillingStatus(false, "none", null, null, false)
+                : new BillingStatus(sub.IsPremium(clock.GetUtcNow()), sub.Status, opt.Value.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd);
+        }).RequireAuthorization();
+
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe) =>
+        {
+            var o = opt.Value;
+            var priceId = o.Prices.ForPlan(req.Plan);
+            if (priceId is null) return Results.Problem("Forfait inconnu ou non configuré.", statusCode: 400);
+
+            var userId = http.User.UserId();
+            var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
+            if (sub.IsPremium(DateTimeOffset.UtcNow))
+                return Results.Problem("Abonnement déjà actif. Utilisez le portail pour changer de forfait.", statusCode: 409);
+
+            var webUrl = WebUrl(config);
+            var session = await new SessionService(stripe).CreateAsync(new SessionCreateOptions
+            {
+                Mode = "subscription",
+                Customer = sub.StripeCustomerId,
+                ClientReferenceId = userId.ToString(),
+                LineItems = [new() { Price = priceId, Quantity = 1 }],
+                SuccessUrl = $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
+                CancelUrl = $"{webUrl}/tarifs?annule=1",
+                AllowPromotionCodes = true,
+                Locale = "fr-CA",
+                AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
+                CustomerUpdate = o.AutomaticTax ? new SessionCustomerUpdateOptions { Address = "auto" } : null,
+                BillingAddressCollection = o.AutomaticTax ? "required" : null,
+                SubscriptionData = new SessionSubscriptionDataOptions
+                {
+                    Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
+                },
+            });
+            return Results.Ok(new UrlResponse(session.Url));
+        }).RequireAuthorization();
+
+        g.MapPost("/portal", async (HttpContext http, AppDbContext db, IConfiguration config, IStripeClient stripe) =>
+        {
+            var userId = http.User.UserId();
+            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
+            if (sub is null) return Results.Problem("Aucun abonnement.", statusCode: 404);
+            var session = await new Stripe.BillingPortal.SessionService(stripe).CreateAsync(new Stripe.BillingPortal.SessionCreateOptions
+            {
+                Customer = sub.StripeCustomerId,
+                ReturnUrl = $"{WebUrl(config)}/app/abonnement",
+                Locale = "fr-CA",
+            });
+            return Results.Ok(new UrlResponse(session.Url));
+        }).RequireAuthorization();
+
+        g.MapPost("/webhook", HandleWebhookAsync).AllowAnonymous().ExcludeFromDescription();
+    }
+
+    private static string WebUrl(IConfiguration config) => (config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/');
+
+    private static async Task<Subscription> GetOrCreateCustomerAsync(AppDbContext db, IStripeClient stripe, Guid userId, string? email)
+    {
+        var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.UserId == userId);
+        if (sub is not null) return sub;
+        var customer = await new CustomerService(stripe).CreateAsync(new CustomerCreateOptions
+        {
+            Email = email,
+            PreferredLocales = ["fr-CA", "en-CA"],
+            Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
+        });
+        sub = new Subscription { UserId = userId, StripeCustomerId = customer.Id };
+        db.Subscriptions.Add(sub);
+        await db.SaveChangesAsync();
+        return sub;
+    }
+
+    internal static async Task<IResult> HandleWebhookAsync(HttpRequest request, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ILoggerFactory lf)
+    {
+        var log = lf.CreateLogger("Billing.Webhook");
+        if (string.IsNullOrWhiteSpace(opt.Value.WebhookSecret))
+        {
+            log.LogError("Stripe:WebhookSecret non configuré");
+            return Results.StatusCode(503);
+        }
+        var json = await new StreamReader(request.Body).ReadToEndAsync();
+        Event evt;
+        try
+        {
+            evt = EventUtility.ConstructEvent(json, request.Headers["Stripe-Signature"], opt.Value.WebhookSecret, throwOnApiVersionMismatch: false);
+        }
+        catch (Exception ex) when (ex is StripeException or ArgumentException or FormatException or System.Text.Json.JsonException)
+        {
+            log.LogWarning("Webhook Stripe rejeté : {Message}", ex.Message);
+            return Results.BadRequest();
+        }
+
+        switch (evt.Type)
+        {
+            case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId }:
+                // Re-read the subscription to get the full state.
+                await SyncAsync(db, await new SubscriptionService(stripe).GetAsync(subId));
+                break;
+            case EventTypes.CustomerSubscriptionCreated:
+            case EventTypes.CustomerSubscriptionUpdated:
+            case EventTypes.CustomerSubscriptionDeleted:
+            case EventTypes.CustomerSubscriptionPaused:
+            case EventTypes.CustomerSubscriptionResumed:
+                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, s);
+                break;
+        }
+        log.LogInformation("Webhook Stripe traité : {Type} {Id}", evt.Type, evt.Id);
+        return Results.Ok();
+    }
+
+    /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer.</summary>
+    internal static async Task SyncAsync(AppDbContext db, Stripe.Subscription s)
+    {
+        var row = await db.Subscriptions.FirstOrDefaultAsync(x => x.StripeCustomerId == s.CustomerId);
+        if (row is null)
+        {
+            if (!s.Metadata.TryGetValue("userId", out var uid) || !Guid.TryParse(uid, out var userId)) return;
+            row = new Subscription { UserId = userId, StripeCustomerId = s.CustomerId };
+            db.Subscriptions.Add(row);
+        }
+        // Ignore an older event for a replaced subscription.
+        if (row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is "canceled" or "incomplete_expired")
+            return;
+
+        var item = s.Items?.Data?.FirstOrDefault();
+        row.StripeSubscriptionId = s.Id;
+        row.StripePriceId = item?.Price?.Id;
+        row.Status = s.Status;
+        row.CurrentPeriodEnd = item is null ? null : new DateTimeOffset(DateTime.SpecifyKind(item.CurrentPeriodEnd, DateTimeKind.Utc));
+        row.CancelAtPeriodEnd = s.CancelAtPeriodEnd;
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+    }
+}

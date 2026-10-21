@@ -1,0 +1,547 @@
+[
+ {
+  "input": {
+   "age": 35,
+   "sex": "M",
+   "heightFeet": 5,
+   "heightInches": 10,
+   "weightLb": 180,
+   "activityFactor": 1.0,
+   "exerciseMinutes": {},
+   "meal": [
+    {
+     "row": 5,
+     "food": "Bologne, boeuf et porc",
+     "qty": 1.0
+    },
+    {
+     "row": 6,
+     "food": "Omble chevalier, cuit",
+     "qty": 75
+    },
+    {
+     "row": 7,
+     "food": "Crème glacée, chocolat",
+     "qty": 125
+    },
+    {
+     "row": 8,
+     "food": "Gateau Cerises, commerciale, 2 croûtes (23 cm diam) (1/8)",
+     "qty": 0.5
+    },
+    {
+     "row": 9,
+     "food": "Pois mange-tout, bouillis, égouttés",
+     "qty": 62.5
+    },
+    {
+     "row": 10,
+     "food": "Barre granola, molle, nature",
+     "qty": 0.5
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 81.6466266,
+   "heightCm": 177.8,
+   "exerciseKcal": 0,
+   "tdee": 1757.716266,
+   "proteinMinG": 97.975872,
+   "proteinMaxG": 146.963808,
+   "proteinRefG": 122.46984,
+   "fatMinG": 39.0603614666667,
+   "fatMaxG": 68.3556325666667,
+   "carbMinG": 197.743079925,
+   "carbMaxG": 285.628893225,
+   "fatRefG": 53.7079970166667,
+   "carbRefG": 241.685986575,
+   "waterOz": 90,
+   "waterL": 2.661615,
+   "waterCups": 10.64646,
+   "dashboardTdee": 1757.716266,
+   "mealProteinG": 30.5,
+   "mealCarbG": 59,
+   "mealFatG": 28,
+   "mealKcal": 589
+  }
+ },
+ {
+  "input": {
+   "age": 35,
+   "sex": "M",
+   "heightFeet": 5,
+   "heightInches": 10,
+   "weightLb": 180,
+   "activityFactor": 1.25,
+   "exerciseMinutes": {
+    "weights": 60
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Hamburger, galette double, avec condiments",
+     "qty": 1
+    },
+    {
+     "row": 6,
+     "food": "Tofu, soyeux, mou",
+     "qty": 75.0
+    },
+    {
+     "row": 7,
+     "food": "Mozzarella partiellement écrémé (16,5% M.G.)",
+     "qty": 50
+    },
+    {
+     "row": 8,
+     "food": "Sucre à la crème, maison",
+     "qty": 2
+    },
+    {
+     "row": 9,
+     "food": "Garniture ou tartinade, caramel écossais",
+     "qty": 60
+    },
+    {
+     "row": 10,
+     "food": "Jujubes",
+     "qty": 5.0
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 81.6466266,
+   "heightCm": 177.8,
+   "exerciseKcal": 300.051352755,
+   "tdee": 2497.196685255,
+   "proteinMinG": 97.975872,
+   "proteinMaxG": 146.963808,
+   "proteinRefG": 122.46984,
+   "fatMinG": 55.4932596723333,
+   "fatMaxG": 97.1132044265833,
+   "carbMinG": 280.934627091188,
+   "carbMaxG": 405.794461353938,
+   "fatRefG": 76.3032320494583,
+   "carbRefG": 343.364544222563,
+   "waterOz": 90,
+   "waterL": 2.661615,
+   "waterCups": 10.64646,
+   "dashboardTdee": 2797.24803801,
+   "mealProteinG": 50.5,
+   "mealCarbG": 150,
+   "mealFatG": 44,
+   "mealKcal": 1194
+  }
+ },
+ {
+  "input": {
+   "age": 28,
+   "sex": "F",
+   "heightFeet": 5,
+   "heightInches": 4,
+   "weightLb": 140,
+   "activityFactor": 1.12,
+   "exerciseMinutes": {
+    "walk_5kmh": 30
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Cretons",
+     "qty": 60
+    },
+    {
+     "row": 6,
+     "food": "Poulet à griller, pilon, viande, rôti",
+     "qty": 112.5
+    },
+    {
+     "row": 7,
+     "food": "Chocolat chaud, préparation commerciale sucrée à l'aspartame et eau",
+     "qty": 250
+    },
+    {
+     "row": 8,
+     "food": "Melon, miel, en dés",
+     "qty": 62.5
+    },
+    {
+     "row": 9,
+     "food": "Carottes, fraîches ou congelées, bouillies, égouttées",
+     "qty": 250
+    },
+    {
+     "row": 10,
+     "food": "Carrottes crues",
+     "qty": 1.5
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 63.5029318,
+   "heightCm": 162.56,
+   "exerciseKcal": 150.0256763775,
+   "tdee": 1662.0585125375,
+   "proteinMinG": 76.203456,
+   "proteinMaxG": 114.305184,
+   "proteinRefG": 95.25432,
+   "fatMinG": 36.9346336119445,
+   "fatMaxG": 64.6356088209028,
+   "carbMinG": 186.981582660469,
+   "carbMaxG": 270.084508287344,
+   "fatRefG": 50.7851212164236,
+   "carbRefG": 228.533045473906,
+   "waterOz": 70,
+   "waterL": 2.070145,
+   "waterCups": 8.28058,
+   "dashboardTdee": 1812.084188915,
+   "mealProteinG": 45,
+   "mealCarbG": 40,
+   "mealFatG": 46.5,
+   "mealKcal": 764
+  }
+ },
+ {
+  "input": {
+   "age": 52,
+   "sex": "F",
+   "heightFeet": 5,
+   "heightInches": 6,
+   "weightLb": 175,
+   "activityFactor": 1.0,
+   "exerciseMinutes": {},
+   "meal": [
+    {
+     "row": 5,
+     "food": "Poulet à griller, poitrine, viande, rôtie",
+     "qty": 112.5
+    },
+    {
+     "row": 6,
+     "food": "Bâtonnet au boeuf (22 cm long)",
+     "qty": 2
+    },
+    {
+     "row": 7,
+     "food": "Margarine, molle, composite",
+     "qty": 2.5
+    },
+    {
+     "row": 8,
+     "food": "Pain aux bananes, maison (11 cm x 6 cm x 1 cm)",
+     "qty": 0.5
+    },
+    {
+     "row": 9,
+     "food": "Taco, coquille cuite au four (13 cm diam)",
+     "qty": 1.5
+    },
+    {
+     "row": 10,
+     "food": "Nouilles aux oeufs, cuites",
+     "qty": 250
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 79.37866475,
+   "heightCm": 167.64,
+   "exerciseKcal": 0,
+   "tdee": 1420.5366475,
+   "proteinMinG": 95.25432,
+   "proteinMaxG": 142.88148,
+   "proteinRefG": 119.0679,
+   "fatMinG": 31.5674810555556,
+   "fatMaxG": 55.2430918472222,
+   "carbMinG": 159.81037284375,
+   "carbMaxG": 230.83720521875,
+   "fatRefG": 43.4052864513889,
+   "carbRefG": 195.32378903125,
+   "waterOz": 87.5,
+   "waterL": 2.58768125,
+   "waterCups": 10.350725,
+   "dashboardTdee": 1420.5366475,
+   "mealProteinG": 62.5,
+   "mealCarbG": 74.5,
+   "mealFatG": 24.5,
+   "mealKcal": 772
+  }
+ },
+ {
+  "input": {
+   "age": 45,
+   "sex": "M",
+   "heightFeet": 6,
+   "heightInches": 2,
+   "weightLb": 230,
+   "activityFactor": 1.48,
+   "exerciseMinutes": {
+    "run_10_12kmh": 45,
+    "weights": 30
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Bœuf Côtes croisées, rôti, maigre et gras, braisé",
+     "qty": 37.5
+    },
+    {
+     "row": 6,
+     "food": "Huîtres, bouillies ou cuites à la vapeur",
+     "qty": 9.0
+    },
+    {
+     "row": 7,
+     "food": "Boisson de soya au chocolat, enrichie",
+     "qty": 250
+    },
+    {
+     "row": 8,
+     "food": "Cerises sucrées",
+     "qty": 20
+    },
+    {
+     "row": 9,
+     "food": "Jujubes",
+     "qty": 20
+    },
+    {
+     "row": 10,
+     "food": "Nouilles Ramen, saveur de poulet, sèches",
+     "qty": 1
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 104.3262451,
+   "heightCm": 187.96,
+   "exerciseKcal": 1046.13142274025,
+   "tdee": 4003.18985022025,
+   "proteinMinG": 125.191392,
+   "proteinMaxG": 187.787088,
+   "proteinRefG": 156.48924,
+   "fatMinG": 88.9597744493389,
+   "fatMaxG": 155.679605286343,
+   "carbMinG": 450.358858149778,
+   "carbMaxG": 650.518350660791,
+   "fatRefG": 122.319689867841,
+   "carbRefG": 550.438604405284,
+   "waterOz": 115,
+   "waterL": 3.4009525,
+   "waterCups": 13.60381,
+   "dashboardTdee": 5049.3212729605,
+   "mealProteinG": 39.5,
+   "mealCarbG": 178.5,
+   "mealFatG": 24.5,
+   "mealKcal": 1090.5
+  }
+ },
+ {
+  "input": {
+   "age": 19,
+   "sex": "F",
+   "heightFeet": 5,
+   "heightInches": 1,
+   "weightLb": 110,
+   "activityFactor": 1.27,
+   "exerciseMinutes": {
+    "elliptical_medium": 40,
+    "step": 20
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Rognon de boeuf, mijoté",
+     "qty": 112.5
+    },
+    {
+     "row": 6,
+     "food": "Guy ding au poulet et aux amandes",
+     "qty": 375.0
+    },
+    {
+     "row": 7,
+     "food": "Sauce au boeuf, en conserve",
+     "qty": 30.0
+    },
+    {
+     "row": 8,
+     "food": "Croque Nature, original, Quaker MC",
+     "qty": 125
+    },
+    {
+     "row": 9,
+     "food": "Crêpe de sarrasin, préparation commerciale (13 cm diam)",
+     "qty": 2
+    },
+    {
+     "row": 10,
+     "food": "Pain aux flocons d'avoine",
+     "qty": 1.5
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 49.8951607,
+   "heightCm": 154.94,
+   "exerciseKcal": 270.6812467975,
+   "tdee": 1809.0660376875,
+   "proteinMinG": 59.874144,
+   "proteinMaxG": 89.811216,
+   "proteinRefG": 74.84268,
+   "fatMinG": 40.2014675041667,
+   "fatMaxG": 70.3525681322917,
+   "carbMinG": 203.519929239844,
+   "carbMaxG": 293.973231124219,
+   "fatRefG": 55.2770178182292,
+   "carbRefG": 248.746580182031,
+   "waterOz": 55,
+   "waterL": 1.6265425,
+   "waterCups": 6.50617,
+   "dashboardTdee": 2079.747284485,
+   "mealProteinG": 79.5,
+   "mealCarbG": 105,
+   "mealFatG": 45.5,
+   "mealKcal": 1141.5
+  }
+ },
+ {
+  "input": {
+   "age": 63,
+   "sex": "M",
+   "heightFeet": 5,
+   "heightInches": 8,
+   "weightLb": 195,
+   "activityFactor": 1.11,
+   "exerciseMinutes": {
+    "walk_5kmh": 60,
+    "bike_moderate": 20
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Hamburger, une galette, nature",
+     "qty": 1.5
+    },
+    {
+     "row": 6,
+     "food": "Blanc d'oeuf cuit",
+     "qty": 1
+    },
+    {
+     "row": 7,
+     "food": "Vinaigrette Française, peu de gras",
+     "qty": 7.5
+    },
+    {
+     "row": 8,
+     "food": "Lentilles, roses, bouillies",
+     "qty": 350
+    },
+    {
+     "row": 9,
+     "food": "Haricots blancs, petits, en conserve, non drainé",
+     "qty": 87.5
+    },
+    {
+     "row": 10,
+     "food": "Framboises",
+     "qty": 187.5
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 88.45051215,
+   "heightCm": 172.72,
+   "exerciseKcal": 628.44088882575,
+   "tdee": 2464.38657369075,
+   "proteinMinG": 106.140528,
+   "proteinMaxG": 159.210792,
+   "proteinRefG": 132.67566,
+   "fatMinG": 54.7641460820167,
+   "fatMaxG": 95.8372556435292,
+   "carbMinG": 277.243489540209,
+   "carbMaxG": 400.462818224747,
+   "fatRefG": 75.3007008627729,
+   "carbRefG": 338.853153882478,
+   "waterOz": 97.5,
+   "waterL": 2.88341625,
+   "waterCups": 11.533665,
+   "dashboardTdee": 3092.8274625165,
+   "mealProteinG": 58,
+   "mealCarbG": 144.5,
+   "mealFatG": 21.5,
+   "mealKcal": 985.5
+  }
+ },
+ {
+  "input": {
+   "age": 31,
+   "sex": "F",
+   "heightFeet": 5,
+   "heightInches": 9,
+   "weightLb": 165,
+   "activityFactor": 1.45,
+   "exerciseMinutes": {
+    "weights_circuit": 45,
+    "stair_sim": 15,
+    "bike_intense": 30
+   },
+   "meal": [
+    {
+     "row": 5,
+     "food": "Hamburger au fromage, galette double, avec condiments et légumes",
+     "qty": 2
+    },
+    {
+     "row": 6,
+     "food": "Sandwich déjeuner, biscuit poudre à pâte avec oeuf, fromage et bacon",
+     "qty": 2
+    },
+    {
+     "row": 7,
+     "food": "Chocolat chaud, maison, cacao et lait 2%",
+     "qty": 375.0
+    },
+    {
+     "row": 8,
+     "food": "Cooler à la vodka",
+     "qty": 1
+    },
+    {
+     "row": 9,
+     "food": "Tomate crue",
+     "qty": 1.5
+    },
+    {
+     "row": 10,
+     "food": "Poivron rouge cru (1/2)",
+     "qty": 2
+    }
+   ]
+  },
+  "expected": {
+   "weightKg": 74.84274105,
+   "heightCm": 175.26,
+   "exerciseKcal": 903.72609817875,
+   "tdee": 3119.03959340375,
+   "proteinMinG": 89.811216,
+   "proteinMaxG": 134.716824,
+   "proteinRefG": 112.26402,
+   "fatMinG": 69.3119909645278,
+   "fatMaxG": 121.295984187924,
+   "carbMinG": 350.891954257922,
+   "carbMaxG": 506.843933928109,
+   "fatRefG": 95.3039875762257,
+   "carbRefG": 428.867944093016,
+   "waterOz": 82.5,
+   "waterL": 2.43981375,
+   "waterCups": 9.759255,
+   "dashboardTdee": 4022.7656915825,
+   "mealProteinG": 109,
+   "mealCarbG": 262.5,
+   "mealFatG": 142,
+   "mealKcal": 2841.5
+  }
+ }
+]
