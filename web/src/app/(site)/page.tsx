@@ -1,32 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import heroMobile from "@/assets/home/hero.jpg";
-import heroWide from "@/assets/home/hero_wide.jpg";
 import landscape from "@/assets/home/hero_paysage.jpg";
 import proPhoto from "@/assets/home/photo_professionnel.jpg";
 import { Faq } from "@/components/Faq";
-import { HeroCalculator } from "@/components/HeroCalculator";
+import { HeroCarousel } from "@/components/hero/HeroCarousel";
+import { PocketFeaturesSection } from "@/components/PocketFeaturesSection";
 import {
-  IconArrow, IconBell, IconCheck, IconClipboard, IconDatabase, IconDrop, IconMaple, IconOffline, IconRecipe, IconRefresh, IconScan, IconShield, IconTarget,
+  IconArrow, IconBell, IconCheck, IconDatabase, IconDrop, IconOffline, IconRecipe, IconRefresh, IconScan, IconShield, IconTarget,
 } from "@/components/Icons";
-import { CommunityScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen, Scaled } from "@/components/PhoneScreens";
 import { PlanCards } from "@/components/PlanCards";
 import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
-
-const TRUST = [
-  { Icon: IconShield, text: "Basé sur les données de Santé Canada" },
-  { Icon: IconMaple, text: "Conçu au Québec" },
-  { Icon: IconClipboard, text: "Une méthode utilisée en consultation" },
-];
-
-const SCREENS = [
-  { Screen: LogScreen, title: "Suivi alimentaire", text: "Journal simple et rapide" },
-  { Screen: PlanScreen, title: "Plan de repas", text: "Semaine et liste d'épicerie" },
-  { Screen: HabitsScreen, title: "Habitudes", text: "Eau, pas, sommeil, protéines" },
-  { Screen: ProgressScreen, title: "Progrès", text: "Suis ton évolution" },
-  { Screen: CommunityScreen, title: "Communauté", text: "Échange avec d'autres membres" },
-  { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava, Oura" },
-];
 
 const STEPS = [
   { title: "Parle-nous de toi", text: "Quelques questions sur ton mode de vie." },
@@ -51,60 +34,9 @@ const PRO_POINTS = ["Dossier complet par client", "Évaluation en 9 sections", "
 export default function Home() {
   return (
     <>
-      {/* Hero: photo + live calculator */}
-      <section className="relative overflow-hidden">
-        {/* Mobile: photo on top */}
-        <div className="relative h-72 sm:h-96 lg:hidden">
-          <Image src={heroMobile} alt="Femme souriante qui mange un bol santé dans une cuisine lumineuse" fill priority placeholder="blur"
-            sizes="100vw" className="object-cover object-[45%_30%]" />
-        </div>
-        {/* Desktop: wide photo behind, legibility gradient on the left */}
-        <div className="absolute inset-0 hidden lg:block">
-          <Image src={heroWide} alt="Femme souriante qui mange un bol santé dans une cuisine lumineuse" fill priority placeholder="blur"
-            sizes="100vw" className="object-cover object-[62%_center]" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--paper)_0%,rgba(244,247,241,0.94)_34%,rgba(244,247,241,0.6)_46%,rgba(244,247,241,0)_60%)]" />
-        </div>
+      <HeroCarousel />
 
-        <div className="container-site relative grid items-center gap-10 py-10 lg:min-h-[640px] lg:grid-cols-[1fr_360px] lg:py-16">
-          <div className="flex max-w-xl flex-col gap-6">
-            <h1 className="text-[2.5rem] font-extrabold sm:text-6xl">Mange selon tes besoins, pas selon une diète.</h1>
-            <p className="max-w-[40ch] text-lg text-spruce/80">
-              Une méthode simple et fondée sur la science pour mieux manger, atteindre tes objectifs et te sentir bien au quotidien.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link href="/inscription" className="btn-primary !px-6 !py-3">Créer mon compte gratuit</Link>
-              <Link href="/tarifs" className="btn-ghost !px-6 !py-3">Voir les forfaits</Link>
-            </div>
-            <ul className="mt-2 grid max-w-[30rem] grid-cols-3 gap-3 text-xs text-spruce/80">
-              {TRUST.map(({ Icon, text }) => (
-                <li key={text} className="flex items-center gap-2"><span className="shrink-0 text-leaf"><Icon /></span>{text}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="lg:justify-self-end lg:w-[360px]"><HeroCalculator /></div>
-        </div>
-      </section>
-
-      {/* App screens */}
-      <section className="py-20" aria-labelledby="poche">
-        <div className="container-site">
-          <h2 id="poche" className="text-3xl font-bold sm:text-4xl">Tout ce qu&apos;il faut, dans ta poche</h2>
-          <p className="mt-2 text-muted">Une application complète pour t&apos;aider à mieux manger, bouger et progresser.</p>
-          <div className="-mx-5 mt-10 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 xl:overflow-visible">
-            <div className="flex w-max gap-6 xl:w-full xl:justify-between xl:gap-0">
-              {SCREENS.map(({ Screen, title, text }) => (
-                <figure key={title} className="flex w-[150px] flex-col items-center gap-3 text-center">
-                  <Scaled scale={0.62}><Screen /></Scaled>
-                  <figcaption>
-                    <div className="font-display font-bold">{title}</div>
-                    <div className="text-sm text-muted">{text}</div>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      <PocketFeaturesSection />
 
       {/* 3 steps, horizontal */}
       <section className="container-site pb-20" aria-labelledby="etapes">

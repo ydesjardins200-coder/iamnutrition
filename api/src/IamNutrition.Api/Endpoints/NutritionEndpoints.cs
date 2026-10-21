@@ -24,8 +24,19 @@ public static class NutritionEndpoints
     public static void MapNutrition(this IEndpointRouteBuilder app)
     {
         var meta = app.MapGroup("/api/meta").WithTags("Meta").AllowAnonymous();
-        meta.MapGet("/exercises", (NutritionEngine e) =>
-            e.Settings.Exercises.Select(x => new { code = x.Key, label = x.Value.Label, met = x.Value.Met }));
+        // With weightKg or weightLb: adds kcalPerHour computed by the engine (METs from Dom's Excel).
+        meta.MapGet("/exercises", (double? weightKg, double? weightLb, NutritionEngine e) =>
+        {
+            var kg = weightKg ?? (weightLb is { } lb ? NutritionEngine.LbToKg(lb) : null);
+            if (kg is < 25 or > 350) return Results.Problem("Poids hors limites.", statusCode: 400);
+            return Results.Ok(e.Settings.Exercises.Select(x => new
+            {
+                code = x.Key,
+                label = x.Value.Label,
+                met = x.Value.Met,
+                kcalPerHour = kg is { } w ? e.ExerciseKcal(w, [new ExerciseMinutes(x.Key, 60)]) : (double?)null,
+            }));
+        });
         meta.MapGet("/activity-levels", (NutritionEngine e) => Enum.GetValues<ActivityLevel>().Select(l => new
         {
             code = l,

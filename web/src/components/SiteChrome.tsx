@@ -10,36 +10,7 @@ export function Logo({ className = "", light = false, height = 40 }: { className
   );
 }
 
-const NAV = [
-  { href: "/fonctionnalites", label: "Fonctionnalités" },
-  { href: "/professionnels", label: "Professionnels" },
-  { href: "/tarifs", label: "Tarifs" },
-];
-
-export function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/90 backdrop-blur">
-      <div className="container-site flex items-center justify-between gap-4 py-3">
-        <Logo />
-        <nav className="hidden items-center gap-7 text-[0.95rem] md:flex" aria-label="Navigation principale">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="text-muted hover:text-spruce">{n.label}</Link>)}
-          <Link href="/connexion" className="text-muted hover:text-spruce">Connexion</Link>
-          <Link href="/calculateur" className="btn-primary !py-2">Calculer mes besoins</Link>
-        </nav>
-        <details className="group relative md:hidden">
-          <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-line bg-surface" aria-label="Menu">
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path d="M2 5h14M2 9h14M2 13h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          </summary>
-          <div className="absolute right-0 top-12 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-surface p-3 shadow-xl">
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 hover:bg-sprout-2">{n.label}</Link>)}
-            <Link href="/connexion" className="rounded-lg px-3 py-2 hover:bg-sprout-2">Connexion</Link>
-            <Link href="/calculateur" className="btn-primary mt-2">Calculer mes besoins</Link>
-          </div>
-        </details>
-      </div>
-    </header>
-  );
-}
+export { SiteHeader } from "./SiteHeader";
 
 const FOOTER = [
   { title: "Produit", links: [["/fonctionnalites", "Fonctionnalités"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
