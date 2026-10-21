@@ -140,3 +140,7 @@ p { text-wrap: pretty; }
   .pocket-in { animation: none; opacity: 1; }
   .pocket-float { animation: none; }
 }
+
+/* ---------- Journey section ---------- */
+.journey-draw { transition: stroke-dashoffset 750ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .journey-draw { transition: none; stroke-dashoffset: 0 !important; } }
