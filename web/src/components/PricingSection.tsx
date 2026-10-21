@@ -43,19 +43,26 @@ export function PricingSection() {
           <PlanCards withFree glass />
         </div>
 
-        <div {...reveal(2, "plan-glass mt-6 rounded-[26px] p-5 sm:p-7")}>
-          <p className="font-display text-base font-bold text-spruce sm:text-lg">Inclus dans les forfaits Premium, en plus de tout ce qui est gratuit :</p>
-          <ul className="mt-4 flex flex-wrap gap-2.5">
-            {PREMIUM_FEATURES.map((f, i) => (
-              <li key={f} className="flex items-center gap-2 rounded-full border border-white bg-white/75 px-3.5 py-2 text-sm text-spruce shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-leaf" aria-hidden><path d={ICONS[i] ?? ICONS[0]} /></svg>
-                {f}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-spruce/65">Prix en dollars canadiens, taxes en sus. Annulable en tout temps.</p>
-        </div>
+        <div {...reveal(2, "mt-6")}><PremiumPanel /></div>
       </div>
     </section>
+  );
+}
+
+/** Benefits common to the Premium plans (validated list, lib/content.ts). */
+export function PremiumPanel() {
+  return (
+          <div className="plan-glass rounded-[26px] p-5 sm:p-7">
+            <p className="font-display text-base font-bold text-spruce sm:text-lg">Inclus dans les forfaits Premium, en plus de tout ce qui est gratuit :</p>
+            <ul className="mt-4 flex flex-wrap gap-2.5">
+              {PREMIUM_FEATURES.map((f, i) => (
+                <li key={f} className="flex items-center gap-2 rounded-full border border-white bg-white/75 px-3.5 py-2 text-sm text-spruce shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-leaf" aria-hidden><path d={ICONS[i] ?? ICONS[0]} /></svg>
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-spruce/65">Prix en dollars canadiens, taxes en sus. Annulable en tout temps.</p>
+          </div>
   );
 }
