@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CommunityScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen } from "./PhoneScreens";
+import { ExerciseScreen, HabitsScreen, IntegrationsScreen, LogScreen, PlanScreen, ProgressScreen } from "./PhoneScreens";
 
 const FEATURES = [
   { Screen: LogScreen, title: "Suivi alimentaire", text: "Journal simple et rapide", icon: "leaf" },
   { Screen: PlanScreen, title: "Plan de repas", text: "Semaine et liste d'épicerie", icon: "utensils" },
   { Screen: HabitsScreen, title: "Habitudes", text: "Eau, pas, sommeil, protéines", icon: "check" },
   { Screen: ProgressScreen, title: "Progrès", text: "Suis ton évolution", icon: "chart" },
-  { Screen: CommunityScreen, title: "Communauté", text: "Échange avec d'autres membres", icon: "users" },
+  { Screen: ExerciseScreen, title: "Exercice", text: "Tes activités et calories dépensées", icon: "activity" },
   { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava, Oura", icon: "link" },
 ] as const;
 
@@ -134,6 +134,7 @@ function GlassGlyph({ name }: { name: string }) {
     case "utensils": return <svg {...p} stroke="#e9a23b"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>;
     case "check": return <svg {...p}><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>;
     case "chart": return <svg {...p}><path d="M3 3v18h18" /><path d="M18 17V9M13 17V5M8 17v-3" /></svg>;
+    case "activity": return <svg {...p} stroke="#7d5a86"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>;
     case "users": return <svg {...p} stroke="#7d5a86"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
     default: return <svg {...p}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>;
   }
