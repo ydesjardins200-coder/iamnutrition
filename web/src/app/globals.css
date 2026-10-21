@@ -174,3 +174,40 @@ p { text-wrap: pretty; }
 /* Hero: autoplay progress in the navigation bar */
 @keyframes hero-progress { from { width: 0%; } to { width: 100%; } }
 .hero-progress { width: 0%; animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+
+/* Steps: pulse when a bubble turns green */
+@keyframes journey-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
+.journey-pulse { animation: journey-pulse 900ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .journey-pulse { animation: none; opacity: 0; } }
+
+/* ---------- Feature mockups (lightbox) ---------- */
+@keyframes fx-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fx-drop { from { opacity: 0; transform: translateY(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fx-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-scan { 0%, 100% { top: 6%; } 50% { top: 90%; } }
+@keyframes fx-type { from { max-width: 0; } to { max-width: 6ch; } }
+@keyframes fx-caret { 50% { opacity: 0; } }
+@keyframes fx-fill { from { height: 0; } to { height: 85%; } }
+@keyframes fx-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes fx-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+@keyframes lb-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+.fx-rise { animation: fx-rise 550ms cubic-bezier(.2,.8,.2,1) both; }
+.fx-drop { animation: fx-drop 550ms cubic-bezier(.2,.8,.2,1) both; }
+.fx-pop { animation: fx-pop 600ms cubic-bezier(.2,.8,.2,1) both; }
+.fx-fade { animation: fx-fade 500ms ease both; }
+.fx-scan { animation: fx-scan 2.2s ease-in-out infinite; }
+.fx-type { animation: fx-type 900ms steps(6) 300ms both; }
+.fx-caret { animation: fx-caret 1s step-end infinite; }
+.fx-fill { animation: fx-fill 600ms cubic-bezier(.2,.8,.2,1) both; }
+.fx-grow { transform-origin: bottom; animation: fx-grow 600ms cubic-bezier(.2,.8,.2,1) both; }
+.fx-draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: fx-draw 1.2s cubic-bezier(.4,.1,.2,1) 200ms forwards; }
+.fx-spin { animation: fx-spin 1s linear infinite; }
+.lb-float { animation: lb-float 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-rise, .fx-drop, .fx-pop, .fx-fade, .fx-fill, .fx-grow, .fx-type { animation: none; opacity: 1; }
+  .fx-draw { animation: none; stroke-dashoffset: 0; }
+  .fx-scan, .fx-spin, .fx-caret, .lb-float { animation: none; }
+  .fx-fill { height: 85%; }
+}
