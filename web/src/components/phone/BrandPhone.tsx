@@ -12,7 +12,7 @@ export function BrandPhone({ children, title, subtitle, tab, className = "", dar
       {/* Side buttons */}
       <span aria-hidden className="absolute -left-[3px] top-24 h-10 w-[3px] rounded-l bg-[#0c271d]" />
       <span aria-hidden className="absolute -right-[3px] top-32 h-16 w-[3px] rounded-r bg-[#0c271d]" />
-      <div className={`relative flex h-[522px] flex-col overflow-hidden rounded-[32px] text-[12px] leading-snug ${dark ? "bg-[#0b1f17] text-white" : "bg-[#f7faf5] text-spruce"}`}>
+      <div className={`phone-ui relative flex h-[522px] flex-col overflow-hidden rounded-[32px] text-[12px] leading-snug ${dark ? "bg-[#0b1f17] text-white" : "bg-[#f7faf5] text-spruce"}`}>
         <div className="flex items-center justify-between px-6 pb-1 pt-3 text-[10px] font-semibold">
           <span>9:41</span>
           <span aria-hidden className="h-[18px] w-20 rounded-full bg-[#0b1f17]" />
