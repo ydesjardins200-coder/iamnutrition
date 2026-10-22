@@ -134,7 +134,7 @@ export function HeroCarousel() {
         onPointerMove={onPointerMove}
       >
         {/* Backgrounds: photo (or provisional gradient) + contrast overlays per slide */}
-        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] overflow-hidden xl:h-full">
+        <div className="absolute inset-x-0 top-0 -z-10 h-[76svh] min-h-[520px] overflow-hidden md:h-[min(76svh,700px)] xl:h-full">
           <motion.div className="absolute -inset-x-6 -top-[6%] h-[118%]" style={{ y: scrollY }}>
           <motion.div className="absolute inset-0" style={{ x: sx, y: sy }}>
           {SLIDES.map((s, i) => (
@@ -159,7 +159,7 @@ export function HeroCarousel() {
 
         <div className="relative mx-auto grid w-full max-w-[1440px] gap-8 px-5 pb-10 sm:px-8 xl:min-h-[100svh] xl:grid-cols-[minmax(0,1fr)_minmax(0,580px)] 2xl:max-w-[1760px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] 2xl:px-28 xl:items-center xl:gap-12 xl:pb-0 xl:pt-24 xl:px-24">
           {/* Text column */}
-          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white xl:min-h-0 xl:justify-center xl:pb-32 xl:pt-0" aria-live={stopped ? "polite" : "off"}>
+          <div className="flex min-h-[calc(76svh-1rem)] flex-col justify-end pt-24 text-white md:min-h-[min(calc(76svh-1rem),684px)] xl:min-h-0 xl:justify-center xl:pb-32 xl:pt-0" aria-live={stopped ? "polite" : "off"}>
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index} className="hero-in mt-6 xl:mt-0" role="group" aria-roledescription="diapositive" aria-label={`${i + 1} sur ${SLIDES.length} : ${s.name}`}>
                 <h1 className={`font-display text-[2.7rem] font-extrabold leading-[1.02] sm:text-6xl xl:text-[4.6rem] ${s.titleClass ?? ""}`}>

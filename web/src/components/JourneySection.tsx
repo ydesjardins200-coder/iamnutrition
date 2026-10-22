@@ -137,7 +137,7 @@ function Steps() {
       <h2 id="etapes-titre" className="text-center text-4xl font-extrabold sm:text-5xl">Trois étapes pour des résultats concrets</h2>
 
       {/* Desktop: horizontal path */}
-      <div ref={lineBox} className="relative mt-14 hidden md:block">
+      <div ref={lineBox} className="relative mt-14 hidden lg:block">
         <svg aria-hidden viewBox="0 0 1200 120" preserveAspectRatio="none" className="absolute inset-x-0 top-[6px] h-[110px] w-full overflow-visible">
           <defs>
             <linearGradient id="journey-line">
@@ -176,7 +176,7 @@ function Steps() {
       </div>
 
       {/* Mobile: vertical cards; the line fills from top to bottom */}
-      <ol className="relative mt-10 flex flex-col gap-4 md:hidden">
+      <ol className="relative mt-10 flex flex-col gap-4 lg:hidden">
         <span aria-hidden className="absolute bottom-8 left-[2.45rem] top-8 w-[2px] bg-[repeating-linear-gradient(180deg,rgba(62,142,65,.35)_0_4px,transparent_4px_10px)]" />
         <span aria-hidden className="absolute left-[2.45rem] top-8 w-[3px] -translate-x-[0.5px] rounded-full bg-gradient-to-b from-[#9fdc76] to-leaf shadow-[0_0_10px_rgba(111,192,111,.7)]"
           style={{ height: `calc((100% - 4rem) * ${progress})` }} />
@@ -216,7 +216,7 @@ function Features() {
   return (
     <div className="rounded-[32px] border border-white/70 bg-white/55 p-6 shadow-[0_30px_70px_-40px_rgba(18,55,42,0.45)] backdrop-blur-sm sm:p-8" aria-labelledby="fonctions-titre">
       <h2 id="fonctions-titre" className="text-3xl font-extrabold sm:text-4xl">9 fonctionnalités qui font la différence</h2>
-      <ul className="mt-7 grid gap-3.5 sm:auto-rows-fr sm:grid-cols-2 md:grid-cols-3">
+      <ul className="mt-7 grid gap-3.5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(({ Icon, title, text, soon }, i) => (
           <li key={title}>
           <button type="button" onClick={() => setOpen(i)} aria-haspopup="dialog" aria-label={`${title} : voir le détail`}

@@ -48,10 +48,10 @@ export function FeaturesPage() {
       <StickyCta text="Tes besoins en 2 minutes, gratuitement." primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/tarifs", label: "Voir les tarifs" }} />
 
       {/* ---------------- Hero (light, 2 phones) ---------------- */}
-      <section className="relative mx-auto grid max-w-[1240px] items-center gap-10 px-6 pb-10 pt-10 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:pb-16 lg:pt-16">
+      <section className="relative mx-auto grid max-w-[1240px] items-center gap-10 px-6 pb-10 pt-10 sm:px-8 md:grid-cols-[1fr_0.95fr] md:gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pb-16 lg:pt-16">
         <div>
           <motion.p {...item(0)} className="text-sm font-semibold text-leaf">Tout dans une seule application</motion.p>
-          <motion.h1 {...item(1)} className="mt-3 font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl xl:text-[4.2rem]">
+          <motion.h1 {...item(1)} className="mt-3 font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl md:text-[2.75rem] lg:text-6xl xl:text-[4.2rem]">
             Mange mieux. <span className="block">Vis mieux.</span><span className="block text-leaf">À ton rythme.</span>
           </motion.h1>
           <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Des outils simples pour connaître tes besoins, noter ce que tu manges et suivre tes progrès. Essaie les écrans : ils sont interactifs.</motion.p>
@@ -68,7 +68,7 @@ export function FeaturesPage() {
           </motion.ul>
         </div>
         <motion.div initial={reduced ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-          className="relative mx-auto flex h-[470px] w-full max-w-[520px] justify-center sm:h-[520px]">
+          className="relative mx-auto flex h-[470px] w-full max-w-[520px] justify-center sm:h-[520px] md:h-[460px] lg:h-[520px]">
           <span aria-hidden className="absolute bottom-6 left-1/2 h-[380px] w-[380px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(214,235,196,.9),rgba(214,235,196,0)_70%)]" />
           <Phone className="hero-bob absolute left-[6%] top-0 z-10 -rotate-[4deg]" zoom={0.8}><LogScreen /></Phone>
           <Phone className="absolute right-[2%] top-16 hidden rotate-[5deg] sm:block" zoom={0.7}><PlanScreen /></Phone>

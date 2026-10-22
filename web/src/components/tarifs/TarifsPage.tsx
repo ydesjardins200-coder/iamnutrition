@@ -155,8 +155,8 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
       {/* ---------- Contextual CTA (phone) ---------- */}
       <section className="mx-auto max-w-[1240px] px-6 sm:px-8">
         <Reveal>
-          <div className="plan-glass grid items-center gap-8 overflow-hidden rounded-[30px] p-6 sm:p-10 lg:grid-cols-[auto_1fr] lg:gap-14">
-            <div className="mx-auto hidden -mb-24 rotate-[-4deg] drop-shadow-[0_30px_40px_rgba(18,55,42,.22)] sm:block" style={{ zoom: 0.72 }}><LogScreen /></div>
+          <div className="plan-glass grid items-center gap-8 overflow-hidden rounded-[30px] p-6 sm:grid-cols-[auto_1fr] sm:p-10 lg:gap-14">
+            <div className="mx-auto hidden rotate-[-4deg] drop-shadow-[0_30px_40px_rgba(18,55,42,.22)] sm:block sm:[zoom:0.6] lg:-mb-24 lg:[zoom:0.72]"><LogScreen /></div>
             <div>
               <p className="text-sm font-semibold text-leaf">Prêt à commencer?</p>
               <h2 className="mt-2 font-display text-3xl font-bold leading-tight text-spruce sm:text-[2.4rem]">Calcule tes besoins et découvre I AM NUTRITION.</h2>

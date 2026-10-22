@@ -107,7 +107,7 @@ export function SupplementsSection() {
       {/* ---------- Mobile / tablet: carousel ---------- */}
       <div className="relative py-14 xl:hidden">
         <Image src={podium} alt="" fill sizes="100vw" quality={75} className="object-cover object-[50%_60%]" placeholder="blur" />
-        <div aria-hidden className="absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-paper/95 via-paper/70 to-transparent" />
+        <div aria-hidden className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-paper via-paper/85 to-transparent sm:h-80" />
         <div {...reveal(0, "container-site relative")}>{header}</div>
 
         <ul
@@ -128,7 +128,7 @@ export function SupplementsSection() {
                   <span aria-hidden className="absolute bottom-[-4px] left-1/2 h-3.5 w-[46%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(18,55,42,.35),transparent)]" />
                   <Product p={p} className="relative h-[80%]" sizes="200px" />
                 </div>
-                <div className="mt-5 text-center">
+                <div className="mt-5 flex-1 text-center">
                   <div className="font-display text-lg font-bold text-spruce">{p.name}</div>
                   <div className="text-xs font-medium tracking-wide text-spruce/65">{p.brand}</div>
                   {p.priceCents !== null && <div className="mt-1 font-bold text-spruce">{formatMoney(p.priceCents)}</div>}
