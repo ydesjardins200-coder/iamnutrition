@@ -121,7 +121,7 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
       </section>
 
       {/* ---------- Comparison table ---------- */}
-      <section aria-labelledby="comparer" className="mx-auto max-w-[1000px] px-6 py-20 sm:px-8 lg:py-28">
+      <section aria-labelledby="comparer" className="mx-auto max-w-[1000px] px-4 py-20 sm:px-8 lg:py-28">
         <Reveal>
           <h2 id="comparer" className="text-center font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Gratuit ou Premium?</h2>
           <p className="mx-auto mt-3 max-w-xl text-center text-lg text-spruce/75">Ce que chaque formule comprend, et où en est chaque fonction.</p>
@@ -129,21 +129,21 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
             <table className="w-full text-left">
               <caption className="sr-only">Comparaison des fonctions Gratuit et Premium</caption>
               <thead>
-                <tr className="border-b border-spruce/10 font-display text-base sm:text-lg">
-                  <th scope="col" className="p-4 font-bold text-spruce sm:px-6">Fonction</th>
-                  <th scope="col" className="w-20 p-4 text-center font-bold text-spruce sm:w-28">Gratuit</th>
-                  <th scope="col" className="w-20 bg-spruce p-4 text-center font-bold text-white sm:w-28">Premium</th>
+                <tr className="border-b border-spruce/10 font-display text-sm sm:text-lg">
+                  <th scope="col" className="px-4 py-3.5 font-bold text-spruce sm:p-4 sm:px-6">Fonction</th>
+                  <th scope="col" className="w-[4.25rem] px-1 py-3.5 text-center font-bold text-spruce sm:w-28 sm:p-4">Gratuit</th>
+                  <th scope="col" className="w-[4.75rem] bg-spruce px-1 py-3.5 text-center font-bold text-white sm:w-28 sm:p-4">Premium</th>
                 </tr>
               </thead>
               <tbody>
                 {COMPARE.map((r) => (
                   <tr key={r.label} className="border-b border-spruce/[0.07] last:border-0">
-                    <th scope="row" className="p-4 font-normal text-spruce sm:px-6">
+                    <th scope="row" className="px-4 py-3.5 font-normal text-spruce sm:p-4 sm:px-6">
                       <span className="block text-[0.95rem]">{r.label}</span>
                       {r.status !== "dispo" && <span className="mt-1 block"><StatusChip s={r.status} /></span>}
                     </th>
-                    <td className="p-4 text-center">{r.free ? <Check /> : <span className="text-spruce/35" aria-label="Non inclus">—</span>}</td>
-                    <td className="bg-spruce/[0.04] p-4 text-center"><Check /></td>
+                    <td className="px-1 py-3.5 text-center sm:p-4">{r.free ? <Check /> : <span className="text-spruce/35" aria-label="Non inclus">—</span>}</td>
+                    <td className="bg-spruce/[0.04] px-1 py-3.5 text-center sm:p-4"><Check /></td>
                   </tr>
                 ))}
               </tbody>
@@ -168,7 +168,7 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
       </section>
 
       {/* ---------- FAQ ---------- */}
-      <section className="mx-auto max-w-[1240px] px-6 pb-8 pt-20 sm:px-8 lg:pt-28" aria-labelledby="faq-tarifs">
+      <section id="faq" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pb-8 pt-20 sm:px-8 lg:pt-28" aria-labelledby="faq-tarifs">
         <Reveal>
           <p className="text-sm font-semibold text-leaf">Questions fréquentes</p>
           <h2 id="faq-tarifs" className="mt-2 font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Tout ce que tu dois savoir.</h2>

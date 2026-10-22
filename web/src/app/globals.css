@@ -310,3 +310,9 @@ p { text-wrap: pretty; }
   background: url("/images/pricing/vagues.svg") top / 100% 1400px no-repeat, url("/images/pricing/fond-desktop.webp") top / 100% auto repeat-y;
   opacity: .9;
 }
+
+/* Interactive phone demos: larger touch area for the small buttons on touch screens, without changing the visual. */
+@media (pointer: coarse) {
+  .phone-ui button:not([class~="absolute"]):not([class~="fixed"]) { position: relative; }
+  .phone-ui button::after { content: ""; position: absolute; inset: -7px -3px; }
+}

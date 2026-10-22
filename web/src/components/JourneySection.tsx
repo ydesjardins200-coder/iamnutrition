@@ -216,21 +216,22 @@ function Features() {
   return (
     <div className="rounded-[32px] border border-white/70 bg-white/55 p-6 shadow-[0_30px_70px_-40px_rgba(18,55,42,0.45)] backdrop-blur-sm sm:p-8" aria-labelledby="fonctions-titre">
       <h2 id="fonctions-titre" className="text-3xl font-extrabold sm:text-4xl">9 fonctionnalités qui font la différence</h2>
-      <ul className="mt-7 grid gap-3.5 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
+      <p className="mt-2 text-sm text-spruce/65 sm:hidden">Touche une fonction pour voir l&apos;aperçu.</p>
+      <ul className="mt-5 grid grid-cols-2 gap-3 sm:mt-7 sm:auto-rows-fr sm:gap-3.5 lg:grid-cols-3">
         {FEATURES.map(({ Icon, title, text, soon }, i) => (
           <li key={title}>
           <button type="button" onClick={() => setOpen(i)} aria-haspopup="dialog" aria-label={`${title} : voir le détail`}
-            className="group flex h-full w-full items-start gap-4 rounded-2xl border border-line/80 bg-white/90 p-4 text-left shadow-[0_8px_20px_-16px_rgba(18,55,42,0.4)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-leaf/40 hover:shadow-[0_18px_30px_-18px_rgba(18,55,42,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white bg-[linear-gradient(135deg,#ffffff,#d6ebc4)] text-leaf shadow-[0_6px_14px_-8px_rgba(62,142,65,0.7),inset_0_1px_0_#fff]">
+            className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-line/80 bg-white/90 p-4 text-left sm:flex-row sm:gap-4 shadow-[0_8px_20px_-16px_rgba(18,55,42,0.4)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-leaf/40 hover:shadow-[0_18px_30px_-18px_rgba(18,55,42,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-[linear-gradient(135deg,#ffffff,#d6ebc4)] sm:h-12 sm:w-12 text-leaf shadow-[0_6px_14px_-8px_rgba(62,142,65,0.7),inset_0_1px_0_#fff]">
               <Icon size={24} strokeWidth={2} aria-hidden />
             </span>
             <div className="min-w-0">
-              <h3 className="flex flex-wrap items-center gap-x-2 text-[1.05rem] font-bold">
+              <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold leading-snug sm:text-[1.05rem]">
                 {title}
                 {soon && <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Bientôt</span>}
               </h3>
-              <p className="mt-0.5 text-base leading-snug text-spruce/75">{text}</p>
-              <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-leaf opacity-80 transition group-hover:gap-2 group-hover:opacity-100">
+              <p className="mt-0.5 hidden text-base leading-snug text-spruce/75 sm:block">{text}</p>
+              <span className="mt-2 hidden items-center gap-1 text-sm font-semibold text-leaf opacity-80 sm:inline-flex transition group-hover:gap-2 group-hover:opacity-100">
                 Voir l&apos;aperçu <ArrowRight size={14} aria-hidden />
               </span>
             </div>
