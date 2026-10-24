@@ -1,10 +1,11 @@
 using IamNutrition.Api.Data;
+using IamNutrition.Api.Foods;
 using IamNutrition.Core.Nutrition;
 using Microsoft.EntityFrameworkCore;
 
 namespace IamNutrition.Api.Endpoints;
 
-public static class FoodEndpoints
+public static partial class FoodEndpoints
 {
     public sealed record FoodDto(int Id, string Name, FoodGroup Group, FoodUnit Unit, double Portion,
         double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG);
@@ -40,6 +41,34 @@ public static class FoodEndpoints
                 .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG))
                 .FirstOrDefaultAsync() is { } f ? Results.Ok(f) : Results.NotFound());
 
+        // Barcode: our database first, then Open Food Facts (the product is saved, so the next scan is local).
+        g.MapGet("/barcode/{code}", async (string code, AppDbContext db, IOpenFoodFacts off, CancellationToken ct) =>
+        {
+            if (!BarcodeRx().IsMatch(code)) return Results.Problem("Code-barres invalide.", statusCode: 400);
+            // UPC-A (12 digits) is the same product as EAN-13 with a leading 0.
+            var codes = code.Length == 12 ? new[] { code, "0" + code } : code.Length == 13 && code[0] == '0' ? new[] { code, code[1..] } : new[] { code };
+            var local = await db.Foods.AsNoTracking().Where(f => f.IsActive && f.Barcode != null && codes.Contains(f.Barcode)).OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
+            if (local is not null) return Results.Ok(ToDto(local));
+
+            foreach (var c in codes)
+            {
+                var (result, product) = await off.GetAsync(c, ct);
+                switch (result)
+                {
+                    case OffResult.Found:
+                        var food = OpenFoodFactsClient.ToFood(product!);
+                        db.Foods.Add(food);
+                        await db.SaveChangesAsync(ct);
+                        return Results.Ok(ToDto(food));
+                    case OffResult.Incomplete:
+                        return Results.Problem("Produit trouvé, mais ses valeurs nutritives sont incomplètes. Cherche-le par son nom.", statusCode: 422);
+                    case OffResult.Unavailable:
+                        return Results.Problem("La recherche par code-barres est indisponible pour le moment. Cherche l'aliment par son nom.", statusCode: 503);
+                }
+            }
+            return Results.Problem("Produit introuvable. Cherche-le par son nom.", statusCode: 404);
+        }).RequireRateLimiting("public");
+
         // Totals for a list of foods/quantities (meal, day).
         g.MapPost("/compute", async (List<ComputeItem> items, AppDbContext db) =>
         {
@@ -51,4 +80,7 @@ public static class FoodEndpoints
             return Results.Ok(NutritionEngine.Sum(items.Select(i => (foods[i.FoodId].ToNutrients(), i.Quantity))));
         });
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\d{8}$|^\d{12,14}$")]
+    private static partial System.Text.RegularExpressions.Regex BarcodeRx();
 }

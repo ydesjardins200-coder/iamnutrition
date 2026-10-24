@@ -23,6 +23,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string WebhookSecret = "whsec_test_secret";
     public FakeEmail Emails { get; } = new();
+    public FakeOpenFoodFacts OpenFoodFacts { get; } = new();
     private readonly string _db = $"iam_test_{Guid.NewGuid():N}";
     private static string Server => Environment.GetEnvironmentVariable("TEST_PG") ?? "Host=localhost;Username=postgres;Password=dev";
     public string ConnectionString => $"{Server};Database={_db}";
@@ -40,6 +41,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<IEmailService>();
+            s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
+            s.AddSingleton<IamNutrition.Api.Foods.IOpenFoodFacts>(OpenFoodFacts);
             s.AddSingleton<IEmailService>(Emails);
         });
     }
@@ -60,6 +63,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Emails.Sent.Last(m => m.To.Equals(to, StringComparison.OrdinalIgnoreCase) && m.Template == template);
 
     public HttpClient NewClient() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+}
+
+/// <summary>Open Food Facts stand-in: one known product, one incomplete, everything else not found.</summary>
+public sealed class FakeOpenFoodFacts : IamNutrition.Api.Foods.IOpenFoodFacts
+{
+    public int Calls;
+    public Task<(IamNutrition.Api.Foods.OffResult, IamNutrition.Api.Foods.OffProduct?)> GetAsync(string code, CancellationToken ct = default)
+    {
+        Interlocked.Increment(ref Calls);
+        return Task.FromResult(code switch
+        {
+            "0055000000017" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Poitrine de poulet grillée (Test)", false, 165, 31, 0, 3.6, null))!,
+            "06038300000016" => (IamNutrition.Api.Foods.OffResult.Incomplete, (IamNutrition.Api.Foods.OffProduct?)null),
+            _ => (IamNutrition.Api.Foods.OffResult.NotFound, (IamNutrition.Api.Foods.OffProduct?)null),
+        });
+    }
 }
 
 /// <summary>Captures sent emails instead of calling the provider.</summary>
@@ -91,7 +110,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/health")).StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(1107, await db.Foods.CountAsync());
+        Assert.Equal(1107, await db.Foods.CountAsync(f => f.Source == "dom-excel"));
     }
 
     [Fact]
@@ -462,6 +481,26 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/api/plan-templates/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/plan-templates/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/meal-plans/{planId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Barcode_lookup_uses_open_food_facts_once_then_the_database()
+    {
+        var c = await SignedInAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync("/api/foods/barcode/12ab")).StatusCode);
+        var before = factory.OpenFoodFacts.Calls;
+        // UPC-A (12 digits) is found as EAN-13 with a leading 0.
+        var food = await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/055000000017");
+        Assert.Equal("Poitrine de poulet grillée (Test)", food.GetProperty("name").GetString());
+        Assert.Equal("Protein", food.GetProperty("group").GetString());
+        Assert.Equal(100, food.GetProperty("portion").GetDouble());
+        var again = await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/0055000000017");
+        Assert.Equal(food.GetProperty("id").GetInt32(), again.GetProperty("id").GetInt32());
+        Assert.Equal(before + 2, factory.OpenFoodFacts.Calls); // 12-digit form tried, then 13-digit form; second scan is local
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await c.GetAsync("/api/foods/barcode/06038300000016")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/foods/barcode/12345678")).StatusCode);
+        // Usable in the journal like any food.
+        Assert.Contains((await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poitrine%20poulet%20grillee%20test")).EnumerateArray(), x => x.GetProperty("id").GetInt32() == food.GetProperty("id").GetInt32());
     }
 
     private async Task<HttpClient> ProAsync()

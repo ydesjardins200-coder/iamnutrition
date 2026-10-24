@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using IamNutrition.Api.Data;
+using IamNutrition.Core.Nutrition;
+
+namespace IamNutrition.Api.Foods;
+
+/// <summary>Product found on Open Food Facts, values per 100 g (or 100 ml).</summary>
+public sealed record OffProduct(string Code, string Name, bool Liquid, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG);
+
+public enum OffResult { Found, NotFound, Incomplete, Unavailable }
+
+/// <summary>Open Food Facts lookup by barcode (free, no key). Only the barcode leaves the server, never user data.</summary>
+public interface IOpenFoodFacts
+{
+    Task<(OffResult Result, OffProduct? Product)> GetAsync(string code, CancellationToken ct = default);
+}
+
+public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoodFactsClient> log) : IOpenFoodFacts
+{
+    private const string Fields = "code,product_name,product_name_fr,brands,quantity,nutriments";
+
+    public async Task<(OffResult, OffProduct?)> GetAsync(string code, CancellationToken ct = default)
+    {
+        try
+        {
+            using var res = await http.GetAsync($"api/v2/product/{code}.json?fields={Fields}", ct);
+            if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return (OffResult.NotFound, null);
+            if (!res.IsSuccessStatusCode) { log.LogWarning("Open Food Facts : statut {Status}", (int)res.StatusCode); return (OffResult.Unavailable, null); }
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            return Parse(code, doc.RootElement);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            log.LogWarning("Open Food Facts indisponible : {Error}", e.GetType().Name);
+            return (OffResult.Unavailable, null);
+        }
+    }
+
+    /// <summary>Maps the v2 answer. Incomplete when the name, calories or a macro is missing or out of range.</summary>
+    public static (OffResult, OffProduct?) Parse(string code, JsonElement root)
+    {
+        if (!root.TryGetProperty("product", out var p) || p.ValueKind != JsonValueKind.Object) return (OffResult.NotFound, null);
+        var name = Str(p, "product_name_fr") ?? Str(p, "product_name");
+        if (name is null) return (OffResult.Incomplete, null);
+        var brand = Str(p, "brands")?.Split(',')[0].Trim();
+        if (!string.IsNullOrEmpty(brand) && !name.Contains(brand, StringComparison.OrdinalIgnoreCase)) name = $"{name} ({brand})";
+        if (name.Length > 200) name = name[..200];
+
+        if (!p.TryGetProperty("nutriments", out var n) || n.ValueKind != JsonValueKind.Object) return (OffResult.Incomplete, null);
+        var kcal = Num(n, "energy-kcal_100g") ?? (Num(n, "energy_100g") is { } kj ? kj / 4.184 : null);
+        var protein = Num(n, "proteins_100g");
+        var carb = Num(n, "carbohydrates_100g");
+        var fat = Num(n, "fat_100g");
+        if (kcal is not { } k || protein is not { } pr || carb is not { } c || fat is not { } f) return (OffResult.Incomplete, null);
+        if (k is < 0 or > 950 || new[] { pr, c, f }.Any(x => x is < 0 or > 100)) return (OffResult.Incomplete, null);
+
+        var liquid = Str(p, "quantity") is { } q && LiquidRx().IsMatch(q);
+        return (OffResult.Found, new OffProduct(code, name, liquid, Math.Round(k, 1), Math.Round(pr, 1), Math.Round(c, 1), Math.Round(f, 1),
+            Num(n, "fiber_100g") is { } fi && fi is >= 0 and <= 100 ? Math.Round(fi, 1) : null));
+    }
+
+    /// <summary>Food for the database: per 100 g/ml, group = the macro bringing the most calories.</summary>
+    public static Food ToFood(OffProduct o)
+    {
+        var group = new[] { (FoodGroup.Protein, o.ProteinG * 4), (FoodGroup.Carb, o.CarbG * 4), (FoodGroup.Fat, o.FatG * 9) }.MaxBy(x => x.Item2).Item1;
+        return new Food
+        {
+            Name = o.Name, NormalizedName = TextNormalizer.Normalize(o.Name), Group = group, Unit = o.Liquid ? FoodUnit.Milliliter : FoodUnit.Gram,
+            Portion = 100, Kcal = o.Kcal, ProteinG = o.ProteinG, CarbG = o.CarbG, FatG = o.FatG, FibreG = o.FibreG,
+            Barcode = o.Code, Source = "off", IsActive = true,
+        };
+    }
+
+    private static string? Str(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString()!.Trim() : null;
+
+    private static double? Num(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number) return v.GetDouble();
+        if (v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) return d;
+        return null;
+    }
+
+    [GeneratedRegex(@"\d\s*(ml|cl|dl|l|litres?|liters?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex LiquidRx();
+}
