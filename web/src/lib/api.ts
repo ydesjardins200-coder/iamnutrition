@@ -41,7 +41,11 @@ export interface Profile {
   activityLevel: ActivityLevel;
   goal: Goal;
   exercises: Exercise[];
+  unitSystem?: UnitSystem;
 }
+
+export type UnitSystem = "Imperial" | "Metric";
+export type MealType = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
 export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean }
 
@@ -51,6 +55,20 @@ export interface Food {
 }
 
 export interface NutrientTotals { kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number }
+
+export interface JournalEntry { id: string; meal: MealType; food: Food; quantity: number; nutrients: NutrientTotals }
+export interface MealDay { meal: MealType; totals: NutrientTotals; entries: JournalEntry[] }
+export interface JournalDay { date: string; totals: NutrientTotals; meals: MealDay[] }
+export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealType }
+export interface HabitItem { code: string; label: string; done: boolean }
+export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number }
+export interface WeightPoint { date: string; weightKg: number }
+export interface WeightHistory { entries: WeightPoint[]; latest: number | null; changeKg: number | null; days: number }
+export interface Dashboard {
+  date: string; firstName: string; unitSystem: UnitSystem; targets: NutritionTargets | null;
+  consumed: NutrientTotals; meals: MealDay[]; habits: Habits;
+  latestWeightKg: number | null; weightChange30dKg: number | null; streak: number;
+}
 
 export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
 
@@ -125,4 +143,25 @@ export const api = {
   shopCheckout: (items: { id: string; qty: number; unitPriceCents: number }[]) =>
     request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items }) }),
   portal: () => request<{ url: string }>("/billing/portal", { method: "POST" }),
+
+  dashboard: (date: string) => request<Dashboard>(`/dashboard?date=${date}`),
+  journal: (date: string) => request<JournalDay>(`/journal/${date}`),
+  addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number }) =>
+    request<JournalEntry>("/journal", { method: "POST", body: json(e) }),
+  updateEntry: (id: string, e: { quantity?: number; meal?: MealType }) =>
+    request<JournalEntry>(`/journal/entries/${id}`, { method: "PATCH", body: json(e) }),
+  deleteEntry: (id: string) => request<void>(`/journal/entries/${id}`, { method: "DELETE" }),
+  recentFoods: () => request<RecentFood[]>("/journal/recent-foods"),
+
+  weight: (days: number) => request<WeightHistory>(`/weight?days=${days}`),
+  putWeight: (date: string, weightKg: number) => request<WeightPoint>(`/weight/${date}`, { method: "PUT", body: json({ weightKg }) }),
+  deleteWeight: (date: string) => request<void>(`/weight/${date}`, { method: "DELETE" }),
+
+  habits: (date: string) => request<Habits>(`/habits/${date}`),
+  putHabits: (date: string, waterCups: number, habits: string[]) =>
+    request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits }) }),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>("/account/password", { method: "POST", body: json({ currentPassword, newPassword }) }),
+  deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: json({ password }) }),
 };

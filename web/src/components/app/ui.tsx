@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
+import type { MealType, UnitSystem } from "@/lib/api";
+import { kgToLb } from "@/lib/format";
+
+export const MEAL_LABEL: Record<MealType, string> = { Breakfast: "Déjeuner", Lunch: "Dîner", Dinner: "Souper", Snack: "Collations" };
+export const MEALS: MealType[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
+export const nf0 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
+export const nf1 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
+
+/** Weight shown in the user's unit (storage is in kg). */
+export const fmtWeight = (kg: number, u: UnitSystem) => (u === "Metric" ? `${nf1.format(kg)} kg` : `${nf1.format(kgToLb(kg))} lb`);
+export const fmtWeightDelta = (kg: number, u: UnitSystem) => {
+  const v = u === "Metric" ? kg : kgToLb(kg);
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${nf1.format(Math.abs(v))} ${u === "Metric" ? "kg" : "lb"}`;
+};
+
+export function Card({ children, className = "", as: As = "section" }: { children: React.ReactNode; className?: string; as?: "section" | "div" }) {
+  return <As className={`rounded-[24px] border border-white/80 bg-white/85 p-5 shadow-[0_18px_40px_-30px_rgba(18,55,42,.55)] backdrop-blur sm:p-6 ${className}`}>{children}</As>;
+}
+
+export function PageHead({ title, sub, action }: { title: string; sub?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+      <div>
+        <h1 className="font-display text-[2rem] font-extrabold leading-tight text-spruce sm:text-[2.4rem]">{title}</h1>
+        {sub && <p className="mt-1 text-spruce/65">{sub}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Calorie ring: consumed / target. */
+export function Ring({ value, target, size = 168, stroke = 14, children }: { value: number; target: number; size?: number; stroke?: number; children?: React.ReactNode }) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const pct = target > 0 ? Math.min(value / target, 1) : 0;
+  const over = target > 0 && value > target * 1.05;
+  return (
+    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity=".14" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={over ? "#e9a23b" : "#9fdc76"} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none" />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
+    </div>
+  );
+}
+
+export function MacroBar({ label, value, target, color, dark = false }: { label: string; value: number; target: number; color: string; dark?: boolean }) {
+  const pct = target > 0 ? Math.min((value / target) * 100, 100) : 0;
+  return (
+    <div>
+      <div className={`flex items-baseline justify-between text-sm ${dark ? "text-white/80" : "text-spruce/75"}`}>
+        <span>{label}</span>
+        <span className="tabular-nums"><b className={dark ? "text-white" : "text-spruce"}>{nf0.format(value)}</b> / {nf0.format(target)} g</span>
+      </div>
+      <div className={`mt-1.5 h-2 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-spruce/[0.08]"}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={Math.round(target)}>
+        <div className="h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%`, background: color }} />
+      </div>
+    </div>
+  );
+}
+
+export function Spinner({ label = "Chargement" }: { label?: string }) {
+  return (
+    <div className="grid place-items-center py-16" role="status">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-leaf/25 border-t-leaf motion-reduce:animate-none" aria-hidden />
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+export function ErrorNote({ children }: { children: React.ReactNode }) {
+  return <p role="alert" className="rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{children}</p>;
+}
+
+/**
+ * Accessible sheet: bottom sheet on mobile, right panel on desktop.
+ * Escape and the backdrop close it; focus moves inside and returns to the trigger.
+ */
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && panel.current) {
+        const f = panel.current.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href],[tabindex]:not([tabindex='-1'])");
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(() => (panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current?.querySelector<HTMLElement>("input,button"))?.focus());
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; prev?.focus?.(); };
+  }, [open, onClose]);
+  if (!open) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50">
+      <div className="sheet-fade absolute inset-0 bg-[#0b2419]/45 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={id}
+        className="sheet-up absolute inset-x-0 bottom-0 flex max-h-[88svh] flex-col rounded-t-[28px] bg-paper shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[28px]">
+        <div className="flex items-center justify-between gap-3 border-b border-spruce/10 px-5 pb-3 pt-4">
+          <span aria-hidden className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-spruce/20 md:hidden" />
+          <h2 id={id} className="font-display text-xl font-bold text-spruce">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export const Ico = ({ d, size = 20, className = "" }: { d: string; size?: number; className?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}><path d={d} /></svg>
+);
+
+export const ICONS = {
+  today: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9Z",
+  journal: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7",
+  progress: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  plan: "M12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.8 5.8 21 7 14 2 9.3 9 8.5 12 2Z",
+  account: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z",
+  pro: "M8 8a3 3 0 1 0 0-.01M2 20v-2a6 6 0 0 1 12 0v2M16 9a2.5 2.5 0 1 0 0-.01M14 15a5 5 0 0 1 8 4v1",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  plus: "M12 5v14M5 12h14",
+  chevL: "m15 18-6-6 6-6",
+  chevR: "m9 18 6-6-6-6",
+  water: "M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0L12 2.7Z",
+  flame: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.4 1.4 1.4 2.8 2.5 2.8Z",
+  scale: "M3 6h18M7 6l-4 8a4 4 0 0 0 8 0L7 6Zm10 0-4 8a4 4 0 0 0 8 0l-4-8ZM12 3v18M8 21h8",
+  check: "m5 12 5 5L20 7",
+  trash: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-3.5-3.5",
+};

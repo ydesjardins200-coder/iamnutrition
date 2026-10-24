@@ -1,0 +1,114 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Card, ErrorNote, PageHead } from "@/components/app/ui";
+import { useMe } from "@/components/MeProvider";
+import { api, ApiError } from "@/lib/api";
+
+const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
+
+export default function AccountPage() {
+  const { me } = useMe();
+  return (
+    <>
+      <PageHead title="Compte" sub={me.email} />
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <PasswordCard />
+        <div className="space-y-4">
+          <ExportCard />
+          <DeleteCard />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PasswordCard() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try {
+      await api.changePassword(current, next);
+      setCurrent(""); setNext("");
+      setMsg({ ok: true, text: "Mot de passe modifié." });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "La modification n'a pas fonctionné." });
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-bold">Mot de passe</h2>
+      <form onSubmit={submit} className="mt-3 space-y-3">
+        <label className="block text-sm font-bold">Mot de passe actuel
+          <input className={field} type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </label>
+        <label className="block text-sm font-bold">Nouveau mot de passe
+          <input className={field} type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
+          <span className="mt-1 block text-xs font-normal text-spruce/55">8 caractères minimum, avec un chiffre et une lettre minuscule.</span>
+        </label>
+        {msg && (msg.ok ? <p role="status" className="rounded-xl bg-sprout px-3 py-2 text-sm font-semibold text-[#235c26]">{msg.text}</p> : <ErrorNote>{msg.text}</ErrorNote>)}
+        <button className="btn-primary min-h-12 !px-6" disabled={busy}>{busy ? "Modification…" : "Modifier le mot de passe"}</button>
+      </form>
+    </Card>
+  );
+}
+
+function ExportCard() {
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-bold">Tes données</h2>
+      <p className="mt-1 text-sm text-spruce/70">Télécharge une copie de ton profil, de ton journal, de tes pesées et de tes habitudes (format JSON).</p>
+      {/* Plain link: the browser downloads the file with the session cookie. */}
+      <a href="/api/account/export" download className="btn-ghost mt-4 min-h-11 border-spruce/15 bg-white !px-5">Télécharger mes données</a>
+    </Card>
+  );
+}
+
+function DeleteCard() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      await api.deleteAccount(password);
+      router.replace("/?compte=supprime");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 409 ? err.message : err instanceof Error ? err.message : "La suppression n'a pas fonctionné.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="border-[#f1d3cf]">
+      <h2 className="font-display text-lg font-bold text-[#8a2a20]">Supprimer mon compte</h2>
+      <p className="mt-1 text-sm text-spruce/70">Ton compte et toutes tes données (profil, journal, pesées, habitudes) sont effacés définitivement. Si tu as un abonnement actif, annule-le d&apos;abord.</p>
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac] hover:bg-[#fbeceb]">Supprimer mon compte…</button>
+      ) : (
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          <label className="block text-sm font-bold">Confirme avec ton mot de passe
+            <input className={field} type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} className="min-h-11 rounded-full bg-[#a3321f] px-5 text-sm font-semibold text-white hover:bg-[#8a2a20] disabled:opacity-60">{busy ? "Suppression…" : "Supprimer définitivement"}</button>
+            <button type="button" onClick={() => { setOpen(false); setPassword(""); setError(null); }} className="min-h-11 rounded-full px-5 text-sm font-semibold text-spruce/70 hover:bg-spruce/5">Annuler</button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}

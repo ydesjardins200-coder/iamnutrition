@@ -43,9 +43,10 @@ export type BodyPart = "measures" | "activity" | "goal" | "exercises";
 const ALL_PARTS: BodyPart[] = ["measures", "activity", "goal", "exercises"];
 
 /** `pace`: shows the pace choice (calculator; not yet saved in the profile). */
-export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false }: { value: BodyValues; onChange: (v: BodyValues) => void; parts?: BodyPart[]; pace?: boolean }) {
+export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false, metric = false, unitToggle = true }: { value: BodyValues; onChange: (v: BodyValues) => void; parts?: BodyPart[]; pace?: boolean; metric?: boolean; unitToggle?: boolean }) {
   const show = (p: BodyPart) => parts.includes(p);
-  const [imperial, setImperial] = useState(true);
+  const [imperial, setImperial] = useState(!metric);
+  useEffect(() => setImperial(!metric), [metric]);
   const [levels, setLevels] = useState<ActivityLevelInfo[]>(LEVELS_FALLBACK);
   const [catalog, setCatalog] = useState<ExerciseInfo[]>([]);
 
@@ -73,10 +74,12 @@ export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false }: {
             </button>
           ))}
         </div>
+        {unitToggle && (
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={imperial} onChange={(e) => setImperial(e.target.checked)} className="accent-[var(--brand)]" />
           lb / pi-po
         </label>
+        )}
       </div>
 
       {imperial ? (
