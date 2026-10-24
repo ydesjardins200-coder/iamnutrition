@@ -4,7 +4,7 @@
  * The API remains the source of truth. Any rule change must be made in BOTH places:
  * the parity tests (web/src/lib/engine.test.ts) replay the same Excel cases as the C# tests.
  */
-import type { ActivityLevel, Goal, NutritionTargets, Sex } from "./api";
+import type { ActivityLevel, FoodGroup, FoodUnit, Goal, NutritionTargets, Sex } from "./api";
 
 export const KG_PER_LB = 0.45359237;
 const LITERS_PER_OZ = 0.0295735;
@@ -37,6 +37,13 @@ export const SETTINGS = {
   lowKcalAlert: { M: 1500, F: 1200 } as Record<Sex, number>,
   minAge: 18,
   sleep: { min: 7, max: 9 },
+  // Plan templates (NutritionSettings.Template* / Projection*).
+  templateScaleMinFactor: 0.25,
+  templateScaleMaxFactor: 4,
+  templateRoundStepG: 5,
+  templateRoundStepUnit: 0.5,
+  projectionKcalPerKg: 7700,
+  projectionLowFactor: 0.5,
 };
 
 export interface EngineProfile {
@@ -105,4 +112,71 @@ export function exerciseCatalog(weightLb: number) {
   return Object.entries(SETTINGS.exercises).map(([code, a]) => ({
     code, label: a.label, met: a.met, kcalPerHour: exerciseKcal(kg, [{ activityCode: code, minutesPerDay: 60 }]),
   }));
+}
+
+/* ---------- Plan templates (mirror of NutritionEngine.Templates.cs) ---------- */
+
+export interface TemplateSlot {
+  group: FoodGroup; unit: FoodUnit; quantity: number;
+  /** Values for the reference portion. */
+  portion: number; kcal: number; protein: number; carb: number; fat: number;
+}
+
+const forQuantity = (s: TemplateSlot, q: number) => {
+  if (s.portion <= 0 || q <= 0) return { kcal: 0, protein: 0, carb: 0, fat: 0 };
+  const r = q / s.portion;
+  return { kcal: s.kcal * r, protein: s.protein * r, carb: s.carb * r, fat: s.fat * r };
+};
+
+export function roundPortion(quantity: number, unit: FoodUnit) {
+  const step = unit === "Unit" ? SETTINGS.templateRoundStepUnit : SETTINGS.templateRoundStepG;
+  if (step <= 0) return quantity;
+  return Math.max(step, Math.round(quantity / step) * step);
+}
+
+const det3 = (a: number[][]) =>
+  a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+  a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+  a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+
+function solve3(m: number[][], b: number[]): number[] | null {
+  const d = det3(m);
+  if (Math.abs(d) < 1e-6) return null;
+  return [0, 1, 2].map((c) => det3(m.map((row, r) => row.map((v, k) => (k === c ? b[r] : v)))) / d);
+}
+
+/** Same as NutritionEngine.ScaleDay: one factor per slot group, fallback to one calorie factor, then rounding. */
+export function scaleDay(slots: TemplateSlot[], proteinG: number, carbG: number, fatG: number): number[] {
+  if (slots.length === 0) return [];
+  const groups: FoodGroup[] = ["Protein", "Fat", "Carb"];
+  const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const s of slots) {
+    const g = groups.indexOf(s.group);
+    if (g < 0) continue;
+    const n = forQuantity(s, s.quantity);
+    m[0][g] += n.protein; m[1][g] += n.carb; m[2][g] += n.fat;
+  }
+  const { templateScaleMinFactor: lo, templateScaleMaxFactor: hi } = SETTINGS;
+  const f = solve3(m, [proteinG, carbG, fatG]);
+  let perGroup: number[];
+  if (f && f.every((x) => x >= lo && x <= hi)) perGroup = f;
+  else {
+    const dayKcal = slots.reduce((a, s) => a + forQuantity(s, s.quantity).kcal, 0);
+    const target = proteinG * 4 + carbG * 4 + fatG * 9;
+    const k = dayKcal > 0 ? Math.min(hi, Math.max(lo, target / dayKcal)) : 1;
+    perGroup = [k, k, k];
+  }
+  return slots.map((s) => {
+    const g = groups.indexOf(s.group);
+    return roundPortion(s.quantity * (g < 0 ? 1 : perGroup[g]), s.unit);
+  });
+}
+
+/** Same as NutritionEngine.Projection: weekly change range in kg (null at maintenance). */
+export function projection(maintenanceKcal: number, targetKcal: number) {
+  const gap = targetKcal - maintenanceKcal;
+  if (Math.abs(gap) < 1 || SETTINGS.projectionKcalPerKg <= 0) return null;
+  const full = (gap * 7) / SETTINGS.projectionKcalPerKg;
+  const low = full * SETTINGS.projectionLowFactor;
+  return { weeklyMinKg: Math.min(low, full), weeklyMaxKg: Math.max(low, full) };
 }

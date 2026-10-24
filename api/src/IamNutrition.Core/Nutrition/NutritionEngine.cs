@@ -4,7 +4,7 @@ namespace IamNutrition.Core.Nutrition;
 /// Nutrition calculations, a faithful reproduction of Dominic's Excel.
 /// Reference cells are given in each method's comment. See docs/specs/excel-dom-logique.md.
 /// </summary>
-public sealed class NutritionEngine(NutritionSettings settings)
+public sealed partial class NutritionEngine(NutritionSettings settings)
 {
     public const double KgPerLb = 0.45359237;
     public const double CmPerFoot = 30.48;
