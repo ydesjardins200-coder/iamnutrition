@@ -16,7 +16,8 @@ export function ProShell({ children }: { children: React.ReactNode }) {
   const allowed = isAdmin || me.roles.includes("pro");
   const nav = [
     { href: "/pro", label: "Clients", icon: ICONS.pro, active: path === "/pro" || path.startsWith("/pro/clients") },
-    ...(isAdmin ? [{ href: "/pro/demandes", label: "Demandes d'accès", icon: ICONS.form, active: path.startsWith("/pro/demandes") }] : []),
+    { href: "/pro/references", label: "Références", icon: ICONS.form, active: path.startsWith("/pro/references") },
+    ...(isAdmin ? [{ href: "/pro/demandes", label: "Demandes d'accès", icon: ICONS.note, active: path.startsWith("/pro/demandes") }] : []),
   ];
   async function logout() { await api.logout().catch(() => {}); router.replace("/"); router.refresh(); }
 

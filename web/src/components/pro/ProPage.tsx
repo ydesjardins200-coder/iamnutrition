@@ -14,7 +14,7 @@ import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./Pro
  * /professionnels V2. Goal: qualified pro access requests (form #acces → POST /api/pro/access-requests).
  * Pro portal: phase 2, NOT built yet. Real today: the needs calculation engine (identical to Dominic's
  * Excel) and the database of 1,100+ foods. Since 2026-10-24 the portal itself is live (access granted by the admin):
- * client files, Excel questionnaires, meal plans per client, PDF export. Sharing with the client app: still planned.
+ * client files, Excel questionnaires, meal plans per client, PDF export. Sharing with the client app (consent) and reference tables: live since 2026-10-24.
  * No time savings, dates or client results promised.
  */
 
@@ -28,9 +28,9 @@ const STEPS = [
 const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: string }[] = [
   { title: "Base de plus de 1 100 aliments", text: "Valeurs du Fichier canadien sur les éléments nutritifs, triées par groupe.", status: "dispo", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
   { title: "Calcul des besoins", text: "Le même moteur que l'app, vérifié contre la méthode d'origine.", status: "dispo", icon: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
-  { title: "Index glycémique et équivalences", text: "Tableaux de référence pour bâtir les plans.", status: "prevu", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
+  { title: "Index glycémique et équivalences", text: "Index glycémique, mesures de cuisine, substituts de protéines et apports recommandés.", status: "dispo", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { title: "Questionnaires", text: "Habitudes alimentaires et révision, les questions de ta méthode.", status: "dispo", icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
-  { title: "Suppléments recommandés", text: "Une sélection par client, ajoutée au dossier.", status: "prevu", icon: "M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7ZM7 10l7 7" },
+  { title: "Suppléments recommandés", text: "Une sélection par client, visible dans son app.", status: "dispo", icon: "M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7ZM7 10l7 7" },
   { title: "Export PDF", text: "Le plan et la liste d'épicerie à remettre au client.", status: "dispo", icon: "M6 2h8l5 5v15H6zM14 2v6h5M9 15h6M9 18h5" },
 ];
 
@@ -89,10 +89,10 @@ export function ProPage() {
         <Reveal>
           <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Une expérience connectée</p>
           <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Toi et tes clients, sur la même plateforme.</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">Tu bâtis le plan dans le portail; ton client le retrouve dans l&apos;app I AM NUTRITION. Tu gardes une vue d&apos;ensemble sur son parcours.</p>
-          <div className="mt-4"><StatusChip s="prevu" /></div>
+          <p className="mt-4 max-w-md text-lg text-spruce/75">Tu bâtis le plan dans le portail; ton client le retrouve dans l&apos;app I AM NUTRITION. Avec son consentement, tu suis son journal, ses pesées et ses habitudes.</p>
+          <div className="mt-4"><StatusChip s="dispo" /></div>
           <ul className="mt-6 space-y-3">
-            {["Dossier complet par client", "Plan de repas partagé avec l'app", "Suivi des révisions et notes", "Accès sécurisé, réservé aux professionnels"].map((b) => <Bullet key={b}>{b}</Bullet>)}
+            {["Dossier complet par client", "Plan de repas partagé avec l'app", "Journal du client, avec son consentement", "Accès sécurisé, réservé aux professionnels"].map((b) => <Bullet key={b}>{b}</Bullet>)}
           </ul>
           <a href="#acces" className="btn-primary mt-8 min-h-12 !px-6">Demander un accès pro <Arrow /></a>
         </Reveal>
