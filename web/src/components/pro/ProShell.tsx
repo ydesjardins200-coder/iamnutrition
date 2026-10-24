@@ -17,6 +17,7 @@ export function ProShell({ children }: { children: React.ReactNode }) {
   const nav = [
     { href: "/pro", label: "Clients", icon: ICONS.pro, active: path === "/pro" || path.startsWith("/pro/clients") },
     { href: "/pro/references", label: "Références", icon: ICONS.form, active: path.startsWith("/pro/references") },
+    ...(isAdmin ? [{ href: "/pro/modeles", label: "Plans types", icon: ICONS.planMeal, active: path.startsWith("/pro/modeles") }] : []),
     ...(isAdmin ? [{ href: "/pro/demandes", label: "Demandes d'accès", icon: ICONS.note, active: path.startsWith("/pro/demandes") }] : []),
   ];
   async function logout() { await api.logout().catch(() => {}); router.replace("/"); router.refresh(); }

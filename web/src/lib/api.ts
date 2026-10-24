@@ -78,6 +78,29 @@ export interface PlanDay { dayIndex: number; meals: PlanMeal[]; totals: Nutrient
 export interface MealPlan { id: string; name: string; kind: PlanKind; notes: string | null; days: PlanDay[]; targets: NutritionTargets | null; updatedAt: string }
 export interface GroceryGroup { group: FoodGroup; items: { food: Food; totalQuantity: number; times: number }[] }
 
+export type TemplateGoal = "WeightLoss" | "Muscle" | "Cardio" | "Maintain" | "Energy";
+export type ProgramDuration = "Day" | "Week" | "Month";
+export interface AdminTemplate {
+  id: string; name: string; kind: PlanKind; goal: TemplateGoal; summary: string; description: string | null; kcalAdjustmentPct: number;
+  proteinPct: number; carbPct: number; fatPct: number; isPublished: boolean; sortOrder: number; filledSlots: number; updatedAt: string;
+}
+export type TemplateMetaInput = Partial<Pick<AdminTemplate, "name" | "summary" | "description" | "goal" | "kcalAdjustmentPct" | "proteinPct" | "carbPct" | "fatPct" | "isPublished" | "sortOrder">>;
+export interface PersonalTargets {
+  maintenanceKcal: number; targetKcal: number; proteinG: number; carbG: number; fatG: number; lowKcalAlert: boolean;
+  weeklyMinKg: number | null; weeklyMaxKg: number | null;
+}
+export interface TemplateCard {
+  id: string; name: string; goal: TemplateGoal; summary: string; kind: PlanKind; proteinPct: number; carbPct: number; fatPct: number; personal: PersonalTargets | null;
+}
+export interface TemplateDetail { card: TemplateCard; description: string | null; plan: MealPlan }
+export type ProgramStatus = "NoData" | "OnTrack" | "Ahead" | "Behind" | "Drifting";
+export interface PlanProgram {
+  id: string; templateName: string; goal: TemplateGoal; duration: ProgramDuration; startDate: string; endDate: string;
+  day: number; totalDays: number; finished: boolean; maintenanceKcal: number; targetKcal: number; startWeightKg: number;
+  latestWeightKg: number | null; changeKg: number | null; expectedMinKg: number | null; expectedMaxKg: number | null;
+  endMinKg: number | null; endMaxKg: number | null; status: ProgramStatus; mealPlanId: string | null; templateId: string | null; weights: WeightPoint[];
+}
+
 export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null }
 export interface Client extends Profile { id: string; contactEmail: string | null; age: number; unitSystem: UnitSystem; targets: NutritionTargets | null; createdAt: string; updatedAt: string }
 export type ClientInput = Omit<Profile, "unitSystem"> & { contactEmail?: string | null; unitSystem?: UnitSystem };
@@ -188,6 +211,27 @@ export const proApi = {
   supplements: (id: string) => request<ClientSupplement[]>(`/pro/clients/${id}/supplements`),
   addSupplement: (id: string, productId: string, note?: string) => request<ClientSupplement>(`/pro/clients/${id}/supplements`, { method: "POST", body: json({ productId, note }) }),
   deleteSupplement: (id: string, sid: string) => request<void>(`/pro/clients/${id}/supplements/${sid}`, { method: "DELETE" }),
+};
+
+/** Plan templates written by Dom (admin). Content routes = planApi("/admin/plan-templates"). */
+export const templateAdminApi = {
+  list: () => request<AdminTemplate[]>("/admin/plan-templates"),
+  create: (name: string, kind: PlanKind, goal: TemplateGoal) => request<AdminTemplate>("/admin/plan-templates", { method: "POST", body: json({ name, kind, goal }) }),
+  meta: (id: string) => request<AdminTemplate>(`/admin/plan-templates/${id}/meta`),
+  updateMeta: (id: string, m: TemplateMetaInput) => request<AdminTemplate>(`/admin/plan-templates/${id}/meta`, { method: "PUT", body: json(m) }),
+  remove: (id: string) => request<void>(`/admin/plan-templates/${id}`, { method: "DELETE" }),
+  content: planApi("/admin/plan-templates"),
+};
+
+/** Plan templates for members (Premium) and the started program. */
+export const templateApi = {
+  list: () => request<TemplateCard[]>("/plan-templates"),
+  get: (id: string) => request<TemplateDetail>(`/plan-templates/${id}`),
+  grocery: (id: string) => request<GroceryGroup[]>(`/plan-templates/${id}/grocery`),
+  start: (id: string, duration: ProgramDuration, startDate?: string) =>
+    request<{ planId: string; programId: string }>(`/plan-templates/${id}/start`, { method: "POST", body: json({ duration, startDate }) }),
+  current: () => request<PlanProgram | undefined>("/plan-programs/current"),
+  end: () => request<void>("/plan-programs/current/end", { method: "POST" }),
 };
 
 /** Client side of the pro link. */
