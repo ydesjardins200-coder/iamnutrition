@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SITE } from "@/lib/site";
+import { PwaRegister } from "@/components/Pwa";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -8,17 +9,17 @@ export const metadata: Metadata = {
   description: SITE.description,
   openGraph: { type: "website", locale: "fr_CA", siteName: "I AM NUTRITION", url: SITE.url },
   twitter: { card: "summary_large_image" },
-  icons: { icon: "/icon.svg" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "I AM NUTRITION", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "I AM", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#12372a", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#12372a", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr-CA">
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">{children}<PwaRegister /></body>
     </html>
   );
 }

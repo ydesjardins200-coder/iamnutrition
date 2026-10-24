@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, ErrorNote, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { InstallCard } from "@/components/app/InstallCard";
 import { useEffect } from "react";
 import { api, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
 
@@ -17,6 +18,7 @@ export default function AccountPage() {
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <PasswordCard />
         <div className="space-y-4">
+          <InstallCard />
           <ProsCard />
           {me.premium && <PhotoConsentCard />}
           <ExportCard />

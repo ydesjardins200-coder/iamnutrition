@@ -56,7 +56,7 @@ export default function TemplateDetailPage() {
   return (
     <>
       <Back />
-      <div className="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-leaf-dark">Plan type · {TEMPLATE_GOAL_LABEL[card.goal]} · par Dom</p>
           <h1 className="mt-1 font-display text-[2.2rem] font-extrabold leading-tight sm:text-[2.6rem]">{card.name}</h1>
