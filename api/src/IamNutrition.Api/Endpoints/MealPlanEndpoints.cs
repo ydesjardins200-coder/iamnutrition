@@ -165,11 +165,7 @@ public static class MealPlanEndpoints
             if (p is null) return missing();
             var plan = await LoadAsync(db, p.Id, id);
             if (plan is null) return Results.NotFound();
-            var groups = new[] { FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb }.Select(gr => new GroceryGroup(gr,
-                plan.Items.Where(i => i.Food!.Group == gr).GroupBy(i => i.FoodId)
-                    .Select(x => new GroceryItem(FoodEndpoints.ToDto(x.First().Food!), Math.Round(x.Sum(i => i.Quantity), 1), x.Count()))
-                    .OrderBy(x => x.Food.Name).ToList())).ToList();
-            return Results.Ok(groups);
+            return Results.Ok(Grocery(plan));
         });
 
         if (!journal) return;
@@ -181,19 +177,31 @@ public static class MealPlanEndpoints
             if (p is null) return missing();
             var plan = await LoadAsync(db, p.Id, id);
             if (plan is null) return Results.NotFound();
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-            if (r.Date < new DateOnly(2020, 1, 1) || r.Date > today.AddDays(1)) return Results.Problem("Date invalide.", statusCode: 400);
-            if (r.DayIndex < 0 || r.DayIndex >= DayCount(plan)) return Results.Problem("Jour invalide.", statusCode: 400);
-            var items = plan.Items.Where(i => i.DayIndex == r.DayIndex).OrderBy(i => i.Meal).ThenBy(i => i.IsSnack).ThenBy(i => i.Slot).ToList();
-            if (items.Count == 0) return Results.Problem("Ce jour du plan est vide.", statusCode: 400);
-            var t = clock.GetUtcNow();
-            db.FoodLog.AddRange(items.Select((i, k) => new FoodLogEntry
-            {
-                ProfileId = p.Id, Date = r.Date, Meal = i.IsSnack ? MealType.Snack : i.Meal, FoodId = i.FoodId, Quantity = i.Quantity, CreatedAt = t.AddMilliseconds(k),
-            }));
-            await db.SaveChangesAsync();
-            return Results.Ok(new { added = items.Count });
+            return await CopyToJournalAsync(db, plan, p.Id, r, clock);
         });
+    }
+
+    internal static List<GroceryGroup> Grocery(MealPlan plan) =>
+        new[] { FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb }.Select(gr => new GroceryGroup(gr,
+            plan.Items.Where(i => i.Food!.Group == gr).GroupBy(i => i.FoodId)
+                .Select(x => new GroceryItem(FoodEndpoints.ToDto(x.First().Food!), Math.Round(x.Sum(i => i.Quantity), 1), x.Count()))
+                .OrderBy(x => x.Food.Name).ToList())).ToList();
+
+    /// <summary>Copies one day of a plan into a journal (snack rows go to "Collations").</summary>
+    internal static async Task<IResult> CopyToJournalAsync(AppDbContext db, MealPlan plan, Guid profileId, ToJournalRequest r, TimeProvider clock)
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        if (r.Date < new DateOnly(2020, 1, 1) || r.Date > today.AddDays(1)) return Results.Problem("Date invalide.", statusCode: 400);
+        if (r.DayIndex < 0 || r.DayIndex >= DayCount(plan)) return Results.Problem("Jour invalide.", statusCode: 400);
+        var items = plan.Items.Where(i => i.DayIndex == r.DayIndex).OrderBy(i => i.Meal).ThenBy(i => i.IsSnack).ThenBy(i => i.Slot).ToList();
+        if (items.Count == 0) return Results.Problem("Ce jour du plan est vide.", statusCode: 400);
+        var t = clock.GetUtcNow();
+        db.FoodLog.AddRange(items.Select((i, k) => new FoodLogEntry
+        {
+            ProfileId = profileId, Date = r.Date, Meal = i.IsSnack ? MealType.Snack : i.Meal, FoodId = i.FoodId, Quantity = i.Quantity, CreatedAt = t.AddMilliseconds(k),
+        }));
+        await db.SaveChangesAsync();
+        return Results.Ok(new { added = items.Count });
     }
 
     private static IResult NoProfile() => Results.Problem("Complète ton profil d'abord.", statusCode: 409);

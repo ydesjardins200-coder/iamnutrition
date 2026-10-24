@@ -138,6 +138,7 @@ app.MapProAccess();
 app.MapTracking();
 app.MapMealPlans();
 app.MapPro();
+app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 
 // ---------- Startup: migrations + seed ----------

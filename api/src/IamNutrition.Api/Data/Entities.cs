@@ -214,3 +214,41 @@ public sealed class QuestionnaireResponse
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>Invitation from a pro to link a client file to the client's own account (link sent by email or copied).</summary>
+public sealed class ProInvitation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ClientProfileId { get; set; }
+    public Guid ProUserId { get; set; }
+    /// <summary>SHA-256 of the token (the token itself is only in the link).</summary>
+    public string TokenHash { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? AcceptedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+/// <summary>
+/// Client's consent (Law 25): the pro sees the client's journal, weigh-ins and habits; the client sees
+/// the plans and recommendations of the pro's file. Withdrawable at any time by either side.
+/// </summary>
+public sealed class ProClientLink
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ClientProfileId { get; set; }
+    public Guid ProUserId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset ConsentAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>Supplement recommended by the pro in a client file (product id = shop id).</summary>
+public sealed class ClientSupplement
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public string ProductId { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
