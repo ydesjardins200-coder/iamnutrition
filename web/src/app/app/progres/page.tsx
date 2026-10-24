@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { WeightChart } from "@/components/app/WeightChart";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
+import { ProgramCard } from "@/components/plans/ProgramCard";
 import { useMe } from "@/components/MeProvider";
 import { api, type UnitSystem, type WeightHistory } from "@/lib/api";
 import { shortDate, todayISO } from "@/lib/day";
@@ -33,6 +34,7 @@ function Progress() {
     <>
       <PageHead title="Progrès" action={<button type="button" onClick={() => setAdding(true)} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>} />
       {error && <ErrorNote>{error}</ErrorNote>}
+      {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
       {!h ? <Spinner /> : (
         <div className="grid gap-4 lg:grid-cols-[1fr_300px] lg:items-start">
           <Card>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProgramCard } from "@/components/plans/ProgramCard";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, PageHead, Ring, Spinner, fmtWeight, fmtWeightDelta, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
@@ -93,6 +94,7 @@ export default function TodayPage() {
         </Card>
       </div>
 
+      {me.premium && <ProgramCard unit={d.unitSystem} compact />}
       <ProRecommendations />
 
       {!me.premium && (
