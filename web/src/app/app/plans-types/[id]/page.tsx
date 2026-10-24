@@ -1,0 +1,140 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { PlanEditor } from "@/components/app/PlanEditor";
+import { Card, ErrorNote, ICONS, Ico, Spinner, nf0 } from "@/components/app/ui";
+import { Welcome } from "@/components/app/Welcome";
+import { useMe } from "@/components/MeProvider";
+import { SplitBar } from "@/components/plans/SplitBar";
+import { DURATION_LABEL, DURATION_WEEKS, rangeText, stableText } from "@/components/plans/templates";
+import { ApiError, api, planApi, templateApi, type MealPlan, type PlanProgram, type ProgramDuration, type TemplateDetail, type UnitSystem } from "@/lib/api";
+import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
+
+/** Grocery list of the scaled template: GET /api/plan-templates/{id}/grocery (other routes unused, read only). */
+const P = planApi("/plan-templates");
+const DURATIONS: ProgramDuration[] = ["Day", "Week", "Month"];
+
+export default function TemplateDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { me } = useMe();
+  const router = useRouter();
+  const [data, setData] = useState<TemplateDetail | null>(null);
+  const [plan, setPlan] = useState<MealPlan | null>(null);
+  const [current, setCurrent] = useState<PlanProgram | null>(null);
+  const [unit, setUnit] = useState<UnitSystem>("Imperial");
+  const [duration, setDuration] = useState<ProgramDuration>("Month");
+  const [error, setError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!me.hasProfile) return;
+    templateApi.get(id).then((d) => { setData(d); setPlan(d.plan); if (d.card.kind === "SingleDay") setDuration("Day"); })
+      .catch((e) => setError(e instanceof ApiError && e.status === 403 ? "Les plans types font partie de Premium." : "Plan introuvable."));
+    templateApi.current().then((p) => setCurrent(p ?? null)).catch(() => {});
+    api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {});
+  }, [id, me.hasProfile]);
+
+  if (!me.hasProfile) return <Welcome />;
+  if (error) return <><Back /><ErrorNote>{error}</ErrorNote></>;
+  if (!data || !plan) return <Spinner />;
+
+  const { card } = data;
+  const personal = card.personal;
+  const weeks = DURATION_WEEKS[duration];
+  const range = duration === "Day" ? null : rangeText(personal?.weeklyMinKg ?? null, personal?.weeklyMaxKg ?? null, weeks, unit);
+  const durations = card.kind === "SingleDay" ? (["Day"] as ProgramDuration[]) : DURATIONS;
+
+  async function start() {
+    setBusy(true); setStartError(null);
+    try { await templateApi.start(id, duration); router.push("/app/plans"); }
+    catch (e) { setStartError(e instanceof Error ? e.message : "Le démarrage n'a pas fonctionné."); setBusy(false); }
+  }
+
+  return (
+    <>
+      <Back />
+      <div className="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-leaf-dark">Plan type · {TEMPLATE_GOAL_LABEL[card.goal]} · par Dom</p>
+          <h1 className="mt-1 font-display text-[2.2rem] font-extrabold leading-tight sm:text-[2.6rem]">{card.name}</h1>
+          <p className="mt-2 max-w-2xl text-spruce/75">{data.description || card.summary}</p>
+
+          <div role="radiogroup" aria-label="Durée" className={`mt-5 inline-grid gap-1 rounded-full border border-spruce/10 bg-white p-1 ${durations.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
+            {durations.map((d) => (
+              <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)}
+                className={`min-h-11 rounded-full px-6 text-[15px] font-semibold ${duration === d ? "bg-spruce text-white" : "text-spruce/70 hover:text-spruce"}`}>{DURATION_LABEL[d]}</button>
+            ))}
+          </div>
+
+          <section className="mt-4 rounded-[24px] bg-spruce p-5 text-white sm:p-6" aria-live="polite">
+            <p className="text-sm font-semibold text-sprout">À quoi t&apos;attendre</p>
+            <p className="mt-1 font-display text-3xl font-extrabold">
+              {duration === "Day" ? "1 journée type" : range ?? stableText(card.goal)}
+            </p>
+            <p className="mt-1 text-sm text-sprout/90">
+              {duration === "Day" ? "À répéter : idéal pour essayer le plan." : duration === "Week" ? "En 1 semaine · 7 journées" : "En 4 semaines · la semaine type répétée"}
+            </p>
+            {range && <Band weeks={weeks} up={(personal?.weeklyMaxKg ?? 0) > 0} />}
+            <p className="mt-3 text-xs leading-relaxed text-sprout/85">Estimation basée sur ton écart de calories, pas une garantie. La perte ou le gain ralentit avec le temps; l&apos;app compare la prévision à tes pesées.</p>
+          </section>
+        </div>
+
+        <div className="space-y-4 lg:sticky lg:top-8">
+          {personal ? (
+            <Card>
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-lg font-bold">Ajusté pour toi</h2>
+                <span className="text-sm font-semibold tabular-nums">{nf0.format(personal.targetKcal)} kcal / jour</span>
+              </div>
+              <SplitBar className="mt-3" protein={card.proteinPct} carb={card.carbPct} fat={card.fatPct} labels={false} />
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                {([["Protéines", personal.proteinG], ["Glucides", personal.carbG], ["Lipides", personal.fatG]] as const).map(([l, g]) => (
+                  <div key={l}><dt className="text-spruce/60">{l}</dt><dd className="font-semibold tabular-nums">{nf0.format(g)} g</dd></div>
+                ))}
+              </dl>
+              {personal.lowKcalAlert && <p className="mt-3 rounded-xl bg-[#fcefd6] px-3 py-2 text-sm text-[#7a4c0c]">Ces calories sont sous le seuil recommandé pour un suivi sans professionnel. Parles-en à un professionnel de la santé avant de commencer.</p>}
+            </Card>
+          ) : <Card><p className="text-sm text-spruce/70">Complète ton profil pour voir les portions ajustées à tes cibles.</p></Card>}
+
+          <Card>
+            {current && <p className="mb-3 text-sm text-spruce/70">Tu suis déjà <b className="text-spruce">{current.templateName}</b>. Commencer ce plan remplacera ce suivi.</p>}
+            <button type="button" onClick={start} disabled={busy || !personal} className="btn-primary min-h-12 w-full justify-center text-base">
+              {busy ? "…" : `Commencer ce plan · ${DURATION_LABEL[duration].toLowerCase()}`}
+            </button>
+            <p className="mt-2 text-xs text-spruce/60">Le plan est copié dans « Mes plans » avec tes portions. Tu peux ensuite le modifier et l&apos;ajouter à ton journal.</p>
+            {startError && <div className="mt-3"><ErrorNote>{startError}</ErrorNote></div>}
+          </Card>
+        </div>
+      </div>
+
+      <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Aperçu du plan</h2>
+      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} />
+      <p className="mt-5 max-w-2xl text-sm text-spruce/60">Les résultats sont des estimations et varient d&apos;une personne à l&apos;autre. Ce plan ne remplace pas un suivi pour une condition médicale.</p>
+    </>
+  );
+}
+
+function Back() {
+  return <Link href="/app/plans-types" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans types</Link>;
+}
+
+/** Expected range drawn as a widening band (shape only, the numbers are above). */
+function Band({ weeks, up }: { weeks: number; up: boolean }) {
+  const ticks = weeks >= 4 ? ["Auj.", "Sem. 1", "Sem. 2", "Sem. 3", "Sem. 4"] : ["Auj.", "Sem. 1"];
+  return (
+    <svg viewBox="0 0 350 110" className="mt-4 block w-full max-w-[480px]" role="img" aria-label={up ? "Courbe prévue : une fourchette qui monte doucement" : "Courbe prévue : une fourchette qui descend doucement"}>
+      <g transform={up ? "translate(0 104) scale(1 -1)" : undefined}>
+        <path d="M20 20 L330 48 L330 84 Z" fill="#3e8e41" fillOpacity="0.5" />
+        <path d="M20 20 L330 66" stroke="#d6ebc4" strokeWidth="2" strokeDasharray="5 5" fill="none" />
+        <circle cx="20" cy="20" r="5" fill="#fff" />
+      </g>
+      <line x1="20" y1="94" x2="330" y2="94" stroke="#d6ebc4" strokeOpacity="0.35" />
+      {ticks.map((t, i) => (
+        <text key={t} x={20 + (310 * i) / (ticks.length - 1)} y="108" fill="#d6ebc4" fontSize="11" textAnchor={i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}>{t}</text>
+      ))}
+    </svg>
+  );
+}

@@ -197,6 +197,7 @@ public static class PlanTemplateEndpoints
             {
                 ProfileId = p.Id, Name = t.Plan!.Name, Kind = single ? MealPlanKind.SingleDay : MealPlanKind.Weekly,
                 Notes = string.IsNullOrWhiteSpace(t.Summary) ? null : t.Summary, CreatedAt = now, UpdatedAt = now,
+                TargetKcal = Math.Round(tt.TargetKcal), TargetProteinG = Math.Round(tt.ProteinG), TargetCarbG = Math.Round(tt.CarbG), TargetFatG = Math.Round(tt.FatG),
             };
             copy.Items = scaled.Items.Where(i => !single || i.DayIndex == 0).Select(i => new MealPlanItem
             {

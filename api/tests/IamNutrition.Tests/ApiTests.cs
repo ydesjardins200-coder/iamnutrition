@@ -434,6 +434,9 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var planId = (await started.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("planId").GetString();
         var copy = await c.GetFromJsonAsync<JsonElement>($"/api/meal-plans/{planId}");
         Assert.Equal(q, copy.GetProperty("days")[3].GetProperty("meals")[1].GetProperty("slots")[0].GetProperty("quantity").GetDouble());
+        // The copy keeps the template's targets, not the profile's.
+        Assert.Equal(personal.GetProperty("targetKcal").GetDouble(), copy.GetProperty("targets").GetProperty("targetKcal").GetDouble());
+        Assert.Equal(personal.GetProperty("proteinG").GetDouble(), copy.GetProperty("targets").GetProperty("proteinRefG").GetDouble());
         var prog = await c.GetFromJsonAsync<JsonElement>("/api/plan-programs/current");
         Assert.Equal(28, prog.GetProperty("totalDays").GetInt32());
         Assert.Equal("NoData", prog.GetProperty("status").GetString());
