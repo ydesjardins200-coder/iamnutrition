@@ -6,11 +6,11 @@ import { PlanEditor } from "@/components/app/PlanEditor";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { ApiError, planApi, type MealPlan, type PlanKind, type PlanSummary } from "@/lib/api";
+import { ApiError, linkApi, planApi, sharedPlanApi, type MealPlan, type PlanKind, type PlanSummary, type SharedPlanSummary } from "@/lib/api";
 
 const P = planApi("/meal-plans");
 
-export default function PlansPage() {
+function OwnPlans() {
   const { me } = useMe();
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
   const [plan, setPlan] = useState<MealPlan | null>(null);
@@ -85,6 +85,43 @@ function Upsell() {
         </ul>
         <Link href="/app/abonnement" className="btn-primary mt-6 min-h-12 !px-6">Voir les forfaits Premium</Link>
       </Card>
+    </>
+  );
+}
+
+/** Plans page: the member's own plans, plus the plans shared by a linked professional (read only, no Premium needed). */
+export default function PlansPage() {
+  const { me } = useMe();
+  const [shared, setShared] = useState<SharedPlanSummary[] | null>(null);
+  const [view, setView] = useState<"shared" | "own">("shared");
+  useEffect(() => { linkApi.sharedPlans().then(setShared).catch(() => setShared([])); }, []);
+  if (!me.hasProfile) return <Welcome />;
+  if (!shared) return <Spinner />;
+  if (shared.length === 0) return <OwnPlans />;
+  return (
+    <>
+      <div role="tablist" aria-label="Plans" className="mb-5 inline-grid grid-cols-2 gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
+        <button type="button" role="tab" aria-selected={view === "shared"} onClick={() => setView("shared")} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${view === "shared" ? "bg-spruce text-white" : "text-spruce/65"}`}>De mon professionnel</button>
+        <button type="button" role="tab" aria-selected={view === "own"} onClick={() => setView("own")} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${view === "own" ? "bg-spruce text-white" : "text-spruce/65"}`}>Mes plans</button>
+      </div>
+      {view === "shared" ? <SharedPlans list={shared} /> : <OwnPlans />}
+    </>
+  );
+}
+
+function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
+  const [id, setId] = useState(list[0].id);
+  const [plan, setPlan] = useState<MealPlan | null>(null);
+  useEffect(() => { setPlan(null); sharedPlanApi.get(id).then(setPlan).catch(() => {}); }, [id]);
+  const current = list.find((x) => x.id === id)!;
+  return (
+    <>
+      <PageHead title="Plans de repas" sub={<>Préparé par <b className="text-spruce">{current.proName}</b></>}
+        action={list.length > 1 ? (
+          <select aria-label="Choisir un plan" value={id} onChange={(e) => setId(e.target.value)} className="h-11 rounded-xl border border-spruce/15 bg-white px-3 font-semibold">
+            {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>) : undefined} />
+      {!plan ? <Spinner /> : <PlanEditor key={plan.id} p={sharedPlanApi} plan={plan} setPlan={setPlan} onDeleted={() => {}} readOnly />}
     </>
   );
 }

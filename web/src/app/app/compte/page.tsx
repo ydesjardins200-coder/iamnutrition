@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Card, ErrorNote, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
-import { api, ApiError } from "@/lib/api";
+import { useEffect } from "react";
+import { api, ApiError, linkApi, type MyPro } from "@/lib/api";
 
 const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
 
@@ -16,6 +17,7 @@ export default function AccountPage() {
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <PasswordCard />
         <div className="space-y-4">
+          <ProsCard />
           <ExportCard />
           <DeleteCard />
         </div>
@@ -109,6 +111,29 @@ function DeleteCard() {
           </div>
         </form>
       )}
+    </Card>
+  );
+}
+
+/** Linked professionals (consent) with immediate withdrawal. */
+function ProsCard() {
+  const [pros, setPros] = useState<MyPro[] | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  useEffect(() => { linkApi.pros().then(setPros).catch(() => setPros([])); }, []);
+  if (!pros || pros.length === 0) return null;
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-bold">Professionnels liés</h2>
+      <p className="mt-1 text-sm text-spruce/70">Ils voient ton journal, tes pesées et tes habitudes. Tu peux retirer ton consentement en tout temps : l&apos;accès est coupé tout de suite.</p>
+      <ul className="mt-3 divide-y divide-spruce/[0.07]">
+        {pros.map((p) => (
+          <li key={p.linkId} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="flex-1"><div className="font-semibold">{p.proName}</div><div className="text-xs text-spruce/55">Depuis le {new Date(p.since).toLocaleDateString("fr-CA", { dateStyle: "long" })}</div></div>
+            <button type="button" onClick={async () => { if (armed !== p.linkId) { setArmed(p.linkId); return; } await linkApi.revoke(p.linkId).catch(() => {}); setPros((l) => (l ?? []).filter((x) => x.linkId !== p.linkId)); }}
+              className={`min-h-10 rounded-full px-4 text-sm font-semibold ${armed === p.linkId ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>{armed === p.linkId ? "Confirmer le retrait" : "Retirer mon consentement"}</button>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

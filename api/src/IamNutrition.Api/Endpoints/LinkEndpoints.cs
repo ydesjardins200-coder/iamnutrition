@@ -53,7 +53,7 @@ public static class LinkEndpoints
             var inv = new ProInvitation { ClientProfileId = c.Id, ProUserId = c.ProUserId!.Value, TokenHash = Hash(token), CreatedAt = now, ExpiresAt = now + InvitationLifetime };
             db.ProInvitations.Add(inv);
             await db.SaveChangesAsync();
-            var link = $"{IdentityEmailSender.WebUrl(config)}/invitation?code={token}";
+            var link = $"{IdentityEmailSender.WebUrl(config)}/app/invitation?code={token}";
             var emailed = c.ContactEmail is { } to && await mailer.SendAsync(EmailTemplates.ProInvitation(to, await ProNameAsync(db, users, inv.ProUserId), link));
             return Results.Ok(new InvitationCreated(link, inv.ExpiresAt, emailed));
         });

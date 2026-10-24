@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, PageHead, Ring, Spinner, fmtWeight, fmtWeightDelta, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, type Dashboard, type Habits } from "@/lib/api";
+import { api, linkApi, type Dashboard, type Habits, type SharedSupplement } from "@/lib/api";
 import { longDate, todayISO } from "@/lib/day";
 
 export default function TodayPage() {
@@ -93,6 +93,8 @@ export default function TodayPage() {
         </Card>
       </div>
 
+      <ProRecommendations />
+
       {!me.premium && (
         <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>
       )}
@@ -150,6 +152,30 @@ function HabitsCard({ date, initial }: { date: string; initial: Habits }) {
         ))}
       </ul>
       {error && <p role="alert" className="mt-3 text-sm text-[#8a2a20]">La sauvegarde n&apos;a pas fonctionné. Réessaie.</p>}
+    </Card>
+  );
+}
+
+/** Supplements recommended by a linked professional (shown only if there are some). */
+function ProRecommendations() {
+  const [list, setList] = useState<SharedSupplement[]>([]);
+  useEffect(() => { linkApi.sharedSupplements().then(setList).catch(() => {}); }, []);
+  if (list.length === 0) return null;
+  return (
+    <Card className="mt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-xl font-bold">Recommandé par {list[0].proName}</h2>
+        <Link href="/app/plans" className="text-sm font-semibold text-leaf hover:underline">Voir mon plan</Link>
+      </div>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        {list.map((s) => (
+          <li key={s.productId + s.proName} className="rounded-2xl border border-spruce/10 bg-white px-4 py-3">
+            <div className="font-semibold">{s.productName}</div>
+            {s.note && <div className="text-sm text-spruce/65">{s.note}</div>}
+          </li>
+        ))}
+      </ul>
+      <Link href="/#supplements" className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-leaf hover:underline">Voir les suppléments</Link>
     </Card>
   );
 }
