@@ -145,7 +145,7 @@ export function ClientJournal({ clientId, onInvite }: { clientId: string; onInvi
         <div className="font-display text-lg font-bold first-letter:uppercase">{dayLabel(date)}</div>
         <button type="button" onClick={() => setDate(addDays(date, 1))} disabled={date >= todayISO()} aria-label="Jour suivant" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-spruce/5 disabled:opacity-30"><Ico d={ICONS.chevR} /></button>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="space-y-4">
           {data.meals.map((m) => (
             <Card key={m.meal} className="!p-0">

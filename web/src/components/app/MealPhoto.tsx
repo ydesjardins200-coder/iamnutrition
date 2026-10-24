@@ -116,7 +116,7 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
                 </span>
               </label>
               {r.item.candidates.length === 0 ? <p className="mt-2 pl-8 text-sm text-spruce/60">Aucun aliment correspondant : ajoute-le par la recherche.</p> : (
-                <div className="mt-2 grid grid-cols-[1fr_110px] gap-2 pl-8">
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_110px] gap-2 pl-8">
                   <label className="text-xs font-semibold text-spruce/60">Aliment
                     <select value={r.foodId ?? ""} onChange={(e) => update(i, { foodId: Number(e.target.value), include: true })}
                       className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-sm text-spruce">

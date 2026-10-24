@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
+import { InstallCard } from "@/components/app/InstallCard";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, PageHead, Ring, Spinner, fmtWeight, fmtWeightDelta, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
@@ -34,7 +35,7 @@ export default function TodayPage() {
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         {/* Calories & macros */}
         <section aria-label="Calories et macronutriments" className="rounded-[24px] bg-[radial-gradient(circle_at_85%_10%,#2f6e48,#12372a_60%)] p-5 text-white shadow-[0_30px_60px_-36px_rgba(6,24,17,.9)] sm:p-6">
           {t ? (
@@ -96,6 +97,7 @@ export default function TodayPage() {
 
       {me.premium && <ProgramCard unit={d.unitSystem} compact />}
       <ProRecommendations />
+      <InstallCard dismissible />
 
       {!me.premium && (
         <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>

@@ -36,7 +36,7 @@ function Progress() {
       {error && <ErrorNote>{error}</ErrorNote>}
       {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
       {!h ? <Spinner /> : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_300px] lg:items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <Card>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
