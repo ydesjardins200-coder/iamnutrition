@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type Food, type FoodGroup, type GroceryGroup, type MealPlan, type MealType, type PlanApi, type PlanSlot } from "@/lib/api";
+import { api, type Food, type FoodGroup, type GroceryGroup, type MealPlan, type MealType, type PlanApi, type PlanDay, type PlanSlot } from "@/lib/api";
 import { todayISO } from "@/lib/day";
 import { unitLabel } from "@/lib/format";
 import { GROUP, QuantityStep } from "./FoodPicker";
@@ -12,7 +12,11 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false }: { plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean }) {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside }: {
+  plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean;
+  /** Replaces the name/notes card (e.g. template editor), receives the day shown. */
+  aside?: (day: PlanDay) => React.ReactNode;
+}) {
   const [tab, setTab] = useState<"plan" | "grocery">("plan");
   const [day, setDay] = useState(0);
   const [target, setTarget] = useState<Target | null>(null);
@@ -92,7 +96,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
                 </div>
                 {toast && <p role="status" className="mt-3 rounded-xl bg-sprout px-3 py-2 text-sm font-semibold text-[#235c26]">{toast}</p>}
               </Card>
-              {readOnly ? (plan.notes && <Card><h2 className="font-display text-lg font-bold">Notes de ton professionnel</h2><p className="mt-2 whitespace-pre-wrap text-spruce/80">{plan.notes}</p></Card>) : <NotesCard plan={plan} onDeleted={onDeleted} p={p} />}
+              {aside ? aside(d) : readOnly ? (plan.notes && <Card><h2 className="font-display text-lg font-bold">Notes de ton professionnel</h2><p className="mt-2 whitespace-pre-wrap text-spruce/80">{plan.notes}</p></Card>) : <NotesCard plan={plan} onDeleted={onDeleted} p={p} />}
             </div>
           </div>
         </>
