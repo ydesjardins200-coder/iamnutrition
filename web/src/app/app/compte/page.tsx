@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card, ErrorNote, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { useEffect } from "react";
-import { api, ApiError, linkApi, type MyPro } from "@/lib/api";
+import { api, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
 
 const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
 
@@ -18,6 +18,7 @@ export default function AccountPage() {
         <PasswordCard />
         <div className="space-y-4">
           <ProsCard />
+          {me.premium && <PhotoConsentCard />}
           <ExportCard />
           <DeleteCard />
         </div>
@@ -116,6 +117,21 @@ function DeleteCard() {
 }
 
 /** Linked professionals (consent) with immediate withdrawal. */
+/** Meal photo consent (Law 25): shown once the member has given it, so it can be withdrawn. */
+function PhotoConsentCard() {
+  const [s, setS] = useState<PhotoStatus | null>(null);
+  useEffect(() => { photoApi.status().then(setS).catch(() => {}); }, []);
+  if (!s?.enabled || !s.consented) return null;
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-bold">Photos de repas</h2>
+      <p className="mt-1 text-sm text-spruce/70">Tu as accepté que tes photos de repas soient analysées par notre fournisseur (Anthropic, aux États-Unis). Elles ne sont jamais conservées.</p>
+      <button type="button" onClick={async () => { await photoApi.consent(false).catch(() => {}); setS({ ...s, consented: false }); }}
+        className="mt-3 min-h-10 rounded-full px-4 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac]">Retirer mon consentement</button>
+    </Card>
+  );
+}
+
 function ProsCard() {
   const [pros, setPros] = useState<MyPro[] | null>(null);
   const [armed, setArmed] = useState<string | null>(null);

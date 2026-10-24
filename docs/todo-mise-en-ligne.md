@@ -28,6 +28,14 @@ Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Passwor
 
 Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
 
+## 2a. Photo du repas (Claude, facultatif)
+Sans ces variables, le bouton photo reste caché.
+- [ ] `MealPhoto__Provider` = `Anthropic`
+- [ ] `MealPhoto__ApiKey` = clé de la console Anthropic (console.anthropic.com)
+- [ ] `MealPhoto__Model` : par défaut `claude-haiku-5-5`, à confirmer (coût et qualité) au moment d'activer
+- [ ] `MealPhoto__DailyLimit` : 20 analyses par membre par jour par défaut
+- [ ] Politique de confidentialité : mentionner l'envoi des photos à Anthropic (États-Unis), sans conservation
+
 ## 2b. Courriels (Resend)
 Le code est prêt (bienvenue, mot de passe oublié, confirmation des demandes pro). Sans ces variables, rien n'est envoyé.
 - [ ] Compte sur resend.com, domaine d'envoi vérifié (enregistrements DNS SPF/DKIM chez le registraire du domaine)

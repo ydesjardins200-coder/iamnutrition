@@ -77,6 +77,20 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifes
 // ---------- Email ----------
 builder.Services.Configure<IamNutrition.Api.Email.EmailOptions>(config.GetSection("Email"));
 builder.Services.AddHttpClient<IamNutrition.Api.Email.IEmailService, IamNutrition.Api.Email.EmailService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+// Meal photo: Disabled (default), Fake (local tests) or Anthropic (needs MealPhoto__ApiKey).
+builder.Services.Configure<IamNutrition.Api.MealPhoto.MealPhotoOptions>(config.GetSection("MealPhoto"));
+switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
+{
+    case "fake": builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>(); break;
+    case "anthropic":
+        builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.AnthropicMealPhotoAnalyzer>(c =>
+        {
+            c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(45);
+        });
+        break;
+    default: builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>(); break;
+}
 // Open Food Facts (barcodes): free, no key; asks for an identifying User-Agent.
 builder.Services.AddHttpClient<IamNutrition.Api.Foods.IOpenFoodFacts, IamNutrition.Api.Foods.OpenFoodFactsClient>(c =>
 {
@@ -145,6 +159,7 @@ app.MapProAccess();
 app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
+app.MapMealPhoto();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);

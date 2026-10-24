@@ -41,6 +41,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<IEmailService>();
+            s.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
+            s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
             s.AddSingleton<IamNutrition.Api.Foods.IOpenFoodFacts>(OpenFoodFacts);
             s.AddSingleton<IEmailService>(Emails);
@@ -501,6 +503,48 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/foods/barcode/12345678")).StatusCode);
         // Usable in the journal like any food.
         Assert.Contains((await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poitrine%20poulet%20grillee%20test")).EnumerateArray(), x => x.GetProperty("id").GetInt32() == food.GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Meal_photo_needs_premium_and_consent_and_returns_matched_foods()
+    {
+        var email = $"ph{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/journal/photo/status")).StatusCode);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "P", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}", Status = "active", CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(30) });
+            await db.SaveChangesAsync();
+        }
+        var status = await c.GetFromJsonAsync<JsonElement>("/api/journal/photo/status");
+        Assert.True(status.GetProperty("enabled").GetBoolean());
+        Assert.False(status.GetProperty("consented").GetBoolean());
+
+        static MultipartFormDataContent Photo(string type = "image/jpeg")
+        {
+            var f = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
+            f.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(type);
+            return new MultipartFormDataContent { { f, "photo", "repas.jpg" } };
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsync("/api/journal/photo", Photo())).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync("/api/journal/photo/consent", new { consent = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync("/api/journal/photo", Photo("image/gif"))).StatusCode);
+
+        var res = await c.PostAsync("/api/journal/photo", Photo());
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var chicken = body.GetProperty("items")[0];
+        Assert.Equal("poitrine de poulet rôtie", chicken.GetProperty("label").GetString());
+        Assert.Contains("poulet", chicken.GetProperty("candidates")[0].GetProperty("name").GetString()!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(120, chicken.GetProperty("quantity").GetDouble());
+        Assert.Equal(status.GetProperty("remainingToday").GetInt32() - 1, body.GetProperty("remainingToday").GetInt32());
+
+        // Withdrawing consent blocks new photos.
+        (await c.PutAsJsonAsync("/api/journal/photo/consent", new { consent = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsync("/api/journal/photo", Photo())).StatusCode);
     }
 
     private async Task<HttpClient> ProAsync()

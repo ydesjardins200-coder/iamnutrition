@@ -2,14 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
-import { api, type Food, type MealType, type RecentFood } from "@/lib/api";
+import { MealPhoto } from "./MealPhoto";
+import { useMe } from "../MeProvider";
+import { api, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
 import { unitLabel } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 
 export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
-export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void> }) {
+export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
+  meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
+  /** Several foods at once (meal photo). Without it, the photo button is hidden. */
+  onAddMany?: (items: { food: Food; quantity: number }[], meal: MealType) => Promise<void>;
+}) {
+  const { me } = useMe();
+  const [photo, setPhoto] = useState<PhotoStatus | null>(null);
+  const [photoMode, setPhotoMode] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Food[] | null>(null);
   const [recent, setRecent] = useState<RecentFood[]>([]);
@@ -18,6 +27,7 @@ export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd
   const [scanning, setScanning] = useState(false);
 
   useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); }, []);
+  useEffect(() => { if (onAddMany && me.premium) photoApi.status().then(setPhoto).catch(() => {}); }, [onAddMany, me.premium]);
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return; }
     const t = setTimeout(() => api.searchFoods(q).then(setResults).catch(() => setResults([])), 220);
@@ -25,6 +35,7 @@ export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd
   }, [q]);
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
+  if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: f.portion }); }} />;
 
   const list = results ?? recent.map((r) => r.food);
@@ -39,6 +50,10 @@ export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd
       </label>
       <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
         className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
+      {photo?.enabled && (
+        <button type="button" onClick={() => setPhotoMode(true)} aria-label="Photo du repas" title="Photo du repas"
+          className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
+      )}
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">{results ? `${results.length} résultat${results.length > 1 ? "s" : ""}` : recent.length ? "Récents" : "Commence à taper pour chercher"}</p>
       {results && results.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot, sans le format (ex. « poulet » plutôt que « poitrine de poulet grillée »).</p>}
@@ -131,7 +146,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
       {showMeal && <MealChips value={meal} onChange={onMeal} />}
       {error && <p role="alert" className="mt-4 text-sm text-[#8a2a20]">{error}</p>}
       <button type="submit" disabled={!valid || busy} className="btn-primary mt-5 min-h-12 w-full justify-center disabled:opacity-50">
-        {busy ? "Enregistrement…" : submitLabel ?? `Ajouter au ${MEAL_LABEL[meal].toLowerCase()}`}
+        {busy ? "Enregistrement…" : submitLabel ?? (meal === "Snack" ? "Ajouter aux collations" : `Ajouter au ${MEAL_LABEL[meal].toLowerCase()}`)}
       </button>
       {onDelete && (
         <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onDelete(); } catch { setError("La suppression n'a pas fonctionné."); setBusy(false); } }}
