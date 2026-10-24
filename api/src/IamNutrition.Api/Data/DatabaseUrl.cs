@@ -16,9 +16,21 @@ public static class DatabaseUrl
         return string.IsNullOrWhiteSpace(url) ? null : FromUrl(url);
     }
 
-    public static string FromUrl(string url)
+    /// <summary>
+    /// Accepts postgres://… or postgresql://… (Railway), or an Npgsql connection string (Host=…).
+    /// Tolerates surrounding spaces and quotes. Never puts the value in the error (it contains the password).
+    /// </summary>
+    public static string FromUrl(string raw)
     {
-        var uri = new Uri(url);
+        var url = raw.Trim().Trim('"', '\'').Trim();
+        if (url.Contains("Host=", StringComparison.OrdinalIgnoreCase) && !url.Contains("://"))
+            return new NpgsqlConnectionStringBuilder(url).ConnectionString;
+        if (url.StartsWith("${{", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "DATABASE_URL contient une référence Railway non résolue (${{...}}). Vérifie que le nom du service Postgres dans la référence correspond exactement à celui du projet.");
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("postgres" or "postgresql") || string.IsNullOrEmpty(uri.Host))
+            throw new InvalidOperationException(
+                "DATABASE_URL n'est pas une URL Postgres valide (attendu : postgresql://utilisateur:motdepasse@hôte:port/base).");
         var userInfo = uri.UserInfo.Split(':', 2);
         var b = new NpgsqlConnectionStringBuilder
         {

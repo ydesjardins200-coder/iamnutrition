@@ -25,6 +25,8 @@ public sealed class Profile
     public double WeightKg { get; set; }
     public ActivityLevel ActivityLevel { get; set; }
     public Goal Goal { get; set; }
+    /// <summary>Display preference only (storage is always metric).</summary>
+    public UnitSystem UnitSystem { get; set; } = UnitSystem.Imperial;
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -69,6 +71,41 @@ public sealed class Food
 }
 
 public enum MealType { Breakfast, Lunch, Dinner, Snack }
+
+public enum UnitSystem { Imperial, Metric }
+
+/// <summary>Daily habits: water glasses + checked habits (bitmask of <see cref="HabitCodes"/>).</summary>
+public sealed class HabitLog
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public DateOnly Date { get; set; }
+    public int WaterCups { get; set; }
+    public int HabitsMask { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Fixed habits (mockups). "water" is derived from WaterCups vs the target, not stored in the mask.</summary>
+public static class HabitCodes
+{
+    public static readonly (string Code, string Label)[] Checkable =
+    [
+        ("steps", "8 000 pas"),
+        ("protein", "Protéines à chaque repas"),
+        ("veggies", "Légumes au souper"),
+        ("sleep", "Coucher avant 23 h"),
+    ];
+
+    public static int Mask(IEnumerable<string> codes)
+    {
+        var set = codes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var m = 0;
+        for (var i = 0; i < Checkable.Length; i++) if (set.Contains(Checkable[i].Code)) m |= 1 << i;
+        return m;
+    }
+
+    public static bool Has(int mask, int index) => (mask & (1 << index)) != 0;
+}
 
 public sealed class FoodLogEntry
 {

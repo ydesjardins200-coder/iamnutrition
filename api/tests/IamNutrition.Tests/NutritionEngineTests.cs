@@ -156,5 +156,10 @@ public sealed class NutritionEngineTests
         Assert.Contains("Password=p@ss", cs);
         Assert.Contains("SSL Mode=Disable", cs);
         Assert.Contains("SSL Mode=Require", DatabaseUrl.FromUrl("postgresql://u:p@roundhouse.proxy.rlwy.net:12345/railway"));
+        // Spaces / quotes around the value, connection-string format, clear errors without leaking the value.
+        Assert.Contains("Host=h", DatabaseUrl.FromUrl("  'postgres://u:secret@h:5432/db'"));
+        Assert.Contains("Host=h", DatabaseUrl.FromUrl("Host=h;Username=u;Password=secret;Database=db"));
+        Assert.Contains("non résolue", Assert.Throws<InvalidOperationException>(() => DatabaseUrl.FromUrl("${{Postgres.DATABASE_URL}}")).Message);
+        Assert.DoesNotContain("secret", Assert.Throws<InvalidOperationException>(() => DatabaseUrl.FromUrl("mysql://u:secret@h/db")).Message);
     }
 }
