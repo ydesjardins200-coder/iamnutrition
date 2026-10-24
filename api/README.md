@@ -41,6 +41,11 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `…/clients/{id}/weights` · `…/notes` · `…/questionnaires` · `GET /api/pro/questionnaires/templates` | pro | Weigh-ins, notes, Excel questionnaires (habits, review) |
 | `/api/pro/clients/{id}/meal-plans/…` | pro | Same meal plan routes as members (no journal copy) |
 | `POST /api/admin/pro-access-requests/{id}/grant` | admin | Grants the pro role to the account with that email + email |
+| `POST …/clients/{id}/invitation` · `GET/DELETE …/clients/{id}/link` · `GET …/clients/{id}/app` | pro | Invite the client to link their account, link status/revocation, the client's journal/weigh-ins/habits (linked only) |
+| `GET/POST/DELETE …/clients/{id}/supplements` | pro | Recommended supplements (shop product ids) |
+| `GET /api/invitations/{code}` · `POST …/accept` (consent required) · `POST …/decline` | user | Client side of the invitation |
+| `GET /api/account/pros` · `DELETE /api/account/pros/{linkId}` | user | Linked professionals, withdrawal of consent |
+| `GET /api/shared/plans[/{id}[/grocery]]` · `POST /api/shared/plans/{id}/to-journal` · `GET /api/shared/supplements` | user | Plans and recommendations from linked pros |
 | `POST /api/pro/access-requests` · `GET /api/admin/pro-access-requests` | public (5/10 min/IP) · admin | Pro portal access requests |
 
 ## Deploying on Railway

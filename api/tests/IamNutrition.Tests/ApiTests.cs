@@ -366,6 +366,79 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.False(await db.MealPlans.AnyAsync(m => m.Id == Guid.Parse(pid!)));
     }
 
+    private async Task<HttpClient> ProAsync()
+    {
+        var email = $"prol{Guid.NewGuid():N}@test.local";
+        await SignedInAsync(email);
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        (await admin.PostAsJsonAsync($"/api/admin/users/{email}/roles", new { role = "pro" })).EnsureSuccessStatusCode();
+        var c = factory.NewClient();
+        (await c.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        return c;
+    }
+
+    [Fact]
+    public async Task Pro_client_link_requires_consent_shares_data_and_can_be_revoked()
+    {
+        var pro = await ProAsync();
+        var clientEmail = $"cl{Guid.NewGuid():N}@test.local";
+        var file = await (await pro.PostAsJsonAsync("/api/pro/clients", new { firstName = "Léa", lastName = "Roy", contactEmail = clientEmail, birthDate = "1992-02-02", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain" })).Content.ReadFromJsonAsync<JsonElement>();
+        var fid = file.GetProperty("id").GetString();
+        Assert.Equal("none", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/link")).GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await pro.GetAsync($"/api/pro/clients/{fid}/app")).StatusCode);
+
+        // Pro builds a plan and recommends a supplement in the file.
+        var plan = await (await pro.PostAsJsonAsync($"/api/pro/clients/{fid}/meal-plans", new { kind = "SingleDay" })).Content.ReadFromJsonAsync<JsonElement>();
+        var pid = plan.GetProperty("id").GetString();
+        var food = (await pro.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
+        (await pro.PutAsJsonAsync($"/api/pro/clients/{fid}/meal-plans/{pid}/slots", new { dayIndex = 0, meal = "Dinner", isSnack = false, slot = 0, foodId = food.GetProperty("id").GetInt32(), quantity = food.GetProperty("portion").GetDouble() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await pro.PostAsJsonAsync($"/api/pro/clients/{fid}/supplements", new { productId = "inconnu" })).StatusCode);
+        (await pro.PostAsJsonAsync($"/api/pro/clients/{fid}/supplements", new { productId = "proteine", note = "Après l'entraînement" })).EnsureSuccessStatusCode();
+
+        // Invitation (emailed to the contact address).
+        var inv = await (await pro.PostAsync($"/api/pro/clients/{fid}/invitation", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(inv.GetProperty("emailed").GetBoolean());
+        Assert.Equal("pro-invitation", factory.EmailsLast(clientEmail, "pro-invitation").Template);
+        var code = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(inv.GetProperty("link").GetString()!).Query)["code"].ToString();
+        Assert.Equal("pending", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/link")).GetProperty("status").GetString());
+
+        // The client signs up, fills in their profile and logs a meal.
+        var client = await SignedInAsync(clientEmail);
+        (await client.PutAsJsonAsync("/api/profile", new { firstName = "Léa", birthDate = "1992-02-02", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        (await client.PostAsJsonAsync("/api/journal", new { date = today, meal = "Lunch", foodId = food.GetProperty("id").GetInt32(), quantity = food.GetProperty("portion").GetDouble() })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync($"/api/invitations/{code}")).StatusCode);
+        var info = await client.GetFromJsonAsync<JsonElement>($"/api/invitations/{code}");
+        Assert.Equal("Léa R.", info.GetProperty("fileName").GetString());
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement>("/api/shared/plans")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/invitations/{code}/accept", new { consent = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync($"/api/invitations/{code}/accept", new { consent = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/invitations/{code}/accept", new { consent = true })).StatusCode);
+
+        // Shared both ways.
+        Assert.Equal("linked", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/link")).GetProperty("status").GetString());
+        var data = await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/app?date={today}");
+        Assert.Equal(food.GetProperty("kcal").GetDouble(), data.GetProperty("consumed").GetProperty("kcal").GetDouble(), 3);
+        var shared = await client.GetFromJsonAsync<JsonElement>("/api/shared/plans");
+        Assert.Equal(pid, shared[0].GetProperty("id").GetString());
+        var sharedPlan = await client.GetFromJsonAsync<JsonElement>($"/api/shared/plans/{pid}");
+        Assert.True(sharedPlan.GetProperty("targets").GetProperty("targetKcal").GetDouble() > 1000);
+        Assert.Equal(1, (await (await client.PostAsJsonAsync($"/api/shared/plans/{pid}/to-journal", new { dayIndex = 0, date = today })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("added").GetInt32());
+        Assert.Equal("Protéine", (await client.GetFromJsonAsync<JsonElement>("/api/shared/supplements"))[0].GetProperty("productName").GetString());
+        var pros = await client.GetFromJsonAsync<JsonElement>("/api/account/pros");
+        Assert.Single(pros.EnumerateArray());
+
+        // A stranger cannot read the shared plan.
+        Assert.Equal(HttpStatusCode.NotFound, (await (await SignedInAsync()).GetAsync($"/api/shared/plans/{pid}")).StatusCode);
+
+        // Withdrawal of consent by the client: access cut on both sides.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/account/pros/{pros[0].GetProperty("linkId").GetString()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await pro.GetAsync($"/api/pro/clients/{fid}/app")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/shared/plans/{pid}")).StatusCode);
+        Assert.Equal("none", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/link")).GetProperty("status").GetString());
+    }
+
     [Fact]
     public async Task Anonymous_is_rejected_on_private_routes()
     {

@@ -18,6 +18,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WeightLogEntry> WeightLog => Set<WeightLogEntry>();
     public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
     public DbSet<ProNote> ProNotes => Set<ProNote>();
+    public DbSet<ProInvitation> ProInvitations => Set<ProInvitation>();
+    public DbSet<ProClientLink> ProClientLinks => Set<ProClientLink>();
+    public DbSet<ClientSupplement> ClientSupplements => Set<ClientSupplement>();
     public DbSet<QuestionnaireResponse> Questionnaires => Set<QuestionnaireResponse>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
@@ -70,6 +73,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<WeightLogEntry>(e =>
         {
             e.HasIndex(x => new { x.ProfileId, x.Date }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProInvitation>(e =>
+        {
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ClientProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProClientLink>(e =>
+        {
+            e.HasIndex(x => x.ClientProfileId).IsUnique().HasFilter("\"RevokedAt\" IS NULL");
+            e.HasIndex(x => x.UserId);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ClientProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ClientSupplement>(e =>
+        {
+            e.Property(x => x.ProductId).HasMaxLength(40);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => x.ProfileId);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 

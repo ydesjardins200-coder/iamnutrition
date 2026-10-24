@@ -196,7 +196,7 @@ public static class TrackingEndpoints
     private static EntryDto ToEntry(FoodLogEntry e) =>
         new(e.Id, e.Meal, FoodEndpoints.ToDto(e.Food!), e.Quantity, NutritionEngine.ForQuantity(e.Food!.ToNutrients(), e.Quantity));
 
-    private static async Task<DayDto> DayAsync(AppDbContext db, Guid profileId, DateOnly date)
+    internal static async Task<DayDto> DayAsync(AppDbContext db, Guid profileId, DateOnly date)
     {
         var entries = await db.FoodLog.AsNoTracking().Include(x => x.Food)
             .Where(x => x.ProfileId == profileId && x.Date == date)
@@ -209,7 +209,7 @@ public static class TrackingEndpoints
         return new DayDto(date, meals.Aggregate(NutrientTotals.Zero, (a, m) => a + m.Totals), meals);
     }
 
-    private static async Task<WeightHistoryDto> WeightHistoryAsync(AppDbContext db, Guid profileId, int days, DateOnly until)
+    internal static async Task<WeightHistoryDto> WeightHistoryAsync(AppDbContext db, Guid profileId, int days, DateOnly until)
     {
         var from = until.AddDays(-days);
         var list = await db.WeightLog.AsNoTracking()
@@ -221,7 +221,7 @@ public static class TrackingEndpoints
     }
 
     /// <summary>Consecutive days with at least one journal entry, ending on <paramref name="day"/> (or the day before if nothing yet today).</summary>
-    private static async Task<int> StreakAsync(AppDbContext db, Guid profileId, DateOnly day)
+    internal static async Task<int> StreakAsync(AppDbContext db, Guid profileId, DateOnly day)
     {
         var dates = (await db.FoodLog.AsNoTracking()
             .Where(x => x.ProfileId == profileId && x.Date <= day && x.Date > day.AddDays(-366))
@@ -235,7 +235,7 @@ public static class TrackingEndpoints
     private static int WaterTarget(Profile p, NutritionEngine engine, TimeProvider clock) =>
         NutritionEndpoints.TargetsFor(p, engine, clock) is { } t ? (int)Math.Round(t.WaterCups) : 8;
 
-    private static HabitsDto ToHabits(DateOnly date, HabitLog? log, int waterTarget)
+    internal static HabitsDto ToHabits(DateOnly date, HabitLog? log, int waterTarget)
     {
         var cups = log?.WaterCups ?? 0;
         var mask = log?.HabitsMask ?? 0;
