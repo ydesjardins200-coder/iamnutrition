@@ -1,0 +1,53 @@
+# Mise en ligne : variables et réglages à faire en un seul jet
+
+Liste unique de tout ce qui reste à configurer hors du code. À cocher au moment de la mise en ligne.
+Ne jamais mettre de vraie clé dans ce fichier ni dans le dépôt.
+
+## 1. Stripe (tableau de bord, mode test d'abord)
+- [ ] Produit « I AM NUTRITION Premium », 3 prix récurrents en CAD : 9,99 $ / mois, 49,99 $ / 6 mois (intervalle personnalisé), 79,99 $ / an
+- [ ] Webhook vers `https://iamnutrition-production.up.railway.app/api/billing/webhook`, événements :
+  `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
+  `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`
+- [ ] Portail client : annulation, carte, factures, changement de forfait entre les 3 prix
+- [ ] Plus tard : inscription TPS/TVQ, Stripe Tax, puis `Stripe__AutomaticTax=true`
+
+## 2. Railway (service API)
+Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Password`.
+
+| Variable | Valeur |
+|---|---|
+| `Stripe__SecretKey` | `sk_test_…` (puis `sk_live_…`) |
+| `Stripe__WebhookSecret` | `whsec_…` |
+| `Stripe__Prices__Monthly` | `price_…` (9,99 $) |
+| `Stripe__Prices__SixMonths` | `price_…` (49,99 $) |
+| `Stripe__Prices__Yearly` | `price_…` (79,99 $) |
+| `Stripe__AutomaticTax` | `false` |
+| `Shop__Products__<id>__PriceCents` | prix en cents avant taxes, pour chaque supplément : `proteine`, `greens`, `electrolytes`, `pre-entrainement`, `creatine`, `esto-control`, `probio-7`, `cool-down`, `synermag` |
+| `Shop__ShippingCents` | frais de livraison fixes, en cents |
+| `Shop__FreeShippingFromCents` | livraison gratuite à partir de (cents), facultatif |
+
+Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
+
+## 3. GitHub
+- [ ] Secret `NETLIFY_BUILD_HOOK` (Netlify > Build & deploy > Build hooks) pour le déploiement automatique
+
+## 4. Contenu du site (`web/src/lib/site.ts`)
+- [ ] `legalName` : nom légal de l'entreprise
+- [ ] `email` : courriel de contact (active les boutons « Écrire » de la page Contact)
+- [ ] `privacyOfficer` : responsable de la protection des renseignements personnels (Loi 25)
+- [ ] `address` : adresse postale
+- [ ] Politique de remboursement (pages Tarifs et Conditions : « [À DÉFINIR] »)
+
+## 5. À décider
+- [ ] Facteurs d'activité : IOM (1,00 à 1,48, selon le sexe) ou Mifflin (1,2 à 1,9) — réponse de Dom
+- [ ] Exercice ajouté en plus du niveau d'activité, ou inclus
+- [ ] Hébergement des données de santé hors Québec (Railway US East) : évaluation des facteurs relatifs à la vie privée, ou hébergeur canadien
+- [ ] Envoi de courriels (mot de passe oublié, confirmation des demandes pro) : choisir un fournisseur
+- [ ] Mesure des conversions (ex. Plausible)
+- [ ] Connexion Google : oui ou non
+
+## 6. Tests après la configuration
+- [ ] Abonnement test : carte `4242 4242 4242 4242` avec un compte normal (pas admin), retour sur Abonnement « Premium actif »
+- [ ] Portail Stripe : annulation → « Se termine le … »
+- [ ] Webhook : tentatives d'envoi en 200 dans Stripe
+- [ ] Achat test d'un supplément (une fois les prix en place)
