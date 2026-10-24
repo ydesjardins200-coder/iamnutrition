@@ -12,7 +12,7 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref }: { plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string }) {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false }: { plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean }) {
   const [tab, setTab] = useState<"plan" | "grocery">("plan");
   const [day, setDay] = useState(0);
   const [target, setTarget] = useState<Target | null>(null);
@@ -64,9 +64,9 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
                     <h2 className="font-display text-lg font-bold">{MEAL_LABEL[m.meal]}</h2>
                     <span className="text-sm font-semibold tabular-nums text-spruce/70">{nf0.format(m.totals.kcal)} kcal</span>
                   </div>
-                  <SlotList slots={m.slots} onPick={(s) => setTarget({ dayIndex: d.dayIndex, meal: m.meal, isSnack: false, slot: s.slot, group: s.group, current: s })} />
-                  <p className="border-t border-spruce/[0.06] px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">Collation</p>
-                  <SlotList slots={m.snacks} onPick={(s) => setTarget({ dayIndex: d.dayIndex, meal: m.meal, isSnack: true, slot: s.slot, group: s.group, current: s })} />
+                  <SlotList readOnly={readOnly} slots={m.slots} onPick={(s) => setTarget({ dayIndex: d.dayIndex, meal: m.meal, isSnack: false, slot: s.slot, group: s.group, current: s })} />
+                  {(!readOnly || m.snacks.some((x) => x.food)) && <p className="border-t border-spruce/[0.06] px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">Collation</p>}
+                  <SlotList readOnly={readOnly} slots={m.snacks} onPick={(s) => setTarget({ dayIndex: d.dayIndex, meal: m.meal, isSnack: true, slot: s.slot, group: s.group, current: s })} />
                 </Card>
               ))}
             </div>
@@ -88,11 +88,11 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
                 <div className="mt-5 grid gap-2">
                   {journal && <button type="button" onClick={toJournal} className="btn-primary min-h-11 justify-center"><Ico d={ICONS.journal} size={18} />Ajouter à mon journal d&apos;aujourd&apos;hui</button>}
                   {printHref && <a href={printHref} target="_blank" rel="noopener" className="btn-primary min-h-11 justify-center"><Ico d={ICONS.print} size={18} />Exporter en PDF</a>}
-                  {weekly && <button type="button" onClick={() => setCopying(true)} className="btn-ghost min-h-11 justify-center border-spruce/15 bg-white"><Ico d={ICONS.copy} size={18} />Copier ce jour vers…</button>}
+                  {weekly && !readOnly && <button type="button" onClick={() => setCopying(true)} className="btn-ghost min-h-11 justify-center border-spruce/15 bg-white"><Ico d={ICONS.copy} size={18} />Copier ce jour vers…</button>}
                 </div>
                 {toast && <p role="status" className="mt-3 rounded-xl bg-sprout px-3 py-2 text-sm font-semibold text-[#235c26]">{toast}</p>}
               </Card>
-              <NotesCard plan={plan} onDeleted={onDeleted} p={p} />
+              {readOnly ? (plan.notes && <Card><h2 className="font-display text-lg font-bold">Notes de ton professionnel</h2><p className="mt-2 whitespace-pre-wrap text-spruce/80">{plan.notes}</p></Card>) : <NotesCard plan={plan} onDeleted={onDeleted} p={p} />}
             </div>
           </div>
         </>
@@ -111,12 +111,12 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
   );
 }
 
-function SlotList({ slots, onPick }: { slots: PlanSlot[]; onPick: (s: PlanSlot) => void }) {
+function SlotList({ slots, onPick, readOnly = false }: { slots: PlanSlot[]; onPick: (s: PlanSlot) => void; readOnly?: boolean }) {
   return (
     <ul className="divide-y divide-spruce/[0.06] border-t border-spruce/[0.06]">
-      {slots.map((s) => (
+      {slots.filter((s) => !readOnly || s.food).map((s) => (
         <li key={s.slot}>
-          <button type="button" onClick={() => onPick(s)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-sprout/25">
+          <button type="button" disabled={readOnly} onClick={() => onPick(s)} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left enabled:hover:bg-sprout/25 disabled:cursor-default">
             <span className={`w-[4.6rem] shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold ${GROUP_CHIP[s.group]}`}>{GROUP[s.group]}</span>
             {s.food ? (
               <>

@@ -7,13 +7,14 @@ import { PlanEditor } from "@/components/app/PlanEditor";
 import { Card, ErrorNote, ICONS, Ico, Sheet, Spinner, fmtWeight, nf0, nf1 } from "@/components/app/ui";
 import { WeightChart } from "@/components/app/WeightChart";
 import { ClientForm } from "@/components/pro/ClientForm";
+import { ClientJournal, LinkCard, SupplementsCard } from "@/components/pro/LinkCards";
 import { QuestionnaireForm } from "@/components/pro/QuestionnaireForm";
 import { proApi, type Client, type MealPlan, type PlanKind, type PlanSummary, type ProNote, type Questionnaire, type QuestionnaireTemplate, type WeightPoint } from "@/lib/api";
 import { fromISO, shortDate, todayISO } from "@/lib/day";
 import { cmToFeetInches, kgToLb, lbToKg } from "@/lib/format";
 import { ACTIVITY_LABEL, GOAL_LABEL } from "@/lib/labels";
 
-const TABS = [["apercu", "Aperçu"], ["evaluation", "Évaluation"], ["plans", "Plans de repas"], ["suivi", "Suivi"], ["notes", "Notes"]] as const;
+const TABS = [["apercu", "Aperçu"], ["evaluation", "Évaluation"], ["plans", "Plans de repas"], ["suivi", "Suivi"], ["journal", "Journal (app)"], ["notes", "Notes"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 function ClientFile() {
@@ -59,6 +60,7 @@ function ClientFile() {
       {tab === "evaluation" && <Evaluation id={id} />}
       {tab === "plans" && <Plans id={id} />}
       {tab === "suivi" && <FollowUp client={client} onWeight={load} />}
+      {tab === "journal" && <ClientJournal clientId={id} onInvite={() => go("apercu")} />}
       {tab === "notes" && <Notes id={id} />}
 
       <Sheet open={editing} onClose={() => setEditing(false)} title="Modifier le dossier">
@@ -111,6 +113,8 @@ function Overview({ client, onGo }: { client: Client; onGo: (t: Tab) => void }) 
           <button type="button" onClick={() => onGo("plans")} className="btn-primary min-h-11 justify-center">Plan de repas</button>
         </div>
       </Card>
+      <LinkCard clientId={client.id} hasEmail={!!client.contactEmail} onGoJournal={() => onGo("journal")} />
+      <SupplementsCard clientId={client.id} />
       <Card className="lg:col-span-2">
         <div className="flex items-center justify-between"><h2 className="font-display text-lg font-bold">Progression du poids</h2><button type="button" onClick={() => onGo("suivi")} className="text-sm font-semibold text-leaf">Ajouter une pesée</button></div>
         {weights ? <WeightChart entries={weights} unit="Imperial" /> : <Spinner />}

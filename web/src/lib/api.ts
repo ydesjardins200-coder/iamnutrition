@@ -87,6 +87,15 @@ export interface QuestionnaireTemplate { kind: QuestionnaireKind; title: string;
 export interface Questionnaire { id: string; kind: QuestionnaireKind; answers: Record<string, string>; createdAt: string; updatedAt: string }
 export interface AccessRequest { id: string; name: string; email: string; practiceType: string; createdAt: string; grantedAt: string | null; hasAccount: boolean }
 
+export interface LinkStatus { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null }
+export interface InvitationCreated { link: string; expiresAt: string; emailed: boolean }
+export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: NutritionTargets | null; consumed: NutrientTotals; meals: MealDay[]; habits: Habits; weights: WeightPoint[]; streak: number }
+export interface InvitationInfo { proName: string; fileName: string; expiresAt: string }
+export interface MyPro { linkId: string; proName: string; since: string }
+export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string }
+export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
+export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
+
 export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
@@ -172,6 +181,34 @@ export const proApi = {
   accessRequests: () => request<AccessRequest[]>("/admin/pro-access-requests"),
   grant: (requestId: string) => request<void>(`/admin/pro-access-requests/${requestId}/grant`, { method: "POST" }),
   plans: (clientId: string) => planApi(`/pro/clients/${clientId}/meal-plans`),
+  invite: (id: string) => request<InvitationCreated>(`/pro/clients/${id}/invitation`, { method: "POST" }),
+  link: (id: string) => request<LinkStatus>(`/pro/clients/${id}/link`),
+  unlink: (id: string) => request<void>(`/pro/clients/${id}/link`, { method: "DELETE" }),
+  appData: (id: string, date: string) => request<ClientAppData>(`/pro/clients/${id}/app?date=${date}`),
+  supplements: (id: string) => request<ClientSupplement[]>(`/pro/clients/${id}/supplements`),
+  addSupplement: (id: string, productId: string, note?: string) => request<ClientSupplement>(`/pro/clients/${id}/supplements`, { method: "POST", body: json({ productId, note }) }),
+  deleteSupplement: (id: string, sid: string) => request<void>(`/pro/clients/${id}/supplements/${sid}`, { method: "DELETE" }),
+};
+
+/** Client side of the pro link. */
+export const linkApi = {
+  invitation: (code: string) => request<InvitationInfo>(`/invitations/${encodeURIComponent(code)}`),
+  accept: (code: string) => request<void>(`/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: json({ consent: true }) }),
+  decline: (code: string) => request<void>(`/invitations/${encodeURIComponent(code)}/decline`, { method: "POST" }),
+  pros: () => request<MyPro[]>("/account/pros"),
+  revoke: (linkId: string) => request<void>(`/account/pros/${linkId}`, { method: "DELETE" }),
+  sharedPlans: () => request<SharedPlanSummary[]>("/shared/plans"),
+  sharedSupplements: () => request<SharedSupplement[]>("/shared/supplements"),
+};
+
+/** Read-only plan API for the pro's plans shown in the client's app. */
+const readOnly = () => Promise.reject(new Error("Plan en lecture seule."));
+export const sharedPlanApi: PlanApi = {
+  list: () => Promise.resolve([]),
+  create: readOnly, update: readOnly, remove: readOnly, setSlot: readOnly, copyDay: readOnly,
+  get: (id) => request<MealPlan>(`/shared/plans/${id}`),
+  grocery: (id) => request<GroceryGroup[]>(`/shared/plans/${id}/grocery`),
+  toJournal: (id, dayIndex, date) => request<{ added: number }>(`/shared/plans/${id}/to-journal`, { method: "POST", body: json({ dayIndex, date }) }),
 };
 
 export const api = {
