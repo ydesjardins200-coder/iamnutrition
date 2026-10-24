@@ -110,7 +110,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var rows = await db.ProAccessRequests.ToListAsync();
+        var rows = await db.ProAccessRequests.Where(x => x.Email == "julie@clinique.test" || x.Email == "bot@spam.test").ToListAsync();
         Assert.Single(rows);
         Assert.Equal("julie@clinique.test", rows[0].Email);
         // One confirmation email, not resent for the duplicate, none for the bot.
@@ -120,7 +120,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/admin/pro-access-requests")).StatusCode);
         var admin = await SignedInAsync("admin@test.local", "AdminPass123");
         var list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/pro-access-requests");
-        Assert.Equal(1, list.GetArrayLength());
+        Assert.Contains(list.EnumerateArray(), x => x.GetProperty("email").GetString() == "julie@clinique.test");
     }
 
     [Fact]
@@ -293,6 +293,77 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Single use.
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/account/reset-password", new { email, code, newPassword = "encore123" })).StatusCode);
         (await anon.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "nouveau123" })).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Pro_portal_clients_questionnaires_plans_and_isolation()
+    {
+        var proEmail = $"pro{Guid.NewGuid():N}@test.local";
+        var pro = await SignedInAsync(proEmail);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pro.GetAsync("/api/pro/clients")).StatusCode);
+
+        // Access request → admin grants the role (an account must exist) → email sent.
+        (await factory.NewClient().PostAsJsonAsync("/api/pro/access-requests", new { name = "Dre Kim", email = proEmail, practiceType = "nutritionniste", consent = true })).EnsureSuccessStatusCode();
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var req = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/pro-access-requests")).EnumerateArray().Single(x => x.GetProperty("email").GetString() == proEmail);
+        Assert.True(req.GetProperty("hasAccount").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/admin/pro-access-requests/{req.GetProperty("id").GetString()}/grant", null)).StatusCode);
+        Assert.Equal("pro-granted", factory.EmailsLast(proEmail, "pro-granted").Template);
+        // New sign-in to get the role in the cookie.
+        pro = factory.NewClient();
+        (await pro.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = proEmail, password = "Password123" })).EnsureSuccessStatusCode();
+
+        var created = await pro.PostAsJsonAsync("/api/pro/clients", new
+        {
+            firstName = "Sophie", lastName = "Martin", contactEmail = "Sophie@Exemple.test", birthDate = "1996-04-10", sex = "F",
+            heightCm = 168, weightKg = 62, activityLevel = "Active", goal = "Lose", exercises = Array.Empty<object>(),
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var client = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var cid = client.GetProperty("id").GetString();
+        Assert.Equal("sophie@exemple.test", client.GetProperty("contactEmail").GetString());
+        Assert.True(client.GetProperty("targets").GetProperty("targetKcal").GetDouble() > 1200);
+        Assert.Single((await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients?q=mart")).EnumerateArray());
+        Assert.Empty((await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients?q=zzz")).EnumerateArray());
+
+        // Weigh-ins, notes
+        (await pro.PutAsJsonAsync($"/api/pro/clients/{cid}/weights/{DateTime.UtcNow:yyyy-MM-dd}", new { weightKg = 61 })).EnsureSuccessStatusCode();
+        Assert.Equal(61, (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{cid}")).GetProperty("weightKg").GetDouble());
+        (await pro.PostAsJsonAsync($"/api/pro/clients/{cid}/notes", new { text = "Rencontre initiale." })).EnsureSuccessStatusCode();
+        Assert.Single((await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{cid}/notes")).EnumerateArray());
+
+        // Questionnaires: unknown ids dropped.
+        var templates = await pro.GetFromJsonAsync<JsonElement>("/api/pro/questionnaires/templates");
+        Assert.Equal(2, templates.GetArrayLength());
+        var q = await (await pro.PostAsJsonAsync($"/api/pro/clients/{cid}/questionnaires", new { kind = "Evaluation", answers = new Dictionary<string, string> { ["meals"] = "3 repas, 1 collation", ["drink_water"] = "6", ["pirate"] = "x" } })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, q.GetProperty("answers").EnumerateObject().Count());
+        (await pro.PostAsJsonAsync($"/api/pro/clients/{cid}/questionnaires", new { kind = "Review", answers = new Dictionary<string, string> { ["adherence"] = "80" } })).EnsureSuccessStatusCode();
+        Assert.Equal(2, (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{cid}/questionnaires")).GetArrayLength());
+        Assert.NotEqual(JsonValueKind.Null, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients"))[0].GetProperty("lastReview").ValueKind);
+
+        // Client meal plan (same routes as members, no journal copy).
+        var plan = await (await pro.PostAsJsonAsync($"/api/pro/clients/{cid}/meal-plans", new { kind = "SingleDay" })).Content.ReadFromJsonAsync<JsonElement>();
+        var pid = plan.GetProperty("id").GetString();
+        var food = (await pro.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
+        var filled = await (await pro.PutAsJsonAsync($"/api/pro/clients/{cid}/meal-plans/{pid}/slots", new { dayIndex = 0, meal = "Lunch", isSnack = false, slot = 0, foodId = food.GetProperty("id").GetInt32(), quantity = food.GetProperty("portion").GetDouble() })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(food.GetProperty("kcal").GetDouble(), filled.GetProperty("days")[0].GetProperty("totals").GetProperty("kcal").GetDouble(), 3);
+        Assert.Equal(HttpStatusCode.NotFound, (await pro.PostAsJsonAsync($"/api/pro/clients/{cid}/meal-plans/{pid}/to-journal", new { dayIndex = 0, date = $"{DateTime.UtcNow:yyyy-MM-dd}" })).StatusCode);
+
+        // Isolation: another pro sees nothing; a member cannot reach the pro routes.
+        var otherEmail = $"pro2{Guid.NewGuid():N}@test.local";
+        await SignedInAsync(otherEmail);
+        (await admin.PostAsJsonAsync($"/api/admin/users/{otherEmail}/roles", new { role = "pro" })).EnsureSuccessStatusCode();
+        var other = factory.NewClient();
+        (await other.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = otherEmail, password = "Password123" })).EnsureSuccessStatusCode();
+        Assert.Empty((await other.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/pro/clients/{cid}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/pro/clients/{cid}/meal-plans/{pid}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedInAsync()).GetAsync($"/api/pro/clients/{cid}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await pro.DeleteAsync($"/api/pro/clients/{cid}")).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.MealPlans.AnyAsync(m => m.Id == Guid.Parse(pid!)));
     }
 
     [Fact]

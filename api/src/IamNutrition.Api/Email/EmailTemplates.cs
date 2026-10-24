@@ -26,6 +26,13 @@ public static class EmailTemplates
         ("Découvrir le portail", $"{webUrl}/professionnels"),
         "Tu reçois ce courriel parce que tu as rempli le formulaire de la page Professionnels. Pour retirer ta demande, réponds simplement à ce courriel.");
 
+    public static EmailMessage ProAccessGranted(string to, string name, string webUrl) => Build(to, "Ton accès au portail pro est activé", "pro-granted",
+        $"Bienvenue dans le portail pro, {name}!",
+        ["Ton accès au portail professionnel I AM NUTRITION est activé.",
+         "Connecte-toi avec le courriel de ta demande : tu peux créer tes dossiers clients, remplir les questionnaires, bâtir des plans de repas et suivre les progrès."],
+        ("Ouvrir le portail pro", $"{webUrl}/pro"),
+        "Tu reçois ce courriel parce qu'un accès professionnel a été activé pour ton compte.");
+
     private static EmailMessage Build(string to, string subject, string template, string title, string[] paragraphs, (string Label, string Url) cta, string footer)
     {
         static string e(string s) => WebUtility.HtmlEncode(s);
