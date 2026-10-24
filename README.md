@@ -52,6 +52,7 @@ API_URL=http://localhost:5080 npm run dev
 | `API_URL` | Public URL of the Railway API. The front end proxies `/api/*` to it (same-origin session cookie) |
 
 ## Docs
+- [Mise en ligne : variables et réglages à faire](docs/todo-mise-en-ligne.md)
 - [Project plan](docs/specs/plan-projet.md)
 - [Logic extracted from Dom's Excel](docs/specs/excel-dom-logique.md)
 
