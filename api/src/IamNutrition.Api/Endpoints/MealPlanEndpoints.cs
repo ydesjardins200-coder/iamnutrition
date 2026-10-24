@@ -1,0 +1,226 @@
+using IamNutrition.Api.Auth;
+using IamNutrition.Api.Data;
+using IamNutrition.Core.Nutrition;
+using Microsoft.EntityFrameworkCore;
+
+namespace IamNutrition.Api.Endpoints;
+
+/// <summary>
+/// Meal plans (Premium). Same structure as Dominic's Excel ("PLAN ALIMENTAIRE"):
+/// 7 days (or 1 for a single-day plan) × 3 meals; each meal has 6 typed rows (A, A, Q, I, I, I)
+/// followed by 3 snack rows (A, Q, I). A = protein, Q = fat/dairy, I = carbs.
+/// A slot only accepts a food of its group.
+/// </summary>
+public static class MealPlanEndpoints
+{
+    public static readonly FoodGroup[] MainSlots = [FoodGroup.Protein, FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb, FoodGroup.Carb, FoodGroup.Carb];
+    public static readonly FoodGroup[] SnackSlots = [FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb];
+    public static readonly MealType[] PlanMeals = [MealType.Breakfast, MealType.Lunch, MealType.Dinner];
+    private const int MaxPlans = 10;
+
+    public sealed record CreatePlanRequest(string? Name, MealPlanKind Kind);
+    public sealed record UpdatePlanRequest(string? Name, string? Notes);
+    public sealed record SlotRequest(int DayIndex, MealType Meal, bool IsSnack, int Slot, int? FoodId, double? Quantity);
+    public sealed record CopyDayRequest(int FromDay, List<int> ToDays);
+    public sealed record ToJournalRequest(int DayIndex, DateOnly Date);
+
+    public sealed record PlanSummary(Guid Id, string Name, MealPlanKind Kind, int FilledSlots, DateTimeOffset UpdatedAt);
+    public sealed record SlotDto(int Slot, FoodGroup Group, FoodEndpoints.FoodDto? Food, double? Quantity, NutrientTotals? Nutrients);
+    public sealed record MealBlockDto(MealType Meal, List<SlotDto> Slots, List<SlotDto> Snacks, NutrientTotals Totals);
+    public sealed record PlanDayDto(int DayIndex, List<MealBlockDto> Meals, NutrientTotals Totals);
+    public sealed record PlanDto(Guid Id, string Name, MealPlanKind Kind, string? Notes, List<PlanDayDto> Days, NutritionTargets? Targets, DateTimeOffset UpdatedAt);
+    public sealed record GroceryItem(FoodEndpoints.FoodDto Food, double TotalQuantity, int Times);
+    public sealed record GroceryGroup(FoodGroup Group, List<GroceryItem> Items);
+
+    public static void MapMealPlans(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/meal-plans").WithTags("Meal plans").RequireAuthorization(Policies.Premium);
+
+        g.MapGet("/", async (HttpContext http, AppDbContext db) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var list = await db.MealPlans.AsNoTracking().Where(x => x.ProfileId == p.Id).OrderByDescending(x => x.UpdatedAt)
+                .Select(x => new PlanSummary(x.Id, x.Name, x.Kind, x.Items.Count, x.UpdatedAt)).ToListAsync();
+            return Results.Ok(list);
+        });
+
+        g.MapPost("/", async (CreatePlanRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            if (await db.MealPlans.CountAsync(x => x.ProfileId == p.Id) >= MaxPlans) return Results.Problem($"Maximum de {MaxPlans} plans.", statusCode: 400);
+            var name = string.IsNullOrWhiteSpace(r.Name) ? (r.Kind == MealPlanKind.Weekly ? "Ma semaine" : "Ma journée") : r.Name.Trim();
+            if (name.Length > 150) return Results.Problem("Nom trop long.", statusCode: 400);
+            var plan = new MealPlan { ProfileId = p.Id, Name = name, Kind = r.Kind, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow() };
+            db.MealPlans.Add(plan);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/meal-plans/{plan.Id}", ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
+        });
+
+        g.MapGet("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await LoadAsync(db, p.Id, id);
+            return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
+        });
+
+        g.MapPut("/{id:guid}", async (Guid id, UpdatePlanRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await db.MealPlans.FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
+            if (plan is null) return Results.NotFound();
+            if (r.Name is { } n)
+            {
+                if (string.IsNullOrWhiteSpace(n) || n.Trim().Length > 150) return Results.Problem("Nom invalide.", statusCode: 400);
+                plan.Name = n.Trim();
+            }
+            if (r.Notes is { } notes)
+            {
+                if (notes.Length > 4000) return Results.Problem("Notes trop longues.", statusCode: 400);
+                plan.Notes = notes;
+            }
+            plan.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        g.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var n = await db.MealPlans.Where(x => x.Id == id && x.ProfileId == p.Id).ExecuteDeleteAsync();
+            return n == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
+        // Fill or clear one slot (FoodId null = clear). Returns the whole plan (small, keeps totals in sync).
+        g.MapPut("/{id:guid}/slots", async (Guid id, SlotRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
+            if (plan is null) return Results.NotFound();
+            if (SlotError(plan, r.DayIndex, r.Meal, r.IsSnack, r.Slot) is { } err) return Results.Problem(err, statusCode: 400);
+            var group = (r.IsSnack ? SnackSlots : MainSlots)[r.Slot];
+            var existing = plan.Items.FirstOrDefault(i => i.DayIndex == r.DayIndex && i.Meal == r.Meal && i.IsSnack == r.IsSnack && i.Slot == r.Slot);
+            if (r.FoodId is null)
+            {
+                if (existing is not null) db.MealPlanItems.Remove(existing);
+            }
+            else
+            {
+                if (r.Quantity is not ({ } q and > 0 and <= 5000)) return Results.Problem("Quantité invalide.", statusCode: 400);
+                var food = await db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == r.FoodId && f.IsActive);
+                if (food is null) return Results.Problem("Aliment introuvable.", statusCode: 400);
+                if (food.Group != group) return Results.Problem($"Cette case attend un aliment du groupe {GroupLabel(group)}.", statusCode: 400);
+                if (existing is null)
+                    db.MealPlanItems.Add(new MealPlanItem { MealPlanId = plan.Id, DayIndex = r.DayIndex, Meal = r.Meal, IsSnack = r.IsSnack, Slot = r.Slot, SlotGroup = group, FoodId = food.Id, Quantity = q });
+                else { existing.FoodId = food.Id; existing.Quantity = q; }
+            }
+            plan.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            var fresh = await LoadAsync(db, p.Id, id);
+            return Results.Ok(ToDto(fresh!, NutritionEndpoints.TargetsFor(p, engine, clock)));
+        });
+
+        // Copy a whole day onto other days (replaces their content).
+        g.MapPost("/{id:guid}/copy-day", async (Guid id, CopyDayRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
+            if (plan is null) return Results.NotFound();
+            var days = DayCount(plan);
+            var targets = (r.ToDays ?? []).Distinct().Where(d => d != r.FromDay).ToList();
+            if (r.FromDay < 0 || r.FromDay >= days || targets.Count == 0 || targets.Any(d => d < 0 || d >= days))
+                return Results.Problem("Jours invalides.", statusCode: 400);
+            var source = plan.Items.Where(i => i.DayIndex == r.FromDay).ToList();
+            db.MealPlanItems.RemoveRange(plan.Items.Where(i => targets.Contains(i.DayIndex)));
+            foreach (var d in targets)
+                db.MealPlanItems.AddRange(source.Select(i => new MealPlanItem
+                {
+                    MealPlanId = plan.Id, DayIndex = d, Meal = i.Meal, IsSnack = i.IsSnack, Slot = i.Slot, SlotGroup = i.SlotGroup, FoodId = i.FoodId, Quantity = i.Quantity,
+                }));
+            plan.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            var fresh = await LoadAsync(db, p.Id, id);
+            return Results.Ok(ToDto(fresh!, NutritionEndpoints.TargetsFor(p, engine, clock)));
+        });
+
+        // Grocery list: total quantity per food over the whole plan, grouped A / Q / I.
+        g.MapGet("/{id:guid}/grocery", async (Guid id, HttpContext http, AppDbContext db) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await LoadAsync(db, p.Id, id);
+            if (plan is null) return Results.NotFound();
+            var groups = new[] { FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb }.Select(gr => new GroceryGroup(gr,
+                plan.Items.Where(i => i.Food!.Group == gr).GroupBy(i => i.FoodId)
+                    .Select(x => new GroceryItem(FoodEndpoints.ToDto(x.First().Food!), Math.Round(x.Sum(i => i.Quantity), 1), x.Count()))
+                    .OrderBy(x => x.Food.Name).ToList())).ToList();
+            return Results.Ok(groups);
+        });
+
+        // Copy one day of the plan into the journal (snack rows go to "Collations").
+        g.MapPost("/{id:guid}/to-journal", async (Guid id, ToJournalRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            var plan = await LoadAsync(db, p.Id, id);
+            if (plan is null) return Results.NotFound();
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            if (r.Date < new DateOnly(2020, 1, 1) || r.Date > today.AddDays(1)) return Results.Problem("Date invalide.", statusCode: 400);
+            if (r.DayIndex < 0 || r.DayIndex >= DayCount(plan)) return Results.Problem("Jour invalide.", statusCode: 400);
+            var items = plan.Items.Where(i => i.DayIndex == r.DayIndex).OrderBy(i => i.Meal).ThenBy(i => i.IsSnack).ThenBy(i => i.Slot).ToList();
+            if (items.Count == 0) return Results.Problem("Ce jour du plan est vide.", statusCode: 400);
+            var t = clock.GetUtcNow();
+            db.FoodLog.AddRange(items.Select((i, k) => new FoodLogEntry
+            {
+                ProfileId = p.Id, Date = r.Date, Meal = i.IsSnack ? MealType.Snack : i.Meal, FoodId = i.FoodId, Quantity = i.Quantity, CreatedAt = t.AddMilliseconds(k),
+            }));
+            await db.SaveChangesAsync();
+            return Results.Ok(new { added = items.Count });
+        });
+    }
+
+    private static IResult NoProfile() => Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+    private static int DayCount(MealPlan p) => p.Kind == MealPlanKind.Weekly ? 7 : 1;
+    private static string GroupLabel(FoodGroup g) => g switch { FoodGroup.Protein => "Protéines", FoodGroup.Fat => "Lipides", _ => "Glucides" };
+
+    private static string? SlotError(MealPlan plan, int day, MealType meal, bool snack, int slot)
+    {
+        if (day < 0 || day >= DayCount(plan)) return "Jour invalide.";
+        if (!PlanMeals.Contains(meal)) return "Repas invalide.";
+        if (slot < 0 || slot >= (snack ? SnackSlots.Length : MainSlots.Length)) return "Case invalide.";
+        return null;
+    }
+
+    private static Task<MealPlan?> LoadAsync(AppDbContext db, Guid profileId, Guid id) =>
+        db.MealPlans.AsNoTracking().Include(x => x.Items).ThenInclude(i => i.Food).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == profileId);
+
+    internal static PlanDto ToDto(MealPlan plan, NutritionTargets? targets)
+    {
+        SlotDto Slot(int day, MealType meal, bool snack, int slot, FoodGroup group)
+        {
+            var it = plan.Items.FirstOrDefault(i => i.DayIndex == day && i.Meal == meal && i.IsSnack == snack && i.Slot == slot);
+            return it?.Food is { } f
+                ? new SlotDto(slot, group, FoodEndpoints.ToDto(f), it.Quantity, NutritionEngine.ForQuantity(f.ToNutrients(), it.Quantity))
+                : new SlotDto(slot, group, null, null, null);
+        }
+        static NutrientTotals Sum(IEnumerable<SlotDto> s) => s.Aggregate(NutrientTotals.Zero, (a, x) => x.Nutrients is { } n ? a + n : a);
+
+        var days = Enumerable.Range(0, DayCount(plan)).Select(d =>
+        {
+            var meals = PlanMeals.Select(m =>
+            {
+                var main = MainSlots.Select((g, i) => Slot(d, m, false, i, g)).ToList();
+                var snacks = SnackSlots.Select((g, i) => Slot(d, m, true, i, g)).ToList();
+                return new MealBlockDto(m, main, snacks, Sum(main.Concat(snacks)));
+            }).ToList();
+            return new PlanDayDto(d, meals, meals.Aggregate(NutrientTotals.Zero, (a, m) => a + m.Totals));
+        }).ToList();
+        return new PlanDto(plan.Id, plan.Name, plan.Kind, plan.Notes, days, targets, plan.UpdatedAt);
+    }
+}

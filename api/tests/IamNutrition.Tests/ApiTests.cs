@@ -188,6 +188,65 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Meal_plans_are_premium_typed_and_feed_grocery_and_journal()
+    {
+        var email = $"mp{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "P", birthDate = "1990-01-01", sex = "F", heightCm = 168, weightKg = 62, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/meal-plans")).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}", Status = "active", CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(30) });
+            await db.SaveChangesAsync();
+        }
+
+        var created = await c.PostAsJsonAsync("/api/meal-plans", new { kind = "Weekly" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var plan = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = plan.GetProperty("id").GetString();
+        Assert.Equal(7, plan.GetProperty("days").GetArrayLength());
+        var meal0 = plan.GetProperty("days")[0].GetProperty("meals")[0];
+        Assert.Equal(new[] { "Protein", "Protein", "Fat", "Carb", "Carb", "Carb" }, meal0.GetProperty("slots").EnumerateArray().Select(x => x.GetProperty("group").GetString()).ToArray());
+        Assert.Equal(3, meal0.GetProperty("snacks").GetArrayLength());
+
+        var protein = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
+        var carb = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz&group=Carb&take=1"))[0];
+        // Wrong group refused, then fill slot 0 (A) and slot 3 (I) of Monday breakfast, plus a snack.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 0, meal = "Breakfast", isSnack = false, slot = 0, foodId = carb.GetProperty("id").GetInt32(), quantity = 100 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 7, meal = "Breakfast", isSnack = false, slot = 0, foodId = protein.GetProperty("id").GetInt32(), quantity = 100 })).StatusCode);
+        (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 0, meal = "Breakfast", isSnack = false, slot = 0, foodId = protein.GetProperty("id").GetInt32(), quantity = protein.GetProperty("portion").GetDouble() })).EnsureSuccessStatusCode();
+        (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 0, meal = "Breakfast", isSnack = false, slot = 3, foodId = carb.GetProperty("id").GetInt32(), quantity = carb.GetProperty("portion").GetDouble() })).EnsureSuccessStatusCode();
+        var after = await (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 0, meal = "Lunch", isSnack = true, slot = 2, foodId = carb.GetProperty("id").GetInt32(), quantity = carb.GetProperty("portion").GetDouble() })).Content.ReadFromJsonAsync<JsonElement>();
+        var expected = protein.GetProperty("kcal").GetDouble() + 2 * carb.GetProperty("kcal").GetDouble();
+        Assert.Equal(expected, after.GetProperty("days")[0].GetProperty("totals").GetProperty("kcal").GetDouble(), 3);
+        Assert.True(after.GetProperty("targets").GetProperty("targetKcal").GetDouble() > 1000);
+
+        // Copy Monday to Tuesday and Wednesday → grocery counts 3 times the protein.
+        (await c.PostAsJsonAsync($"/api/meal-plans/{id}/copy-day", new { fromDay = 0, toDays = new[] { 1, 2 } })).EnsureSuccessStatusCode();
+        var grocery = await c.GetFromJsonAsync<JsonElement>($"/api/meal-plans/{id}/grocery");
+        var proteinItem = grocery.EnumerateArray().Single(gr => gr.GetProperty("group").GetString() == "Protein").GetProperty("items")[0];
+        Assert.Equal(3, proteinItem.GetProperty("times").GetInt32());
+        Assert.Equal(protein.GetProperty("portion").GetDouble() * 3, proteinItem.GetProperty("totalQuantity").GetDouble(), 1);
+
+        // Clear a slot.
+        var cleared = await (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 2, meal = "Breakfast", isSnack = false, slot = 0, foodId = (int?)null })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("days")[2].GetProperty("meals")[0].GetProperty("slots")[0].GetProperty("food").ValueKind);
+
+        // Monday → journal: 3 entries, the snack goes to "Snack".
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var added = await (await c.PostAsJsonAsync($"/api/meal-plans/{id}/to-journal", new { dayIndex = 0, date = today })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(3, added.GetProperty("added").GetInt32());
+        var day = await c.GetFromJsonAsync<JsonElement>($"/api/journal/{today}");
+        Assert.Single(day.GetProperty("meals").EnumerateArray().Single(m => m.GetProperty("meal").GetString() == "Snack").GetProperty("entries").EnumerateArray());
+
+        Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/meal-plans")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/meal-plans/{id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Anonymous_is_rejected_on_private_routes()
     {
         var c = factory.NewClient();

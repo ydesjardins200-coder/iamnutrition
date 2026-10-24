@@ -24,7 +24,7 @@ const BILLING: Record<string, string> = { monthly: "Facturé 9,99 $ chaque mois"
 
 /** Premium benefits (same list as lib/content PREMIUM_FEATURES) with real availability. */
 const PREMIUM: { label: string; status: Status; icon: string }[] = [
-  { label: "Plan de repas hebdomadaire et liste d'épicerie", status: "dev", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
+  { label: "Plan de repas hebdomadaire et liste d'épicerie", status: "dispo", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
   { label: "Analyses avancées de tes progrès", status: "dev", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { label: "Recettes exclusives", status: "dev", icon: "M5 11h14a7 7 0 0 1-14 0ZM9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3" },
   { label: "Coaching personnalisé par IA", status: "venir", icon: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z" },
@@ -37,8 +37,8 @@ const COMPARE: { label: string; free: boolean; status: Status }[] = [
   { label: "Calcul de tes calories, protéines, glucides, lipides, eau et fibres", free: true, status: "dispo" },
   { label: "Recherche parmi plus de 1 100 aliments de Santé Canada", free: true, status: "dispo" },
   { label: "Dépense selon ton activité", free: true, status: "dispo" },
-  { label: "Journal alimentaire de la journée", free: true, status: "dev" },
-  { label: "Suivi du poids, de l'eau et des habitudes", free: true, status: "dev" },
+  { label: "Journal alimentaire de la journée", free: true, status: "dispo" },
+  { label: "Suivi du poids, de l'eau et des habitudes", free: true, status: "dispo" },
   ...PREMIUM.filter((p) => p.label !== "Support prioritaire").map((p) => ({ label: p.label, free: false, status: p.status })),
   { label: "Support prioritaire", free: false, status: "venir" },
 ];
@@ -49,7 +49,7 @@ const FAQ = [
   { q: "Les taxes sont-elles incluses?", a: "Non. Les prix sont en dollars canadiens, taxes en sus (TPS et TVQ au Québec). Le total avec taxes s'affiche avant de payer." },
   { q: "Quelles méthodes de paiement sont acceptées?", a: "Les cartes de crédit, sur la page de paiement sécurisée de Stripe. Nous ne conservons pas tes numéros de carte." },
   { q: "Puis-je changer de forfait plus tard?", a: "Tu gères ton abonnement à partir de la page Abonnement, qui ouvre le portail sécurisé de Stripe. Tu peux aussi annuler, puis choisir un autre forfait à la fin de ta période." },
-  { q: "Quelles fonctionnalités sont disponibles maintenant?", a: "Le calcul de tes besoins, la recherche d'aliments et la dépense selon ton activité sont disponibles. Le journal quotidien, le suivi du poids et les fonctions Premium sont en développement : leur statut est indiqué sur cette page." },
+  { q: "Quelles fonctionnalités sont disponibles maintenant?", a: "Le calcul de tes besoins, le journal alimentaire, le suivi du poids, de l'eau et des habitudes, ainsi que le plan de repas Premium sont disponibles. Les analyses avancées, les recettes et le coaching sont en développement : leur statut est indiqué sur cette page." },
 ];
 
 export function TarifsPage({ notice }: { notice?: React.ReactNode }) {

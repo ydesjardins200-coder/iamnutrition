@@ -89,6 +89,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             e.Property(x => x.Meal).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.SlotGroup).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => new { x.MealPlanId, x.DayIndex, x.Meal, x.IsSnack, x.Slot }).IsUnique();
             e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
         });
 
