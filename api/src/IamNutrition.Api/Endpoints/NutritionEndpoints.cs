@@ -20,7 +20,7 @@ public static class NutritionEndpoints
     public sealed record ProfileDto(
         string FirstName, string? LastName, DateOnly BirthDate, Sex Sex,
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal,
-        List<ExerciseDto> Exercises);
+        List<ExerciseDto> Exercises, UnitSystem? UnitSystem = null);
 
     public static void MapNutrition(this IEndpointRouteBuilder app)
     {
@@ -80,8 +80,18 @@ public static class NutritionEndpoints
             if (Validate(dto, engine, clock) is { } err) return Results.Problem(err, statusCode: 400);
             var userId = http.User.UserId();
             var p = await LoadOwnAsync(db, userId);
+            var isNew = p is null;
             if (p is null) { p = new Profile { UserId = userId }; db.Profiles.Add(p); }
+            var weightChanged = isNew || Math.Abs(p.WeightKg - dto.WeightKg) > 0.001;
             Apply(p, dto);
+            // The profile weight is also today's weigh-in (progress chart starts at the first profile).
+            if (weightChanged)
+            {
+                var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+                var w = isNew ? null : await db.WeightLog.FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == today);
+                if (w is null) db.WeightLog.Add(new WeightLogEntry { ProfileId = p.Id, Date = today, WeightKg = Math.Round(dto.WeightKg, 2) });
+                else w.WeightKg = Math.Round(dto.WeightKg, 2);
+            }
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(p));
         });
@@ -93,6 +103,20 @@ public static class NutritionEndpoints
             var np = new NutritionProfile(p.AgeOn(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)), p.Sex, p.WeightKg, p.HeightCm, p.ActivityLevel, p.Goal);
             return Compute(engine, np, p.Exercises.Select(e => new ExerciseDto(e.ActivityCode, e.MinutesPerDay)).ToList());
         });
+    }
+
+    /// <summary>Targets of a saved profile (null if the engine refuses it, e.g. under the minimum age).</summary>
+    internal static NutritionTargets? TargetsFor(Profile p, NutritionEngine engine, TimeProvider clock)
+    {
+        try
+        {
+            var np = new NutritionProfile(p.AgeOn(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)), p.Sex, p.WeightKg, p.HeightCm, p.ActivityLevel, p.Goal);
+            return engine.Compute(np, p.Exercises.Select(e => new ExerciseMinutes(e.ActivityCode, e.MinutesPerDay)));
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private static IResult Compute(NutritionEngine engine, NutritionProfile p, List<ExerciseDto>? exercises)
@@ -137,6 +161,7 @@ public static class NutritionEndpoints
         p.WeightKg = d.WeightKg;
         p.ActivityLevel = d.ActivityLevel;
         p.Goal = d.Goal;
+        if (d.UnitSystem is { } u) p.UnitSystem = u;
         p.Exercises.Clear();
         p.Exercises.AddRange(d.Exercises.Where(e => e.MinutesPerDay > 0)
             .Select(e => new ProfileExercise { ActivityCode = e.ActivityCode, MinutesPerDay = e.MinutesPerDay }));
@@ -144,5 +169,5 @@ public static class NutritionEndpoints
     }
 
     private static ProfileDto ToDto(Profile p) => new(p.FirstName, p.LastName, p.BirthDate, p.Sex, p.HeightCm, p.WeightKg,
-        p.ActivityLevel, p.Goal, p.Exercises.Select(e => new ExerciseDto(e.ActivityCode, e.MinutesPerDay)).ToList());
+        p.ActivityLevel, p.Goal, p.Exercises.Select(e => new ExerciseDto(e.ActivityCode, e.MinutesPerDay)).ToList(), p.UnitSystem);
 }

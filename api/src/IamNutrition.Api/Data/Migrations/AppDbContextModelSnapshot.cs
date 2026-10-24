@@ -194,6 +194,35 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("FoodLog");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.HabitLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("HabitsMask")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WaterCups")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("HabitLogs");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.MealPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -348,6 +377,13 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)");
+
+                    b.Property<string>("UnitSystem")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Imperial");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -632,6 +668,15 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Food");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.HabitLog", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.MealPlan", b =>

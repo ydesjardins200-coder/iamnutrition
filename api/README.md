@@ -29,6 +29,12 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `GET /api/billing/status` · `POST /api/billing/checkout` · `POST /api/billing/portal` | user | Stripe |
 | `POST /api/billing/webhook` | Stripe | Signature verified |
 | `POST /api/admin/users/{email}/roles` | admin | Grant `pro` / `admin` |
+| `GET /api/dashboard?date=` | user | Day summary: targets, consumed, meals, water/habits, latest weight, streak |
+| `GET /api/journal/{date}` · `POST /api/journal` · `PATCH/DELETE /api/journal/entries/{id}` · `GET /api/journal/recent-foods` | user | Food journal by meal |
+| `GET /api/weight?days=` · `PUT/DELETE /api/weight/{date}` | user | Weigh-ins (the latest one updates the profile) |
+| `GET/PUT /api/habits/{date}` | user | Water glasses + 4 fixed habits |
+| `POST /api/account/password` · `GET /api/account/export` · `DELETE /api/account` | user | Password, data export, deletion (Law 25) |
+| `POST /api/pro/access-requests` · `GET /api/admin/pro-access-requests` | public (5/10 min/IP) · admin | Pro portal access requests |
 
 ## Deploying on Railway
 1. New project → **Deploy from GitHub repo** → `iamnutrition`. In the service: **Settings → Root Directory = `/api`** (railway.json + Dockerfile are picked up automatically).

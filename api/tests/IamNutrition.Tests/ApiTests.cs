@@ -103,6 +103,91 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Tracking_journal_weight_habits_dashboard_and_account_lifecycle()
+    {
+        var email = $"t{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var d = (DateOnly x) => x.ToString("yyyy-MM-dd");
+
+        Assert.Equal(HttpStatusCode.Conflict, (await c.GetAsync("/api/dashboard")).StatusCode);
+        (await c.PutAsJsonAsync("/api/profile", new
+        {
+            firstName = "Test", birthDate = "1990-01-01", sex = "F", heightCm = 168, weightKg = 62,
+            activityLevel = "Active", goal = "Lose", exercises = Array.Empty<object>(), unitSystem = "Metric",
+        })).EnsureSuccessStatusCode();
+        Assert.Equal("Metric", (await c.GetFromJsonAsync<JsonElement>("/api/profile")).GetProperty("unitSystem").GetString());
+
+        var dash = await c.GetFromJsonAsync<JsonElement>($"/api/dashboard?date={d(today)}");
+        Assert.True(dash.GetProperty("targets").GetProperty("targetKcal").GetDouble() > 1200);
+        Assert.Equal(0, dash.GetProperty("consumed").GetProperty("kcal").GetDouble());
+        Assert.Equal(62, dash.GetProperty("latestWeightKg").GetDouble());
+        Assert.Equal(5, dash.GetProperty("habits").GetProperty("total").GetInt32());
+        Assert.Equal(0, dash.GetProperty("streak").GetInt32());
+
+        // Journal
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&take=1"))[0];
+        var fid = food.GetProperty("id").GetInt32();
+        var portion = food.GetProperty("portion").GetDouble();
+        var add = await c.PostAsJsonAsync("/api/journal", new { date = d(today), meal = "Lunch", foodId = fid, quantity = portion });
+        Assert.Equal(HttpStatusCode.Created, add.StatusCode);
+        var entry = await add.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(food.GetProperty("kcal").GetDouble(), entry.GetProperty("nutrients").GetProperty("kcal").GetDouble(), 3);
+        (await c.PostAsJsonAsync("/api/journal", new { date = d(today.AddDays(-1)), meal = "Snack", foodId = fid, quantity = portion })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/journal", new { date = d(today), meal = "Lunch", foodId = fid, quantity = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync("/api/journal/2019-01-01")).StatusCode);
+
+        var id = entry.GetProperty("id").GetString();
+        var patched = await (await c.PatchAsJsonAsync($"/api/journal/entries/{id}", new { quantity = portion * 2, meal = "Dinner" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(food.GetProperty("kcal").GetDouble() * 2, patched.GetProperty("nutrients").GetProperty("kcal").GetDouble(), 3);
+        var day = await c.GetFromJsonAsync<JsonElement>($"/api/journal/{d(today)}");
+        Assert.Equal(4, day.GetProperty("meals").GetArrayLength());
+        Assert.Single(day.GetProperty("meals").EnumerateArray().Single(m => m.GetProperty("meal").GetString() == "Dinner").GetProperty("entries").EnumerateArray());
+        Assert.Equal(1, (await c.GetFromJsonAsync<JsonElement>("/api/journal/recent-foods")).GetArrayLength());
+        Assert.Equal(2, (await c.GetFromJsonAsync<JsonElement>($"/api/dashboard?date={d(today)}")).GetProperty("streak").GetInt32());
+
+        var other = await SignedInAsync();
+        (await other.PutAsJsonAsync("/api/profile", new { firstName = "O", birthDate = "1990-01-01", sex = "M", heightCm = 180, weightKg = 80, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"/api/journal/entries/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/journal/entries/{id}")).StatusCode);
+
+        // Weight: the latest weigh-in updates the profile, an older one does not.
+        (await c.PutAsJsonAsync($"/api/weight/{d(today)}", new { weightKg = 61.5 })).EnsureSuccessStatusCode();
+        (await c.PutAsJsonAsync($"/api/weight/{d(today.AddDays(-10))}", new { weightKg = 63 })).EnsureSuccessStatusCode();
+        Assert.Equal(61.5, (await c.GetFromJsonAsync<JsonElement>("/api/profile")).GetProperty("weightKg").GetDouble());
+        var w = await c.GetFromJsonAsync<JsonElement>("/api/weight?days=30");
+        Assert.Equal(2, w.GetProperty("entries").GetArrayLength());
+        Assert.Equal(-1.5, w.GetProperty("changeKg").GetDouble(), 2);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync($"/api/weight/{d(today)}", new { weightKg = 10 })).StatusCode);
+
+        // Habits
+        var h = await (await c.PutAsJsonAsync($"/api/habits/{d(today)}", new { waterCups = 3, habits = new[] { "steps", "sleep", "inconnu" } })).Content.ReadFromJsonAsync<JsonElement>();
+        var done = h.GetProperty("habits").EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, x => x.GetProperty("done").GetBoolean());
+        Assert.True(done["steps"] && done["sleep"] && !done["protein"] && !done["water"]);
+        Assert.Equal(2, h.GetProperty("done").GetInt32());
+        Assert.Equal(3, (await c.GetFromJsonAsync<JsonElement>($"/api/habits/{d(today)}")).GetProperty("waterCups").GetInt32());
+
+        // Account: password, export, deletion
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/account/password", new { currentPassword = "mauvais", newPassword = "Nouveau123" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/api/account/password", new { currentPassword = "Password123", newPassword = "nouveau123" })).StatusCode);
+        var export = await c.GetAsync("/api/account/export");
+        Assert.Contains("attachment", export.Content.Headers.ContentDisposition?.ToString() ?? export.Headers.GetValues("Content-Disposition").First());
+        var ex = await export.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(email, ex.GetProperty("account").GetProperty("email").GetString());
+        Assert.Equal(2, ex.GetProperty("weights").GetArrayLength());
+
+        var del = new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "nouveau123" }) };
+        var badDel = new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "x" }) };
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(badDel)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(del)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/me")).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Users.AnyAsync(u => u.Email == email));
+        Assert.Equal(1, await db.Profiles.CountAsync(p => p.FirstName == "O"));
+    }
+
+    [Fact]
     public async Task Anonymous_is_rejected_on_private_routes()
     {
         var c = factory.NewClient();

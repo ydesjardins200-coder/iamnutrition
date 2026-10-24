@@ -11,6 +11,8 @@ public static class FoodEndpoints
 
     public sealed record ComputeItem(int FoodId, double Quantity);
 
+    internal static FoodDto ToDto(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG);
+
     public static void MapFoods(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/foods").WithTags("Foods").RequireAuthorization();
