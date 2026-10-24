@@ -1,0 +1,134 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
+import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Spinner, nf0, nf1 } from "@/components/app/ui";
+import { Welcome } from "@/components/app/Welcome";
+import { useMe } from "@/components/MeProvider";
+import { api, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
+import { addDays, dayLabel, todayISO } from "@/lib/day";
+import { unitLabel } from "@/lib/format";
+
+function Journal() {
+  const { me } = useMe();
+  const router = useRouter();
+  const params = useSearchParams();
+  const [date, setDate] = useState(params.get("date") ?? todayISO());
+  const [day, setDay] = useState<JournalDay | null>(null);
+  const [targets, setTargets] = useState<NutritionTargets | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<MealType | null>(null);
+  const [editing, setEditing] = useState<JournalEntry | null>(null);
+  const [editMeal, setEditMeal] = useState<MealType>("Breakfast");
+
+  const load = useCallback((d: string) => api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal.")), []);
+  useEffect(() => { if (me.hasProfile) { load(date); api.targets().then(setTargets).catch(() => {}); } }, [me.hasProfile, date, load]);
+
+  // Deep links: ?ajouter=1&repas=Lunch opens the add sheet.
+  useEffect(() => {
+    if (params.get("ajouter") === "1") {
+      const m = params.get("repas") as MealType | null;
+      setAdding(m && MEALS.includes(m) ? m : defaultMeal());
+      router.replace("/app/journal", { scroll: false });
+    }
+  }, [params, router]);
+
+  if (!me.hasProfile) return <Welcome />;
+
+  const today = todayISO();
+  const go = (n: number) => { setDay(null); setDate(addDays(date, n)); };
+
+  return (
+    <>
+      <PageHead title="Journal" />
+
+      <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-white/80 p-1.5 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
+        <button type="button" onClick={() => go(-1)} aria-label="Jour précédent" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-spruce/5"><Ico d={ICONS.chevL} /></button>
+        <div className="text-center">
+          <div className="font-display text-lg font-bold first-letter:uppercase" aria-live="polite">{dayLabel(date)}</div>
+          {date !== today && <button type="button" onClick={() => { setDay(null); setDate(today); }} className="text-xs font-semibold text-leaf">Revenir à aujourd&apos;hui</button>}
+        </div>
+        <button type="button" onClick={() => go(1)} disabled={date >= addDays(today, 1)} aria-label="Jour suivant" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-spruce/5 disabled:opacity-30"><Ico d={ICONS.chevR} /></button>
+      </div>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {!day ? <Spinner /> : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
+          <div className="space-y-4">
+            {day.meals.map((m) => (
+              <Card key={m.meal} className="!p-0">
+                <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+                  <h2 className="font-display text-lg font-bold">{MEAL_LABEL[m.meal]}</h2>
+                  <span className="text-sm font-semibold tabular-nums text-spruce/70">{nf0.format(m.totals.kcal)} kcal</span>
+                </div>
+                {m.entries.length > 0 && (
+                  <ul className="divide-y divide-spruce/[0.06] border-t border-spruce/[0.06]">
+                    {m.entries.map((e) => (
+                      <li key={e.id}>
+                        <button type="button" onClick={() => { setEditing(e); setEditMeal(e.meal); }} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-sprout/25">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-medium">{e.food.name}</div>
+                            <div className="text-xs text-spruce/55">{nf1.format(e.quantity)} {unitLabel[e.food.unit]} · P {nf0.format(e.nutrients.proteinG)} · G {nf0.format(e.nutrients.carbG)} · L {nf0.format(e.nutrients.fatG)}</div>
+                          </div>
+                          <span className="text-sm font-semibold tabular-nums">{nf0.format(e.nutrients.kcal)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" onClick={() => setAdding(m.meal)} className="flex min-h-12 w-full items-center gap-2 border-t border-spruce/[0.06] px-5 text-sm font-semibold text-leaf hover:bg-sprout/25">
+                  <Ico d={ICONS.plus} size={18} />Ajouter un aliment
+                </button>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="lg:sticky lg:top-8">
+            <h2 className="font-display text-lg font-bold">Total de la journée</h2>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="font-display text-4xl font-bold tabular-nums" aria-live="polite">{nf0.format(day.totals.kcal)}</span>
+              <span className="text-spruce/60">{targets ? `/ ${nf0.format(targets.targetKcal)} kcal` : "kcal"}</span>
+            </div>
+            {targets && (
+              <div className="mt-4 space-y-3">
+                <MacroBar label="Protéines" value={day.totals.proteinG} target={targets.proteinRefG} color="#3e8e41" />
+                <MacroBar label="Glucides" value={day.totals.carbG} target={targets.carbG.mid} color="#e9a23b" />
+                <MacroBar label="Lipides" value={day.totals.fatG} target={targets.fatG.mid} color="#7d5a86" />
+                <div className="flex justify-between pt-1 text-sm text-spruce/70"><span>Fibres</span><span className="tabular-nums"><b className="text-spruce">{nf0.format(day.totals.fibreG)}</b> / {nf0.format(targets.fibreG)} g</span></div>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      <Sheet open={adding !== null} onClose={() => setAdding(null)} title="Ajouter un aliment">
+        {adding && (
+          <FoodPicker meal={adding} onAdd={async (food, quantity, meal) => {
+            await api.addEntry({ date, meal, foodId: food.id, quantity });
+            setAdding(null);
+            await load(date);
+          }} />
+        )}
+      </Sheet>
+
+      <Sheet open={editing !== null} onClose={() => setEditing(null)} title="Modifier">
+        {editing && (
+          <QuantityStep food={editing.food} initial={editing.quantity} meal={editMeal} onMeal={setEditMeal} submitLabel="Enregistrer"
+            onAdd={async (_f, quantity, meal) => { await api.updateEntry(editing.id, { quantity, meal }); setEditing(null); await load(date); }}
+            onDelete={async () => { await api.deleteEntry(editing.id); setEditing(null); await load(date); }} />
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/** Meal suggested by the time of day. */
+function defaultMeal(): MealType {
+  const h = new Date().getHours();
+  return h < 10 ? "Breakfast" : h < 14 ? "Lunch" : h < 17 ? "Snack" : h < 21 ? "Dinner" : "Snack";
+}
+
+export default function JournalPage() {
+  return <Suspense fallback={<Spinner />}><Journal /></Suspense>;
+}
