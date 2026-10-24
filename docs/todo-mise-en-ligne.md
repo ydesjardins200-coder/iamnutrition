@@ -28,6 +28,12 @@ Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Passwor
 
 Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
 
+## 2b. Courriels (Resend)
+Le code est prêt (bienvenue, mot de passe oublié, confirmation des demandes pro). Sans ces variables, rien n'est envoyé.
+- [ ] Compte sur resend.com, domaine d'envoi vérifié (enregistrements DNS SPF/DKIM chez le registraire du domaine)
+- [ ] Railway : `Email__Provider=resend`, `Email__ApiKey=re_…`, `Email__From=I AM NUTRITION <bonjour@domaine>`, `Email__ReplyTo=` (facultatif)
+- [ ] Test : « Mot de passe oublié » sur le site, puis le lien reçu
+
 ## 3. GitHub
 - [ ] Secret `NETLIFY_BUILD_HOOK` (Netlify > Build & deploy > Build hooks) pour le déploiement automatique
 
@@ -45,6 +51,11 @@ Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplemen
 - [ ] Envoi de courriels (mot de passe oublié, confirmation des demandes pro) : choisir un fournisseur
 - [ ] Mesure des conversions (ex. Plausible)
 - [ ] Connexion Google : oui ou non
+- [ ] Nom de domaine (ex. iamnutrition.ca) : requis pour les courriels, puis à brancher sur Netlify et dans `App__WebUrl`
+
+## 5b. Plus tard
+- [ ] Photos des aliments (environ 300 photos de base via Pexels, planche à valider par Dom)
+- [ ] Générateur automatique de plans de repas (logique à valider avec Dom)
 
 ## 6. Tests après la configuration
 - [ ] Abonnement test : carte `4242 4242 4242 4242` avec un compte normal (pas admin), retour sur Abonnement « Premium actif »

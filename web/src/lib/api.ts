@@ -180,6 +180,10 @@ export const api = {
   grocery: (id: string) => request<GroceryGroup[]>(`/meal-plans/${id}/grocery`),
   planToJournal: (id: string, dayIndex: number, date: string) => request<{ added: number }>(`/meal-plans/${id}/to-journal`, { method: "POST", body: json({ dayIndex, date }) }),
 
+  forgotPassword: (email: string) => request<void>("/account/forgot-password", { method: "POST", body: json({ email }) }),
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    request<void>("/account/reset-password", { method: "POST", body: json({ email, code, newPassword }) }),
+
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>("/account/password", { method: "POST", body: json({ currentPassword, newPassword }) }),
   deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: json({ password }) }),
