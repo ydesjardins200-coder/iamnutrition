@@ -140,6 +140,11 @@ public sealed class MealPlan
     public string Name { get; set; } = "";
     public MealPlanKind Kind { get; set; }
     public string? Notes { get; set; }
+    /// <summary>Targets of the plan template it was started from (shown instead of the profile's targets). Null = profile targets.</summary>
+    public double? TargetKcal { get; set; }
+    public double? TargetProteinG { get; set; }
+    public double? TargetCarbG { get; set; }
+    public double? TargetFatG { get; set; }
     public List<MealPlanItem> Items { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

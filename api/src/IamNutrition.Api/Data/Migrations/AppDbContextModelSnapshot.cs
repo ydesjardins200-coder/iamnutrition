@@ -276,6 +276,18 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid?>("ProfileId")
                         .HasColumnType("uuid");
 
+                    b.Property<double?>("TargetCarbG")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("TargetFatG")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("TargetKcal")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("TargetProteinG")
+                        .HasColumnType("double precision");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

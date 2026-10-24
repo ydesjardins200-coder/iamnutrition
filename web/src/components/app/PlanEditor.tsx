@@ -60,8 +60,8 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
             </div>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
-            <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="min-w-0 space-y-4">
               {d.meals.map((m) => (
                 <Card key={m.meal} className="!p-0">
                   <div className="flex items-center justify-between px-5 pb-2 pt-4">

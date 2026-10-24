@@ -49,6 +49,7 @@ function OwnPlans() {
           <button type="button" onClick={() => create("SingleDay")} className="btn-ghost min-h-12 border-spruce/15 bg-white !px-6">Plan d&apos;une journée</button>
         </div>
       </Card>
+      <TemplatesTeaser />
     </>
   );
 
@@ -63,11 +64,25 @@ function OwnPlans() {
               </select>
             </label>
           )}
+          <Link href="/app/plans-types" className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.plan} size={18} />Plans types</Link>
           <button type="button" onClick={() => create("Weekly")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.plus} size={18} />Nouveau plan</button>
         </div>
       } />
       {!plan ? <Spinner /> : <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={async () => { const l = await P.list(); setPlans(l); setPlan(null); if (l[0]) open(l[0].id); }} />}
     </>
+  );
+}
+
+function TemplatesTeaser() {
+  return (
+    <Link href="/app/plans-types" className="mx-auto mt-4 flex max-w-2xl items-center gap-4 rounded-[24px] border border-leaf/30 bg-white/90 p-5 transition hover:border-leaf">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sprout text-leaf-dark"><Ico d={ICONS.plan} size={22} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-lg font-bold">Ou commence avec un plan type</span>
+        <span className="block text-sm text-spruce/70">Perte de poids, musculation, cardio, maintien : des plans conçus par Dom, ajustés à tes cibles.</span>
+      </span>
+      <Ico d={ICONS.chevR} size={18} className="shrink-0 text-leaf" />
+    </Link>
   );
 }
 

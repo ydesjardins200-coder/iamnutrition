@@ -117,15 +117,15 @@ public static class MealPlanEndpoints
     /// <summary>Content routes shared by members' plans, clients' plans and template content: read, fill slots, copy a day, grocery list.</summary>
     internal static void MapPlanContent(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<PlanOwner?>> owner, Func<IResult> missing)
     {
-        static NutritionTargets? Targets(PlanOwner o, NutritionEngine engine, TimeProvider clock) =>
-            o.Profile is { } p ? NutritionEndpoints.TargetsFor(p, engine, clock) : null;
+        static NutritionTargets? Targets(PlanOwner o, MealPlan? plan, NutritionEngine engine, TimeProvider clock) =>
+            o.Profile is { } p ? WithPlanTargets(NutritionEndpoints.TargetsFor(p, engine, clock), plan) : null;
 
         g.MapGet("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
             var o = await owner(http, db);
             if (o is null) return missing();
             var plan = await LoadAsync(db, o.ProfileId, id);
-            return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, Targets(o, engine, clock)));
+            return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, Targets(o, plan, engine, clock)));
         });
 
         // Fill or clear one slot (FoodId null = clear). Returns the whole plan (small, keeps totals in sync).
@@ -155,7 +155,7 @@ public static class MealPlanEndpoints
             plan.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             var fresh = await LoadAsync(db, o.ProfileId, id);
-            return Results.Ok(ToDto(fresh!, Targets(o, engine, clock)));
+            return Results.Ok(ToDto(fresh!, Targets(o, fresh, engine, clock)));
         });
 
         // Copy a whole day onto other days (replaces their content).
@@ -179,7 +179,7 @@ public static class MealPlanEndpoints
             plan.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             var fresh = await LoadAsync(db, o.ProfileId, id);
-            return Results.Ok(ToDto(fresh!, Targets(o, engine, clock)));
+            return Results.Ok(ToDto(fresh!, Targets(o, fresh, engine, clock)));
         });
 
         // Grocery list: total quantity per food over the whole plan, grouped A / Q / I.
@@ -191,6 +191,16 @@ public static class MealPlanEndpoints
             if (plan is null) return Results.NotFound();
             return Results.Ok(Grocery(plan));
         });
+    }
+
+    /// <summary>A plan started from a template keeps the template's targets (calories and macros) instead of the profile's.</summary>
+    internal static NutritionTargets? WithPlanTargets(NutritionTargets? t, MealPlan? plan)
+    {
+        if (t is null || plan?.TargetKcal is not { } kcal) return t;
+        var p = plan.TargetProteinG ?? t.ProteinRefG;
+        var c = plan.TargetCarbG ?? t.CarbG.Mid;
+        var f = plan.TargetFatG ?? t.FatG.Mid;
+        return t with { TargetKcal = kcal, ProteinG = new IamNutrition.Core.Nutrition.Range(p, p), ProteinRefG = p, CarbG = new IamNutrition.Core.Nutrition.Range(c, c), FatG = new IamNutrition.Core.Nutrition.Range(f, f) };
     }
 
     internal static List<GroceryGroup> Grocery(MealPlan plan) =>
