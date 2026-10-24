@@ -182,6 +182,46 @@ public sealed class MealPhotoUsage
     public int Items { get; set; }
 }
 
+/// <summary>A browser/phone that accepted notifications (Web Push subscription). Deleted when the push service says it is gone.</summary>
+public sealed class PushDevice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public string Endpoint { get; set; } = "";
+    public string P256dh { get; set; } = "";
+    public string Auth { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastSuccessAt { get; set; }
+}
+
+/// <summary>Reminder preferences of a member (local times in <see cref="TimeZone"/>).</summary>
+public sealed class NotificationSettings
+{
+    public Guid ProfileId { get; set; }
+    public string TimeZone { get; set; } = "America/Toronto";
+    public bool MealsEnabled { get; set; } = true;
+    public TimeOnly BreakfastAt { get; set; } = new(9, 30);
+    public TimeOnly LunchAt { get; set; } = new(13, 30);
+    public TimeOnly DinnerAt { get; set; } = new(19, 30);
+    public bool WeighInEnabled { get; set; } = true;
+    public DayOfWeek WeighInDay { get; set; } = DayOfWeek.Monday;
+    public TimeOnly WeighInAt { get; set; } = new(7, 30);
+    public bool WaterEnabled { get; set; } = true;
+    public bool ProgramEnabled { get; set; } = true;
+    public bool ProEnabled { get; set; } = true;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>One reminder sent (avoids sending the same one twice the same local day).</summary>
+public sealed class NotificationLog
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public string Kind { get; set; } = "";
+    public DateOnly LocalDate { get; set; }
+    public DateTimeOffset SentAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public enum ProgramDuration { Day, Week, Month }
 
 /// <summary>A template started by a user: the copied plan + a snapshot of the expected results, for "prévu vs réel".</summary>

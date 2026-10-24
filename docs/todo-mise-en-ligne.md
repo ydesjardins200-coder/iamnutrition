@@ -28,6 +28,13 @@ Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Passwor
 
 Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
 
+## 2a0. Notifications (rappels sur le téléphone)
+Sans ces variables, les notifications restent cachées.
+- [ ] Connecté avec le compte admin, ouvrir `https://<site>/api/admin/vapid-keys` : copie les deux clés (une seule fois, ne pas les changer ensuite sinon les appareils doivent se réabonner)
+- [ ] Railway : `Push__PublicKey`, `Push__PrivateKey`
+- [ ] Railway (facultatif) : `Push__Subject` = `mailto:` + courriel de contact (sinon l'adresse du site)
+- [ ] Test sur iPhone : installer l'app, Compte → Notifications → Activer, puis « Envoyer un test »
+
 ## 2a. Photo du repas (Claude, facultatif)
 Sans ces variables, le bouton photo reste caché.
 - [ ] `MealPhoto__Provider` = `Anthropic`

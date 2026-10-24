@@ -255,6 +255,22 @@ export const photoApi = {
   },
 };
 
+export type WeekDay = "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+export interface NotificationSettings {
+  timeZone: string; mealsEnabled: boolean; breakfastAt: string; lunchAt: string; dinnerAt: string;
+  weighInEnabled: boolean; weighInDay: WeekDay; weighInAt: string; waterEnabled: boolean; programEnabled: boolean; proEnabled: boolean;
+}
+export interface NotificationConfig { enabled: boolean; publicKey: string | null; devices: number; settings: NotificationSettings | null }
+
+/** Notifications (Web Push): this device's subscription, reminder preferences, test. */
+export const notificationApi = {
+  config: () => request<NotificationConfig>("/notifications"),
+  save: (s: NotificationSettings) => request<NotificationSettings>("/notifications/settings", { method: "PUT", body: json(s) }),
+  addDevice: (d: { endpoint: string; p256dh: string; auth: string }) => request<void>("/notifications/devices", { method: "POST", body: json(d) }),
+  removeDevice: (endpoint: string) => request<void>("/notifications/devices", { method: "DELETE", body: json({ endpoint }) }),
+  test: () => request<{ sent: number }>("/notifications/test", { method: "POST" }),
+};
+
 /** Client side of the pro link. */
 export const linkApi = {
   invitation: (code: string) => request<InvitationInfo>(`/invitations/${encodeURIComponent(code)}`),

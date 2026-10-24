@@ -27,6 +27,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MealPlanTemplate> MealPlanTemplates => Set<MealPlanTemplate>();
     public DbSet<PlanProgram> PlanPrograms => Set<PlanProgram>();
     public DbSet<MealPhotoUsage> MealPhotoUsages => Set<MealPhotoUsage>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+    public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
 
@@ -139,6 +142,30 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Description).HasMaxLength(4000);
             e.HasOne(x => x.Plan).WithOne().HasForeignKey<MealPlanTemplate>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+        });
+
+        b.Entity<PushDevice>(e =>
+        {
+            e.Property(x => x.Endpoint).HasMaxLength(1000);
+            e.Property(x => x.P256dh).HasMaxLength(200);
+            e.Property(x => x.Auth).HasMaxLength(100);
+            e.HasIndex(x => x.Endpoint).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<NotificationSettings>(e =>
+        {
+            e.HasKey(x => x.ProfileId);
+            e.Property(x => x.TimeZone).HasMaxLength(64);
+            e.HasOne<Profile>().WithOne().HasForeignKey<NotificationSettings>(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<NotificationLog>(e =>
+        {
+            e.Property(x => x.Kind).HasMaxLength(40);
+            e.HasIndex(x => new { x.ProfileId, x.Kind, x.LocalDate }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<MealPhotoUsage>(e =>

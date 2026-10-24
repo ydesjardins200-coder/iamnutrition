@@ -3,8 +3,9 @@
  * - Never caches /api: health data stays on the server (Law 25), and the session is checked on every call.
  * - Static files (_next/static, icons, fonts): cache first, they are versioned by their name.
  * - Pages: network first; without network, the offline page.
+ * - Push: reminders sent by the API (neutral text, no health values), a tap opens the right page.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `iam-static-${VERSION}`;
 const OFFLINE = "/hors-ligne";
 
@@ -39,4 +40,25 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE).then((r) => r || Response.error())));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(d.title || "I AM NUTRITION", {
+    body: d.body || "",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: d.tag || undefined,
+    data: { url: d.url || "/app" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/app", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) if ("focus" in c) return c.navigate(url).then((w) => (w || c).focus());
+    return self.clients.openWindow(url);
+  }));
 });

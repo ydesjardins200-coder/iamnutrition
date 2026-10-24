@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { InstallCard } from "@/components/app/InstallCard";
+import { NotificationsPrompt } from "@/components/app/Notifications";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, PageHead, Ring, Spinner, fmtWeight, fmtWeightDelta, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
@@ -98,6 +99,7 @@ export default function TodayPage() {
       {me.premium && <ProgramCard unit={d.unitSystem} compact />}
       <ProRecommendations />
       <InstallCard dismissible />
+      <NotificationsPrompt />
 
       {!me.premium && (
         <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>

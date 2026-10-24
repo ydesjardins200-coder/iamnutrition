@@ -35,6 +35,8 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `GET/PUT /api/habits/{date}` | user | Water glasses + 4 fixed habits |
 | `GET /api/foods/barcode/{code}` | user | Barcode (EAN/UPC): our database, then Open Food Facts (no key); the product is saved for the next scan |
 | `GET /api/journal/photo/status` · `PUT …/consent` · `POST /api/journal/photo` | premium | Meal photo: consent (Law 25), analysis (provider `MealPhoto:Provider` = Disabled / Fake / Anthropic), foods matched to our database; the photo is never stored |
+| `GET /api/notifications` · `PUT …/settings` · `POST/DELETE …/devices` · `POST …/test` | user | Web Push: devices, reminder preferences (meals, weigh-in, water, plan, pro), test; reminders sent by a background loop in the member's time zone |
+| `GET /api/admin/vapid-keys` | admin | Generates a VAPID key pair for `Push__PublicKey` / `Push__PrivateKey` (nothing stored) |
 | `GET/POST /api/meal-plans` · `GET/PUT/DELETE /api/meal-plans/{id}` | premium | Meal plans (weekly or single day), Excel structure: per meal A, A, Q, I, I, I + snack A, Q, I |
 | `PUT /api/meal-plans/{id}/slots` · `POST …/copy-day` · `GET …/grocery` · `POST …/to-journal` | premium | Fill/clear a typed slot, copy a day, grocery list, copy a day into the journal |
 | `POST /api/account/password` · `GET /api/account/export` · `DELETE /api/account` | user | Password, data export, deletion (Law 25) |
