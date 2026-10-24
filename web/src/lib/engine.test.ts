@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bmr, compute, exerciseCatalog, feetInchesToCm, lbToKg } from "./engine";
+import { bmr, compute, exerciseCatalog, feetInchesToCm, lbToKg, projection, roundPortion, scaleDay, type TemplateSlot } from "./engine";
 
 // Same fixture as the C# tests (ExcelParityTests): 8 profiles recalculated in Dom's Excel.
 const cases = JSON.parse(
@@ -59,5 +59,25 @@ describe("backup engine: same values as the C# tests", () => {
   it("weight training 1 h at 180 lb = 300.05 kcal", () => {
     const w = exerciseCatalog(180).find((x) => x.code === "weights")!;
     expect(w.kcalPerHour).toBeCloseTo(300.05, 2);
+  });
+});
+
+describe("backup engine: plan templates, parity with NutritionEngine.Templates.cs", () => {
+  const tcases = JSON.parse(
+    readFileSync(join(__dirname, "../../../api/tests/IamNutrition.Tests/Fixtures/template-scaling-cases.json"), "utf8"),
+  ) as { name: string; targets: { protein: number; carb: number; fat: number }; slots: TemplateSlot[]; expected: number[] }[];
+  tcases.forEach((c) => {
+    it(c.name, () => {
+      expect(scaleDay(c.slots, c.targets.protein, c.targets.carb, c.targets.fat)).toEqual(c.expected);
+    });
+  });
+
+  it("rounds portions and projects a weekly range", () => {
+    expect(roundPortion(122.5, "Gram")).toBe(125);
+    expect(roundPortion(0.1, "Unit")).toBe(0.5);
+    const p = projection(2200, 2200 * 0.85)!;
+    expect(p.weeklyMinKg).toBeCloseTo((-330 * 7) / 7700, 9);
+    expect(p.weeklyMaxKg).toBeCloseTo((-330 * 7) / 7700 / 2, 9);
+    expect(projection(2200, 2200)).toBeNull();
   });
 });

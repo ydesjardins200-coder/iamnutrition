@@ -93,6 +93,24 @@ public sealed class NutritionSettings
 
     public double SleepMinHours { get; set; } = 7;
     public double SleepMaxHours { get; set; } = 9;
+
+    /// <summary>
+    /// Plan templates: the portions of a template are scaled per day to the user's macros, one factor per slot group
+    /// (protein, fat, carbs). A factor outside this range means the template does not fit: fall back to one calorie factor.
+    /// </summary>
+    public double TemplateScaleMinFactor { get; set; } = 0.25;
+    public double TemplateScaleMaxFactor { get; set; } = 4;
+
+    /// <summary>Rounding of scaled portions: grams/ml to the nearest step, units to the nearest half.</summary>
+    public double TemplateRoundStepG { get; set; } = 5;
+    public double TemplateRoundStepUnit { get; set; } = 0.5;
+
+    /// <summary>
+    /// Expected results (estimate, never a promise). Upper bound = theoretical change (kcal gap ÷ kcal per kg);
+    /// lower bound = theoretical × low factor (adaptation, adherence). To validate with Dominic.
+    /// </summary>
+    public double ProjectionKcalPerKg { get; set; } = 7700;
+    public double ProjectionLowFactor { get; set; } = 0.5;
 }
 
 public sealed record ExerciseActivity(string Label, double Met);
