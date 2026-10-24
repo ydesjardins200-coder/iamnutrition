@@ -36,6 +36,7 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `GET/POST /api/meal-plans` · `GET/PUT/DELETE /api/meal-plans/{id}` | premium | Meal plans (weekly or single day), Excel structure: per meal A, A, Q, I, I, I + snack A, Q, I |
 | `PUT /api/meal-plans/{id}/slots` · `POST …/copy-day` · `GET …/grocery` · `POST …/to-journal` | premium | Fill/clear a typed slot, copy a day, grocery list, copy a day into the journal |
 | `POST /api/account/password` · `GET /api/account/export` · `DELETE /api/account` | user | Password, data export, deletion (Law 25) |
+| `POST /api/account/forgot-password` · `POST /api/account/reset-password` | public (forms limit) | Reset link by email (2 h, single use); same answer whether the account exists or not |
 | `POST /api/pro/access-requests` · `GET /api/admin/pro-access-requests` | public (5/10 min/IP) · admin | Pro portal access requests |
 
 ## Deploying on Railway

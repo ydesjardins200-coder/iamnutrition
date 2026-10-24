@@ -21,6 +21,7 @@ namespace IamNutrition.Tests;
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string WebhookSecret = "whsec_test_secret";
+    public FakeEmail Emails { get; } = new();
     private readonly string _db = $"iam_test_{Guid.NewGuid():N}";
     private static string Server => Environment.GetEnvironmentVariable("TEST_PG") ?? "Host=localhost;Username=postgres;Password=dev";
     public string ConnectionString => $"{Server};Database={_db}";
@@ -34,6 +35,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Stripe:Prices:Yearly", "price_yearly_test");
         builder.UseSetting("Admin:Email", "admin@test.local");
         builder.UseSetting("Admin:Password", "AdminPass123");
+        builder.UseSetting("RateLimits:FormsPer10Min", "1000");
+        builder.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<IEmailService>();
+            s.AddSingleton<IEmailService>(Emails);
+        });
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -48,7 +55,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await cmd.ExecuteNonQueryAsync();
     }
 
+    public EmailMessage EmailsLast(string to, string template) =>
+        Emails.Sent.Last(m => m.To.Equals(to, StringComparison.OrdinalIgnoreCase) && m.Template == template);
+
     public HttpClient NewClient() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+}
+
+/// <summary>Captures sent emails instead of calling the provider.</summary>
+public sealed class FakeEmail : IEmailService
+{
+    public System.Collections.Concurrent.ConcurrentQueue<EmailMessage> Sent { get; } = new();
+    public Task<bool> SendAsync(EmailMessage message, CancellationToken ct = default) { Sent.Enqueue(message); return Task.FromResult(true); }
+    public EmailMessage? LastTo(string to) => Sent.LastOrDefault(m => m.To.Equals(to, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
@@ -95,6 +113,9 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var rows = await db.ProAccessRequests.ToListAsync();
         Assert.Single(rows);
         Assert.Equal("julie@clinique.test", rows[0].Email);
+        // One confirmation email, not resent for the duplicate, none for the bot.
+        Assert.Single(factory.Emails.Sent, m => m.To == "julie@clinique.test" && m.Template == "pro-access");
+        Assert.DoesNotContain(factory.Emails.Sent, m => m.To == "bot@spam.test");
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/admin/pro-access-requests")).StatusCode);
         var admin = await SignedInAsync("admin@test.local", "AdminPass123");
@@ -244,6 +265,34 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/meal-plans")).EnumerateArray());
         Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/meal-plans/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Welcome_email_and_password_reset_flow()
+    {
+        var email = $"r{Guid.NewGuid():N}@test.local";
+        await SignedInAsync(email);
+        Assert.Equal("welcome", factory.Emails.LastTo(email)?.Template);
+
+        var anon = factory.NewClient();
+        // Unknown address: same answer, nothing sent.
+        var before = factory.Emails.Sent.Count;
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/account/forgot-password", new { email = "inconnu@test.local" })).StatusCode);
+        Assert.Equal(before, factory.Emails.Sent.Count);
+
+        Assert.Equal(HttpStatusCode.Accepted, (await anon.PostAsJsonAsync("/api/account/forgot-password", new { email = email.ToUpperInvariant() })).StatusCode);
+        var mail = factory.EmailsLast(email, "password-reset");
+        var link = System.Text.RegularExpressions.Regex.Match(mail.Text, @"https?://\S+/reinitialiser\?\S+").Value;
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link).Query);
+        Assert.Equal(email, query["courriel"].ToString());
+        var code = query["code"].ToString();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/account/reset-password", new { email, code = "abc", newPassword = "nouveau123" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/account/reset-password", new { email, code, newPassword = "court" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await anon.PostAsJsonAsync("/api/account/reset-password", new { email, code, newPassword = "nouveau123" })).StatusCode);
+        // Single use.
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/account/reset-password", new { email, code, newPassword = "encore123" })).StatusCode);
+        (await anon.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "nouveau123" })).EnsureSuccessStatusCode();
     }
 
     [Fact]

@@ -1,0 +1,54 @@
+using System.Net;
+
+namespace IamNutrition.Api.Email;
+
+/// <summary>Transactional emails, in Quebec French. Simple HTML (inline styles, tables) + text version.</summary>
+public static class EmailTemplates
+{
+    public static EmailMessage Welcome(string to, string webUrl) => Build(to, "Bienvenue chez I AM NUTRITION", "welcome",
+        "Bienvenue!",
+        ["Ton compte est créé. Prochaine étape : compléter ton profil en 4 courtes étapes pour obtenir tes besoins en calories, protéines, glucides, lipides, eau et fibres.",
+         "Ensuite, ton journal, ton suivi du poids et tes habitudes sont prêts."],
+        ("Compléter mon profil", $"{webUrl}/app/profil"),
+        "Tu reçois ce courriel parce qu'un compte a été créé avec cette adresse. Si ce n'est pas toi, tu peux l'ignorer.");
+
+    public static EmailMessage PasswordReset(string to, string link) => Build(to, "Réinitialise ton mot de passe", "password-reset",
+        "Mot de passe oublié?",
+        ["Tu as demandé à réinitialiser le mot de passe de ton compte I AM NUTRITION.",
+         "Le lien est valide pendant 2 heures et ne peut servir qu'une fois."],
+        ("Choisir un nouveau mot de passe", link),
+        "Si tu n'as rien demandé, ignore ce courriel : ton mot de passe actuel reste valide.");
+
+    public static EmailMessage ProAccessReceived(string to, string name, string webUrl) => Build(to, "Ta demande d'accès pro est reçue", "pro-access",
+        $"Merci, {name}!",
+        ["Ta demande d'accès au portail professionnel I AM NUTRITION est bien reçue.",
+         "Le portail est en préparation. On t'écrit dès son ouverture, sans engagement de ta part."],
+        ("Découvrir le portail", $"{webUrl}/professionnels"),
+        "Tu reçois ce courriel parce que tu as rempli le formulaire de la page Professionnels. Pour retirer ta demande, réponds simplement à ce courriel.");
+
+    private static EmailMessage Build(string to, string subject, string template, string title, string[] paragraphs, (string Label, string Url) cta, string footer)
+    {
+        static string e(string s) => WebUtility.HtmlEncode(s);
+        var ps = string.Concat(paragraphs.Select(p => $"<p style=\"margin:0 0 14px;font-size:16px;line-height:1.55;color:#33493f\">{e(p)}</p>"));
+        var html = $"""
+<!doctype html>
+<html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(subject)}</title></head>
+<body style="margin:0;background:#f4f7f1;font-family:Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7f1;padding:28px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
+<tr><td style="background:#12372a;padding:22px 28px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">I AM NUTRITION</td></tr>
+<tr><td style="padding:30px 28px 10px">
+<h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;color:#12372a">{e(title)}</h1>
+{ps}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 8px"><tr><td style="border-radius:999px;background:#3e8e41">
+<a href="{e(cta.Url)}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">{e(cta.Label)}</a>
+</td></tr></table>
+<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#6b7d74">Si le bouton ne fonctionne pas, copie ce lien dans ton navigateur :<br><span style="word-break:break-all">{e(cta.Url)}</span></p>
+</td></tr>
+<tr><td style="padding:20px 28px 26px;font-size:12px;line-height:1.5;color:#8a9a92;border-top:1px solid #edf1ec">{e(footer)}<br>I AM NUTRITION · Conçu au Québec</td></tr>
+</table></td></tr></table></body></html>
+""";
+        var text = $"{title}\n\n{string.Join("\n\n", paragraphs)}\n\n{cta.Label} : {cta.Url}\n\n{footer}\n\nI AM NUTRITION · Conçu au Québec";
+        return new EmailMessage(to, subject, html, text, template);
+    }
+}

@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using IamNutrition.Api.Auth;
 using IamNutrition.Api.Data;
+using IamNutrition.Api.Email;
 using Microsoft.EntityFrameworkCore;
 
 namespace IamNutrition.Api.Endpoints;
@@ -19,7 +20,7 @@ public static class ProAccessEndpoints
 
     public static void MapProAccess(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/pro/access-requests", async (ProAccessRequestDto req, AppDbContext db, TimeProvider clock, ILoggerFactory lf) =>
+        app.MapPost("/api/pro/access-requests", async (ProAccessRequestDto req, AppDbContext db, TimeProvider clock, ILoggerFactory lf, IEmailService mailer, IConfiguration config) =>
         {
             // Honeypot: a bot filled the hidden field. Respond as if everything went fine.
             if (!string.IsNullOrWhiteSpace(req.Website)) return Results.Accepted();
@@ -44,6 +45,7 @@ public static class ProAccessEndpoints
             }
             await db.SaveChangesAsync();
             lf.CreateLogger("ProAccess").LogInformation("Demande d'accès pro reçue");
+            if (existing is null) await mailer.SendAsync(EmailTemplates.ProAccessReceived(email, name, IdentityEmailSender.WebUrl(config)));
             return Results.Accepted();
         }).WithTags("Pro").AllowAnonymous().RequireRateLimiting("forms");
 

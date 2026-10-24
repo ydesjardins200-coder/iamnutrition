@@ -71,6 +71,14 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 
+// Password reset links are valid for 2 hours.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(2));
+
+// ---------- Email ----------
+builder.Services.Configure<IamNutrition.Api.Email.EmailOptions>(config.GetSection("Email"));
+builder.Services.AddHttpClient<IamNutrition.Api.Email.IEmailService, IamNutrition.Api.Email.EmailService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<IEmailSender<AppUser>, IamNutrition.Api.Email.IdentityEmailSender>();
+
 // ---------- Stripe ----------
 builder.Services.Configure<StripeOptions>(config.GetSection("Stripe"));
 builder.Services.Configure<IamNutrition.Api.Shop.ShopOptions>(config.GetSection("Shop"));
@@ -100,7 +108,7 @@ builder.Services.AddRateLimiter(o =>
     // Public forms (anti-spam): 5 submissions per 10 min per IP.
     o.AddPolicy("forms", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:FormsPer10Min", 5), Window = TimeSpan.FromMinutes(10) }));
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();

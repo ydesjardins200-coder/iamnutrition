@@ -1,5 +1,8 @@
 using IamNutrition.Api.Auth;
+using System.Text;
 using IamNutrition.Api.Data;
+using IamNutrition.Api.Email;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +14,8 @@ public static class AccountEndpoints
     public sealed record RoleRequest(string Role);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record DeleteAccountRequest(string Password);
+    public sealed record ForgotPasswordRequest(string? Email);
+    public sealed record ResetPasswordRequest(string? Email, string? Code, string? NewPassword);
 
     public static void MapAccount(this IEndpointRouteBuilder app)
     {
@@ -31,6 +36,35 @@ public static class AccountEndpoints
             await signIn.SignOutAsync();
             return Results.NoContent();
         }).WithTags("Auth").RequireAuthorization();
+
+        // ---------- Password reset (anonymous, rate-limited, same answer whether the account exists or not) ----------
+        app.MapPost("/api/account/forgot-password", async (ForgotPasswordRequest r, UserManager<AppUser> users, IEmailService email, IConfiguration config) =>
+        {
+            var address = (r.Email ?? "").Trim();
+            if (address.Length is > 3 and < 257 && await users.FindByEmailAsync(address) is { Email: { } to } user)
+            {
+                var token = await users.GeneratePasswordResetTokenAsync(user);
+                var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+                var link = $"{IdentityEmailSender.WebUrl(config)}/reinitialiser?courriel={Uri.EscapeDataString(to)}&code={code}";
+                await email.SendAsync(EmailTemplates.PasswordReset(to, link));
+            }
+            return Results.Accepted();
+        }).WithTags("Account").AllowAnonymous().RequireRateLimiting("forms");
+
+        app.MapPost("/api/account/reset-password", async (ResetPasswordRequest r, UserManager<AppUser> users) =>
+        {
+            var invalid = Results.ValidationProblem(new Dictionary<string, string[]> { ["code"] = ["Ce lien est invalide ou expiré. Demande un nouveau lien."] });
+            var user = string.IsNullOrWhiteSpace(r.Email) ? null : await users.FindByEmailAsync(r.Email.Trim());
+            if (user is null || string.IsNullOrWhiteSpace(r.Code)) return invalid;
+            string token;
+            try { token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(r.Code)); }
+            catch (FormatException) { return invalid; }
+            var res = await users.ResetPasswordAsync(user, token, r.NewPassword ?? "");
+            if (res.Succeeded) { await users.ResetAccessFailedCountAsync(user); return Results.NoContent(); }
+            return res.Errors.Any(e => e.Code == "InvalidToken")
+                ? invalid
+                : Results.ValidationProblem(new Dictionary<string, string[]> { ["newPassword"] = ["Au moins 8 caractères, avec un chiffre et une lettre minuscule."] });
+        }).WithTags("Account").AllowAnonymous().RequireRateLimiting("forms");
 
         // ---------- Account (Law 25: access, portability, deletion) ----------
         var account = app.MapGroup("/api/account").WithTags("Account").RequireAuthorization();

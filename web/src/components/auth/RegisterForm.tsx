@@ -10,7 +10,7 @@ import { safeNext } from "./LoginForm";
  * Sign-up (ASP.NET Identity /api/auth/register, then cookie login).
  * Password rules mirror the API: 8 characters, one digit, one lowercase letter.
  */
-const RULES: [string, (p: string) => boolean][] = [
+export const RULES: [string, (p: string) => boolean][] = [
   ["8 caractères minimum", (p) => p.length >= 8],
   ["Au moins un chiffre", (p) => /\d/.test(p)],
   ["Au moins une lettre minuscule", (p) => /[a-zà-ÿ]/.test(p)],
