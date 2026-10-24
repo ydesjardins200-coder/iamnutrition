@@ -111,8 +111,26 @@ public sealed class NutritionSettings
     /// </summary>
     public double ProjectionKcalPerKg { get; set; } = 7700;
     public double ProjectionLowFactor { get; set; } = 0.5;
+
+    /// <summary>Follow-up: a weigh-in within the expected range ± this many kg counts as "on track" (scale noise).</summary>
+    public double ProjectionToleranceKg { get; set; } = 0.5;
+
+    /// <summary>Maintenance templates: weight considered stable within ± this many kg.</summary>
+    public double ProjectionMaintainToleranceKg { get; set; } = 1;
+
+    /// <summary>Starting values when Dom creates a template (he adjusts each template afterwards). Examples to validate.</summary>
+    public Dictionary<TemplateGoal, TemplateDefaults> TemplateDefaults { get; set; } = new()
+    {
+        [TemplateGoal.WeightLoss] = new(-0.15, 35, 35, 30),
+        [TemplateGoal.Muscle] = new(0.10, 30, 45, 25),
+        [TemplateGoal.Cardio] = new(0, 20, 55, 25),
+        [TemplateGoal.Maintain] = new(0, 25, 45, 30),
+        [TemplateGoal.Energy] = new(0, 25, 50, 25),
+    };
 }
 
 public sealed record ExerciseActivity(string Label, double Met);
 
 public sealed record AdjustmentRange(double Min, double Max);
+
+public sealed record TemplateDefaults(double KcalAdjustmentPct, int ProteinPct, int CarbPct, int FatPct);

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using IamNutrition.Api.Auth;
 using IamNutrition.Api.Data;
+using IamNutrition.Core.Nutrition;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -364,6 +365,100 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.False(await db.MealPlans.AnyAsync(m => m.Id == Guid.Parse(pid!)));
+    }
+
+    [Fact]
+    public async Task Plan_templates_are_written_by_admin_scaled_for_members_and_started_as_a_program()
+    {
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var created = await admin.PostAsJsonAsync("/api/admin/plan-templates", new { name = "Perte de poids test", kind = "Weekly", goal = "WeightLoss" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var tpl = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = tpl.GetProperty("id").GetString();
+        Assert.Equal(35, tpl.GetProperty("proteinPct").GetInt32());
+        Assert.Equal(-0.15, tpl.GetProperty("kcalAdjustmentPct").GetDouble(), 6);
+
+        int protein, fat, carb;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            protein = await db.Foods.Where(f => f.Group == FoodGroup.Protein && f.Unit == FoodUnit.Gram && f.ProteinG > 15).OrderBy(f => f.Id).Select(f => f.Id).FirstAsync();
+            fat = await db.Foods.Where(f => f.Group == FoodGroup.Fat && f.Unit != FoodUnit.Unit && f.FatG > 5).OrderBy(f => f.Id).Select(f => f.Id).FirstAsync();
+            carb = await db.Foods.Where(f => f.Group == FoodGroup.Carb && f.Unit != FoodUnit.Unit && f.CarbG > 15).OrderBy(f => f.Id).Select(f => f.Id).FirstAsync();
+        }
+        foreach (var meal in new[] { "Breakfast", "Lunch", "Dinner" })
+        {
+            (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/slots", new { dayIndex = 0, meal, isSnack = false, slot = 0, foodId = protein, quantity = 100 })).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/slots", new { dayIndex = 0, meal, isSnack = false, slot = 2, foodId = fat, quantity = 10 })).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/slots", new { dayIndex = 0, meal, isSnack = false, slot = 3, foodId = carb, quantity = 100 })).EnsureSuccessStatusCode();
+        }
+        // Not publishable until every day is filled and a summary exists; bad splits refused.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/meta", new { summary = "Déficit modéré", isPublished = true })).StatusCode);
+        (await admin.PostAsJsonAsync($"/api/admin/plan-templates/{id}/copy-day", new { fromDay = 0, toDays = new[] { 1, 2, 3, 4, 5, 6 } })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/meta", new { proteinPct = 50, carbPct = 50, fatPct = 30 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/meta", new { kcalAdjustmentPct = -0.5 })).StatusCode);
+        var pub = await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/meta", new { summary = "Déficit modéré", isPublished = true });
+        Assert.Equal(HttpStatusCode.OK, pub.StatusCode);
+
+        // Members: Premium only; portions scaled to their macros.
+        var email = $"tp{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/plan-templates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/plan-templates")).StatusCode);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "T", birthDate = "1988-05-05", sex = "M", heightCm = 180, weightKg = 85, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}", Status = "active", CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(30) });
+            await db.SaveChangesAsync();
+        }
+        var list = await c.GetFromJsonAsync<JsonElement>("/api/plan-templates");
+        var card = list.EnumerateArray().Single(x => x.GetProperty("id").GetString() == id);
+        var personal = card.GetProperty("personal");
+        Assert.Equal(personal.GetProperty("maintenanceKcal").GetDouble() * 0.85, personal.GetProperty("targetKcal").GetDouble(), 0);
+        Assert.True(personal.GetProperty("weeklyMinKg").GetDouble() < personal.GetProperty("weeklyMaxKg").GetDouble());
+        Assert.True(personal.GetProperty("weeklyMaxKg").GetDouble() < 0);
+
+        var detail = await c.GetFromJsonAsync<JsonElement>($"/api/plan-templates/{id}");
+        var slot0 = detail.GetProperty("plan").GetProperty("days")[3].GetProperty("meals")[1].GetProperty("slots")[0];
+        var q = slot0.GetProperty("quantity").GetDouble();
+        Assert.NotEqual(100, q);
+        Assert.Equal(0, q % 5, 9);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/plan-templates/{id}/grocery")).StatusCode);
+
+        // Start for a month: plan copied with scaled portions, program opened.
+        Assert.Equal(HttpStatusCode.NoContent, (await c.GetAsync("/api/plan-programs/current")).StatusCode);
+        var started = await c.PostAsJsonAsync($"/api/plan-templates/{id}/start", new { duration = "Month" });
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var planId = (await started.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("planId").GetString();
+        var copy = await c.GetFromJsonAsync<JsonElement>($"/api/meal-plans/{planId}");
+        Assert.Equal(q, copy.GetProperty("days")[3].GetProperty("meals")[1].GetProperty("slots")[0].GetProperty("quantity").GetDouble());
+        var prog = await c.GetFromJsonAsync<JsonElement>("/api/plan-programs/current");
+        Assert.Equal(28, prog.GetProperty("totalDays").GetInt32());
+        Assert.Equal("NoData", prog.GetProperty("status").GetString());
+        Assert.True(prog.GetProperty("endMinKg").GetDouble() < 0);
+
+        // A big drop the next day is "ahead" of the expected range.
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd");
+        (await c.PutAsJsonAsync($"/api/weight/{tomorrow}", new { weightKg = 82 })).EnsureSuccessStatusCode();
+        prog = await c.GetFromJsonAsync<JsonElement>("/api/plan-programs/current");
+        Assert.Equal("Ahead", prog.GetProperty("status").GetString());
+        Assert.Equal(-3, prog.GetProperty("changeKg").GetDouble(), 6);
+
+        // Starting a day plan ends the month program; a single-day copy.
+        var day = await (await c.PostAsJsonAsync($"/api/plan-templates/{id}/start", new { duration = "Day" })).Content.ReadFromJsonAsync<JsonElement>();
+        var single = await c.GetFromJsonAsync<JsonElement>($"/api/meal-plans/{day.GetProperty("planId").GetString()}");
+        Assert.Equal(1, single.GetProperty("days").GetArrayLength());
+        Assert.Equal(1, (await c.GetFromJsonAsync<JsonElement>("/api/plan-programs/current")).GetProperty("totalDays").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/plan-programs/current/end", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.GetAsync("/api/plan-programs/current")).StatusCode);
+
+        // Unpublished templates are hidden; deleting keeps the member's copy.
+        (await admin.PutAsJsonAsync($"/api/admin/plan-templates/{id}/meta", new { isPublished = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/api/plan-templates/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/plan-templates/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/meal-plans/{planId}")).StatusCode);
     }
 
     private async Task<HttpClient> ProAsync()

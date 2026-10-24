@@ -52,6 +52,8 @@ Le code est prêt (bienvenue, mot de passe oublié, confirmation des demandes pr
 - [ ] Mesure des conversions (ex. Plausible)
 - [ ] Connexion Google : oui ou non
 - [ ] Nom de domaine (ex. iamnutrition.ca) : requis pour les courriels, puis à brancher sur Netlify et dans `App__WebUrl`
+- [ ] Plans types : répartitions des macros, ajustements caloriques et fourchettes de résultats (`Nutrition__Projection*`, `Nutrition__TemplateDefaults`) à valider par Dom
+- [ ] Donner le rôle `admin` au compte de Dom pour qu'il écrive les plans types (`POST /api/admin/users/{courriel}/roles`)
 
 ## 5b. Plus tard
 - [ ] Photos des aliments (environ 300 photos de base via Pexels, planche à valider par Dom)

@@ -253,7 +253,7 @@ public static class LinkEndpoints
         var uid = http.User.UserId();
         var files = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null).Select(l => l.ClientProfileId).ToListAsync();
         return await db.MealPlans.AsNoTracking().Include(m => m.Items).ThenInclude(i => i.Food)
-            .FirstOrDefaultAsync(m => m.Id == planId && files.Contains(m.ProfileId));
+            .FirstOrDefaultAsync(m => m.Id == planId && m.ProfileId != null && files.Contains(m.ProfileId.Value));
     }
 
     /// <summary>Pro's display name: name of their access request, otherwise their email.</summary>

@@ -137,6 +137,7 @@ app.MapBilling();
 app.MapProAccess();
 app.MapTracking();
 app.MapMealPlans();
+app.MapPlanTemplates();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);

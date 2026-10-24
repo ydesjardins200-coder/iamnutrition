@@ -135,13 +135,59 @@ public enum MealPlanKind { Weekly, SingleDay }
 public sealed class MealPlan
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid ProfileId { get; set; }
+    /// <summary>Owner. Null = the content of a plan template (<see cref="MealPlanTemplate"/>, same Id).</summary>
+    public Guid? ProfileId { get; set; }
     public string Name { get; set; } = "";
     public MealPlanKind Kind { get; set; }
     public string? Notes { get; set; }
     public List<MealPlanItem> Items { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// A ready-made plan written by Dom (weight loss, muscle, cardio, maintenance, energy). Its content is a <see cref="MealPlan"/>
+/// without owner, same Id. Portions are scaled to each user's macros when shown or started.
+/// </summary>
+public sealed class MealPlanTemplate
+{
+    public Guid Id { get; set; }
+    public MealPlan? Plan { get; set; }
+    public TemplateGoal Goal { get; set; }
+    public string Summary { get; set; } = "";
+    public string? Description { get; set; }
+    /// <summary>Calories vs. the user's maintenance (e.g. -0.15).</summary>
+    public double KcalAdjustmentPct { get; set; }
+    public int ProteinPct { get; set; }
+    public int CarbPct { get; set; }
+    public int FatPct { get; set; }
+    public bool IsPublished { get; set; }
+    public int SortOrder { get; set; }
+    public Guid? CreatedByUserId { get; set; }
+}
+
+public enum ProgramDuration { Day, Week, Month }
+
+/// <summary>A template started by a user: the copied plan + a snapshot of the expected results, for "prévu vs réel".</summary>
+public sealed class PlanProgram
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public Guid? TemplateId { get; set; }
+    public Guid? MealPlanId { get; set; }
+    public string TemplateName { get; set; } = "";
+    public TemplateGoal Goal { get; set; }
+    public ProgramDuration Duration { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public double StartWeightKg { get; set; }
+    public double MaintenanceKcal { get; set; }
+    public double TargetKcal { get; set; }
+    /// <summary>Expected weekly change (kg), null at maintenance.</summary>
+    public double? WeeklyMinKg { get; set; }
+    public double? WeeklyMaxKg { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? EndedAt { get; set; }
 }
 
 /// <summary>A slot in the plan. Same structure as the Excel: per meal, typed slots (A, A, Q, I, I, I) + snacks (A, Q, I).</summary>

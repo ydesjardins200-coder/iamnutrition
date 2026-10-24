@@ -40,6 +40,11 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `GET/POST /api/pro/clients` · `GET/PUT/DELETE /api/pro/clients/{id}` | pro | The pro's clients (no account), targets computed by the engine |
 | `…/clients/{id}/weights` · `…/notes` · `…/questionnaires` · `GET /api/pro/questionnaires/templates` | pro | Weigh-ins, notes, Excel questionnaires (habits, review) |
 | `/api/pro/clients/{id}/meal-plans/…` | pro | Same meal plan routes as members (no journal copy) |
+| `GET/POST /api/admin/plan-templates` · `GET/PUT …/{id}/meta` · `DELETE …/{id}` | admin | Plan templates written by Dom (goal, macro split, calorie adjustment, publish) |
+| `/api/admin/plan-templates/{id}` · `…/slots` · `…/copy-day` · `…/grocery` | admin | Template content: same routes as a meal plan |
+| `GET /api/plan-templates` · `GET …/{id}` · `GET …/{id}/grocery` | premium | Published templates, portions scaled to the member's macros, expected results (estimate) |
+| `POST /api/plan-templates/{id}/start` | premium | Copy the scaled plan into "Mes plans" and open a program (day, week or month) |
+| `GET /api/plan-programs/current` · `POST …/current/end` | premium | Program follow-up: expected range vs weigh-ins |
 | `POST /api/admin/pro-access-requests/{id}/grant` | admin | Grants the pro role to the account with that email + email |
 | `POST …/clients/{id}/invitation` · `GET/DELETE …/clients/{id}/link` · `GET …/clients/{id}/app` | pro | Invite the client to link their account, link status/revocation, the client's journal/weigh-ins/habits (linked only) |
 | `GET/POST/DELETE …/clients/{id}/supplements` | pro | Recommended supplements (shop product ids) |
