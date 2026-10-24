@@ -10,13 +10,14 @@ import { useMe } from "./MeProvider";
 const NAV = [
   { href: "/app", label: "Aujourd'hui", icon: ICONS.today },
   { href: "/app/journal", label: "Journal", icon: ICONS.journal },
+  { href: "/app/plans", label: "Plans", icon: ICONS.planMeal },
   { href: "/app/progres", label: "Progrès", icon: ICONS.progress },
   { href: "/app/profil", label: "Profil", icon: ICONS.profile },
   { href: "/app/abonnement", label: "Abonnement", icon: ICONS.plan },
   { href: "/app/compte", label: "Compte", icon: ICONS.account },
 ];
 // Mobile tab bar: 2 + central add button + 2.
-const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const;
+const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const; // Aujourd'hui, Journal, +, Plans, Progrès
 
 /** Member area frame: sidebar on desktop, bottom tab bar with a central "+" on mobile. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/app" aria-label="I AM NUTRITION, mon espace"><BrandLogo height={32} /></Link>
           <div className="flex items-center gap-1">
             {me.premium && <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Premium</span>}
+            <Link href="/app/profil" aria-label="Profil" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.profile} /></Link>
             <Link href="/app/abonnement" aria-label="Abonnement" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.plan} /></Link>
             <Link href="/app/compte" aria-label="Compte" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.account} /></Link>
           </div>

@@ -248,6 +248,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProfileId");
@@ -293,7 +296,8 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.HasIndex("FoodId");
 
-                    b.HasIndex("MealPlanId");
+                    b.HasIndex("MealPlanId", "DayIndex", "Meal", "IsSnack", "Slot")
+                        .IsUnique();
 
                     b.ToTable("MealPlanItems");
                 });

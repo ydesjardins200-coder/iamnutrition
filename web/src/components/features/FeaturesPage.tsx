@@ -19,7 +19,7 @@ import { JournalDemo } from "./JournalDemo";
 /* /fonctionnalites V2. Goal: try the product, then the free calculator.
 /* Availability confirmed in the code (2026-10-21):
 /*   Disponible: needs calculation, food search + totals, exercise expenditure.
-/*   En développement: daily journal, weight tracking, meal plans (Premium), habits.
+/*   Also available since 2026-10-24: daily journal, weight tracking, habits, meal plans (Premium).
 /*   À venir: barcode, favorites, community, integrations.
 /* ------------------------------------------------------------------ */
 
@@ -28,8 +28,8 @@ const EXAMPLE = compute({ age: 34, sex: "F", weightKg: lbToKg(140), heightCm: fe
 const STRIP: { label: string; href: string; status: Status; d: string }[] = [
   { label: "Calcul nutritionnel", href: "#nutrition", status: "dispo", d: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
   { label: "Journal alimentaire", href: "#journal", status: "dispo", d: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
-  { label: "Plans de repas", href: "#plans", status: "dev", d: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" },
-  { label: "Suivi et progrès", href: "#suivi", status: "dev", d: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
+  { label: "Plans de repas", href: "#plans", status: "dispo", d: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" },
+  { label: "Suivi et progrès", href: "#suivi", status: "dispo", d: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { label: "Activité physique", href: "#suivi", status: "dispo", d: "M14 4.5a1.8 1.8 0 1 0 0 .01M6 21l3.5-5.5 3 2.5V22M9.5 15.5 11 10l-3 1-2 3M11 10l3.5 1 2 3.5 3 .5" },
   { label: "Intégrations", href: "#plus", status: "venir", d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" },
 ];
@@ -113,10 +113,10 @@ export function FeaturesPage() {
         } />
 
       {/* ---------------- Food journal (interactive demo) ---------------- */}
-      <Feature reverse tint id="journal" status="dispo" statusNote="Journal de la journée en développement" icon={<ForkIcon />} kicker="Journal alimentaire" title="Note tes repas en quelques secondes."
+      <Feature reverse tint id="journal" status="dispo" icon={<ForkIcon />} kicker="Journal alimentaire" title="Note tes repas en quelques secondes."
         text="Cherche un aliment, ajoute-le : les calories et les macros de ton repas se mettent à jour. Essaie dans le téléphone."
         bullets={["Plus de 1 100 aliments de Santé Canada", "Recherche sans accents", "Portions en grammes, millilitres ou unités"]}
-        later={["Favoris et repas récents : à venir", "Lecture de codes-barres : à venir"]}
+        later={["Favoris : à venir", "Lecture de codes-barres : à venir"]}
         visual={
           <div className="relative mx-auto flex w-full max-w-[540px] justify-center">
             <Photo src={bol} alt="Bol de saumon, quinoa et légumes vu de haut" className="absolute -right-4 top-10 hidden h-64 w-64 rounded-full sm:block" pos="50% 50%" />
@@ -125,7 +125,7 @@ export function FeaturesPage() {
         } />
 
       {/* ---------------- Meal plans ---------------- */}
-      <Feature id="plans" status="dev" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas adaptés à tes objectifs."
+      <Feature id="plans" status="dispo" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas adaptés à tes objectifs."
         text="Un plan pour la journée ou la semaine qui respecte tes cibles, avec ta liste d'épicerie prête à cocher. Touche les jours et l'onglet Épicerie."
         bullets={["Repas construits selon tes macros", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
         cta={{ href: "/tarifs", label: "Voir Premium", ghost: true }}
@@ -183,9 +183,9 @@ export function FeaturesPage() {
 }
 
 const TABS = [
-  { id: "poids", label: "Poids", status: "dev" as Status, Screen: ProgressScreen, text: "Ta courbe de poids et ta tendance sur 4 ou 12 semaines." },
+  { id: "poids", label: "Poids", status: "dispo" as Status, Screen: ProgressScreen, text: "Ta courbe de poids et ta tendance sur 4 ou 12 semaines." },
   { id: "activite", label: "Activité", status: "dispo" as Status, Screen: ExerciseScreen, text: "Tes activités de la journée et la dépense estimée selon ton poids." },
-  { id: "habitudes", label: "Habitudes", status: "dev" as Status, Screen: HabitsScreen, text: "Eau, pas, protéines, légumes et sommeil : coche et garde ta série." },
+  { id: "habitudes", label: "Habitudes", status: "dispo" as Status, Screen: HabitsScreen, text: "Eau, pas, protéines, légumes et sommeil : coche et garde ta série." },
 ];
 
 function TrackingSection() {

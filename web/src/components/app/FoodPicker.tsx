@@ -5,7 +5,7 @@ import { api, type Food, type MealType, type RecentFood } from "@/lib/api";
 import { unitLabel } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 
-const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
+export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
 export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void> }) {
@@ -73,9 +73,10 @@ export function MealChips({ value, onChange }: { value: MealType; onChange: (m: 
 }
 
 /** Quantity with portion shortcuts and live nutrients. Shared by "add" and "edit". */
-export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submitLabel, onDelete }: {
+export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submitLabel, onDelete, showMeal = true, deleteLabel = "Retirer du journal" }: {
   food: Food; initial: number; meal: MealType; onMeal: (m: MealType) => void; onBack?: () => void;
   onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>; submitLabel?: string; onDelete?: () => Promise<void>;
+  showMeal?: boolean; deleteLabel?: string;
 }) {
   const [qty, setQty] = useState(String(initial));
   const [busy, setBusy] = useState(false);
@@ -120,7 +121,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
         ))}
       </div>
 
-      <MealChips value={meal} onChange={onMeal} />
+      {showMeal && <MealChips value={meal} onChange={onMeal} />}
       {error && <p role="alert" className="mt-4 text-sm text-[#8a2a20]">{error}</p>}
       <button type="submit" disabled={!valid || busy} className="btn-primary mt-5 min-h-12 w-full justify-center disabled:opacity-50">
         {busy ? "Enregistrement…" : submitLabel ?? `Ajouter au ${MEAL_LABEL[meal].toLowerCase()}`}
@@ -128,7 +129,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
       {onDelete && (
         <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onDelete(); } catch { setError("La suppression n'a pas fonctionné."); setBusy(false); } }}
           className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-[#a3321f] hover:bg-[#fbeceb]">
-          <Ico d={ICONS.trash} size={16} />Retirer du journal
+          <Ico d={ICONS.trash} size={16} />{deleteLabel}
         </button>
       )}
     </form>

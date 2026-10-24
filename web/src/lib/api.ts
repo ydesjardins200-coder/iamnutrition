@@ -70,6 +70,14 @@ export interface Dashboard {
   latestWeightKg: number | null; weightChange30dKg: number | null; streak: number;
 }
 
+export type PlanKind = "Weekly" | "SingleDay";
+export interface PlanSummary { id: string; name: string; kind: PlanKind; filledSlots: number; updatedAt: string }
+export interface PlanSlot { slot: number; group: FoodGroup; food: Food | null; quantity: number | null; nutrients: NutrientTotals | null }
+export interface PlanMeal { meal: MealType; slots: PlanSlot[]; snacks: PlanSlot[]; totals: NutrientTotals }
+export interface PlanDay { dayIndex: number; meals: PlanMeal[]; totals: NutrientTotals }
+export interface MealPlan { id: string; name: string; kind: PlanKind; notes: string | null; days: PlanDay[]; targets: NutritionTargets | null; updatedAt: string }
+export interface GroceryGroup { group: FoodGroup; items: { food: Food; totalQuantity: number; times: number }[] }
+
 export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
@@ -160,6 +168,17 @@ export const api = {
   habits: (date: string) => request<Habits>(`/habits/${date}`),
   putHabits: (date: string, waterCups: number, habits: string[]) =>
     request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits }) }),
+
+  plans: () => request<PlanSummary[]>("/meal-plans"),
+  createPlan: (kind: PlanKind, name?: string) => request<MealPlan>("/meal-plans", { method: "POST", body: json({ kind, name }) }),
+  plan: (id: string) => request<MealPlan>(`/meal-plans/${id}`),
+  updatePlan: (id: string, p: { name?: string; notes?: string }) => request<void>(`/meal-plans/${id}`, { method: "PUT", body: json(p) }),
+  deletePlan: (id: string) => request<void>(`/meal-plans/${id}`, { method: "DELETE" }),
+  setSlot: (id: string, s: { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; foodId: number | null; quantity?: number }) =>
+    request<MealPlan>(`/meal-plans/${id}/slots`, { method: "PUT", body: json(s) }),
+  copyDay: (id: string, fromDay: number, toDays: number[]) => request<MealPlan>(`/meal-plans/${id}/copy-day`, { method: "POST", body: json({ fromDay, toDays }) }),
+  grocery: (id: string) => request<GroceryGroup[]>(`/meal-plans/${id}/grocery`),
+  planToJournal: (id: string, dayIndex: number, date: string) => request<{ added: number }>(`/meal-plans/${id}/to-journal`, { method: "POST", body: json({ dayIndex, date }) }),
 
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>("/account/password", { method: "POST", body: json({ currentPassword, newPassword }) }),

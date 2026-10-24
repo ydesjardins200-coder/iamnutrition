@@ -16,7 +16,7 @@ const STATUS: Record<string, [string, string]> = {
   paused: ["En pause", "bg-[#fcefd6] text-[#7a4c0c]"], none: ["Gratuit", "bg-spruce/[0.06] text-spruce/70"],
 };
 
-const INCLUDED = ["Plan de repas hebdomadaire et liste d'épicerie", "Analyses avancées de tes progrès", "Recettes exclusives", "Coaching personnalisé par IA"];
+const INCLUDED: [string, boolean][] = [["Plan de repas hebdomadaire et liste d'épicerie", true], ["Analyses avancées de tes progrès", false], ["Recettes exclusives", false], ["Coaching personnalisé par IA", false]];
 
 function Subscription() {
   const params = useSearchParams();
@@ -85,7 +85,7 @@ function Subscription() {
           <h2 id="premium-titre" className="font-display text-2xl font-bold">Passe à Premium</h2>
           <p className="mt-1 text-spruce/65">Un seul Premium, trois durées. Ton forfait Gratuit reste inclus.</p>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {INCLUDED.map((x) => <li key={x} className="rounded-full bg-white px-3 py-1.5 text-sm text-spruce/75 ring-1 ring-spruce/10">{x} <span className="text-[#7a4c0c]">· bientôt</span></li>)}
+            {INCLUDED.map(([x, ready]) => <li key={x} className="rounded-full bg-white px-3 py-1.5 text-sm text-spruce/75 ring-1 ring-spruce/10">{x} {ready ? <span className="text-[#235c26]">· disponible</span> : <span className="text-[#7a4c0c]">· bientôt</span>}</li>)}
           </ul>
           <div className="mt-5"><PlanCards glass /></div>
           <p className="mt-3 text-sm text-spruce/60">Prix en dollars canadiens, taxes en sus. <Link href="/tarifs" className="underline">Comparer les forfaits</Link></p>

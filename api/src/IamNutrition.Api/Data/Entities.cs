@@ -139,6 +139,7 @@ public sealed class MealPlan
     public string? Notes { get; set; }
     public List<MealPlanItem> Items { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>A slot in the plan. Same structure as the Excel: per meal, typed slots (A, A, Q, I, I, I) + snacks (A, Q, I).</summary>

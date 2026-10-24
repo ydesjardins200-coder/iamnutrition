@@ -94,7 +94,7 @@ export default function TodayPage() {
       </div>
 
       {!me.premium && (
-        <p className="mt-6 text-center text-sm text-spruce/60">Plans de repas, recettes et analyses avancées arrivent avec <Link href="/tarifs" className="font-semibold text-spruce underline">Premium</Link>.</p>
+        <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>
       )}
     </>
   );
