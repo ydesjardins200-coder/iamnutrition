@@ -16,7 +16,7 @@ public static class MealPlanEndpoints
     public static readonly FoodGroup[] MainSlots = [FoodGroup.Protein, FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb, FoodGroup.Carb, FoodGroup.Carb];
     public static readonly FoodGroup[] SnackSlots = [FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb];
     public static readonly MealType[] PlanMeals = [MealType.Breakfast, MealType.Lunch, MealType.Dinner];
-    private const int MaxPlans = 10;
+    internal const int MaxPlans = 10;
 
     public sealed record CreatePlanRequest(string? Name, MealPlanKind Kind);
     public sealed record UpdatePlanRequest(string? Name, string? Notes);
@@ -43,6 +43,9 @@ public static class MealPlanEndpoints
         MapPlanRoutes(pro, (http, db) => ProEndpoints.ClientAsync(db, http), () => Results.NotFound(), journal: false);
     }
 
+    /// <summary>Who owns the plans of a route group: a profile (member or pro's client), or nobody (template content).</summary>
+    internal sealed record PlanOwner(Guid? ProfileId, Profile? Profile);
+
     private static void MapPlanRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<Profile?>> resolve, Func<IResult> missing, bool journal)
     {
         g.MapGet("/", async (HttpContext http, AppDbContext db) =>
@@ -65,14 +68,6 @@ public static class MealPlanEndpoints
             db.MealPlans.Add(plan);
             await db.SaveChangesAsync();
             return Results.Created($"{http.Request.Path}/{plan.Id}", ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
-        });
-
-        g.MapGet("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
-        {
-            var p = await resolve(http, db);
-            if (p is null) return missing();
-            var plan = await LoadAsync(db, p.Id, id);
-            return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
         });
 
         g.MapPut("/{id:guid}", async (Guid id, UpdatePlanRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
@@ -104,12 +99,41 @@ public static class MealPlanEndpoints
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
 
-        // Fill or clear one slot (FoodId null = clear). Returns the whole plan (small, keeps totals in sync).
-        g.MapPut("/{id:guid}/slots", async (Guid id, SlotRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        MapPlanContent(g, async (http, db) => await resolve(http, db) is { } p ? new PlanOwner(p.Id, p) : null, missing);
+
+        if (!journal) return;
+
+        // Copy one day of the plan into the journal (snack rows go to "Collations").
+        g.MapPost("/{id:guid}/to-journal", async (Guid id, ToJournalRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
             var p = await resolve(http, db);
             if (p is null) return missing();
-            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
+            var plan = await LoadAsync(db, p.Id, id);
+            if (plan is null) return Results.NotFound();
+            return await CopyToJournalAsync(db, plan, p.Id, r, clock);
+        });
+    }
+
+    /// <summary>Content routes shared by members' plans, clients' plans and template content: read, fill slots, copy a day, grocery list.</summary>
+    internal static void MapPlanContent(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<PlanOwner?>> owner, Func<IResult> missing)
+    {
+        static NutritionTargets? Targets(PlanOwner o, NutritionEngine engine, TimeProvider clock) =>
+            o.Profile is { } p ? NutritionEndpoints.TargetsFor(p, engine, clock) : null;
+
+        g.MapGet("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var o = await owner(http, db);
+            if (o is null) return missing();
+            var plan = await LoadAsync(db, o.ProfileId, id);
+            return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, Targets(o, engine, clock)));
+        });
+
+        // Fill or clear one slot (FoodId null = clear). Returns the whole plan (small, keeps totals in sync).
+        g.MapPut("/{id:guid}/slots", async (Guid id, SlotRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var o = await owner(http, db);
+            if (o is null) return missing();
+            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == o.ProfileId);
             if (plan is null) return Results.NotFound();
             if (SlotError(plan, r.DayIndex, r.Meal, r.IsSnack, r.Slot) is { } err) return Results.Problem(err, statusCode: 400);
             var group = (r.IsSnack ? SnackSlots : MainSlots)[r.Slot];
@@ -130,16 +154,16 @@ public static class MealPlanEndpoints
             }
             plan.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
-            var fresh = await LoadAsync(db, p.Id, id);
-            return Results.Ok(ToDto(fresh!, NutritionEndpoints.TargetsFor(p, engine, clock)));
+            var fresh = await LoadAsync(db, o.ProfileId, id);
+            return Results.Ok(ToDto(fresh!, Targets(o, engine, clock)));
         });
 
         // Copy a whole day onto other days (replaces their content).
         g.MapPost("/{id:guid}/copy-day", async (Guid id, CopyDayRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
-            var p = await resolve(http, db);
-            if (p is null) return missing();
-            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
+            var o = await owner(http, db);
+            if (o is null) return missing();
+            var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == o.ProfileId);
             if (plan is null) return Results.NotFound();
             var days = DayCount(plan);
             var targets = (r.ToDays ?? []).Distinct().Where(d => d != r.FromDay).ToList();
@@ -154,30 +178,18 @@ public static class MealPlanEndpoints
                 }));
             plan.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
-            var fresh = await LoadAsync(db, p.Id, id);
-            return Results.Ok(ToDto(fresh!, NutritionEndpoints.TargetsFor(p, engine, clock)));
+            var fresh = await LoadAsync(db, o.ProfileId, id);
+            return Results.Ok(ToDto(fresh!, Targets(o, engine, clock)));
         });
 
         // Grocery list: total quantity per food over the whole plan, grouped A / Q / I.
         g.MapGet("/{id:guid}/grocery", async (Guid id, HttpContext http, AppDbContext db) =>
         {
-            var p = await resolve(http, db);
-            if (p is null) return missing();
-            var plan = await LoadAsync(db, p.Id, id);
+            var o = await owner(http, db);
+            if (o is null) return missing();
+            var plan = await LoadAsync(db, o.ProfileId, id);
             if (plan is null) return Results.NotFound();
             return Results.Ok(Grocery(plan));
-        });
-
-        if (!journal) return;
-
-        // Copy one day of the plan into the journal (snack rows go to "Collations").
-        g.MapPost("/{id:guid}/to-journal", async (Guid id, ToJournalRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
-        {
-            var p = await resolve(http, db);
-            if (p is null) return missing();
-            var plan = await LoadAsync(db, p.Id, id);
-            if (plan is null) return Results.NotFound();
-            return await CopyToJournalAsync(db, plan, p.Id, r, clock);
         });
     }
 
@@ -205,7 +217,7 @@ public static class MealPlanEndpoints
     }
 
     private static IResult NoProfile() => Results.Problem("Complète ton profil d'abord.", statusCode: 409);
-    private static int DayCount(MealPlan p) => p.Kind == MealPlanKind.Weekly ? 7 : 1;
+    internal static int DayCount(MealPlan p) => p.Kind == MealPlanKind.Weekly ? 7 : 1;
     private static string GroupLabel(FoodGroup g) => g switch { FoodGroup.Protein => "Protéines", FoodGroup.Fat => "Lipides", _ => "Glucides" };
 
     private static string? SlotError(MealPlan plan, int day, MealType meal, bool snack, int slot)
@@ -216,7 +228,7 @@ public static class MealPlanEndpoints
         return null;
     }
 
-    private static Task<MealPlan?> LoadAsync(AppDbContext db, Guid profileId, Guid id) =>
+    internal static Task<MealPlan?> LoadAsync(AppDbContext db, Guid? profileId, Guid id) =>
         db.MealPlans.AsNoTracking().Include(x => x.Items).ThenInclude(i => i.Food).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == profileId);
 
     internal static PlanDto ToDto(MealPlan plan, NutritionTargets? targets)

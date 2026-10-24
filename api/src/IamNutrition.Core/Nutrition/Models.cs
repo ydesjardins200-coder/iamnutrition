@@ -7,6 +7,9 @@ public enum ActivityLevel { Sedentary, LightlyActive, Active, VeryActive, ExtraA
 /// <summary>Weight goal. Calorie adjustment: <see cref="NutritionSettings.GoalAdjustmentPct"/> (default) and <see cref="NutritionSettings.GoalAdjustmentRange"/> (allowed choices).</summary>
 public enum Goal { Maintain, Lose, Gain }
 
+/// <summary>Objective of a plan template.</summary>
+public enum TemplateGoal { WeightLoss, Muscle, Cardio, Maintain, Energy }
+
 /// <summary>Food group, matching the three blocks of the Excel "Liste Macro" sheet.</summary>
 public enum FoodGroup
 {

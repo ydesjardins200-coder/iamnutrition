@@ -24,6 +24,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QuestionnaireResponse> Questionnaires => Set<QuestionnaireResponse>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
+    public DbSet<MealPlanTemplate> MealPlanTemplates => Set<MealPlanTemplate>();
+    public DbSet<PlanProgram> PlanPrograms => Set<PlanProgram>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
 
@@ -127,6 +129,26 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.ProfileId);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.MealPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MealPlanTemplate>(e =>
+        {
+            e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Summary).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.HasOne(x => x.Plan).WithOne().HasForeignKey<MealPlanTemplate>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+        });
+
+        b.Entity<PlanProgram>(e =>
+        {
+            e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Duration).HasConversion<string>().HasMaxLength(6);
+            e.Property(x => x.TemplateName).HasMaxLength(150);
+            e.HasIndex(x => x.ProfileId).IsUnique().HasFilter("\"EndedAt\" IS NULL");
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<MealPlanTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<MealPlan>().WithMany().HasForeignKey(x => x.MealPlanId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<MealPlanItem>(e =>
