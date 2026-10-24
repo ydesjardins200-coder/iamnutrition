@@ -270,6 +270,8 @@ export const api = {
   saveProfile: (p: Profile) => request<Profile>("/profile", { method: "PUT", body: json(p) }),
   targets: () => request<NutritionTargets>("/profile/targets"),
 
+  /** Barcode (EAN/UPC): our database, then Open Food Facts. 404 not found, 422 incomplete values, 503 unavailable. */
+  barcode: (code: string) => request<Food>(`/foods/barcode/${encodeURIComponent(code)}`),
   searchFoods: (q: string, group?: FoodGroup) =>
     request<Food[]>(`/foods?q=${encodeURIComponent(q)}${group ? `&group=${group}` : ""}&take=20`),
   computeFoods: (items: { foodId: number; quantity: number }[]) =>

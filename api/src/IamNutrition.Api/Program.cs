@@ -77,6 +77,13 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifes
 // ---------- Email ----------
 builder.Services.Configure<IamNutrition.Api.Email.EmailOptions>(config.GetSection("Email"));
 builder.Services.AddHttpClient<IamNutrition.Api.Email.IEmailService, IamNutrition.Api.Email.EmailService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+// Open Food Facts (barcodes): free, no key; asks for an identifying User-Agent.
+builder.Services.AddHttpClient<IamNutrition.Api.Foods.IOpenFoodFacts, IamNutrition.Api.Foods.OpenFoodFactsClient>(c =>
+{
+    c.BaseAddress = new Uri((config["OpenFoodFacts:BaseUrl"] ?? "https://world.openfoodfacts.org").TrimEnd('/') + "/");
+    c.Timeout = TimeSpan.FromSeconds(6);
+    c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", config["OpenFoodFacts:UserAgent"] ?? "IAMNutrition/1.0");
+});
 builder.Services.AddScoped<IEmailSender<AppUser>, IamNutrition.Api.Email.IdentityEmailSender>();
 
 // ---------- Stripe ----------

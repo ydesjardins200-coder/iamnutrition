@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { BarcodeScanner } from "./BarcodeScanner";
 import { api, type Food, type MealType, type RecentFood } from "@/lib/api";
 import { unitLabel } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
@@ -14,6 +15,7 @@ export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
   const [meal, setMeal] = useState(initialMeal);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); }, []);
   useEffect(() => {
@@ -23,16 +25,21 @@ export function FoodPicker({ meal: initialMeal, onAdd }: { meal: MealType; onAdd
   }, [q]);
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
+  if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: f.portion }); }} />;
 
   const list = results ?? recent.map((r) => r.food);
   return (
     <div>
-      <label className="relative block">
+      <div className="flex gap-2">
+      <label className="relative block flex-1">
         <span className="sr-only">Rechercher un aliment</span>
         <Ico d={ICONS.search} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-spruce/45" />
         <input data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Poulet, riz brun, pomme…" autoComplete="off" enterKeyHint="search"
           className="h-[52px] w-full rounded-2xl border border-spruce/15 bg-white pl-12 pr-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
       </label>
+      <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
+        className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
+      </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">{results ? `${results.length} résultat${results.length > 1 ? "s" : ""}` : recent.length ? "Récents" : "Commence à taper pour chercher"}</p>
       {results && results.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot, sans le format (ex. « poulet » plutôt que « poitrine de poulet grillée »).</p>}
       <ul className="mt-2 divide-y divide-spruce/[0.07]">
