@@ -22,7 +22,7 @@ public static class EmailTemplates
     public static EmailMessage ProAccessReceived(string to, string name, string webUrl) => Build(to, "Ta demande d'accès pro est reçue", "pro-access",
         $"Merci, {name}!",
         ["Ta demande d'accès au portail professionnel I AM NUTRITION est bien reçue.",
-         "Le portail est en préparation. On t'écrit dès son ouverture, sans engagement de ta part."],
+         "On vérifie ta demande et on t'écrit dès que ton accès est activé. Utilise ce même courriel pour ton compte I AM NUTRITION."],
         ("Découvrir le portail", $"{webUrl}/professionnels"),
         "Tu reçois ce courriel parce que tu as rempli le formulaire de la page Professionnels. Pour retirer ta demande, réponds simplement à ce courriel.");
 

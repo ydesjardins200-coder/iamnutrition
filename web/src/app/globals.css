@@ -333,3 +333,12 @@ p { text-wrap: pretty; }
   .sheet-up { animation-name: sheet-left; }
 }
 @media (prefers-reduced-motion: reduce) { .sheet-up, .sheet-fade { animation: none; } }
+
+/* ---------- Printed meal plan (pro) ---------- */
+@media print {
+  @page { size: letter; margin: 14mm; }
+  html, body, .app-bg { background: #fff !important; }
+  .print-plan { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-plan .print-page { break-after: page; }
+  .print-plan .print-page:last-child { break-after: auto; }
+}

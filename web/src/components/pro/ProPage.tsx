@@ -13,7 +13,8 @@ import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./Pro
 /*
  * /professionnels V2. Goal: qualified pro access requests (form #acces → POST /api/pro/access-requests).
  * Pro portal: phase 2, NOT built yet. Real today: the needs calculation engine (identical to Dominic's
- * Excel) and the database of 1,100+ foods. Everything else is "Prévu au portail".
+ * Excel) and the database of 1,100+ foods. Since 2026-10-24 the portal itself is live (access granted by the admin):
+ * client files, Excel questionnaires, meal plans per client, PDF export. Sharing with the client app: still planned.
  * No time savings, dates or client results promised.
  */
 
@@ -28,13 +29,13 @@ const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: str
   { title: "Base de plus de 1 100 aliments", text: "Valeurs du Fichier canadien sur les éléments nutritifs, triées par groupe.", status: "dispo", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
   { title: "Calcul des besoins", text: "Le même moteur que l'app, vérifié contre la méthode d'origine.", status: "dispo", icon: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
   { title: "Index glycémique et équivalences", text: "Tableaux de référence pour bâtir les plans.", status: "prevu", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
-  { title: "Questionnaires", text: "Évaluation complète et questionnaire de suivi.", status: "prevu", icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
+  { title: "Questionnaires", text: "Habitudes alimentaires et révision, les questions de ta méthode.", status: "dispo", icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
   { title: "Suppléments recommandés", text: "Une sélection par client, ajoutée au dossier.", status: "prevu", icon: "M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7ZM7 10l7 7" },
-  { title: "Export PDF", text: "Le plan à remettre au client.", status: "prevu", icon: "M6 2h8l5 5v15H6zM14 2v6h5M9 15h6M9 18h5" },
+  { title: "Export PDF", text: "Le plan et la liste d'épicerie à remettre au client.", status: "dispo", icon: "M6 2h8l5 5v15H6zM14 2v6h5M9 15h6M9 18h5" },
 ];
 
 const FAQ = [
-  ["Quand le portail ouvre-t-il?", "Il est en préparation. On ne donne pas de date pour l'instant : laisse ton courriel et on t'écrit dès l'ouverture."],
+  ["Comment obtenir l'accès?", "Remplis le formulaire avec le courriel de ton compte I AM NUTRITION (crée-le au besoin). On vérifie ta demande, on active ton accès et tu reçois un courriel de confirmation."],
   ["Qui peut demander un accès?", "Les professionnels qui accompagnent des clients en nutrition ou en activité physique : nutritionnistes, kinésiologues, entraîneurs, naturopathes et autres intervenants."],
   ["Le calcul est-il le même que dans l'app?", "Oui. Le portail utilise le même moteur de calcul que l'app, vérifié contre la méthode d'origine."],
   ["Combien coûtera le portail?", "Le prix n'est pas encore fixé. Faire une demande ne t'engage à rien."],
@@ -52,7 +53,7 @@ export function ProPage() {
   return (
     <div className="relative isolate overflow-hidden">
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
-      <StickyCta text="Le portail pro est en préparation." primary={{ href: "#acces", label: "Demander un accès pro" }} />
+      <StickyCta text="Le portail pro est ouvert sur demande." primary={{ href: "#acces", label: "Demander un accès pro" }} />
 
       {/* ---------------- Hero ---------------- */}
       <section className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-6 pb-14 pt-10 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:pb-20 lg:pt-16">
@@ -61,8 +62,8 @@ export function ProPage() {
           <motion.h1 {...item(1)} className="mt-3 font-display text-[2.5rem] font-extrabold leading-[1.03] text-spruce sm:text-[3.4rem] xl:text-[3.9rem]">
             Un outil complet pour mieux accompagner tes clients.
           </motion.h1>
-          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est en préparation : demande ton accès.</motion.p>
-          <motion.div {...item(3)} className="mt-6"><StatusChip s="prevu" /></motion.div>
+          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est ouvert sur demande : on active ton accès après vérification.</motion.p>
+          <motion.div {...item(3)} className="mt-6"><StatusChip s="dispo" /></motion.div>
           <motion.div {...item(4)} className="mt-6 flex flex-wrap items-center gap-4">
             <a href="#acces" className="btn-primary min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Demander un accès pro <Arrow /></a>
             <a href="#parcours" className="inline-flex min-h-12 items-center font-semibold text-spruce underline-offset-4 hover:underline">Voir l&apos;aperçu du portail</a>
@@ -133,7 +134,7 @@ export function ProPage() {
           <div className="overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_85%_10%,#2f6e48,#12372a_55%,#0b2419)] p-1.5 shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)]">
             <div className="px-6 pb-5 pt-7 text-white sm:px-8">
               <h2 className="font-display text-3xl font-bold sm:text-[2.4rem]">Demande ton accès pro.</h2>
-              <p className="mt-2 max-w-md text-sprout/85">Trois champs, aucun engagement. On t&apos;écrit dès l&apos;ouverture du portail.</p>
+              <p className="mt-2 max-w-md text-sprout/85">Trois champs, aucun engagement. Utilise le courriel de ton compte : on t&apos;écrit dès que ton accès est activé.</p>
             </div>
             <div className="rounded-[26px] bg-paper p-6 sm:p-8"><ProAccessForm /></div>
           </div>

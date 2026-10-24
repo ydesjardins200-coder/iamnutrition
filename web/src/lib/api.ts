@@ -78,6 +78,15 @@ export interface PlanDay { dayIndex: number; meals: PlanMeal[]; totals: Nutrient
 export interface MealPlan { id: string; name: string; kind: PlanKind; notes: string | null; days: PlanDay[]; targets: NutritionTargets | null; updatedAt: string }
 export interface GroceryGroup { group: FoodGroup; items: { food: Food; totalQuantity: number; times: number }[] }
 
+export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null }
+export interface Client extends Profile { id: string; contactEmail: string | null; age: number; unitSystem: UnitSystem; targets: NutritionTargets | null; createdAt: string; updatedAt: string }
+export type ClientInput = Omit<Profile, "unitSystem"> & { contactEmail?: string | null; unitSystem?: UnitSystem };
+export interface ProNote { id: string; text: string; createdAt: string }
+export type QuestionnaireKind = "Evaluation" | "Review";
+export interface QuestionnaireTemplate { kind: QuestionnaireKind; title: string; questions: { id: string; label: string; type: "text" | "cups" | "percent" }[] }
+export interface Questionnaire { id: string; kind: QuestionnaireKind; answers: Record<string, string>; createdAt: string; updatedAt: string }
+export interface AccessRequest { id: string; name: string; email: string; practiceType: string; createdAt: string; grantedAt: string | null; hasAccount: boolean }
+
 export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
@@ -125,6 +134,46 @@ function translateIdentity(msg: string): string {
 
 const json = (body: unknown) => JSON.stringify(body);
 
+/** Meal plan routes: "/meal-plans" (member) or "/pro/clients/{id}/meal-plans" (pro's client). */
+export const planApi = (base: string) => ({
+  list: () => request<PlanSummary[]>(base),
+  create: (kind: PlanKind, name?: string) => request<MealPlan>(base, { method: "POST", body: json({ kind, name }) }),
+  get: (id: string) => request<MealPlan>(`${base}/${id}`),
+  update: (id: string, p: { name?: string; notes?: string }) => request<void>(`${base}/${id}`, { method: "PUT", body: json(p) }),
+  remove: (id: string) => request<void>(`${base}/${id}`, { method: "DELETE" }),
+  setSlot: (id: string, s: { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; foodId: number | null; quantity?: number }) =>
+    request<MealPlan>(`${base}/${id}/slots`, { method: "PUT", body: json(s) }),
+  copyDay: (id: string, fromDay: number, toDays: number[]) => request<MealPlan>(`${base}/${id}/copy-day`, { method: "POST", body: json({ fromDay, toDays }) }),
+  grocery: (id: string) => request<GroceryGroup[]>(`${base}/${id}/grocery`),
+  toJournal: (id: string, dayIndex: number, date: string) => request<{ added: number }>(`${base}/${id}/to-journal`, { method: "POST", body: json({ dayIndex, date }) }),
+});
+export type PlanApi = ReturnType<typeof planApi>;
+
+/** Pro portal. */
+export const proApi = {
+  clients: (q = "") => request<ClientSummary[]>(`/pro/clients${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  createClient: (c: ClientInput) => request<Client>("/pro/clients", { method: "POST", body: json(c) }),
+  client: (id: string) => request<Client>(`/pro/clients/${id}`),
+  updateClient: (id: string, c: ClientInput) => request<Client>(`/pro/clients/${id}`, { method: "PUT", body: json(c) }),
+  deleteClient: (id: string) => request<void>(`/pro/clients/${id}`, { method: "DELETE" }),
+  weights: (id: string) => request<WeightPoint[]>(`/pro/clients/${id}/weights`),
+  putWeight: (id: string, date: string, weightKg: number) => request<WeightPoint>(`/pro/clients/${id}/weights/${date}`, { method: "PUT", body: json({ weightKg }) }),
+  deleteWeight: (id: string, date: string) => request<void>(`/pro/clients/${id}/weights/${date}`, { method: "DELETE" }),
+  notes: (id: string) => request<ProNote[]>(`/pro/clients/${id}/notes`),
+  addNote: (id: string, text: string) => request<ProNote>(`/pro/clients/${id}/notes`, { method: "POST", body: json({ text }) }),
+  deleteNote: (id: string, noteId: string) => request<void>(`/pro/clients/${id}/notes/${noteId}`, { method: "DELETE" }),
+  templates: () => request<QuestionnaireTemplate[]>("/pro/questionnaires/templates"),
+  questionnaires: (id: string) => request<Questionnaire[]>(`/pro/clients/${id}/questionnaires`),
+  addQuestionnaire: (id: string, kind: QuestionnaireKind, answers: Record<string, string>) =>
+    request<Questionnaire>(`/pro/clients/${id}/questionnaires`, { method: "POST", body: json({ kind, answers }) }),
+  updateQuestionnaire: (id: string, qid: string, kind: QuestionnaireKind, answers: Record<string, string>) =>
+    request<Questionnaire>(`/pro/clients/${id}/questionnaires/${qid}`, { method: "PUT", body: json({ kind, answers }) }),
+  deleteQuestionnaire: (id: string, qid: string) => request<void>(`/pro/clients/${id}/questionnaires/${qid}`, { method: "DELETE" }),
+  accessRequests: () => request<AccessRequest[]>("/admin/pro-access-requests"),
+  grant: (requestId: string) => request<void>(`/admin/pro-access-requests/${requestId}/grant`, { method: "POST" }),
+  plans: (clientId: string) => planApi(`/pro/clients/${clientId}/meal-plans`),
+};
+
 export const api = {
   register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
   login: (email: string, password: string) =>
@@ -168,17 +217,6 @@ export const api = {
   habits: (date: string) => request<Habits>(`/habits/${date}`),
   putHabits: (date: string, waterCups: number, habits: string[]) =>
     request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits }) }),
-
-  plans: () => request<PlanSummary[]>("/meal-plans"),
-  createPlan: (kind: PlanKind, name?: string) => request<MealPlan>("/meal-plans", { method: "POST", body: json({ kind, name }) }),
-  plan: (id: string) => request<MealPlan>(`/meal-plans/${id}`),
-  updatePlan: (id: string, p: { name?: string; notes?: string }) => request<void>(`/meal-plans/${id}`, { method: "PUT", body: json(p) }),
-  deletePlan: (id: string) => request<void>(`/meal-plans/${id}`, { method: "DELETE" }),
-  setSlot: (id: string, s: { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; foodId: number | null; quantity?: number }) =>
-    request<MealPlan>(`/meal-plans/${id}/slots`, { method: "PUT", body: json(s) }),
-  copyDay: (id: string, fromDay: number, toDays: number[]) => request<MealPlan>(`/meal-plans/${id}/copy-day`, { method: "POST", body: json({ fromDay, toDays }) }),
-  grocery: (id: string) => request<GroceryGroup[]>(`/meal-plans/${id}/grocery`),
-  planToJournal: (id: string, dayIndex: number, date: string) => request<{ added: number }>(`/meal-plans/${id}/to-journal`, { method: "POST", body: json({ dayIndex, date }) }),
 
   forgotPassword: (email: string) => request<void>("/account/forgot-password", { method: "POST", body: json({ email }) }),
   resetPassword: (email: string, code: string, newPassword: string) =>
