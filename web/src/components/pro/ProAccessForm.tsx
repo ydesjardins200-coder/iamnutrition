@@ -62,7 +62,7 @@ export function ProAccessForm() {
       <div role="status" className="fx-rise rounded-[22px] bg-white/90 p-7 text-center text-spruce ring-1 ring-spruce/10">
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-sprout text-leaf"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span>
         <p className="mt-4 font-display text-2xl font-bold">Merci, c&apos;est noté.</p>
-        <p className="mt-2 text-spruce/75">On t&apos;écrit dès l&apos;ouverture du portail pro.</p>
+        <p className="mt-2 text-spruce/75">On vérifie ta demande et on t&apos;écrit dès que ton accès est activé.</p>
       </div>
     );
   }
