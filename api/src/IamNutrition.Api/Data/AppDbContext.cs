@@ -26,6 +26,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
     public DbSet<MealPlanTemplate> MealPlanTemplates => Set<MealPlanTemplate>();
     public DbSet<PlanProgram> PlanPrograms => Set<PlanProgram>();
+    public DbSet<MealPhotoUsage> MealPhotoUsages => Set<MealPhotoUsage>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
 
@@ -138,6 +139,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Description).HasMaxLength(4000);
             e.HasOne(x => x.Plan).WithOne().HasForeignKey<MealPlanTemplate>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+        });
+
+        b.Entity<MealPhotoUsage>(e =>
+        {
+            e.HasIndex(x => new { x.ProfileId, x.CreatedAt });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<PlanProgram>(e =>

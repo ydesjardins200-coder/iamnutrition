@@ -251,6 +251,28 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("HabitLogs");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.MealPhotoUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Items")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "CreatedAt");
+
+                    b.ToTable("MealPhotoUsages");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.MealPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -633,6 +655,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTimeOffset?>("PhotoConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ProUserId")
                         .HasColumnType("uuid");
 
@@ -974,6 +999,15 @@ namespace IamNutrition.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.HabitLog", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.MealPhotoUsage", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()

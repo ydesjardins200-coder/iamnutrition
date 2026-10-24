@@ -29,6 +29,8 @@ public sealed class Profile
     public UnitSystem UnitSystem { get; set; } = UnitSystem.Imperial;
     /// <summary>Pro's client only: contact email (optional, the client has no account).</summary>
     public string? ContactEmail { get; set; }
+    /// <summary>Consent to send meal photos for analysis (Law 25). Null = not given or withdrawn.</summary>
+    public DateTimeOffset? PhotoConsentAt { get; set; }
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -169,6 +171,15 @@ public sealed class MealPlanTemplate
     public bool IsPublished { get; set; }
     public int SortOrder { get; set; }
     public Guid? CreatedByUserId { get; set; }
+}
+
+/// <summary>One meal photo analysis (for the daily limit). The photo itself is never stored.</summary>
+public sealed class MealPhotoUsage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Items { get; set; }
 }
 
 public enum ProgramDuration { Day, Week, Month }

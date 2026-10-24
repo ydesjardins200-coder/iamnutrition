@@ -101,7 +101,12 @@ public static class AccountEndpoints
                     profile.FirstName, profile.LastName, profile.BirthDate, sex = profile.Sex.ToString(), profile.HeightCm, profile.WeightKg,
                     activityLevel = profile.ActivityLevel.ToString(), goal = profile.Goal.ToString(), unitSystem = profile.UnitSystem.ToString(),
                     exercises = profile.Exercises.Select(e => new { e.ActivityCode, e.MinutesPerDay }),
+                    mealPhotoConsentAt = profile.PhotoConsentAt,
                 },
+                mealPhotoAnalyses = await db.MealPhotoUsages.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
+                    .Select(x => new { x.CreatedAt, x.Items }).ToListAsync(),
+                planPrograms = await db.PlanPrograms.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
+                    .Select(x => new { x.TemplateName, duration = x.Duration.ToString(), x.StartDate, x.EndDate, x.StartWeightKg, x.TargetKcal, x.EndedAt }).ToListAsync(),
                 journal = await db.FoodLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
                     .Select(x => new { x.Date, meal = x.Meal.ToString(), food = x.Food!.Name, x.Quantity, unit = x.Food.Unit.ToString() }).ToListAsync(),
                 weights = await db.WeightLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)

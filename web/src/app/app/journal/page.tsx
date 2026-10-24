@@ -108,6 +108,10 @@ function Journal() {
             await api.addEntry({ date, meal, foodId: food.id, quantity });
             setAdding(null);
             await load(date);
+          }} onAddMany={async (items, meal) => {
+            for (const it of items) await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity });
+            setAdding(null);
+            await load(date);
           }} />
         )}
       </Sheet>

@@ -234,6 +234,27 @@ export const templateApi = {
   end: () => request<void>("/plan-programs/current/end", { method: "POST" }),
 };
 
+export interface PhotoStatus { enabled: boolean; consented: boolean; remainingToday: number; dailyLimit: number }
+export interface PhotoItem { label: string; grams: number; confidence: number; candidates: Food[]; foodId: number | null; quantity: number | null }
+export interface PhotoAnalysis { items: PhotoItem[]; remainingToday: number }
+
+/** Meal photo (Premium). The photo is analysed then discarded; nothing is added before the member confirms. */
+export const photoApi = {
+  status: () => request<PhotoStatus>("/journal/photo/status"),
+  consent: (consent: boolean) => request<void>("/journal/photo/consent", { method: "PUT", body: json({ consent }) }),
+  analyze: async (photo: Blob) => {
+    const form = new FormData();
+    form.append("photo", photo, "repas.jpg");
+    const res = await fetch("/api/journal/photo", { method: "POST", body: form, credentials: "same-origin" });
+    if (!res.ok) {
+      let body: unknown;
+      try { body = await res.json(); } catch { /* empty */ }
+      throw new ApiError(res.status, messageFrom(body) ?? `Erreur ${res.status}`, body);
+    }
+    return (await res.json()) as PhotoAnalysis;
+  },
+};
+
 /** Client side of the pro link. */
 export const linkApi = {
   invitation: (code: string) => request<InvitationInfo>(`/invitations/${encodeURIComponent(code)}`),
