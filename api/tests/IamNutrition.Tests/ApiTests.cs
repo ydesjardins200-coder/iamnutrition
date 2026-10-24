@@ -24,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string WebhookSecret = "whsec_test_secret";
     public FakeEmail Emails { get; } = new();
     public FakeOpenFoodFacts OpenFoodFacts { get; } = new();
+    public FakePush Push { get; } = new();
     private readonly string _db = $"iam_test_{Guid.NewGuid():N}";
     private static string Server => Environment.GetEnvironmentVariable("TEST_PG") ?? "Host=localhost;Username=postgres;Password=dev";
     public string ConnectionString => $"{Server};Database={_db}";
@@ -38,9 +39,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Admin:Email", "admin@test.local");
         builder.UseSetting("Admin:Password", "AdminPass123");
         builder.UseSetting("RateLimits:FormsPer10Min", "1000");
+        builder.UseSetting("Push:PublicKey", "test-public-key");
+        builder.UseSetting("Push:PrivateKey", "test-private-key");
+        builder.UseSetting("Push:Scheduler", "false");
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<IEmailService>();
+            s.RemoveAll<IamNutrition.Api.Notifications.IPushSender>();
+            s.AddSingleton<IamNutrition.Api.Notifications.IPushSender>(Push);
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
@@ -65,6 +71,24 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Emails.Sent.Last(m => m.To.Equals(to, StringComparison.OrdinalIgnoreCase) && m.Template == template);
 
     public HttpClient NewClient() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+}
+
+/// <summary>Captures notifications; endpoints containing "gone" answer like an expired subscription.</summary>
+public sealed class FakePush : IamNutrition.Api.Notifications.IPushSender
+{
+    public System.Collections.Concurrent.ConcurrentQueue<(string Endpoint, IamNutrition.Api.Notifications.PushMessage Message)> Sent { get; } = new();
+    public Task<IamNutrition.Api.Notifications.SendResult> SendAsync(PushDevice device, IamNutrition.Api.Notifications.PushMessage message, CancellationToken ct = default)
+    {
+        if (device.Endpoint.Contains("gone")) return Task.FromResult(IamNutrition.Api.Notifications.SendResult.Gone);
+        Sent.Enqueue((device.Endpoint, message));
+        return Task.FromResult(IamNutrition.Api.Notifications.SendResult.Ok);
+    }
+    public List<string> For(string endpoint) => Sent.Where(x => x.Endpoint == endpoint).Select(x => x.Message.Body).ToList();
+}
+
+public sealed class FixedClock(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
 }
 
 /// <summary>Open Food Facts stand-in: one known product, one incomplete, everything else not found.</summary>
@@ -545,6 +569,59 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Withdrawing consent blocks new photos.
         (await c.PutAsJsonAsync("/api/journal/photo/consent", new { consent = false })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsync("/api/journal/photo", Photo())).StatusCode);
+    }
+
+    [Fact]
+    public async Task Notifications_register_devices_and_send_due_reminders_once()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "N", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var endpoint = $"https://push.test/{Guid.NewGuid():N}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint = "http://insecure", p256dh = "k", auth = "a" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint, p256dh = "key", auth = "auth" })).StatusCode);
+        var cfg = await c.GetFromJsonAsync<JsonElement>("/api/notifications");
+        Assert.True(cfg.GetProperty("enabled").GetBoolean());
+        Assert.Equal(1, cfg.GetProperty("devices").GetInt32());
+        Assert.Equal("09:30", cfg.GetProperty("settings").GetProperty("breakfastAt").GetString());
+
+        var settings = new { timeZone = "America/Toronto", mealsEnabled = true, breakfastAt = "09:30", lunchAt = "13:30", dinnerAt = "19:30", weighInEnabled = false, weighInDay = "Monday", weighInAt = "07:30", waterEnabled = false, programEnabled = true, proEnabled = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/notifications/settings", settings with { lunchAt = "23:00" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/notifications/settings", settings with { timeZone = "Mars/Olympus" })).StatusCode);
+        (await c.PutAsJsonAsync("/api/notifications/settings", settings)).EnsureSuccessStatusCode();
+
+        // Today in Toronto: 9:45 breakfast missing → reminder; 13:45 lunch already logged → none.
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
+        var fid = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0].GetProperty("id").GetInt32();
+        (await c.PostAsJsonAsync("/api/journal", new { date = today.ToString("yyyy-MM-dd"), meal = "Lunch", foodId = fid, quantity = 1 })).EnsureSuccessStatusCode();
+        async Task Run(int h, int m)
+        {
+            var local = today.ToDateTime(new TimeOnly(h, m));
+            var at = new DateTimeOffset(local, tz.GetUtcOffset(local)).ToUniversalTime();
+            using var scope = factory.Services.CreateScope();
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<AppDbContext>();
+            var clock = new FixedClock(at);
+            var runner = new IamNutrition.Api.Notifications.ReminderRunner(db, new IamNutrition.Api.Notifications.Notifier(db, factory.Push, clock), sp.GetRequiredService<NutritionEngine>(), clock);
+            await runner.RunOnceAsync();
+        }
+        await Run(9, 45);
+        var got = factory.Push.For(endpoint);
+        Assert.Equal(new[] { "As-tu noté ton déjeuner ?" }, got);
+        await Run(9, 50); // same day: not twice
+        await Run(13, 45);
+        Assert.DoesNotContain("As-tu noté ton dîner ?", factory.Push.For(endpoint));
+        Assert.Equal(got.Count, factory.Push.For(endpoint).Count);
+
+        Assert.Equal(1, (await (await c.PostAsync("/api/notifications/test", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sent").GetInt32());
+
+        // An expired subscription is removed on the next send.
+        var gone = $"https://push.test/gone-{Guid.NewGuid():N}";
+        (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint = gone, p256dh = "key", auth = "auth" })).EnsureSuccessStatusCode();
+        await c.PostAsync("/api/notifications/test", null);
+        Assert.Equal(1, (await c.GetFromJsonAsync<JsonElement>("/api/notifications")).GetProperty("devices").GetInt32());
+        (await c.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/notifications/devices") { Content = JsonContent.Create(new { endpoint }) })).EnsureSuccessStatusCode();
+        Assert.Equal(0, (await c.GetFromJsonAsync<JsonElement>("/api/notifications")).GetProperty("devices").GetInt32());
     }
 
     private async Task<HttpClient> ProAsync()

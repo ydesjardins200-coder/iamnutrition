@@ -103,6 +103,11 @@ public static class AccountEndpoints
                     exercises = profile.Exercises.Select(e => new { e.ActivityCode, e.MinutesPerDay }),
                     mealPhotoConsentAt = profile.PhotoConsentAt,
                 },
+                notifications = new
+                {
+                    devices = await db.PushDevices.AsNoTracking().Where(d => d.UserId == user.Id).Select(d => new { d.CreatedAt, d.LastSuccessAt }).ToListAsync(),
+                    settings = await db.NotificationSettings.AsNoTracking().Where(x => x.ProfileId == pid).FirstOrDefaultAsync(),
+                },
                 mealPhotoAnalyses = await db.MealPhotoUsages.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
                     .Select(x => new { x.CreatedAt, x.Items }).ToListAsync(),
                 planPrograms = await db.PlanPrograms.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)

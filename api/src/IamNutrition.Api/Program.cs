@@ -91,6 +91,12 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
         break;
     default: builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>(); break;
 }
+// Notifications (Web Push, VAPID keys in Push__PublicKey / Push__PrivateKey) and the reminder loop.
+builder.Services.Configure<IamNutrition.Api.Notifications.PushOptions>(config.GetSection("Push"));
+builder.Services.AddHttpClient<IamNutrition.Api.Notifications.IPushSender, IamNutrition.Api.Notifications.WebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<IamNutrition.Api.Notifications.Notifier>();
+builder.Services.AddScoped<IamNutrition.Api.Notifications.ReminderRunner>();
+builder.Services.AddHostedService<IamNutrition.Api.Notifications.ReminderScheduler>();
 // Open Food Facts (barcodes): free, no key; asks for an identifying User-Agent.
 builder.Services.AddHttpClient<IamNutrition.Api.Foods.IOpenFoodFacts, IamNutrition.Api.Foods.OpenFoodFactsClient>(c =>
 {
@@ -160,6 +166,7 @@ app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapMealPhoto();
+app.MapNotifications();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);

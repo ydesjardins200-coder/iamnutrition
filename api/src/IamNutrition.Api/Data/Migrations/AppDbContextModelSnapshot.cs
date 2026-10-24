@@ -411,6 +411,82 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("MealPlanTemplates");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.NotificationLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly>("LocalDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Kind", "LocalDate")
+                        .IsUnique();
+
+                    b.ToTable("NotificationLogs");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.NotificationSettings", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("BreakfastAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly>("DinnerAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly>("LunchAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<bool>("MealsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ProEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ProgramEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WaterEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeOnly>("WeighInAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("WeighInDay")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("WeighInEnabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("ProfileId");
+
+                    b.ToTable("NotificationSettings");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.PlanProgram", b =>
                 {
                     b.Property<Guid>("Id")
@@ -715,6 +791,46 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("ProfileId");
 
                     b.ToTable("ProfileExercises");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.PushDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("LastSuccessAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushDevices");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.QuestionnaireResponse", b =>
@@ -1052,6 +1168,24 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Navigation("Plan");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.NotificationLog", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.NotificationSettings", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithOne()
+                        .HasForeignKey("IamNutrition.Api.Data.NotificationSettings", "ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.PlanProgram", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.MealPlan", null)
@@ -1122,6 +1256,15 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany("Exercises")
                         .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.PushDevice", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

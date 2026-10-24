@@ -107,7 +107,7 @@ public static class LinkEndpoints
             return Results.Ok(list.Select(s => new SupplementDto(s.Id, s.ProductId, ProductName(shop.Value, s.ProductId), s.Note, s.CreatedAt)));
         });
 
-        pro.MapPost("/supplements", async (SupplementRequest r, HttpContext http, AppDbContext db, IOptions<ShopOptions> shop, TimeProvider clock) =>
+        pro.MapPost("/supplements", async (SupplementRequest r, HttpContext http, AppDbContext db, IOptions<ShopOptions> shop, TimeProvider clock, IamNutrition.Api.Notifications.Notifier notifier) =>
         {
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
@@ -117,6 +117,7 @@ public static class LinkEndpoints
             var s = new ClientSupplement { ProfileId = c.Id, ProductId = r.ProductId!, Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim(), CreatedAt = clock.GetUtcNow() };
             db.ClientSupplements.Add(s);
             await db.SaveChangesAsync();
+            await notifier.NotifyLinkedClientAsync(c.Id, new IamNutrition.Api.Notifications.PushMessage("I AM NUTRITION", "Ton professionnel t'a fait une nouvelle recommandation.", "/app", "pro"));
             return Results.Ok(new SupplementDto(s.Id, s.ProductId, ProductName(shop.Value, s.ProductId), s.Note, s.CreatedAt));
         });
 

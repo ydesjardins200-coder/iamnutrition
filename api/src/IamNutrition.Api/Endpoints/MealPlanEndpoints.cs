@@ -40,13 +40,13 @@ public static class MealPlanEndpoints
 
         // Plans of a pro's client (same routes under /api/pro/clients/{clientId}).
         var pro = app.MapGroup("/api/pro/clients/{clientId:guid}/meal-plans").WithTags("Pro").RequireAuthorization(Policies.Pro);
-        MapPlanRoutes(pro, (http, db) => ProEndpoints.ClientAsync(db, http), () => Results.NotFound(), journal: false);
+        MapPlanRoutes(pro, (http, db) => ProEndpoints.ClientAsync(db, http), () => Results.NotFound(), journal: false, notifyClient: true);
     }
 
     /// <summary>Who owns the plans of a route group: a profile (member or pro's client), or nobody (template content).</summary>
     internal sealed record PlanOwner(Guid? ProfileId, Profile? Profile);
 
-    private static void MapPlanRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<Profile?>> resolve, Func<IResult> missing, bool journal)
+    private static void MapPlanRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<Profile?>> resolve, Func<IResult> missing, bool journal, bool notifyClient = false)
     {
         g.MapGet("/", async (HttpContext http, AppDbContext db) =>
         {
@@ -57,7 +57,7 @@ public static class MealPlanEndpoints
             return Results.Ok(list);
         });
 
-        g.MapPost("/", async (CreatePlanRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        g.MapPost("/", async (CreatePlanRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock, IamNutrition.Api.Notifications.Notifier notifier) =>
         {
             var p = await resolve(http, db);
             if (p is null) return missing();
@@ -67,6 +67,8 @@ public static class MealPlanEndpoints
             var plan = new MealPlan { ProfileId = p.Id, Name = name, Kind = r.Kind, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow() };
             db.MealPlans.Add(plan);
             await db.SaveChangesAsync();
+            if (notifyClient)
+                await notifier.NotifyLinkedClientAsync(p.Id, new IamNutrition.Api.Notifications.PushMessage("I AM NUTRITION", "Ton professionnel t'a partagé un nouveau plan de repas.", "/app/plans", "pro"));
             return Results.Created($"{http.Request.Path}/{plan.Id}", ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
         });
 
