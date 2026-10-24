@@ -17,6 +17,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<FoodLogEntry> FoodLog => Set<FoodLogEntry>();
     public DbSet<WeightLogEntry> WeightLog => Set<WeightLogEntry>();
     public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
+    public DbSet<ProNote> ProNotes => Set<ProNote>();
+    public DbSet<QuestionnaireResponse> Questionnaires => Set<QuestionnaireResponse>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
@@ -36,6 +38,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.ActivityLevel).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.UnitSystem).HasConversion<string>().HasMaxLength(10).HasDefaultValue(UnitSystem.Imperial);
+            e.Property(x => x.ContactEmail).HasMaxLength(256);
             e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Restrict);
@@ -67,6 +70,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<WeightLogEntry>(e =>
         {
             e.HasIndex(x => new { x.ProfileId, x.Date }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProNote>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(4000);
+            e.HasIndex(x => new { x.ProfileId, x.CreatedAt });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<QuestionnaireResponse>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.AnswersJson).HasColumnType("jsonb");
+            e.HasIndex(x => new { x.ProfileId, x.Kind });
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 

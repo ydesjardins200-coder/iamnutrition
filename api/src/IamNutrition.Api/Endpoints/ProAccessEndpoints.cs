@@ -16,7 +16,7 @@ public static class ProAccessEndpoints
     public static readonly string[] PracticeTypes = ["nutritionniste", "kinesiologue", "entraineur", "naturopathe", "autre"];
 
     public sealed record ProAccessRequestDto(string? Name, string? Email, string? PracticeType, bool Consent, string? Website);
-    public sealed record ProAccessItem(string Name, string Email, string PracticeType, DateTimeOffset CreatedAt);
+    public sealed record ProAccessItem(Guid Id, string Name, string Email, string PracticeType, DateTimeOffset CreatedAt, DateTimeOffset? GrantedAt, bool HasAccount);
 
     public static void MapProAccess(this IEndpointRouteBuilder app)
     {
@@ -51,7 +51,8 @@ public static class ProAccessEndpoints
 
         app.MapGet("/api/admin/pro-access-requests", async (AppDbContext db) =>
             Results.Ok(await db.ProAccessRequests.AsNoTracking().OrderByDescending(x => x.CreatedAt)
-                .Select(x => new ProAccessItem(x.Name, x.Email, x.PracticeType, x.CreatedAt)).ToListAsync()))
+                .Select(x => new ProAccessItem(x.Id, x.Name, x.Email, x.PracticeType, x.CreatedAt, x.GrantedAt,
+                    db.Users.Any(u => u.NormalizedEmail == x.Email.ToUpper()))).ToListAsync()))
             .WithTags("Admin").RequireAuthorization(Policies.Admin);
     }
 

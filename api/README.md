@@ -37,6 +37,10 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `PUT /api/meal-plans/{id}/slots` · `POST …/copy-day` · `GET …/grocery` · `POST …/to-journal` | premium | Fill/clear a typed slot, copy a day, grocery list, copy a day into the journal |
 | `POST /api/account/password` · `GET /api/account/export` · `DELETE /api/account` | user | Password, data export, deletion (Law 25) |
 | `POST /api/account/forgot-password` · `POST /api/account/reset-password` | public (forms limit) | Reset link by email (2 h, single use); same answer whether the account exists or not |
+| `GET/POST /api/pro/clients` · `GET/PUT/DELETE /api/pro/clients/{id}` | pro | The pro's clients (no account), targets computed by the engine |
+| `…/clients/{id}/weights` · `…/notes` · `…/questionnaires` · `GET /api/pro/questionnaires/templates` | pro | Weigh-ins, notes, Excel questionnaires (habits, review) |
+| `/api/pro/clients/{id}/meal-plans/…` | pro | Same meal plan routes as members (no journal copy) |
+| `POST /api/admin/pro-access-requests/{id}/grant` | admin | Grants the pro role to the account with that email + email |
 | `POST /api/pro/access-requests` · `GET /api/admin/pro-access-requests` | public (5/10 min/IP) · admin | Pro portal access requests |
 
 ## Deploying on Railway

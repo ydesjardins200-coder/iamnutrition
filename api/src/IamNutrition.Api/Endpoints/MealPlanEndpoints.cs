@@ -34,12 +34,21 @@ public static class MealPlanEndpoints
 
     public static void MapMealPlans(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/meal-plans").WithTags("Meal plans").RequireAuthorization(Policies.Premium);
+        // Member's own plans (Premium).
+        var own = app.MapGroup("/api/meal-plans").WithTags("Meal plans").RequireAuthorization(Policies.Premium);
+        MapPlanRoutes(own, (http, db) => TrackingEndpoints.ProfileAsync(db, http), NoProfile, journal: true);
 
+        // Plans of a pro's client (same routes under /api/pro/clients/{clientId}).
+        var pro = app.MapGroup("/api/pro/clients/{clientId:guid}/meal-plans").WithTags("Pro").RequireAuthorization(Policies.Pro);
+        MapPlanRoutes(pro, (http, db) => ProEndpoints.ClientAsync(db, http), () => Results.NotFound(), journal: false);
+    }
+
+    private static void MapPlanRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<Profile?>> resolve, Func<IResult> missing, bool journal)
+    {
         g.MapGet("/", async (HttpContext http, AppDbContext db) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var list = await db.MealPlans.AsNoTracking().Where(x => x.ProfileId == p.Id).OrderByDescending(x => x.UpdatedAt)
                 .Select(x => new PlanSummary(x.Id, x.Name, x.Kind, x.Items.Count, x.UpdatedAt)).ToListAsync();
             return Results.Ok(list);
@@ -47,29 +56,29 @@ public static class MealPlanEndpoints
 
         g.MapPost("/", async (CreatePlanRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             if (await db.MealPlans.CountAsync(x => x.ProfileId == p.Id) >= MaxPlans) return Results.Problem($"Maximum de {MaxPlans} plans.", statusCode: 400);
             var name = string.IsNullOrWhiteSpace(r.Name) ? (r.Kind == MealPlanKind.Weekly ? "Ma semaine" : "Ma journée") : r.Name.Trim();
             if (name.Length > 150) return Results.Problem("Nom trop long.", statusCode: 400);
             var plan = new MealPlan { ProfileId = p.Id, Name = name, Kind = r.Kind, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow() };
             db.MealPlans.Add(plan);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/meal-plans/{plan.Id}", ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
+            return Results.Created($"{http.Request.Path}/{plan.Id}", ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
         });
 
         g.MapGet("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await LoadAsync(db, p.Id, id);
             return plan is null ? Results.NotFound() : Results.Ok(ToDto(plan, NutritionEndpoints.TargetsFor(p, engine, clock)));
         });
 
         g.MapPut("/{id:guid}", async (Guid id, UpdatePlanRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await db.MealPlans.FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
             if (plan is null) return Results.NotFound();
             if (r.Name is { } n)
@@ -89,8 +98,8 @@ public static class MealPlanEndpoints
 
         g.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var n = await db.MealPlans.Where(x => x.Id == id && x.ProfileId == p.Id).ExecuteDeleteAsync();
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
@@ -98,8 +107,8 @@ public static class MealPlanEndpoints
         // Fill or clear one slot (FoodId null = clear). Returns the whole plan (small, keeps totals in sync).
         g.MapPut("/{id:guid}/slots", async (Guid id, SlotRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
             if (plan is null) return Results.NotFound();
             if (SlotError(plan, r.DayIndex, r.Meal, r.IsSnack, r.Slot) is { } err) return Results.Problem(err, statusCode: 400);
@@ -128,8 +137,8 @@ public static class MealPlanEndpoints
         // Copy a whole day onto other days (replaces their content).
         g.MapPost("/{id:guid}/copy-day", async (Guid id, CopyDayRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await db.MealPlans.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id && x.ProfileId == p.Id);
             if (plan is null) return Results.NotFound();
             var days = DayCount(plan);
@@ -152,8 +161,8 @@ public static class MealPlanEndpoints
         // Grocery list: total quantity per food over the whole plan, grouped A / Q / I.
         g.MapGet("/{id:guid}/grocery", async (Guid id, HttpContext http, AppDbContext db) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await LoadAsync(db, p.Id, id);
             if (plan is null) return Results.NotFound();
             var groups = new[] { FoodGroup.Protein, FoodGroup.Fat, FoodGroup.Carb }.Select(gr => new GroceryGroup(gr,
@@ -163,11 +172,13 @@ public static class MealPlanEndpoints
             return Results.Ok(groups);
         });
 
+        if (!journal) return;
+
         // Copy one day of the plan into the journal (snack rows go to "Collations").
         g.MapPost("/{id:guid}/to-journal", async (Guid id, ToJournalRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return NoProfile();
+            var p = await resolve(http, db);
+            if (p is null) return missing();
             var plan = await LoadAsync(db, p.Id, id);
             if (plan is null) return Results.NotFound();
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);

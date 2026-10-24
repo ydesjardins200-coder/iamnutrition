@@ -27,6 +27,8 @@ public sealed class Profile
     public Goal Goal { get; set; }
     /// <summary>Display preference only (storage is always metric).</summary>
     public UnitSystem UnitSystem { get; set; } = UnitSystem.Imperial;
+    /// <summary>Pro's client only: contact email (optional, the client has no account).</summary>
+    public string? ContactEmail { get; set; }
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -185,6 +187,30 @@ public sealed class ProAccessRequest
     public string PracticeType { get; set; } = "";
     /// <summary>Consent date (contact for portal opening only).</summary>
     public DateTimeOffset ConsentAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Date the pro role was granted (admin).</summary>
+    public DateTimeOffset? GrantedAt { get; set; }
+}
+
+/// <summary>Pro's note in a client file.</summary>
+public sealed class ProNote
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public string Text { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum QuestionnaireKind { Evaluation, Review }
+
+/// <summary>Filled questionnaire. AnswersJson: JSON object { questionId: text }.</summary>
+public sealed class QuestionnaireResponse
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public QuestionnaireKind Kind { get; set; }
+    public string AnswersJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

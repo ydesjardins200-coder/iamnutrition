@@ -319,6 +319,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<DateTimeOffset?>("GrantedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -340,6 +343,30 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("ProAccessRequests");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.ProNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "CreatedAt");
+
+                    b.ToTable("ProNotes");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Profile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -353,6 +380,10 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<DateOnly>("BirthDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -431,6 +462,37 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("ProfileId");
 
                     b.ToTable("ProfileExercises");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.QuestionnaireResponse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Kind");
+
+                    b.ToTable("Questionnaires");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.Subscription", b =>
@@ -709,6 +771,15 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Navigation("Food");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.ProNote", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Profile", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.AppUser", null)
@@ -726,6 +797,15 @@ namespace IamNutrition.Api.Data.Migrations
                 {
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany("Exercises")
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.QuestionnaireResponse", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
                         .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
