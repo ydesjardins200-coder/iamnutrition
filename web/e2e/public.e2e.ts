@@ -16,6 +16,18 @@ test.describe("Site public", () => {
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fjournal/);
   });
 
+  test("en-têtes de sécurité", async ({ request }) => {
+    const res = await request.get("/");
+    const csp = res.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers()["permissions-policy"]).toContain("camera=(self)");
+    const api = await request.get("/api/meta/activity-levels");
+    expect(api.headers()["cache-control"]).toContain("no-store");
+    // With the shared secret set on both sides, the API sees the visitor and not the relay.
+    if (process.env.IAM_PROXY_SECRET) expect((await (await request.get("/api/meta/rate-key")).json()).via).toBe("proxy");
+  });
+
   test("le manifeste et le service worker sont servis", async ({ request }) => {
     const m = await (await request.get("/manifest.webmanifest")).json();
     expect(m.start_url).toBe("/app");

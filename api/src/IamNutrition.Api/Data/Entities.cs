@@ -6,6 +6,8 @@ namespace IamNutrition.Api.Data;
 public sealed class AppUser : IdentityUser<Guid>
 {
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Name shown to clients, copied from the access request when the admin grants the pro role.</summary>
+    public string? ProDisplayName { get; set; }
 }
 
 /// <summary>

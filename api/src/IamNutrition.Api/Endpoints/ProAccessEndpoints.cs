@@ -16,7 +16,7 @@ public static class ProAccessEndpoints
     public static readonly string[] PracticeTypes = ["nutritionniste", "kinesiologue", "entraineur", "naturopathe", "autre"];
 
     public sealed record ProAccessRequestDto(string? Name, string? Email, string? PracticeType, bool Consent, string? Website);
-    public sealed record ProAccessItem(Guid Id, string Name, string Email, string PracticeType, DateTimeOffset CreatedAt, DateTimeOffset? GrantedAt, bool HasAccount);
+    public sealed record ProAccessItem(Guid Id, string Name, string Email, string PracticeType, DateTimeOffset CreatedAt, DateTimeOffset? GrantedAt, bool HasAccount, bool EmailConfirmed);
 
     public static void MapProAccess(this IEndpointRouteBuilder app)
     {
@@ -37,13 +37,12 @@ public static class ProAccessEndpoints
 
             var now = clock.GetUtcNow();
             var existing = await db.ProAccessRequests.FirstOrDefaultAsync(x => x.Email == email);
+            // An existing request is never changed from this public form (anyone can type any email).
             if (existing is null)
-                db.ProAccessRequests.Add(new ProAccessRequest { Name = name, Email = email, PracticeType = type, ConsentAt = now, CreatedAt = now, UpdatedAt = now });
-            else
             {
-                existing.Name = name; existing.PracticeType = type; existing.ConsentAt = now; existing.UpdatedAt = now;
+                db.ProAccessRequests.Add(new ProAccessRequest { Name = name, Email = email, PracticeType = type, ConsentAt = now, CreatedAt = now, UpdatedAt = now });
+                await db.SaveChangesAsync();
             }
-            await db.SaveChangesAsync();
             lf.CreateLogger("ProAccess").LogInformation("Demande d'accès pro reçue");
             if (existing is null) await mailer.SendAsync(EmailTemplates.ProAccessReceived(email, name, IdentityEmailSender.WebUrl(config)));
             return Results.Accepted();
@@ -52,7 +51,8 @@ public static class ProAccessEndpoints
         app.MapGet("/api/admin/pro-access-requests", async (AppDbContext db) =>
             Results.Ok(await db.ProAccessRequests.AsNoTracking().OrderByDescending(x => x.CreatedAt)
                 .Select(x => new ProAccessItem(x.Id, x.Name, x.Email, x.PracticeType, x.CreatedAt, x.GrantedAt,
-                    db.Users.Any(u => u.NormalizedEmail == x.Email.ToUpper()))).ToListAsync()))
+                    db.Users.Any(u => u.NormalizedEmail == x.Email.ToUpper()),
+                    db.Users.Any(u => u.NormalizedEmail == x.Email.ToUpper() && u.EmailConfirmed))).ToListAsync()))
             .WithTags("Admin").RequireAuthorization(Policies.Admin);
     }
 

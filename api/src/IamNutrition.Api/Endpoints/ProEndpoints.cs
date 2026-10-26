@@ -238,7 +238,10 @@ public static class ProEndpoints
             if (req is null) return Results.NotFound();
             var user = await users.FindByEmailAsync(req.Email);
             if (user is null) return Results.Problem("Aucun compte avec ce courriel. Invite la personne à créer un compte, puis réessaie.", statusCode: 409);
+            if (!user.EmailConfirmed) return Results.Problem("Le courriel de ce compte n'est pas encore confirmé. La personne doit cliquer le lien reçu à l'inscription (ou le renvoyer depuis Compte).", statusCode: 409);
             if (!await users.IsInRoleAsync(user, Roles.Pro)) await users.AddToRoleAsync(user, Roles.Pro);
+            user.ProDisplayName = req.Name;
+            await users.UpdateAsync(user);
             var first = req.GrantedAt is null;
             req.GrantedAt ??= clock.GetUtcNow();
             await db.SaveChangesAsync();

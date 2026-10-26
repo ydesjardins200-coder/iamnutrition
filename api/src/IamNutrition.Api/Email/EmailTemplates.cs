@@ -5,11 +5,11 @@ namespace IamNutrition.Api.Email;
 /// <summary>Transactional emails, in Quebec French. Simple HTML (inline styles, tables) + text version.</summary>
 public static class EmailTemplates
 {
-    public static EmailMessage Welcome(string to, string webUrl) => Build(to, "Bienvenue chez I AM NUTRITION", "welcome",
+    public static EmailMessage Welcome(string to, string webUrl, string confirmLink) => Build(to, "Bienvenue chez I AM NUTRITION : confirme ton courriel", "welcome",
         "Bienvenue!",
-        ["Ton compte est créé. Prochaine étape : compléter ton profil en 4 courtes étapes pour obtenir tes besoins en calories, protéines, glucides, lipides, eau et fibres.",
-         "Ensuite, ton journal, ton suivi du poids et tes habitudes sont prêts."],
-        ("Compléter mon profil", $"{webUrl}/app/profil"),
+        ["Ton compte est créé. Confirme ton adresse courriel avec le bouton ci-dessous : ça protège ton compte.",
+         "Ensuite, complète ton profil en 4 courtes étapes pour obtenir tes besoins en calories, protéines, glucides, lipides, eau et fibres."],
+        ("Confirmer mon courriel", confirmLink),
         "Tu reçois ce courriel parce qu'un compte a été créé avec cette adresse. Si ce n'est pas toi, tu peux l'ignorer.");
 
     public static EmailMessage PasswordReset(string to, string link) => Build(to, "Réinitialise ton mot de passe", "password-reset",

@@ -51,11 +51,13 @@ public static class NotificationEndpoints
         g.MapPost("/devices", async (DeviceRequest r, HttpContext http, AppDbContext db, IOptions<PushOptions> o, TimeProvider clock) =>
         {
             if (!o.Value.IsConfigured) return Results.Problem("Notifications non offertes.", statusCode: 404);
-            if (r.Endpoint is not { Length: > 0 and <= 1000 } ep || !Uri.TryCreate(ep, UriKind.Absolute, out var u) || u.Scheme != "https"
+            if (r.Endpoint is not { Length: > 0 and <= 1000 } ep || !Uri.TryCreate(ep, UriKind.Absolute, out var u) || !o.Value.IsAllowed(u)
                 || r.P256dh is not { Length: > 0 and <= 200 } || r.Auth is not { Length: > 0 and <= 100 })
                 return Results.Problem("Abonnement invalide.", statusCode: 400);
             var uid = http.User.UserId();
             var d = await db.PushDevices.FirstOrDefaultAsync(x => x.Endpoint == ep);
+            if (d is null && await db.PushDevices.CountAsync(x => x.UserId == uid) >= o.Value.MaxDevicesPerUser)
+                return Results.Problem("Trop d'appareils pour ce compte. Désactive les notifications sur un ancien appareil.", statusCode: 400);
             if (d is null) db.PushDevices.Add(new PushDevice { UserId = uid, Endpoint = ep, P256dh = r.P256dh, Auth = r.Auth, CreatedAt = clock.GetUtcNow() });
             else { d.UserId = uid; d.P256dh = r.P256dh; d.Auth = r.Auth; }
             await db.SaveChangesAsync();

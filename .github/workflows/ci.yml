@@ -67,6 +67,9 @@ jobs:
       Admin__Password: AdminPass123
       MealPhoto__Provider: Fake
       App__WebUrl: http://localhost:3000
+      RateLimits__AuthPerMinute: "1000"
+      RateLimits__ProxySecret: e2e-proxy-secret
+      IAM_PROXY_SECRET: e2e-proxy-secret
       API_URL: http://localhost:5080
       E2E_PG: postgresql://postgres:dev@localhost:5432/iam_e2e
       E2E_ADMIN_EMAIL: admin@e2e.test

@@ -28,6 +28,11 @@ Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Passwor
 
 Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
 
+## 2a000. Sécurité
+- [ ] Même valeur secrète (longue, aléatoire) des deux côtés : Netlify `IAM_PROXY_SECRET` et Railway `RateLimits__ProxySecret` (les limites de débit voient alors le vrai visiteur). Vérifier : `https://<site>/api/meta/rate-key` répond `"proxy"`
+- [ ] Courriels (Resend) requis pour la confirmation des adresses : sans confirmation, impossible d'accorder l'accès pro
+- [ ] Lire et faire valider `docs/efvp.md` (brouillon d'évaluation des facteurs relatifs à la vie privée)
+
 ## 2a00. Sauvegardes et surveillance (voir docs/exploitation.md)
 - [ ] Railway → Postgres → Backups : cocher Daily, Weekly et Monthly
 - [ ] Railway → Postgres → Networking : activer l'accès public (TCP Proxy) pour la copie hors Railway

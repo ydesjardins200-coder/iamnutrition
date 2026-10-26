@@ -68,8 +68,13 @@ public sealed class EmailService(HttpClient http, IOptions<EmailOptions> options
 /// </summary>
 public sealed class IdentityEmailSender(IEmailService email, IConfiguration config) : IEmailSender<AppUser>
 {
-    public Task SendConfirmationLinkAsync(AppUser user, string address, string confirmationLink) =>
-        email.SendAsync(EmailTemplates.Welcome(address, WebUrl(config)));
+    /// <summary>Welcome email with the confirmation button. The link points to the site (/confirmer-courriel), which calls the API.</summary>
+    public Task SendConfirmationLinkAsync(AppUser user, string address, string confirmationLink)
+    {
+        var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(System.Net.WebUtility.HtmlDecode(confirmationLink)).Query);
+        var link = $"{WebUrl(config)}/confirmer-courriel?userId={Uri.EscapeDataString(q["userId"].ToString())}&code={Uri.EscapeDataString(q["code"].ToString())}";
+        return email.SendAsync(EmailTemplates.Welcome(address, WebUrl(config), link));
+    }
 
     public Task SendPasswordResetLinkAsync(AppUser user, string address, string resetLink) =>
         email.SendAsync(EmailTemplates.PasswordReset(address, resetLink));

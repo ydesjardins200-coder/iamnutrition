@@ -32,6 +32,7 @@ export default function RequestsPage() {
                   <div className="truncate text-sm text-spruce/60">{r.email} · {TYPES[r.practiceType] ?? r.practiceType} · {shortDate(r.createdAt.slice(0, 10))}</div>
                 </div>
                 {r.grantedAt ? <span className="rounded-full bg-sprout px-3 py-1 text-sm font-semibold text-[#235c26]">Accès accordé</span>
+                  : r.hasAccount && !r.emailConfirmed ? <span className="text-sm text-spruce/55">Courriel pas encore confirmé</span>
                   : r.hasAccount ? (
                     <button type="button" disabled={busy === r.id} onClick={async () => { setBusy(r.id); setError(null); try { await proApi.grant(r.id); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(null); } }}
                       className="btn-primary min-h-11 !px-5">{busy === r.id ? "…" : "Accorder l'accès pro"}</button>
