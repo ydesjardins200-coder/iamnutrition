@@ -6,6 +6,7 @@ import { WeightChart } from "@/components/app/WeightChart";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { ProgramCard } from "@/components/plans/ProgramCard";
+import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { useMe } from "@/components/MeProvider";
 import { api, type UnitSystem, type WeightHistory } from "@/lib/api";
 import { shortDate, todayISO } from "@/lib/day";
@@ -35,6 +36,7 @@ function Progress() {
       <PageHead title="Progrès" action={<button type="button" onClick={() => setAdding(true)} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
+      <WeekRecapCard unit={unit} />
       {!h ? <Spinner /> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <Card>

@@ -22,8 +22,19 @@ function Journal() {
   const [adding, setAdding] = useState<MealType | null>(null);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [editMeal, setEditMeal] = useState<MealType>("Breakfast");
+  const [prev, setPrev] = useState<JournalDay | null>(null);
+  const [copying, setCopying] = useState<MealType | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const load = useCallback((d: string) => api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal.")), []);
+  const load = useCallback((d: string) => {
+    api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
+    return api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal."));
+  }, []);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
+  async function copy(c: Parameters<typeof api.copyJournal>[0], message: string) {
+    try { const r = await api.copyJournal(c); setToast(`${message} (${r.added} aliment${r.added > 1 ? "s" : ""})`); await load(date); }
+    catch (e) { setToast(e instanceof Error ? e.message : "La copie n'a pas fonctionné."); }
+  }
   useEffect(() => { if (me.hasProfile) { load(date); api.targets().then(setTargets).catch(() => {}); } }, [me.hasProfile, date, load]);
 
   // Deep links: ?ajouter=1&repas=Lunch opens the add sheet.
@@ -54,6 +65,13 @@ function Journal() {
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
+      {toast && <p role="status" className="mb-3 rounded-xl bg-sprout px-4 py-2.5 text-sm font-semibold text-[#235c26]">{toast}</p>}
+      {day && prev && day.meals.every((m) => m.entries.length === 0) && prev.meals.some((m) => m.entries.length > 0) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-leaf/30 bg-white/90 px-4 py-3">
+          <span className="text-sm text-spruce/80">Journée vide. Tu as mangé pareil qu&apos;hier?</span>
+          <button type="button" onClick={() => copy({ fromDate: addDays(date, -1), toDate: date }, "Journée d'hier copiée")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.copy} size={18} />Copier la journée d&apos;hier</button>
+        </div>
+      )}
       {!day ? <Spinner /> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="space-y-4">
@@ -61,7 +79,10 @@ function Journal() {
               <Card key={m.meal} className="!p-0">
                 <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
                   <h2 className="font-display text-lg font-bold">{MEAL_LABEL[m.meal]}</h2>
-                  <span className="text-sm font-semibold tabular-nums text-spruce/70">{nf0.format(m.totals.kcal)} kcal</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-sm font-semibold tabular-nums text-spruce/70">{nf0.format(m.totals.kcal)} kcal</span>
+                    {m.entries.length > 0 && <button type="button" onClick={() => setCopying(m.meal)} aria-label={`Copier le ${MEAL_LABEL[m.meal].toLowerCase()}`} className="grid h-10 w-10 place-items-center rounded-full text-spruce/55 hover:bg-sprout/40 hover:text-leaf"><Ico d={ICONS.copy} size={18} /></button>}
+                  </span>
                 </div>
                 {m.entries.length > 0 && (
                   <ul className="divide-y divide-spruce/[0.06] border-t border-spruce/[0.06]">
@@ -78,9 +99,15 @@ function Journal() {
                     ))}
                   </ul>
                 )}
-                <button type="button" onClick={() => setAdding(m.meal)} className="flex min-h-12 w-full items-center gap-2 border-t border-spruce/[0.06] px-5 text-sm font-semibold text-leaf hover:bg-sprout/25">
-                  <Ico d={ICONS.plus} size={18} />Ajouter un aliment
-                </button>
+                <div className="flex border-t border-spruce/[0.06]">
+                  <button type="button" onClick={() => setAdding(m.meal)} className="flex min-h-12 flex-1 items-center gap-2 px-5 text-sm font-semibold text-leaf hover:bg-sprout/25">
+                    <Ico d={ICONS.plus} size={18} />Ajouter un aliment
+                  </button>
+                  {m.entries.length === 0 && (prev?.meals.find((x) => x.meal === m.meal)?.entries.length ?? 0) > 0 && (
+                    <button type="button" onClick={() => copy({ fromDate: addDays(date, -1), fromMeal: m.meal, toDate: date }, `${MEAL_LABEL[m.meal]} d'hier copié`)}
+                      className="flex min-h-12 items-center gap-1.5 px-4 text-sm font-semibold text-spruce/70 hover:bg-sprout/25 hover:text-leaf"><Ico d={ICONS.copy} size={16} />Comme hier</button>
+                  )}
+                </div>
               </Card>
             ))}
           </div>
@@ -117,6 +144,10 @@ function Journal() {
         )}
       </Sheet>
 
+      <Sheet open={copying !== null} onClose={() => setCopying(null)} title={copying ? `Copier le ${MEAL_LABEL[copying].toLowerCase()}` : ""}>
+        {copying && <CopySheet date={date} meal={copying} onCopy={async (toDate, toMeal) => { const from = copying; setCopying(null); await copy({ fromDate: date, fromMeal: from, toDate, toMeal }, "Repas copié"); }} />}
+      </Sheet>
+
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title="Modifier">
         {editing && (
           <QuantityStep food={editing.food} initial={editing.quantity} meal={editMeal} onMeal={setEditMeal} submitLabel="Enregistrer"
@@ -132,6 +163,33 @@ function Journal() {
 function defaultMeal(): MealType {
   const h = new Date().getHours();
   return h < 10 ? "Breakfast" : h < 14 ? "Lunch" : h < 17 ? "Snack" : h < 21 ? "Dinner" : "Snack";
+}
+
+function CopySheet({ date, meal, onCopy }: { date: string; meal: MealType; onCopy: (toDate: string, toMeal: MealType) => Promise<void> }) {
+  const today = todayISO();
+  const options = [[today, "Aujourd'hui"], [addDays(today, 1), "Demain"], [addDays(today, -1), "Hier"]].filter(([d]) => d !== date) as [string, string][];
+  const [to, setTo] = useState(options[0][0]);
+  const [toMeal, setToMeal] = useState<MealType>(meal);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div>
+      <p className="text-sm font-bold">Vers quel jour?</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {options.map(([d, l]) => (
+          <button key={d} type="button" aria-pressed={to === d} onClick={() => setTo(d)}
+            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${to === d ? "border-spruce bg-spruce text-white" : "border-spruce/15 bg-white"}`}>{l}</button>
+        ))}
+      </div>
+      <p className="mt-4 text-sm font-bold">Dans quel repas?</p>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {MEALS.map((m) => (
+          <button key={m} type="button" aria-pressed={toMeal === m} onClick={() => setToMeal(m)}
+            className={`min-h-11 rounded-xl border text-sm font-semibold ${toMeal === m ? "border-spruce bg-spruce text-white" : "border-spruce/15 bg-white"}`}>{MEAL_LABEL[m]}</button>
+        ))}
+      </div>
+      <button type="button" disabled={busy} onClick={async () => { setBusy(true); await onCopy(to, toMeal); }} className="btn-primary mt-5 min-h-12 w-full justify-center">{busy ? "…" : "Copier"}</button>
+    </div>
+  );
 }
 
 export default function JournalPage() {

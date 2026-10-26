@@ -228,6 +228,8 @@ public sealed class NotificationSettings
     public bool WaterEnabled { get; set; } = true;
     public bool ProgramEnabled { get; set; } = true;
     public bool ProEnabled { get; set; } = true;
+    /// <summary>Sunday evening: "your weekly recap is ready".</summary>
+    public bool WeeklyRecapEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

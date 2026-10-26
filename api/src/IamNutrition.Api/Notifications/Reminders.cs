@@ -16,6 +16,7 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
     /// <summary>Water reminders: local time and the share of the daily target expected by then.</summary>
     internal static readonly (TimeOnly At, double Share)[] Water = [(new(10, 30), 0.25), (new(14, 0), 0.5), (new(16, 30), 0.75)];
     internal static readonly TimeOnly ProgramAt = new(9, 0);
+    internal static readonly TimeOnly RecapAt = new(18, 0);
 
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
     {
@@ -85,6 +86,9 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
             else if (day > 1 && day <= total && (day - 1) % 7 == 0)
                 due.Add(($"program-week{(day - 1) / 7 + 1}", new PushMessage("I AM NUTRITION", $"Ton plan entame sa semaine {(day - 1) / 7 + 1}. Ajoute ta pesée pour suivre la courbe.", "/app/progres?pesee=1", "program")));
         }
+        if (s.WeeklyRecapEnabled && date.DayOfWeek == DayOfWeek.Sunday && Due(time, RecapAt)
+            && await db.FoodLog.AnyAsync(f => f.ProfileId == p.Id && f.Date > date.AddDays(-7) && f.Date <= date, ct))
+            due.Add(("recap", new PushMessage("I AM NUTRITION", "Ton bilan de la semaine est prêt.", "/app/progres#bilan", "recap")));
         return due;
     }
 }
