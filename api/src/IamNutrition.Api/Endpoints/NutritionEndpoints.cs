@@ -137,13 +137,19 @@ public static class NutritionEndpoints
     internal static string? Validate(ProfileDto d, NutritionEngine engine, TimeProvider clock)
     {
         if (string.IsNullOrWhiteSpace(d.FirstName)) return "Prénom requis.";
+        if (d.FirstName.Trim().Length > 100 || (d.LastName?.Trim().Length ?? 0) > 100) return "Nom trop long.";
+        if (!Enum.IsDefined(d.Sex) || !Enum.IsDefined(d.ActivityLevel) || !Enum.IsDefined(d.Goal) || (d.UnitSystem is { } us && !Enum.IsDefined(us)))
+            return "Valeur invalide.";
+        var exercises = d.Exercises ?? [];
+        if (exercises.Count > engine.Settings.Exercises.Count || exercises.Select(e => e.ActivityCode).Distinct().Count() != exercises.Count)
+            return "Liste d'exercices invalide.";
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var age = new Profile { BirthDate = d.BirthDate }.AgeOn(today);
         if (age < engine.Settings.MinAge) return $"Le calcul est offert à partir de {engine.Settings.MinAge} ans. Avant cet âge, parle à un professionnel de la santé.";
         if (age > 100) return "Âge hors limites.";
         if (d.WeightKg is < 25 or > 350) return "Poids hors limites.";
         if (d.HeightCm is < 100 or > 250) return "Taille hors limites.";
-        foreach (var e in d.Exercises)
+        foreach (var e in exercises)
         {
             if (!engine.Settings.Exercises.ContainsKey(e.ActivityCode)) return $"Activité inconnue : {e.ActivityCode}";
             if (e.MinutesPerDay is < 0 or > 600) return "Durée d'exercice invalide.";
@@ -163,7 +169,7 @@ public static class NutritionEndpoints
         p.Goal = d.Goal;
         if (d.UnitSystem is { } u) p.UnitSystem = u;
         p.Exercises.Clear();
-        p.Exercises.AddRange(d.Exercises.Where(e => e.MinutesPerDay > 0)
+        p.Exercises.AddRange((d.Exercises ?? []).Where(e => e.MinutesPerDay > 0)
             .Select(e => new ProfileExercise { ActivityCode = e.ActivityCode, MinutesPerDay = e.MinutesPerDay }));
         p.UpdatedAt = DateTimeOffset.UtcNow;
     }

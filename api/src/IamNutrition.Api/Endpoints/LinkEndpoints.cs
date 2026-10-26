@@ -257,13 +257,11 @@ public static class LinkEndpoints
             .FirstOrDefaultAsync(m => m.Id == planId && m.ProfileId != null && files.Contains(m.ProfileId.Value));
     }
 
-    /// <summary>Pro's display name: name of their access request, otherwise their email.</summary>
+    /// <summary>Pro's display name, set by the admin when granting access (never their email, never public input).</summary>
     internal static async Task<string> ProNameAsync(AppDbContext db, UserManager<AppUser> users, Guid proUserId)
     {
         var u = await users.FindByIdAsync(proUserId.ToString());
-        if (u?.Email is not { } email) return "Ton professionnel";
-        var req = await db.ProAccessRequests.AsNoTracking().Where(x => x.Email == email.ToLower()).Select(x => x.Name).FirstOrDefaultAsync();
-        return req ?? email;
+        return string.IsNullOrWhiteSpace(u?.ProDisplayName) ? "Ton professionnel" : u.ProDisplayName;
     }
 
     private static string ProductName(ShopOptions shop, string id) => shop.Products.TryGetValue(id, out var p) && p.Name.Length > 0 ? p.Name : id;

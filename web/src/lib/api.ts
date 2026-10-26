@@ -47,7 +47,7 @@ export interface Profile {
 export type UnitSystem = "Imperial" | "Metric";
 export type MealType = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
-export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean }
+export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean }
 
 export interface Food {
   id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;
@@ -108,7 +108,7 @@ export interface ProNote { id: string; text: string; createdAt: string }
 export type QuestionnaireKind = "Evaluation" | "Review";
 export interface QuestionnaireTemplate { kind: QuestionnaireKind; title: string; questions: { id: string; label: string; type: "text" | "cups" | "percent" }[] }
 export interface Questionnaire { id: string; kind: QuestionnaireKind; answers: Record<string, string>; createdAt: string; updatedAt: string }
-export interface AccessRequest { id: string; name: string; email: string; practiceType: string; createdAt: string; grantedAt: string | null; hasAccount: boolean }
+export interface AccessRequest { id: string; name: string; email: string; practiceType: string; createdAt: string; grantedAt: string | null; hasAccount: boolean; emailConfirmed: boolean }
 
 export interface LinkStatus { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null }
 export interface InvitationCreated { link: string; expiresAt: string; emailed: boolean }
@@ -303,6 +303,7 @@ export const api = {
   exercises: () => request<ExerciseInfo[]>("/meta/exercises"),
   calc: (body: Record<string, unknown>) => request<NutritionTargets>("/calc", { method: "POST", body: json(body) }),
 
+  resendConfirmation: () => request<void>("/account/confirmation", { method: "POST" }),
   getProfile: () => request<Profile>("/profile"),
   saveProfile: (p: Profile) => request<Profile>("/profile", { method: "PUT", body: json(p) }),
   targets: () => request<NutritionTargets>("/profile/targets"),

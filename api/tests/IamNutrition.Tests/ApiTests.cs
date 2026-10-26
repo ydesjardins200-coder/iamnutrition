@@ -39,9 +39,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Admin:Email", "admin@test.local");
         builder.UseSetting("Admin:Password", "AdminPass123");
         builder.UseSetting("RateLimits:FormsPer10Min", "1000");
+        builder.UseSetting("RateLimits:AuthPerMinute", "10000");
         builder.UseSetting("Push:PublicKey", "test-public-key");
         builder.UseSetting("Push:PrivateKey", "test-private-key");
         builder.UseSetting("Push:Scheduler", "false");
+        builder.UseSetting("Push:AllowedHosts:0", "push.test");
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<IEmailService>();
@@ -119,12 +121,20 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private async Task<HttpClient> SignedInAsync(string? email = null, string password = "Password123")
+    private async Task<HttpClient> SignedInAsync(string? email = null, string password = "Password123", bool confirmed = true)
     {
         email ??= $"u{Guid.NewGuid():N}@test.local";
         var c = factory.NewClient();
         if (email != "admin@test.local")
+        {
             (await c.PostAsJsonAsync("/api/auth/register", new { email, password })).EnsureSuccessStatusCode();
+            if (confirmed)
+            {
+                using var scope = factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.EmailConfirmed, true));
+            }
+        }
         (await c.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password })).EnsureSuccessStatusCode();
         return c;
     }
@@ -135,6 +145,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var c = factory.NewClient();
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/health")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/health/ready")).StatusCode);
+        var res = await c.GetAsync("/api/meta/activity-levels");
+        Assert.Equal("nosniff", res.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("no-store", res.Headers.CacheControl?.ToString());
+        Assert.Equal("direct", (await c.GetFromJsonAsync<JsonElement>("/api/meta/rate-key")).GetProperty("via").GetString());
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(1107, await db.Foods.CountAsync(f => f.Source == "dom-excel"));
@@ -623,6 +637,53 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(1, (await c.GetFromJsonAsync<JsonElement>("/api/notifications")).GetProperty("devices").GetInt32());
         (await c.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/notifications/devices") { Content = JsonContent.Create(new { endpoint }) })).EnsureSuccessStatusCode();
         Assert.Equal(0, (await c.GetFromJsonAsync<JsonElement>("/api/notifications")).GetProperty("devices").GetInt32());
+    }
+
+    [Fact]
+    public async Task Security_confirmation_roles_pro_name_push_hosts_and_input_limits()
+    {
+        // Sign-up sends the confirmation link to the site; confirming flips EmailConfirmed.
+        var email = $"sec{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email, confirmed: false);
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("emailConfirmed").GetBoolean());
+        var mail = factory.EmailsLast(email, "welcome");
+        var link = System.Text.RegularExpressions.Regex.Match(mail.Text, @"https?://\S+/confirmer-courriel\?userId=([^&\s]+)&code=(\S+)");
+        Assert.True(link.Success, mail.Text);
+        var confirm = await factory.NewClient().GetAsync($"/api/auth/confirmEmail?userId={link.Groups[1].Value}&code={link.Groups[2].Value}");
+        Assert.True(confirm.IsSuccessStatusCode);
+        Assert.True((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("emailConfirmed").GetBoolean());
+
+        // Roles only go to confirmed emails.
+        var squatter = $"sq{Guid.NewGuid():N}@test.local";
+        await SignedInAsync(squatter, confirmed: false);
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/users/{squatter}/roles", new { role = "pro" })).StatusCode);
+
+        // The public access form never rewrites an existing request (name shown to clients).
+        var pub = factory.NewClient();
+        (await pub.PostAsJsonAsync("/api/pro/access-requests", new { name = "Marie Vrai", email, practiceType = "kinesiologue", consent = true })).EnsureSuccessStatusCode();
+        (await pub.PostAsJsonAsync("/api/pro/access-requests", new { name = "Appelle le 1-800", email, practiceType = "autre", consent = true })).EnsureSuccessStatusCode();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal("Marie Vrai", await db.ProAccessRequests.Where(x => x.Email == email).Select(x => x.Name).SingleAsync());
+        }
+
+        // Unused Identity routes are closed.
+        foreach (var path in new[] { "/api/auth/manage/info", "/api/auth/refresh", "/api/auth/forgotPassword", "/api/auth/resendConfirmationEmail" })
+            Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync(path, new { email })).StatusCode);
+
+        // Push endpoints: known push services only.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint = "https://internal.example/hook", p256dh = "k", auth = "a" })).StatusCode);
+
+        // Profile input: enums by name only, long names refused, exercises null accepted.
+        var profile = new Dictionary<string, object?> { ["firstName"] = "S", ["birthDate"] = "1990-01-01", ["sex"] = "F", ["heightCm"] = 165, ["weightKg"] = 60, ["activityLevel"] = 99, ["goal"] = "Maintain", ["exercises"] = null };
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/profile", profile)).StatusCode);
+        profile["activityLevel"] = "Active"; profile["firstName"] = new string('x', 150);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/profile", profile)).StatusCode);
+        profile["firstName"] = "S";
+        Assert.True((await c.PutAsJsonAsync("/api/profile", profile)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/calc", new { age = 30, sex = "F", weightKg = 60, heightCm = 165, activityLevel = 99, goal = "Maintain" })).StatusCode);
     }
 
     private async Task<HttpClient> ProAsync()

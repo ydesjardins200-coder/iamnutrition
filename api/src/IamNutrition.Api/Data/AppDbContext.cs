@@ -37,6 +37,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(b);
 
+        b.Entity<AppUser>(e => e.Property(x => x.ProDisplayName).HasMaxLength(100));
+
         b.Entity<Profile>(e =>
         {
             e.HasIndex(x => x.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");

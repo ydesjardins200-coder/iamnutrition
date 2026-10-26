@@ -19,6 +19,7 @@ export default function AccountPage() {
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <PasswordCard />
         <div className="space-y-4">
+          {!me.emailConfirmed && <ConfirmCard />}
           <InstallCard />
           <NotificationsCard />
           <ProsCard />
@@ -121,6 +122,20 @@ function DeleteCard() {
 }
 
 /** Linked professionals (consent) with immediate withdrawal. */
+/** Email not confirmed yet: resend the link. */
+function ConfirmCard() {
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-bold">Confirme ton courriel</h2>
+      <p className="mt-1 text-sm text-spruce/70">Clique le lien reçu à l&apos;inscription. Ça protège ton compte et c&apos;est requis pour un accès professionnel.</p>
+      <button type="button" disabled={state === "busy" || state === "sent"} onClick={async () => { setState("busy"); try { await api.resendConfirmation(); setState("sent"); } catch { setState("error"); } }}
+        className="btn-ghost mt-3 min-h-11 border-spruce/15 bg-white !px-5">{state === "sent" ? "Courriel envoyé" : state === "busy" ? "…" : "Renvoyer le courriel"}</button>
+      {state === "error" && <p className="mt-2 text-sm text-[#8a2a20]">Réessaie dans quelques minutes.</p>}
+    </Card>
+  );
+}
+
 /** Meal photo consent (Law 25): shown once the member has given it, so it can be withdrawn. */
 function PhotoConsentCard() {
   const [s, setS] = useState<PhotoStatus | null>(null);

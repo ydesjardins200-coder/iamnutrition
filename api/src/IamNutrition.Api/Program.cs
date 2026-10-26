@@ -93,7 +93,8 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
 }
 // Notifications (Web Push, VAPID keys in Push__PublicKey / Push__PrivateKey) and the reminder loop.
 builder.Services.Configure<IamNutrition.Api.Notifications.PushOptions>(config.GetSection("Push"));
-builder.Services.AddHttpClient<IamNutrition.Api.Notifications.IPushSender, IamNutrition.Api.Notifications.WebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<IamNutrition.Api.Notifications.IPushSender, IamNutrition.Api.Notifications.WebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<IamNutrition.Api.Notifications.Notifier>();
 builder.Services.AddScoped<IamNutrition.Api.Notifications.ReminderRunner>();
 builder.Services.AddHostedService<IamNutrition.Api.Notifications.ReminderScheduler>();
@@ -116,7 +117,8 @@ builder.Services.AddSingleton<IStripeClient>(sp =>
 });
 
 // ---------- HTTP ----------
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// Enums as names only: "Active", never 99 (an unknown number used to be saved and crash the calculations later).
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -130,12 +132,16 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
     o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        ClientKey.Of(ctx, config),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     // Public forms (anti-spam): 5 submissions per 10 min per IP.
     o.AddPolicy("forms", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        ClientKey.Of(ctx, config),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:FormsPer10Min", 5), Window = TimeSpan.FromMinutes(10) }));
+    // Sign-in, sign-up, password reset (credential stuffing): per IP and per minute, on top of the account lockout.
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx, config),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:AuthPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
@@ -145,12 +151,35 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
+if (app.Environment.IsProduction()) app.UseHsts();
+// Security headers on every answer; API answers (health data) are never cached by browsers or proxies.
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "no-referrer";
+    h["Cross-Origin-Resource-Policy"] = "same-site";
+    if (ctx.Request.Path.StartsWithSegments("/api")) h.CacheControl = "no-store";
+    await next();
+});
 if (!app.Environment.IsProduction())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 app.UseCors();
+app.Use(async (ctx, next) =>
+{
+    var p = ctx.Request.Path;
+    if (p.StartsWithSegments("/api/auth/refresh") || p.StartsWithSegments("/api/auth/forgotPassword") || p.StartsWithSegments("/api/auth/resetPassword")
+        || p.StartsWithSegments("/api/auth/resendConfirmationEmail") || p.StartsWithSegments("/api/auth/manage"))
+    {
+        ctx.Response.StatusCode = 404;
+        return;
+    }
+    await next();
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -172,7 +201,9 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
         return Results.Json(new { status = "degraded", database = "down" }, statusCode: 503);
     }
 }).AllowAnonymous().ExcludeFromDescription();
-app.MapGroup("/api/auth").WithTags("Auth").MapIdentityApi<AppUser>();
+app.MapGroup("/api/auth").WithTags("Auth").RequireRateLimiting("auth").MapIdentityApi<AppUser>();
+// Lets the admin check that rate limits see the real visitor (through the site) and not the proxy.
+app.MapGet("/api/meta/rate-key", (HttpContext ctx) => Results.Ok(new { via = ClientKey.Via(ctx, config) })).AllowAnonymous().ExcludeFromDescription();
 app.MapAccount();
 app.MapNutrition();
 app.MapFoods();

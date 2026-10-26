@@ -1,9 +1,10 @@
 import { expect, request as pwRequest, test } from "@playwright/test";
-import { PASSWORD, loginAdmin, uniqueEmail } from "./helpers";
+import { PASSWORD, loginAdmin, sql, uniqueEmail } from "./helpers";
 
 test("portail pro : client, plan et page d'impression", async ({ page, baseURL }) => {
   const email = uniqueEmail("pro");
   expect((await page.request.post("/api/auth/register", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  sql(`update "AspNetUsers" set "EmailConfirmed" = true where "Email" = '${email}'`); // roles only go to confirmed emails
   const admin = await pwRequest.newContext({ baseURL });
   await loginAdmin(admin);
   expect((await admin.post(`/api/admin/users/${email}/roles`, { data: { role: "pro" } })).ok()).toBeTruthy();

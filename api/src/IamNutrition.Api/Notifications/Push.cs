@@ -16,9 +16,15 @@ public sealed class PushOptions
     public string PrivateKey { get; set; } = "";
     /// <summary>Contact for the push services: "mailto:…" or the site URL. Default: App:WebUrl.</summary>
     public string Subject { get; set; } = "";
+    /// <summary>Push services allowed as subscription endpoints (host or parent domain). Anything else is refused.</summary>
+    public string[] AllowedHosts { get; set; } = ["fcm.googleapis.com", "push.services.mozilla.com", "web.push.apple.com", "notify.windows.com"];
+    /// <summary>Devices per account (phone, tablet, computers).</summary>
+    public int MaxDevicesPerUser { get; set; } = 10;
     /// <summary>Runs the reminder loop (off in tests, which call it directly).</summary>
     public bool Scheduler { get; set; } = true;
     public bool IsConfigured => PublicKey.Length > 0 && PrivateKey.Length > 0;
+    public bool IsAllowed(Uri u) => u.Scheme == "https" && u.IsDefaultPort &&
+        AllowedHosts.Any(h => u.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || u.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>What the phone shows. Never health values (Law 25): a neutral sentence and the page to open.</summary>

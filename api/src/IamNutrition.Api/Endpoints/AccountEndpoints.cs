@@ -10,7 +10,7 @@ namespace IamNutrition.Api.Endpoints;
 
 public static class AccountEndpoints
 {
-    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile);
+    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed);
     public sealed record RoleRequest(string Role);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record DeleteAccountRequest(string Password);
@@ -27,8 +27,19 @@ public static class AccountEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
             var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || sub?.IsPremium(clock.GetUtcNow()) == true;
             var hasProfile = await db.Profiles.AnyAsync(p => p.UserId == user.Id);
-            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, hasProfile));
+            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, hasProfile, user.EmailConfirmed));
         }).WithTags("Account").RequireAuthorization();
+
+        // Sends the confirmation email again (signed-in user, for their own address only).
+        app.MapPost("/api/account/confirmation", async (HttpContext http, UserManager<AppUser> users, IEmailSender<AppUser> sender, IConfiguration config) =>
+        {
+            var user = await users.GetUserAsync(http.User);
+            if (user?.Email is null) return Results.Unauthorized();
+            if (user.EmailConfirmed) return Results.NoContent();
+            var code = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(await users.GenerateEmailConfirmationTokenAsync(user)));
+            await sender.SendConfirmationLinkAsync(user, user.Email, $"{IdentityEmailSender.WebUrl(config)}/confirmer-courriel?userId={user.Id}&code={code}");
+            return Results.NoContent();
+        }).WithTags("Account").RequireAuthorization().RequireRateLimiting("forms");
 
         // Cookie logout (MapIdentityApi does not provide one).
         app.MapPost("/api/auth/logout", async (SignInManager<AppUser> signIn) =>
@@ -153,6 +164,8 @@ public static class AccountEndpoints
             if (!Roles.All.Contains(req.Role)) return Results.Problem("Rôle inconnu.", statusCode: 400);
             var user = await users.FindByEmailAsync(email);
             if (user is null) return Results.NotFound();
+            // Anyone can sign up with someone else's email: roles only go to confirmed emails.
+            if (!user.EmailConfirmed) return Results.Problem("Le courriel de ce compte n'est pas encore confirmé.", statusCode: 409);
             if (!await users.IsInRoleAsync(user, req.Role)) await users.AddToRoleAsync(user, req.Role);
             return Results.NoContent();
         });
