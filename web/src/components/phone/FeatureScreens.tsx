@@ -36,7 +36,7 @@ export function ScanMock() {
             <span className="font-semibold">Yogourt grec, nature, 2 %</span>
             <span className="rounded-full bg-sprout px-2 py-0.5 text-[10px] font-semibold text-[#235c26]">Trouvé</span>
           </div>
-          <div className="mt-1 text-[10px] text-spruce/60">Portion 175 ml · 115 kcal</div>
+          <div className="mt-1 text-[10px] text-spruce/70">Portion 175 ml · 115 kcal</div>
           <div className="mt-2 rounded-xl bg-leaf py-1.5 text-center text-[11px] font-semibold text-white">Ajouter au déjeuner</div>
         </div>
       </div>
@@ -69,12 +69,12 @@ export function FoodsMock() {
         <Card key={f.n} className="fx-rise flex items-center justify-between !py-2.5" style={{ animationDelay: `${0.9 + i * 0.15}s` }}>
           <div className="min-w-0">
             <div className="truncate font-semibold">{f.n}</div>
-            <div className="text-[10px] text-spruce/55">{f.s}</div>
+            <div className="text-[10px] text-spruce/70">{f.s}</div>
           </div>
           <span className="ml-2 shrink-0 font-semibold tabular-nums">{f.k} kcal</span>
         </Card>
       ))}
-      <div className="mt-auto text-center text-[10px] text-spruce/50">Recherche sans accents · valeurs par portion</div>
+      <div className="mt-auto text-center text-[10px] text-spruce/70">Recherche sans accents · valeurs par portion</div>
     </BrandPhone>
   );
 }
@@ -90,7 +90,7 @@ export function RecipesMock() {
       </div>
       <div className="fx-rise" style={{ animationDelay: ".25s" }}>
         <div className="font-display text-[15px] font-bold">Bol de saumon, quinoa et légumes</div>
-        <div className="text-[10px] text-spruce/55">Adaptée à tes cibles</div>
+        <div className="text-[10px] text-spruce/70">Adaptée à tes cibles</div>
       </div>
       <div className="grid grid-cols-3 gap-1.5">
         {[["Protéines", "#e3f2df", "#235c26"], ["Glucides", "#fcefd6", "#7a4c0c"], ["Lipides", "#efe6f2", "#5a3b65"]].map(([l, bg, fg], i) => (
@@ -117,7 +117,7 @@ export function HabitsMock() {
       <Card>
         <div className="flex items-baseline justify-between">
           <span className="font-semibold">Eau</span>
-          <span className="text-[11px] tabular-nums text-spruce/60"><b className="text-spruce">6</b> / 8 verres</span>
+          <span className="text-[11px] tabular-nums text-spruce/70"><b className="text-spruce">6</b> / 8 verres</span>
         </div>
         <div className="mt-2 grid grid-cols-8 gap-1">
           {Array.from({ length: 8 }, (_, i) => (
@@ -130,14 +130,14 @@ export function HabitsMock() {
       <Card>
         <div className="flex items-baseline justify-between">
           <span className="font-semibold">Sommeil</span>
-          <span className="text-[11px] text-spruce/60">Cible 7–9 h</span>
+          <span className="text-[11px] text-spruce/70">Cible 7–9 h</span>
         </div>
         <div className="mt-2 flex h-20 items-end gap-2">
           {[["L", 7.2], ["M", 6.5], ["M", 7.8], ["J", 8.1], ["V", 6.9], ["S", 8.6], ["D", 7.5]].map(([d, h], i) => (
             <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <span className={`fx-grow block w-full rounded-md ${Number(h) >= 7 ? "bg-[linear-gradient(180deg,#a881b3,#7d5a86)]" : "bg-[#d9c9de]"}`}
                 style={{ height: `${(Number(h) / 9) * 52}px`, animationDelay: `${0.4 + i * 0.1}s` }} />
-              <span className="text-[9px] text-spruce/50">{d}</span>
+              <span className="text-[9px] text-spruce/70">{d}</span>
             </div>
           ))}
         </div>
@@ -184,13 +184,13 @@ export function GoalsMock() {
   return (
     <BrandPhone title="Mon objectif" subtitle="Perte de poids · 12 semaines" tab="progress">
       <div className="grid grid-cols-3 gap-1 rounded-full bg-white p-1 text-[10px] ring-1 ring-spruce/10">
-        {["Perdre", "Maintenir", "Prendre"].map((g, i) => <span key={g} className={`rounded-full py-1 text-center ${i === 0 ? "bg-spruce font-semibold text-white" : "text-spruce/60"}`}>{g}</span>)}
+        {["Perdre", "Maintenir", "Prendre"].map((g, i) => <span key={g} className={`rounded-full py-1 text-center ${i === 0 ? "bg-spruce font-semibold text-white" : "text-spruce/70"}`}>{g}</span>)}
       </div>
       <Card>
         <div className="flex items-end justify-between">
-          <div><div className="text-[10px] text-spruce/55">Actuel</div><div className="font-display text-xl font-bold">140 lb</div></div>
+          <div><div className="text-[10px] text-spruce/70">Actuel</div><div className="font-display text-xl font-bold">140 lb</div></div>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3e8e41" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          <div className="text-right"><div className="text-[10px] text-spruce/55">Visé</div><div className="font-display text-xl font-bold text-leaf">125 lb</div></div>
+          <div className="text-right"><div className="text-[10px] text-spruce/70">Visé</div><div className="font-display text-xl font-bold text-leaf">125 lb</div></div>
         </div>
         <svg viewBox="0 0 220 110" className="mt-2 w-full" aria-hidden>
           <defs><linearGradient id="fx-goal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3e8e41" stopOpacity=".25" /><stop offset="1" stopColor="#3e8e41" stopOpacity="0" /></linearGradient></defs>
@@ -205,7 +205,7 @@ export function GoalsMock() {
         <b>−1,3 lb par semaine.</b> Un rythme réaliste et durable.
       </div>
       <Card className="fx-rise !py-2.5" style={{ animationDelay: "1.6s" }}>
-        <div className="flex justify-between"><span className="text-spruce/60">Prochaine pesée</span><b>Lundi</b></div>
+        <div className="flex justify-between"><span className="text-spruce/70">Prochaine pesée</span><b>Lundi</b></div>
       </Card>
     </BrandPhone>
   );
@@ -221,11 +221,11 @@ export function OfflineMock() {
       </div>
       {[["Déjeuner", "Gruau, petits fruits, yogourt grec"], ["Dîner", "Poulet, riz brun et brocoli"], ["Collation", "Pomme et beurre d'arachide"], ["Souper", "Saumon, quinoa et salade"]].map(([m, d], i) => (
         <Card key={m} className="fx-rise !py-2.5" style={{ animationDelay: `${0.4 + i * 0.15}s` }}>
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-leaf">{m}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-leaf-dark">{m}</div>
           <div className="font-medium">{d}</div>
         </Card>
       ))}
-      <div className="fx-fade mt-auto flex items-center justify-center gap-2 text-[10px] text-spruce/55" style={{ animationDelay: "1.3s" }}>
+      <div className="fx-fade mt-auto flex items-center justify-center gap-2 text-[10px] text-spruce/70" style={{ animationDelay: "1.3s" }}>
         <span className="fx-spin inline-block h-3 w-3 rounded-full border-2 border-leaf border-t-transparent" />
         Synchronisation au retour du réseau · Bientôt
       </div>
@@ -252,7 +252,7 @@ export function PrivacyMock() {
       <Card className="fx-rise !py-2.5" style={{ animationDelay: ".95s" }}>
         <div className="flex items-center justify-between font-medium text-[#b23a2b]"><span>Supprimer mon compte</span><span aria-hidden>›</span></div>
       </Card>
-      <div className="mt-auto text-center text-[10px] text-spruce/50">Conforme à la Loi 25 du Québec</div>
+      <div className="mt-auto text-center text-[10px] text-spruce/70">Conforme à la Loi 25 du Québec</div>
     </BrandPhone>
   );
 }
@@ -269,7 +269,7 @@ export function UpdatesMock() {
         <Card key={u.title} className="fx-rise" style={{ animationDelay: `${0.25 + i * 0.25}s` }}>
           <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${u.c}`}>{u.tag}</span>
           <div className="mt-1.5 font-semibold">{u.title}</div>
-          <div className="text-[11px] text-spruce/60">{u.text}</div>
+          <div className="text-[11px] text-spruce/70">{u.text}</div>
         </Card>
       ))}
       <div className="fx-fade mt-auto flex items-center justify-center gap-2 rounded-2xl bg-spruce py-2 text-[11px] font-semibold text-white" style={{ animationDelay: "1.1s" }}>

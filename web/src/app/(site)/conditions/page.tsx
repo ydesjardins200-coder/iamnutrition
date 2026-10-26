@@ -6,6 +6,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Conditions d'utilisation",
   description: "Les conditions qui encadrent l'utilisation d'I AM NUTRITION et de l'abonnement Premium.",
+  alternates: { canonical: "/conditions" },
 };
 
 export default function TermsPage() {

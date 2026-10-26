@@ -20,7 +20,7 @@ const Seg = <T extends string>({ items, value, onChange }: { items: { id: T; lab
   <div className="grid gap-1 rounded-full bg-white p-1 text-[10px] ring-1 ring-spruce/10" style={{ gridTemplateColumns: `repeat(${items.length},1fr)` }}>
     {items.map((it) => (
       <button key={it.id} type="button" onClick={() => onChange(it.id)} aria-pressed={value === it.id}
-        className={`rounded-full py-1.5 font-semibold transition-colors ${value === it.id ? "bg-spruce text-white shadow" : "text-spruce/60 hover:text-spruce"}`}>{it.label}</button>
+        className={`rounded-full py-1.5 font-semibold transition-colors ${value === it.id ? "bg-spruce text-white shadow" : "text-spruce/70 hover:text-spruce"}`}>{it.label}</button>
     ))}
   </div>
 );
@@ -75,17 +75,17 @@ export function LogScreen() {
           </div>
         </div>
       </div>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-leaf">Déjeuner</div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-leaf-dark">Déjeuner</div>
       {BREAKFAST.map((x) => <FoodRow key={x.n} x={x} />)}
-      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-leaf">
+      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-leaf-dark">
         <span>Collation</span>
-        {added.length > 0 && <button type="button" onClick={() => setAdded([])} className="normal-case text-spruce/50 hover:text-spruce">Effacer</button>}
+        {added.length > 0 && <button type="button" onClick={() => setAdded([])} className="normal-case text-spruce/70 hover:text-spruce">Effacer</button>}
       </div>
       <div className="flex min-h-0 flex-col gap-1.5 overflow-hidden">
         {added.slice(-2).map((x, i) => <FoodRow key={`${x.n}-${added.length - 2 + i}`} x={x} fresh />)}
       </div>
       <button type="button" onClick={() => setAdded((a) => [...a, next])}
-        className="mt-auto flex items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-leaf/40 py-2 text-[11px] font-semibold text-leaf transition hover:bg-leaf/5 active:scale-[.98]">
+        className="mt-auto flex items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-leaf/40 py-2 text-[11px] font-semibold text-leaf-dark transition hover:bg-leaf/5 active:scale-[.98]">
         + Ajouter : {next.n.toLowerCase()} ({next.k} kcal)
       </button>
     </BrandPhone>
@@ -94,7 +94,7 @@ export function LogScreen() {
 
 const FoodRow = ({ x, fresh = false }: { x: Food; fresh?: boolean }) => (
   <div className={`flex items-center justify-between rounded-xl bg-white px-3 py-1.5 shadow-[0_4px_10px_-8px_rgba(18,55,42,.4)] ring-1 ring-spruce/5 ${fresh ? "fx-rise" : ""}`}>
-    <div className="min-w-0"><div className="truncate font-medium">{x.n}</div><div className="text-[9px] text-spruce/50">{x.s}</div></div>
+    <div className="min-w-0"><div className="truncate font-medium">{x.n}</div><div className="text-[9px] text-spruce/70">{x.s}</div></div>
     <span className="ml-2 shrink-0 font-semibold tabular-nums">{x.k} kcal</span>
   </div>
 );
@@ -120,13 +120,13 @@ export function PlanScreen() {
           <div className="grid grid-cols-7 gap-1">
             {DAYS.map((d, i) => (
               <button key={d} type="button" onClick={() => setDay(i)} aria-pressed={day === i}
-                className={`rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${day === i ? "bg-leaf text-white shadow" : "bg-white text-spruce/60 ring-1 ring-spruce/10 hover:text-spruce"}`}>{d}</button>
+                className={`rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${day === i ? "bg-leaf text-white shadow" : "bg-white text-spruce/70 ring-1 ring-spruce/10 hover:text-spruce"}`}>{d}</button>
             ))}
           </div>
           <div key={day} className="flex flex-col gap-1.5">
             {MENUS[day % MENUS.length].map(([m, d], i) => (
               <div key={m} className="fx-rise rounded-xl bg-white px-3 py-2 shadow-[0_4px_10px_-8px_rgba(18,55,42,.4)] ring-1 ring-spruce/5" style={{ animationDelay: `${i * 60}ms` }}>
-                <div className="text-[9px] font-semibold uppercase tracking-wide text-leaf">{m}</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wide text-leaf-dark">{m}</div>
                 <div className="font-medium">{d}</div>
               </div>
             ))}
@@ -134,7 +134,7 @@ export function PlanScreen() {
         </>
       ) : (
         <div className="flex flex-col gap-1">
-          <div className="text-[10px] text-spruce/55">{done.size} sur {GROCERY.length} dans le panier</div>
+          <div className="text-[10px] text-spruce/70">{done.size} sur {GROCERY.length} dans le panier</div>
           {GROCERY.map((g) => {
             const on = done.has(g);
             return (
@@ -144,7 +144,7 @@ export function PlanScreen() {
                 <span className={`grid h-4 w-4 place-items-center rounded-md border-2 transition-colors ${on ? "border-leaf bg-leaf text-white" : "border-spruce/25"}`}>
                   {on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" aria-hidden><path d="m5 12 5 5L20 7" /></svg>}
                 </span>
-                <span className={`transition-colors ${on ? "text-spruce/40 line-through" : ""}`}>{g}</span>
+                <span className={`transition-colors ${on ? "text-spruce/70 line-through" : ""}`}>{g}</span>
               </button>
             );
           })}
@@ -173,7 +173,7 @@ export function HabitsScreen() {
         <Ring value={n} max={HABITS.length}><span className="font-display text-base font-bold">{n}/{HABITS.length}</span></Ring>
         <div>
           <div className="font-display text-[15px] font-bold">{perfect ? "Journée parfaite!" : "Continue comme ça"}</div>
-          <div className="text-[10px] text-spruce/55">Série : <b className="text-spruce">{perfect ? 7 : 6} jours</b></div>
+          <div className="text-[10px] text-spruce/70">Série : <b className="text-spruce">{perfect ? 7 : 6} jours</b></div>
         </div>
       </div>
       {HABITS.map((h, i) => (
@@ -211,7 +211,7 @@ export function ProgressScreen() {
           <span className="font-display text-xl font-bold">
             {tab === "weight" ? <>{delta > 0 ? "+" : "−"}<Tween v={Math.abs(delta)} d={1} /> lb</> : <><Tween v={data.reduce((a, b) => a + b, 0) / data.length} /> kcal</>}
           </span>
-          <span className="text-[10px] text-spruce/55">{tab === "weight" ? `en ${range} semaines` : "moyenne / jour"}</span>
+          <span className="text-[10px] text-spruce/70">{tab === "weight" ? `en ${range} semaines` : "moyenne / jour"}</span>
         </div>
         <svg key={`${tab}-${range}`} viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" aria-hidden>
           <defs><linearGradient id="pk-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3e8e41" stopOpacity=".25" /><stop offset="1" stopColor="#3e8e41" stopOpacity="0" /></linearGradient></defs>
@@ -223,12 +223,12 @@ export function ProgressScreen() {
       <div className="grid grid-cols-2 gap-1.5">
         {([4, 12] as const).map((r) => (
           <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
-            className={`rounded-xl py-1.5 text-[10px] font-semibold ring-1 transition-colors ${range === r ? "bg-spruce text-white ring-spruce" : "bg-white text-spruce/60 ring-spruce/10"}`}>{r} semaines</button>
+            className={`rounded-xl py-1.5 text-[10px] font-semibold ring-1 transition-colors ${range === r ? "bg-spruce text-white ring-spruce" : "bg-white text-spruce/70 ring-spruce/10"}`}>{r} semaines</button>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-spruce/5"><div className="text-[9px] text-spruce/50">Poids actuel</div><div className="font-semibold">{nf1.format(WEIGHT[WEIGHT.length - 1])} lb</div></div>
-        <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-spruce/5"><div className="text-[9px] text-spruce/50">Cible</div><div className="font-semibold">{nf0.format(TARGETS.targetKcal)} kcal</div></div>
+        <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-spruce/5"><div className="text-[9px] text-spruce/70">Poids actuel</div><div className="font-semibold">{nf1.format(WEIGHT[WEIGHT.length - 1])} lb</div></div>
+        <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-spruce/5"><div className="text-[9px] text-spruce/70">Cible</div><div className="font-semibold">{nf0.format(TARGETS.targetKcal)} kcal</div></div>
       </div>
     </BrandPhone>
   );
@@ -257,25 +257,25 @@ export function ExerciseScreen() {
           <div className="mt-1 text-[10px] text-white/65">dépensées aujourd&apos;hui</div>
         </div>
       </div>
-      <div className="text-[10px] text-spruce/55">Touche une activité pour ajouter 15 min</div>
+      <div className="text-[10px] text-spruce/70">Touche une activité pour ajouter 15 min</div>
       <div className="grid grid-cols-2 gap-1.5">
         {ACTS.map((a) => (
           <button key={a.code} type="button" onClick={() => setMins((m) => ({ ...m, [a.code]: Math.min(120, (m[a.code] ?? 0) + 15) }))}
             className="rounded-xl bg-white px-2.5 py-2 text-left ring-1 ring-spruce/10 transition hover:ring-leaf/40 active:scale-[.97]">
             <div className="flex items-center gap-1.5 font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: a.color }} />{a.label}</div>
-            <div className="text-[9px] text-spruce/50">≈ {nf0.format(Math.round(perHour[a.code] / 10) * 10)} kcal/h</div>
+            <div className="text-[9px] text-spruce/70">≈ {nf0.format(Math.round(perHour[a.code] / 10) * 10)} kcal/h</div>
           </button>
         ))}
       </div>
       <div className="flex min-h-0 flex-col gap-1.5">
         {rows.map((r) => (
           <div key={r.code} className="flex items-center justify-between rounded-xl bg-white px-3 py-1.5 ring-1 ring-spruce/5">
-            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: r.color }} /><b className="font-semibold">{r.label}</b> <span className="text-[10px] text-spruce/50">{r.min} min</span></span>
+            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: r.color }} /><b className="font-semibold">{r.label}</b> <span className="text-[10px] text-spruce/70">{r.min} min</span></span>
             <span className="font-semibold tabular-nums text-leaf"><Tween v={r.kcal} /> kcal</span>
           </div>
         ))}
       </div>
-      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="mt-auto text-center text-[10px] font-semibold text-spruce/50 hover:text-spruce">Réinitialiser</button>}
+      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="mt-auto text-center text-[10px] font-semibold text-spruce/70 hover:text-spruce">Réinitialiser</button>}
     </BrandPhone>
   );
 }
@@ -296,7 +296,7 @@ export function IntegrationsScreen() {
         <button key={a.n} type="button" onClick={() => setAsked(a.n)}
           className={`flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-left ring-1 transition ${asked === a.n ? "ring-leaf/50" : "ring-spruce/5 hover:ring-leaf/30"}`}>
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold text-white" style={{ background: a.c }}>{a.n[0]}</span>
-          <span className="min-w-0 flex-1"><span className="block font-semibold">{a.n}</span><span className="block truncate text-[9px] text-spruce/50">{a.d}</span></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">{a.n}</span><span className="block truncate text-[9px] text-spruce/70">{a.d}</span></span>
           <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-[9px] font-semibold text-[#7a4c0c]">Bientôt</span>
         </button>
       ))}
@@ -305,7 +305,7 @@ export function IntegrationsScreen() {
           <b>{asked}</b> arrive bientôt. Tes pas, ton sommeil et tes entraînements se synchroniseront automatiquement.
         </div>
       )}
-      <div className="mt-auto text-center text-[9px] text-spruce/45">Apple Santé n&apos;est pas accessible à partir d&apos;une application web.</div>
+      <div className="mt-auto text-center text-[9px] text-spruce/70">Apple Santé n&apos;est pas accessible à partir d&apos;une application web.</div>
     </BrandPhone>
   );
 }

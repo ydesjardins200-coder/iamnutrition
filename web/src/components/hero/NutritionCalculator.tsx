@@ -61,11 +61,11 @@ export function NutritionCalculator() {
         </Lift>
       </div>
       <Lift level={2}>
-      <dl className="mt-5 grid grid-cols-3 gap-2.5">
+      <div className="mt-5 grid grid-cols-3 gap-2.5">
         <MacroTile label="Protéines" grams={v.p} cls="bg-[#e3f2df] text-[#235c26] ring-[#3e8e41]/25" icon={<LeafIcon />} />
         <MacroTile label="Glucides" grams={v.c} cls="bg-[#fcefd6] text-[#7a4c0c] ring-[#e9a23b]/30" icon={<GrainIcon />} />
         <MacroTile label="Lipides" grams={v.f} cls="bg-[#efe6f2] text-[#5a3b65] ring-[#7d5a86]/25" icon={<DropIcon />} />
-      </dl>
+      </div>
       </Lift>
       <p className="mt-3 text-center text-xs text-spruce/75" aria-live="polite">
         {offline || !t ? "Exemple : homme de 35 ans, 180 lb, 5′ 10″, sédentaire." : "Valeurs moyennes pour maintenir ton poids."}
@@ -79,10 +79,10 @@ function MacroTile({ label, grams, cls, icon }: { label: string; grams: number; 
   return (
     <div className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 ring-1 shadow-[0_16px_28px_-18px_rgba(18,55,42,.55),inset_0_1px_0_rgba(255,255,255,.75)] ${cls}`}>
       <span className="hidden shrink-0 sm:block" aria-hidden>{icon}</span>
-      <div className="min-w-0">
-        <dd className="font-display text-xl font-bold tabular-nums leading-tight">{nf0.format(g)} g</dd>
-        <dt className="text-xs opacity-80">{label}</dt>
-      </div>
+      <p className="m-0 min-w-0">
+        <span className="block font-display text-xl font-bold tabular-nums leading-tight">{nf0.format(g)} g</span>
+        <span className="block text-xs">{label}</span>
+      </p>
     </div>
   );
 }

@@ -110,14 +110,12 @@ export function SupplementsSection() {
         <div aria-hidden className="absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-paper via-paper/85 to-transparent sm:h-80" />
         <div {...reveal(0, "container-site relative")}>{header}</div>
 
+        <div role="region" aria-roledescription="carrousel" aria-label="Nos suppléments (flèches gauche et droite pour défiler)">
         <ul
           ref={track}
           onScroll={onScroll}
           onKeyDown={onKey}
           tabIndex={0}
-          role="region"
-          aria-roledescription="carrousel"
-          aria-label="Nos suppléments (flèches gauche et droite pour défiler)"
           className="relative mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-[calc(50%-130px)] pb-4 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-leaf/60 sm:px-8 [&::-webkit-scrollbar]:hidden"
         >
           {PRODUCTS.map((p, i) => (
@@ -142,13 +140,14 @@ export function SupplementsSection() {
             </li>
           ))}
         </ul>
+        </div>
 
         <div className="container-site relative mt-4 flex items-center justify-center gap-3">
           <ArrowButton dir="prev" disabled={active === 0} onClick={() => scrollTo(active - 1)} />
           <div className="flex items-center rounded-full border border-white/70 bg-white/70 px-1.5 shadow-sm backdrop-blur" role="group" aria-label="Choisir un produit">
             {PRODUCTS.map((p, i) => (
               <button key={p.name} type="button" onClick={() => scrollTo(i)} aria-label={`Voir ${p.name}`} aria-current={i === active}
-                className="grid h-11 w-5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-leaf">
+                className="grid h-11 w-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-leaf">
                 <span className={`block h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${i === active ? "w-5 bg-spruce" : "w-2 bg-spruce/25"}`} />
               </button>
             ))}

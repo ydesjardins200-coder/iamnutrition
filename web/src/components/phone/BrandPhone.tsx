@@ -26,7 +26,7 @@ export function BrandPhone({ children, title, subtitle, tab, className = "", dar
             <BrandMark size={26} />
             <div className="min-w-0">
               <div className="truncate font-display text-[15px] font-bold leading-tight">{title}</div>
-              {subtitle && <div className={`text-[10px] ${dark ? "text-white/60" : "text-spruce/55"}`}>{subtitle}</div>}
+              {subtitle && <div className={`text-[10px] ${dark ? "text-white/60" : "text-spruce/70"}`}>{subtitle}</div>}
             </div>
           </div>
         )}
@@ -60,7 +60,7 @@ function TabBar({ active, dark }: { active: TabId; dark: boolean }) {
 
 function Tab({ t, on, dark }: { t: (typeof TABS)[number]; on: boolean; dark: boolean }) {
   return (
-    <span className={`flex flex-col items-center gap-0.5 ${on ? "font-semibold text-leaf" : dark ? "text-white/50" : "text-spruce/45"}`}>
+    <span className={`flex flex-col items-center gap-0.5 ${on ? "font-semibold text-leaf-dark" : dark ? "text-white/70" : "text-spruce/70"}`}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={t.d} /></svg>
       {t.label}
     </span>

@@ -38,13 +38,13 @@ export function JournalDemo() {
       <label className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 ring-2 ring-leaf/30 focus-within:ring-leaf">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <span className="sr-only">Rechercher un aliment</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Essaie « poulet » ou « bleuets »" className="w-full bg-transparent text-[12px] outline-none placeholder:text-spruce/40" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Essaie « poulet » ou « bleuets »" className="w-full bg-transparent text-[12px] outline-none placeholder:text-spruce/70" />
       </label>
       <div className="flex min-h-0 flex-col gap-1.5 overflow-hidden">
-        {results.length === 0 && <p className="px-1 text-[11px] text-spruce/55">Aucun résultat dans cet aperçu. L&apos;app en compte plus de 1 100.</p>}
+        {results.length === 0 && <p className="px-1 text-[11px] text-spruce/70">Aucun résultat dans cet aperçu. L&apos;app en compte plus de 1 100.</p>}
         {results.slice(0, 4).map((f) => (
           <div key={f.n} className="flex items-center justify-between rounded-xl bg-white px-3 py-1.5 ring-1 ring-spruce/5">
-            <div className="min-w-0"><div className="truncate font-medium">{f.n}</div><div className="text-[9px] text-spruce/50">{f.s} · {f.k} kcal</div></div>
+            <div className="min-w-0"><div className="truncate font-medium">{f.n}</div><div className="text-[9px] text-spruce/70">{f.s} · {f.k} kcal</div></div>
             <button type="button" onClick={() => setMeal((m) => [...m, f])} aria-label={`Ajouter ${f.n}`}
               className="ml-2 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sprout text-leaf transition hover:bg-leaf hover:text-white active:scale-95">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>

@@ -182,7 +182,7 @@ function Journey() {
               <button key={s.n} ref={(el) => { refs.current[i] = el; }} type="button" role="tab" id={`step-${s.n}`} aria-selected={on} aria-controls="parcours-panel" tabIndex={on ? 0 : -1}
                 onClick={() => setStep(i)} onKeyDown={(e) => onKey(e, i)}
                 className={`relative flex flex-col items-start gap-2 rounded-[22px] p-4 text-left transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf sm:p-5 ${on ? "bg-spruce text-white shadow-[0_20px_40px_-24px_rgba(18,55,42,.9)]" : "plan-glass text-spruce hover:-translate-y-0.5"}`}>
-                <span className={`grid h-9 w-9 place-items-center rounded-full font-display text-sm font-bold ${on ? "bg-leaf text-white" : "bg-sprout text-leaf"}`}>{s.n}</span>
+                <span className={`grid h-9 w-9 place-items-center rounded-full font-display text-sm font-bold ${on ? "bg-leaf-dark text-white" : "bg-sprout text-spruce"}`}>{s.n}</span>
                 <span className="font-display text-lg font-bold">{s.title}</span>
                 <span className={`text-sm ${on ? "text-sprout/85" : "text-spruce/70"}`}>{s.text}</span>
               </button>

@@ -168,9 +168,9 @@ export function CalculatorExperience() {
             return (
               <li key={s.n} className="relative flex justify-center xl:justify-start">
                 <button type="button" onClick={() => setStep(i)} aria-current={on ? "step" : undefined}
-                  className={`group flex items-center gap-3 rounded-full py-1 pr-3 text-left transition xl:pointer-events-none ${on ? "" : "opacity-75 hover:opacity-100"}`}>
+                  className={`group flex items-center gap-3 rounded-full py-1 pr-3 text-left transition xl:pointer-events-none ${on ? "" : "hover:opacity-100"}`}>
                   <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-lg font-bold ring-4 ring-white/80 transition-colors sm:h-14 sm:w-14 ${
-                    on || done ? "bg-[radial-gradient(circle_at_35%_30%,#6fc06f,#3e8e41_50%,#1f5a2a)] text-white shadow-[0_10px_20px_-8px_rgba(18,55,42,.6)]" : "bg-white text-spruce/70"}`}>
+                    on || done ? "bg-[radial-gradient(circle_at_35%_30%,#6fc06f,#3e8e41_50%,#1f5a2a)] text-white shadow-[0_10px_20px_-8px_rgba(18,55,42,.6)]" : "bg-white text-spruce"}`}>
                     {done && !on ? <Check /> : s.n}
                   </span>
                   <span className="hidden sm:block">
