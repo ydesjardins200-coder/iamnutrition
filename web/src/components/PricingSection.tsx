@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PREMIUM_FEATURES } from "@/lib/content";
+import { PREMIUM_LIST } from "@/lib/content";
 import { PlanCards } from "./PlanCards";
 
-/** Icons for the Premium list (same order as PREMIUM_FEATURES). */
+/** Icons for the Premium list (same order as PREMIUM_LIST). */
 const ICONS = [
   "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7",
+  "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 12h3M8 16h6",
   "M4 20V10M10 20V4M16 20v-7M22 20H2",
   "M5 11h14a7 7 0 0 1-14 0ZM9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3",
   "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z",
@@ -55,10 +56,11 @@ export function PremiumPanel() {
           <div className="plan-glass rounded-[26px] p-5 sm:p-7">
             <p className="font-display text-base font-bold text-spruce sm:text-lg">Inclus dans les forfaits Premium, en plus de tout ce qui est gratuit :</p>
             <ul className="mt-4 flex flex-wrap gap-2.5">
-              {PREMIUM_FEATURES.map((f, i) => (
-                <li key={f} className="flex items-center gap-2 rounded-full border border-white bg-white/75 px-3.5 py-2 text-sm text-spruce shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]">
+              {PREMIUM_LIST.map((f, i) => (
+                <li key={f.label} className="flex items-center gap-2 rounded-full border border-white bg-white/75 px-3.5 py-2 text-sm text-spruce shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-leaf" aria-hidden><path d={ICONS[i] ?? ICONS[0]} /></svg>
-                  {f}
+                  {f.label}
+                  {f.soon && <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Bientôt</span>}
                 </li>
               ))}
             </ul>

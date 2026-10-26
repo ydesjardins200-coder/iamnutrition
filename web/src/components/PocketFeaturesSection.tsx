@@ -9,7 +9,7 @@ const FEATURES = [
   { Screen: HabitsScreen, title: "Habitudes", text: "Eau, pas, sommeil, protéines", icon: "check" },
   { Screen: ProgressScreen, title: "Progrès", text: "Suis ton évolution", icon: "chart" },
   { Screen: ExerciseScreen, title: "Exercice", text: "Tes activités et calories dépensées", icon: "activity" },
-  { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava, Oura", icon: "link" },
+  { Screen: IntegrationsScreen, title: "Intégrations", text: "Garmin, Fitbit, Strava, Oura · bientôt", icon: "link" },
 ] as const;
 
 // Slight perspective: the two middle phones are brought forward.

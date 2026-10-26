@@ -2,24 +2,26 @@
 
 export const FREE_FEATURES = [
   "Calcul de tes calories, protéines, glucides, lipides, eau et fibres",
-  "Journal alimentaire avec recherche et totaux par repas",
-  "Suivi du poids et de l'eau",
-  "Habitudes quotidiennes",
+  "Journal alimentaire : recherche, scan du code-barres, tes aliments et recettes",
+  "Suivi du poids, de l'eau et des habitudes",
+  "Bilan de la semaine et rappels sur ton téléphone",
 ];
 
-export const PREMIUM_FEATURES = [
-  "Plan de repas hebdomadaire personnalisé, avec liste d'épicerie",
-  "Analyses avancées de tes progrès",
-  "Recettes exclusives",
-  "Coaching personnalisé par IA",
-  "Défis et contenu exclusif",
-  "Support prioritaire",
+/** Premium benefits with their real status: `soon` = not delivered yet, always shown as such. */
+export const PREMIUM_LIST: { label: string; soon?: boolean }[] = [
+  { label: "Plan de repas hebdomadaire personnalisé, avec liste d'épicerie" },
+  { label: "Plans types conçus par Dom, ajustés à tes cibles" },
+  { label: "Analyses avancées de tes progrès", soon: true },
+  { label: "Recettes exclusives", soon: true },
+  { label: "Coaching personnalisé par IA", soon: true },
+  { label: "Défis et contenu exclusif", soon: true },
 ];
+export const PREMIUM_FEATURES = PREMIUM_LIST.map((p) => p.label);
 
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Est-ce que c'est gratuit?",
-    a: "Le calcul de tes besoins, le journal alimentaire et le suivi de ton poids sont gratuits. Premium ajoute le plan de repas hebdomadaire, les recettes, les analyses avancées, le coaching et les défis, à partir de 6,67 $ par mois.",
+    a: "Le calcul de tes besoins, le journal alimentaire (avec le scan du code-barres et tes recettes), le suivi de ton poids et ton bilan de la semaine sont gratuits. Premium ajoute le plan de repas hebdomadaire avec liste d'épicerie et les plans types conçus par Dom, à partir de 6,67 $ par mois. Les analyses avancées, les recettes exclusives, le coaching et les défis arrivent ensuite.",
   },
   {
     q: "Sur quoi reposent les calculs?",

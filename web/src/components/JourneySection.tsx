@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowRight, Bell, ChartColumn, Check, CookingPot, Database, Droplets, FileDown, RefreshCw, ScanLine, ShieldCheck, Target, UserRound, WifiOff,
+  ArrowRight, Bell, ChartColumn, Check, CookingPot, Database, Droplets, FileDown, RefreshCw, ScanLine, ShieldCheck, Smartphone, Target, UserRound,
 } from "lucide-react";
 import { animate } from "motion/react";
 import Link from "next/link";
@@ -12,7 +12,7 @@ import type { FeatureDetail } from "./FeatureLightbox";
 // The detail dialog (and its animation code) loads only when a feature is opened.
 const FeatureLightbox = dynamic(() => import("./FeatureLightbox").then((m) => m.FeatureLightbox), { ssr: false });
 import { usePrefersReducedMotion } from "./hero/shared";
-import { FoodsMock, GoalsMock, HabitsMock, OfflineMock, PrivacyMock, RecipesMock, RemindersMock, ScanMock, UpdatesMock } from "./phone/FeatureScreens";
+import { FoodsMock, GoalsMock, HabitsMock, InstallMock, PrivacyMock, RecipesMock, RemindersMock, ScanMock, UpdatesMock } from "./phone/FeatureScreens";
 
 const STEPS = [
   { title: "Parle-nous de toi", text: "Quelques questions sur ton mode de vie." },
@@ -22,27 +22,27 @@ const STEPS = [
 
 /** `soon`: not delivered yet in the app; shown as such so nothing is promised that does not exist. */
 const FEATURES: FeatureDetail[] = [
-  { Icon: ScanLine, title: "Scan des aliments", text: "Ajoute tes aliments en un instant.", soon: true, Mock: ScanMock,
-    long: "Pointe ton téléphone sur le code-barres d'un produit emballé : il s'ajoute à ton journal avec ses valeurs nutritives.",
+  { Icon: ScanLine, title: "Scan des aliments", text: "Ajoute tes aliments en un instant.", Mock: ScanMock,
+    long: "Pointe ton téléphone sur le code-barres d'un produit emballé : il s'ajoute à ton journal avec ses valeurs nutritives (base Open Food Facts).",
     points: ["Code-barres des produits emballés", "Valeurs nutritives ajoutées automatiquement", "Portion ajustable avant l'ajout"] },
   { Icon: Database, title: "Aliments d'ici", text: "Plus de 1 100 aliments de Santé Canada.", Mock: FoodsMock,
     long: "Plus de 1 100 aliments tirés du Fichier canadien sur les éléments nutritifs de Santé Canada, avec des portions qu'on utilise vraiment.",
     points: ["Recherche rapide, même sans accents", "Calories, protéines, glucides, lipides et fibres par portion", "Totaux par repas et pour la journée"] },
-  { Icon: CookingPot, title: "Recettes", text: "Des idées simples et savoureuses.", soon: true, Mock: RecipesMock,
-    long: "Des recettes simples, faites avec des aliments d'ici, que tu pourras ajouter directement à ton plan de repas.",
-    points: ["Temps de préparation et nombre de portions", "Valeurs nutritives par portion", "Ajout en un geste à ton plan"] },
+  { Icon: CookingPot, title: "Tes recettes", text: "Les valeurs de tes plats, calculées.", Mock: RecipesMock,
+    long: "Ta lasagne, ton smoothie du matin : entre les ingrédients une fois, l'app calcule les valeurs nutritives par portion et tu l'ajoutes à ton journal en un geste.",
+    points: ["Ingrédients pris dans la base d'aliments", "Valeurs par portion calculées automatiquement", "Ajout au journal comme n'importe quel aliment"] },
   { Icon: Droplets, title: "Eau et sommeil", text: "Suis tes habitudes quotidiennes.", Mock: HabitsMock,
     long: "Ta cible d'eau est calculée selon ton poids. Coche tes verres et note tes heures de sommeil pour voir ta semaine d'un coup d'œil.",
     points: ["Cible d'eau personnalisée", "Sommeil comparé à la cible de 7 à 9 heures", "Ta semaine en un seul écran"] },
-  { Icon: Bell, title: "Rappels", text: "Ne rate plus tes objectifs.", soon: true, Mock: RemindersMock,
-    long: "Des rappels doux, au bon moment, pour garder tes bonnes habitudes sans y penser.",
-    points: ["Repas, eau et heure du coucher", "Heures choisies par toi", "Faciles à mettre en pause"] },
+  { Icon: Bell, title: "Rappels", text: "Ne rate plus tes objectifs.", Mock: RemindersMock,
+    long: "Des rappels doux sur ton téléphone, au bon moment, pour garder tes bonnes habitudes sans y penser. Les messages ne contiennent jamais tes données de santé.",
+    points: ["Repas, eau, pesée et bilan de la semaine", "Tu choisis lesquels recevoir", "Sur iPhone : une fois l'app ajoutée à l'écran d'accueil"] },
   { Icon: Target, title: "Objectifs", text: "Perdre, maintenir ou prendre de la masse.", Mock: GoalsMock,
     long: "Choisis ton objectif et ton délai : on calcule ton rythme par semaine et on te dit s'il est réaliste.",
     points: ["Perdre, maintenir ou prendre de la masse", "Rythme hebdomadaire calculé selon ton poids et ton délai", "Avertissement si le rythme est trop rapide"] },
-  { Icon: WifiOff, title: "Mode hors ligne", text: "Ton plan, même sans réseau.", soon: true, Mock: OfflineMock,
-    long: "Au chalet ou à l'épicerie sans réseau : ton plan de la journée reste accessible, et tes entrées se synchronisent au retour du réseau.",
-    points: ["Plan du jour disponible sans connexion", "Entrées gardées sur ton téléphone", "Synchronisation automatique"] },
+  { Icon: Smartphone, title: "App sur ton téléphone", text: "Sur ton écran d'accueil, comme une app.", Mock: InstallMock,
+    long: "Ajoute I AM NUTRITION à ton écran d'accueil : elle s'ouvre en plein écran, directement sur ta journée, sans passer par un magasin d'applications.",
+    points: ["iPhone et Android", "Plein écran, ouverture directe sur ta journée", "Toujours la dernière version, rien à mettre à jour"] },
   { Icon: ShieldCheck, title: "Données protégées", text: "Tes données, sous ton contrôle.", Mock: PrivacyMock,
     long: "Tes données de santé sont chiffrées, ne sont jamais vendues et servent seulement à calculer tes recommandations, conformément à la Loi 25 du Québec.",
     points: ["Données chiffrées et jamais vendues", "Partage avec ton professionnel seulement si tu le choisis", "Consultation, correction et suppression de ton compte"] },

@@ -2,12 +2,12 @@
 
 import { useCheckout } from "@/lib/useCheckout";
 import Link from "next/link";
-import { FREE_FEATURES, PREMIUM_FEATURES } from "@/lib/content";
+import { FREE_FEATURES, PREMIUM_LIST } from "@/lib/content";
 import { PLANS } from "@/lib/format";
 import { IconCheck } from "./Icons";
 
-/** Short list, identical on the 3 paid cards (validated data, lib/content.ts). */
-const PAID_SHORT = ["Tout le plan Gratuit", ...PREMIUM_FEATURES.slice(0, 4)];
+/** Short list, identical on the 3 paid cards: what is available today (lib/content.ts), the rest is listed below as upcoming. */
+const PAID_SHORT = ["Tout le plan Gratuit", ...PREMIUM_LIST.filter((p) => !p.soon).map((p) => p.label)];
 
 /** The 3 Premium plans. "Choisir" opens Stripe Checkout (or sign-up if not logged in). */
 export function PlanCards({ withFree = false, glass = false }: { withFree?: boolean; glass?: boolean }) {
