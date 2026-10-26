@@ -49,6 +49,17 @@ public static class TrackingEndpoints
             return Results.Ok(await DayAsync(db, p.Id, date));
         }).WithTags("Journal");
 
+        // Days with at least one entry in [from, to] (max 62 days): dots on the journal's week strip.
+        g.MapGet("/journal/days", async (DateOnly from, DateOnly to, HttpContext http, AppDbContext db) =>
+        {
+            var p = await ProfileAsync(db, http);
+            if (p is null) return NoProfile();
+            if (to < from || to.DayNumber - from.DayNumber > 62) return Results.Problem("Période invalide.", statusCode: 400);
+            var days = await db.FoodLog.AsNoTracking().Where(e => e.ProfileId == p.Id && e.Date >= from && e.Date <= to)
+                .Select(e => e.Date).Distinct().OrderBy(d => d).ToListAsync();
+            return Results.Ok(days);
+        }).WithTags("Journal");
+
         g.MapPost("/journal", async (AddEntryRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
             var p = await ProfileAsync(db, http);

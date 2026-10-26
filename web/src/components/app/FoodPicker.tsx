@@ -5,11 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { useMe } from "../MeProvider";
-import { api, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
+import { api, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
 import { unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
+import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
 
 export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
+
+type Filter = "all" | "recent" | "mine" | "Protein" | "Carb" | "Fat";
+const FILTERS: [Filter, string][] = [["all", "Tout"], ["recent", "Récents"], ["mine", "Mes aliments"], ["Protein", "Protéines"], ["Carb", "Glucides"], ["Fat", "Lipides"]];
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
 export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
@@ -26,8 +30,11 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
   const [meal, setMeal] = useState(initialMeal);
   const [scanning, setScanning] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [mine, setMine] = useState<Food[] | null>(null);
 
   useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); }, []);
+  useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
   useEffect(() => { if (onAddMany && me.premium) photoApi.status().then(setPhoto).catch(() => {}); }, [onAddMany, me.premium]);
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return; }
@@ -39,45 +46,68 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: f.portion }); }} />;
 
-  const list = results ?? recent.map((r) => r.food);
+  const base = filter === "recent" ? recent.map((r) => r.food)
+    : filter === "mine" ? (results ? results.filter((f) => f.mine) : mine ?? [])
+    : results ?? recent.map((r) => r.food);
+  const list = filter === "Protein" || filter === "Carb" || filter === "Fat" ? base.filter((f) => f.group === filter) : base;
+  const heading = results && filter !== "recent" ? `${list.length} résultat${list.length > 1 ? "s" : ""}`
+    : filter === "mine" ? "Mes aliments" : recent.length ? "Récents" : "Commence à taper pour chercher";
   return (
     <div>
       <div className="flex gap-2">
-      <label className="relative block flex-1">
+      <label className="relative block min-w-0 flex-1">
         <span className="sr-only">Rechercher un aliment</span>
         <Ico d={ICONS.search} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-spruce/45" />
-        <input data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Poulet, riz brun, pomme…" autoComplete="off" enterKeyHint="search"
+        <input data-autofocus value={q} onChange={(e) => { setQ(e.target.value); if (filter === "recent") setFilter("all"); }} placeholder="Poulet, riz brun, pomme…" autoComplete="off" enterKeyHint="search"
           className="h-[52px] w-full rounded-2xl border border-spruce/15 bg-white pl-12 pr-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
       </label>
       <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
-        className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
+        className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
       {photo?.enabled && (
         <button type="button" onClick={() => setPhotoMode(true)} aria-label="Photo du repas" title="Photo du repas"
-          className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
+          className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
       )}
       </div>
-      <p className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">{results ? `${results.length} résultat${results.length > 1 ? "s" : ""}` : recent.length ? "Récents" : "Commence à taper pour chercher"}</p>
+      <div role="group" aria-label="Filtrer" className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+        {FILTERS.map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
+            className={`app-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${filter === k ? "bg-spruce text-white" : "border border-spruce/12 bg-white text-spruce hover:border-leaf/40"}`}>
+            {(k === "Protein" || k === "Carb" || k === "Fat") && <span className="h-2 w-2 rounded-full" style={{ background: GROUP_STYLE[k].fg }} />}{label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-spruce/55">{heading}</p>
       {results && results.length === 0 && (
         <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot (ex. « poulet » plutôt que « poitrine de poulet grillée »), ou{" "}
           <Link href={`/app/aliments?nouveau=1&nom=${encodeURIComponent(q.trim())}`} className="font-semibold text-leaf">crée « {q.trim()} » dans Mes aliments</Link>.</p>
       )}
-      <ul className="mt-2 divide-y divide-spruce/[0.07]">
-        {list.map((f) => {
-          const last = recent.find((r) => r.food.id === f.id);
-          return (
-            <li key={f.id}>
-              <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? f.portion })}
-                className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-sprout/30">
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{f.name}{f.mine && <span className="ml-1.5 rounded-full bg-sprout px-1.5 py-0.5 align-middle text-[11px] font-semibold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}</div>
-                  <div className="text-xs text-spruce/55">{nf1.format(f.portion)} {unitOf(f)} · {nf0.format(f.kcal)} kcal · {GROUP[f.group]}</div>
-                </div>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sprout text-leaf"><Ico d={ICONS.plus} size={16} /></span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {results && results.length > 0 && list.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun résultat dans ce filtre.</p>}
+      {list.length > 0 && (
+        <ul className="mt-2 overflow-hidden rounded-[20px] bg-white">
+          {list.map((f) => {
+            const last = recent.find((r) => r.food.id === f.id);
+            const n = splitFoodName(f.name);
+            return (
+              <li key={f.id} className="border-b border-spruce/[0.06] last:border-0">
+                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? f.portion })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${nf1.format(f.portion)} ${unitOf(f)}, ${nf0.format(f.kcal)} kcal`}
+                  className="flex min-h-[64px] w-full items-center gap-3 py-2.5 pl-3.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
+                  <FoodTile group={f.group} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-bold">{n.title}</span>
+                      {f.mine && <span className="shrink-0 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}
+                      {last && results && <span className="shrink-0 rounded-full bg-[#eef5fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1d4f7a]">Récent</span>}
+                    </div>
+                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{nf1.format(f.portion)} {unitOf(f)}</div>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">{nf0.format(f.kcal)}<span className="font-medium text-spruce/55"> kcal</span></span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.plus} size={18} /></span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {/* Meal choice stays visible so a search can go to any meal */}
       <MealChips value={meal} onChange={setMeal} />
       <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>
@@ -125,8 +155,13 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
   return (
     <form onSubmit={submit}>
       {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Retour à la recherche</button>}
-      <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
-      <p className="text-sm text-spruce/60">Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</p>
+      <div className="flex items-center gap-3">
+        <FoodTile group={food.group} size={52} />
+        <div className="min-w-0">
+          <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
+          <p className="text-sm text-spruce/60">Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</p>
+        </div>
+      </div>
 
       <label htmlFor="qty" className="mt-5 block text-sm font-bold">Quantité ({unitOf(food)})</label>
       <div className="mt-2 flex items-center gap-2">

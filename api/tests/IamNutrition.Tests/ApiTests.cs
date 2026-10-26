@@ -768,6 +768,12 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(2, recap.GetProperty("daysLogged").GetInt32()); // yesterday and today (tomorrow is outside)
         Assert.Contains("5 jours", recap.GetProperty("tip").GetString());
         Assert.True(recap.GetProperty("targetKcal").GetDouble() > 1000);
+
+        // Logged days (week strip): yesterday, today, tomorrow.
+        var days = await c.GetFromJsonAsync<string[]>($"/api/journal/days?from={d(today.AddDays(-6))}&to={d(today.AddDays(1))}");
+        Assert.Equal(new[] { d(today.AddDays(-1)), d(today), d(today.AddDays(1)) }, days);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync($"/api/journal/days?from={d(today)}&to={d(today.AddDays(-1))}")).StatusCode);
+        Assert.Equal("R", (await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("firstName").GetString());
     }
 
     private async Task<HttpClient> ProAsync()
