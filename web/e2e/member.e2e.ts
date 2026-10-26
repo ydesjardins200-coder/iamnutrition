@@ -77,3 +77,22 @@ test("compte : exporter mes données", async ({ page }) => {
   expect(data.profile.firstName).toBe("Julie");
   expect(Array.isArray(data.journal)).toBeTruthy();
 });
+
+test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
+  await member(page.request, "copy");
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];
+  expect((await page.request.post("/api/journal", { data: { date: yesterday, meal: "Breakfast", foodId: food.id, quantity: 1 } })).ok()).toBeTruthy();
+
+  await page.goto("/app/journal");
+  await page.getByRole("button", { name: "Copier la journée d'hier" }).waitFor();
+  await page.getByRole("button", { name: "Comme hier" }).click();
+  await expect(page.getByText(/Déjeuner d'hier copié/)).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(food.name.slice(0, 15)) })).toBeVisible();
+  await expectNoOverflow(page);
+
+  await page.goto("/app/progres");
+  await expect(page.getByRole("heading", { name: "Bilan des 7 derniers jours" })).toBeVisible();
+  await expect(page.getByText("2 / 7")).toBeVisible();
+});

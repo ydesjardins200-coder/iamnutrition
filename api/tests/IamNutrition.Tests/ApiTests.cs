@@ -740,6 +740,36 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(0, (await a.GetFromJsonAsync<JsonElement>($"/api/foods?q=granola%20maison%20{tag}")).GetArrayLength());
     }
 
+    [Fact]
+    public async Task Copy_a_meal_or_a_day_and_weekly_recap()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "R", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        string d(DateOnly x) => x.ToString("yyyy-MM-dd");
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0];
+        var fid = food.GetProperty("id").GetInt32();
+        (await c.PostAsJsonAsync("/api/journal", new { date = d(today.AddDays(-1)), meal = "Breakfast", foodId = fid, quantity = 1 })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync("/api/journal", new { date = d(today.AddDays(-1)), meal = "Breakfast", foodId = fid, quantity = 2 })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync("/api/journal", new { date = d(today.AddDays(-1)), meal = "Lunch", foodId = fid, quantity = 1 })).EnsureSuccessStatusCode();
+
+        // Yesterday's breakfast → today's breakfast; then the whole day → tomorrow; then breakfast → today's snack.
+        Assert.Equal(2, (await (await c.PostAsJsonAsync("/api/journal/copy", new { fromDate = d(today.AddDays(-1)), fromMeal = "Breakfast", toDate = d(today) })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("added").GetInt32());
+        Assert.Equal(3, (await (await c.PostAsJsonAsync("/api/journal/copy", new { fromDate = d(today.AddDays(-1)), toDate = d(today.AddDays(1)) })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("added").GetInt32());
+        (await c.PostAsJsonAsync("/api/journal/copy", new { fromDate = d(today.AddDays(-1)), fromMeal = "Lunch", toDate = d(today), toMeal = "Snack" })).EnsureSuccessStatusCode();
+        var day = await c.GetFromJsonAsync<JsonElement>($"/api/journal/{d(today)}");
+        var meals = day.GetProperty("meals").EnumerateArray().ToDictionary(m => m.GetProperty("meal").GetString()!, m => m.GetProperty("entries").GetArrayLength());
+        Assert.Equal(2, meals["Breakfast"]);
+        Assert.Equal(1, meals["Snack"]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/journal/copy", new { fromDate = d(today.AddDays(-5)), toDate = d(today) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/journal/copy", new { fromDate = d(today), toDate = d(today.AddDays(3)) })).StatusCode);
+
+        var recap = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(2, recap.GetProperty("daysLogged").GetInt32()); // yesterday and today (tomorrow is outside)
+        Assert.Contains("5 jours", recap.GetProperty("tip").GetString());
+        Assert.True(recap.GetProperty("targetKcal").GetDouble() > 1000);
+    }
+
     private async Task<HttpClient> ProAsync()
     {
         var email = $"prol{Guid.NewGuid():N}@test.local";

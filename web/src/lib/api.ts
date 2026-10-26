@@ -65,6 +65,11 @@ export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealTy
 export interface HabitItem { code: string; label: string; done: boolean }
 export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number }
 export interface WeightPoint { date: string; weightKg: number }
+export interface WeekRecap {
+  from: string; to: string; daysLogged: number; avgKcal: number | null; avgProteinG: number | null; targetKcal: number | null; targetProteinG: number | null;
+  daysOnTarget: number; daysProteinOk: number; avgWaterCups: number; waterTargetCups: number; habitsDone: number; habitsPossible: number;
+  weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
+}
 export interface WeightHistory { entries: WeightPoint[]; latest: number | null; changeKg: number | null; days: number }
 export interface Dashboard {
   date: string; firstName: string; unitSystem: UnitSystem; targets: NutritionTargets | null;
@@ -260,7 +265,7 @@ export const photoApi = {
 export type WeekDay = "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
 export interface NotificationSettings {
   timeZone: string; mealsEnabled: boolean; breakfastAt: string; lunchAt: string; dinnerAt: string;
-  weighInEnabled: boolean; weighInDay: WeekDay; weighInAt: string; waterEnabled: boolean; programEnabled: boolean; proEnabled: boolean;
+  weighInEnabled: boolean; weighInDay: WeekDay; weighInAt: string; waterEnabled: boolean; programEnabled: boolean; proEnabled: boolean; weeklyRecapEnabled: boolean;
 }
 export interface NotificationConfig { enabled: boolean; publicKey: string | null; devices: number; settings: NotificationSettings | null }
 
@@ -341,6 +346,9 @@ export const api = {
 
   dashboard: (date: string) => request<Dashboard>(`/dashboard?date=${date}`),
   journal: (date: string) => request<JournalDay>(`/journal/${date}`),
+  /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
+  copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
+  weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),
   addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number }) =>
     request<JournalEntry>("/journal", { method: "POST", body: json(e) }),
   updateEntry: (id: string, e: { quantity?: number; meal?: MealType }) =>

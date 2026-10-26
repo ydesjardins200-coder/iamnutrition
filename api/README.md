@@ -38,6 +38,7 @@ Migrations are applied automatically at startup. The food list is imported if th
 | `GET /api/notifications` · `PUT …/settings` · `POST/DELETE …/devices` · `POST …/test` | user | Web Push: devices, reminder preferences (meals, weigh-in, water, plan, pro), test; reminders sent by a background loop in the member's time zone |
 | `GET /api/admin/vapid-keys` | admin | Generates a VAPID key pair for `Push__PublicKey` / `Push__PrivateKey` (nothing stored) |
 | `GET /api/my-foods` · `POST/PUT …/foods` · `POST/PUT/GET …/recipes` · `DELETE …/{id}` | user | Own foods (label values) and recipes (ingredients → values per portion); private, versioned on edit |
+| `POST /api/journal/copy` · `GET /api/recap/week` | user | Copy a meal or a whole day; weekly recap (days logged, averages vs targets, water, habits, weight, tip) |
 | `GET/POST /api/meal-plans` · `GET/PUT/DELETE /api/meal-plans/{id}` | premium | Meal plans (weekly or single day), Excel structure: per meal A, A, Q, I, I, I + snack A, Q, I |
 | `PUT /api/meal-plans/{id}/slots` · `POST …/copy-day` · `GET …/grocery` · `POST …/to-journal` | premium | Fill/clear a typed slot, copy a day, grocery list, copy a day into the journal |
 | `POST /api/account/password` · `GET /api/account/export` · `DELETE /api/account` | user | Password, data export, deletion (Law 25) |

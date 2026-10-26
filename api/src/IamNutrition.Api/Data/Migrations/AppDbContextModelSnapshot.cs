@@ -485,6 +485,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<bool>("WaterEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("WeeklyRecapEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<TimeOnly>("WeighInAt")
                         .HasColumnType("time without time zone");
 
