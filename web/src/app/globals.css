@@ -342,3 +342,13 @@ p { text-wrap: pretty; }
   .print-plan .print-page { break-after: page; }
   .print-plan .print-page:last-child { break-after: auto; }
 }
+
+/* Member app: entrance, tap feedback, check pop, skeletons (reduced motion: the global rule above stops them). */
+@keyframes app-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes app-pop { 0% { transform: scale(.55); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes app-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.app-rise { animation: app-rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.app-pop { animation: app-pop .32s cubic-bezier(.2,.8,.2,1); }
+.app-press { transition: transform .12s ease; }
+.app-press:active { transform: scale(.96); }
+.skeleton { border-radius: 14px; background: linear-gradient(90deg, rgba(18,55,42,.06) 25%, rgba(18,55,42,.11) 50%, rgba(18,55,42,.06) 75%); background-size: 200% 100%; animation: app-shimmer 1.3s linear infinite; }

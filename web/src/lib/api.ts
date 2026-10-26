@@ -47,7 +47,7 @@ export interface Profile {
 export type UnitSystem = "Imperial" | "Metric";
 export type MealType = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
-export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean }
+export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean; firstName?: string | null }
 
 export interface Food {
   id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;
@@ -346,6 +346,8 @@ export const api = {
 
   dashboard: (date: string) => request<Dashboard>(`/dashboard?date=${date}`),
   journal: (date: string) => request<JournalDay>(`/journal/${date}`),
+  /** Days with at least one entry (ISO dates), max 62 days. */
+  journalDays: (from: string, to: string) => request<string[]>(`/journal/days?from=${from}&to=${to}`),
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
   copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),

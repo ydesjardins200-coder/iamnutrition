@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { ICONS, Ico } from "./app/ui";
 import { BrandLogo } from "./BrandLogo";
@@ -41,9 +42,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-spruce/[0.07] bg-white/60 px-4 py-6 backdrop-blur lg:flex">
         <Link href="/app" aria-label="I AM NUTRITION, mon espace" className="px-3"><BrandLogo height={40} /></Link>
         <nav aria-label="Mon espace" className="mt-8 flex flex-col gap-1">
-          {NAV.map((n) => (
+          {NAV.slice(0, 4).map((n) => (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition ${active(n.href) ? "bg-spruce text-white shadow-[0_10px_24px_-14px_rgba(18,55,42,.9)]" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
+              className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${active(n.href) ? "bg-sprout-2 text-spruce [&_svg]:text-leaf-dark" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
               <Ico d={n.icon} />{n.label}
             </Link>
           ))}
@@ -54,14 +55,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
         <Link href="/app/journal?ajouter=1" className="btn-primary mt-6 min-h-12 justify-center"><Ico d={ICONS.plus} />Ajouter un aliment</Link>
-        <div className="mt-auto flex flex-col gap-2 border-t border-spruce/[0.07] pt-4">
-          <div className="flex items-center justify-between gap-2 px-3 text-sm">
-            <span className="truncate text-spruce/60" title={me.email}>{me.email}</span>
-            {me.premium && <span className="shrink-0 rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Premium</span>}
-          </div>
-          <button type="button" onClick={logout} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce">
-            <Ico d={ICONS.logout} />Déconnexion
-          </button>
+        <div className="mt-auto">
+          <UserMenu me={me} isPro={isPro} onLogout={logout} placement="up" />
         </div>
       </aside>
 
@@ -69,12 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile / tablet top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-spruce/[0.06] bg-paper/85 px-4 py-2.5 backdrop-blur lg:hidden">
           <Link href="/app" aria-label="I AM NUTRITION, mon espace"><BrandLogo height={32} /></Link>
-          <div className="flex items-center gap-1">
-            {me.premium && <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Premium</span>}
-            <Link href="/app/profil" aria-label="Profil" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.profile} /></Link>
-            <Link href="/app/abonnement" aria-label="Abonnement" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.plan} /></Link>
-            <Link href="/app/compte" aria-label="Compte" className="grid h-11 w-11 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5"><Ico d={ICONS.account} /></Link>
-          </div>
+          <UserMenu me={me} isPro={isPro} onLogout={logout} placement="down" compact />
         </header>
 
         <main id="contenu" className="mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10">{children}</main>
@@ -85,17 +75,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
           {TABS.map((n, i) => n ? (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active(n.href) ? "text-leaf" : "text-spruce/55"}`}>
-              <Ico d={n.icon} size={22} />{n.label}
+              className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active(n.href) ? "text-leaf-dark" : "text-spruce/60"}`}>
+              <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active(n.href) ? "bg-sprout-2" : ""}`}><Ico d={n.icon} size={22} /></span>{n.label}
             </Link>
           ) : (
             <Link key={i} href="/app/journal?ajouter=1" aria-label="Ajouter un aliment"
-              className="mx-auto mb-2 grid h-14 w-14 -translate-y-3 place-items-center rounded-full bg-leaf text-white shadow-[0_12px_24px_-8px_rgba(62,142,65,.8)] ring-4 ring-white">
+              className="app-press mx-auto mb-2 grid h-[60px] w-[60px] -translate-y-3 place-items-center rounded-full bg-leaf-dark text-white shadow-[0_12px_24px_-8px_rgba(47,114,50,.75)] ring-[5px] ring-paper">
               <Ico d={ICONS.plus} size={26} />
             </Link>
           ))}
         </div>
       </nav>
+    </div>
+  );
+}
+
+/** Avatar (first-name initial, Premium crown) opening the account menu. */
+function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
+  me: ReturnType<typeof useMe>["me"]; isPro: boolean; onLogout: () => void; placement: "up" | "down"; compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const path = usePathname();
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const click = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", click); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const name = me.firstName || me.email.split("@")[0];
+  const initial = (me.firstName || me.email).trim().charAt(0).toLocaleUpperCase("fr-CA");
+  const avatar = (
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-spruce font-display text-[17px] font-bold text-white">
+      {initial}
+      {me.premium && (
+        <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full border-2 border-paper bg-citrus" aria-hidden>
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#12372a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m2 7 5 5 5-8 5 8 5-5-2 12H4z" /></svg>
+        </span>
+      )}
+    </span>
+  );
+  const items: [string, string, string][] = [
+    ["/app/profil", "Profil", ICONS.profile], ["/app/aliments", "Mes aliments", ICONS.book],
+    ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
+    ...(isPro ? [["/pro", "Portail pro", ICONS.pro] as [string, string, string]] : []),
+  ];
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={compact ? `Mon compte (${name})` : undefined}
+        className={compact ? "app-press grid h-11 w-11 place-items-center rounded-full" : "app-press flex w-full items-center gap-2.5 rounded-2xl border border-spruce/[0.08] bg-white p-2.5 text-left hover:border-spruce/15"}>
+        {avatar}
+        {!compact && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-bold">{name}</span>
+              <span className={`block text-[13px] font-semibold ${me.premium ? "text-[#8a5410]" : "text-spruce/55"}`}>{me.premium ? "Premium" : "Gratuit"}</span>
+            </span>
+            <Ico d="m8 10 4-4 4 4M16 14l-4 4-4-4" size={16} className="text-spruce/50" />
+          </>
+        )}
+      </button>
+      {open && (
+        <div role="menu" className={`sheet-fade absolute z-40 w-64 overflow-hidden rounded-2xl border border-spruce/10 bg-white p-1.5 shadow-[0_24px_48px_-20px_rgba(18,55,42,.45)] ${placement === "up" ? "bottom-full left-0 mb-2" : "right-0 top-full mt-2"}`}>
+          <div className="truncate px-3 pb-2 pt-1.5 text-xs text-spruce/55" title={me.email}>{me.email}</div>
+          {items.map(([href, label, icon]) => (
+            <Link key={href} href={href} role="menuitem" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-spruce hover:bg-sprout-2">
+              <Ico d={icon} size={18} className="text-spruce/60" />{label}
+            </Link>
+          ))}
+          <div className="my-1 border-t border-spruce/[0.07]" />
+          <button type="button" role="menuitem" onClick={onLogout} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold text-spruce hover:bg-sprout-2">
+            <Ico d={ICONS.logout} size={18} className="text-spruce/60" />Déconnexion
+          </button>
+        </div>
+      )}
     </div>
   );
 }

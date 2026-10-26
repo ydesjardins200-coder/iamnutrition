@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MealType, UnitSystem } from "@/lib/api";
 import { kgToLb } from "@/lib/format";
@@ -33,24 +33,74 @@ export function PageHead({ title, sub, action }: { title: string; sub?: React.Re
   );
 }
 
-/** Calorie ring: consumed / target. */
-export function Ring({ value, target, size = 168, stroke = 14, children }: { value: number; target: number; size?: number; stroke?: number; children?: React.ReactNode }) {
+/** True after the first paint: lets rings and bars animate from empty. */
+export function useMounted() {
+  const [m, setM] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setM(true)); return () => cancelAnimationFrame(r); }, []);
+  return m;
+}
+
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Number that counts up to its value (eased, ~0.9 s). Instant with reduced motion. */
+export function useCountUp(value: number, ms = 900) {
+  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (reducedMotion()) { setShown(value); return; }
+    const start = performance.now(), a = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / ms), e = 1 - Math.pow(1 - p, 3);
+      const v = a + (value - a) * e;
+      from.current = v; setShown(v);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return shown;
+}
+
+/** Calorie ring: consumed / target. Fills from empty on mount. */
+export function Ring({ value, target, size = 168, stroke = 14, color = "#a6dc8c", children }: { value: number; target: number; size?: number; stroke?: number; color?: string; children?: React.ReactNode }) {
+  const mounted = useMounted();
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const pct = target > 0 ? Math.min(value / target, 1) : 0;
   const over = target > 0 && value > target * 1.05;
   return (
     <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity=".14" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={over ? "#e9a23b" : "#9fdc76"} strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={over ? "#e9a23b" : color} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={mounted ? c * (1 - pct) : c} className="transition-[stroke-dashoffset] duration-[1100ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
     </div>
   );
 }
 
+/** Small macro ring with its %, label and grams (dark background by default). */
+export function MiniRing({ label, value, target, color, dark = true }: { label: string; value: number; target: number; color: string; dark?: boolean }) {
+  const pct = target > 0 ? Math.round((value / target) * 100) : 0;
+  return (
+    <div className="flex flex-col items-center gap-1.5 text-center" role="group" aria-label={`${label} : ${nf0.format(value)} sur ${nf0.format(target)} g`}>
+      <Ring value={value} target={target} size={56} stroke={6} color={color}>
+        <span className="text-[13px] font-bold tabular-nums">{pct}%</span>
+      </Ring>
+      <span className={`text-[13px] ${dark ? "text-[#c9e3b8]" : "text-spruce/65"}`}>{label}</span>
+      <span className="text-sm font-bold tabular-nums">{nf0.format(value)}<span className={`font-medium ${dark ? "text-[#c9e3b8]" : "text-spruce/60"}`}> / {nf0.format(target)} g</span></span>
+    </div>
+  );
+}
+
+/** Loading placeholder with the shape of the content. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`skeleton ${className}`} aria-hidden />;
+}
+
 export function MacroBar({ label, value, target, color, dark = false }: { label: string; value: number; target: number; color: string; dark?: boolean }) {
+  const mounted = useMounted();
   const pct = target > 0 ? Math.min((value / target) * 100, 100) : 0;
   return (
     <div>
@@ -59,7 +109,7 @@ export function MacroBar({ label, value, target, color, dark = false }: { label:
         <span className="tabular-nums"><b className={dark ? "text-white" : "text-spruce"}>{nf0.format(value)}</b> / {nf0.format(target)} g</span>
       </div>
       <div className={`mt-1.5 h-2 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-spruce/[0.08]"}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={Math.round(target)}>
-        <div className="h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%`, background: color }} />
+        <div className="h-full rounded-full transition-[width] duration-[900ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" style={{ width: `${mounted ? pct : 0}%`, background: color }} />
       </div>
     </div>
   );
@@ -153,5 +203,9 @@ export const ICONS = {
   trash: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-3.5-3.5",
   barcode: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M14 8v8M17 8v8",
+  redo: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  down: "M12 5v14M19 12l-7 7-7-7",
+  up: "M12 19V5M5 12l7-7 7 7",
+  book: "M4 19.5V5a2 2 0 0 1 2-2h14v14H6.5A2.5 2.5 0 0 0 4 19.5ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
   camera: "M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
 };

@@ -10,7 +10,7 @@ namespace IamNutrition.Api.Endpoints;
 
 public static class AccountEndpoints
 {
-    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed);
+    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed, string? FirstName = null);
     public sealed record RoleRequest(string Role);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record DeleteAccountRequest(string Password);
@@ -26,8 +26,8 @@ public static class AccountEndpoints
             var roles = (await users.GetRolesAsync(user)).ToArray();
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
             var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || sub?.IsPremium(clock.GetUtcNow()) == true;
-            var hasProfile = await db.Profiles.AnyAsync(p => p.UserId == user.Id);
-            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, hasProfile, user.EmailConfirmed));
+            var firstName = await db.Profiles.Where(p => p.UserId == user.Id).Select(p => p.FirstName).FirstOrDefaultAsync();
+            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName));
         }).WithTags("Account").RequireAuthorization();
 
         // Sends the confirmation email again (signed-in user, for their own address only).
