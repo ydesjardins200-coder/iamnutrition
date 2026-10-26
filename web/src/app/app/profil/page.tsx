@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Card, ErrorNote, PageHead, Spinner, nf0 } from "@/components/app/ui";
+import { Card, CardTitle, ErrorNote, ICONS, PageHead, Spinner, nf0 } from "@/components/app/ui";
 import { BodyForm, emptyBody, type BodyValues } from "@/components/BodyForm";
 import { useMe } from "@/components/MeProvider";
 import { Onboarding } from "@/components/Onboarding";
@@ -68,7 +68,7 @@ export default function ProfilePage() {
       <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
         <div className="space-y-4">
           <Card>
-            <h2 className="font-display text-lg font-bold">Toi</h2>
+            <CardTitle icon={ICONS.user} title="Toi" />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-bold">Prénom<input className={field} required maxLength={100} autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label>
               <label className="text-sm font-bold">Nom <span className="font-normal text-spruce/50">(facultatif)</span><input className={field} maxLength={100} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
@@ -85,29 +85,33 @@ export default function ProfilePage() {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-3 font-display text-lg font-bold">Corps, activité et objectif</h2>
+            <div className="mb-4"><CardTitle icon={ICONS.activity} title="Corps, activité et objectif" /></div>
             <BodyForm value={body} onChange={setBody} metric={unit === "Metric"} unitToggle={false} />
           </Card>
         </div>
 
-        <Card className="lg:sticky lg:top-8">
+        <section aria-label="Tes cibles" className="rounded-[24px] bg-spruce p-5 text-white lg:sticky lg:top-8 sm:p-6">
           <h2 className="font-display text-lg font-bold">Tes cibles</h2>
           {preview ? (
             <>
-              <p className="mt-2"><span className="font-display text-4xl font-bold tabular-nums">{nf0.format(preview.targetKcal)}</span> <span className="text-spruce/60">kcal par jour</span></p>
+              <p className="mt-2"><span className="font-display text-[2.6rem] font-extrabold leading-none tracking-tight tabular-nums">{nf0.format(preview.targetKcal)}</span> <span className="text-[#c9e3b8]">kcal par jour</span></p>
               <ul className="mt-4 grid grid-cols-3 gap-2 text-center">
-                {([["Protéines", preview.proteinRefG, "bg-[#e3f2df] text-[#235c26]"], ["Glucides", preview.carbG.mid, "bg-[#fcefd6] text-[#7a4c0c]"], ["Lipides", preview.fatG.mid, "bg-[#efe6f2] text-[#5a3b65]"]] as const).map(([l, v, c]) => (
-                  <li key={l} className={`rounded-2xl px-2 py-3 ${c}`}><div className="font-display text-xl font-bold tabular-nums">{nf0.format(v)} g</div><div className="text-xs">{l}</div></li>
+                {([["Protéines", preview.proteinRefG, "#9ad48f"], ["Glucides", preview.carbG.mid, "#f2b75a"], ["Lipides", preview.fatG.mid, "#cfa8da"]] as const).map(([l, v, c]) => (
+                  <li key={l} className="rounded-2xl bg-white/[0.07] px-2 py-3">
+                    <span className="mx-auto mb-1.5 block h-1.5 w-6 rounded-full" style={{ background: c }} />
+                    <div className="font-display text-xl font-bold tabular-nums">{nf0.format(v)} g</div><div className="text-xs text-[#c9e3b8]">{l}</div>
+                  </li>
                 ))}
               </ul>
-              <p className="mt-3 text-sm text-spruce/60">Eau : {nf0.format(preview.waterCups)} verres · Fibres : {nf0.format(preview.fibreG)} g</p>
+              <p className="mt-3 text-sm text-[#c9e3b8]">Eau : {nf0.format(preview.waterCups)} verres · Fibres : {nf0.format(preview.fibreG)} g</p>
               {preview.lowKcalAlert && <p className="mt-3 rounded-xl bg-[#fcefd6] px-3 py-2 text-sm text-[#5c3a0a]">Cible basse : parles-en à un professionnel de la santé.</p>}
             </>
-          ) : <p className="mt-2 text-sm text-spruce/65">Le calcul est offert à partir de 18 ans.</p>}
+          ) : <p className="mt-2 text-sm text-[#c9e3b8]">Le calcul est offert à partir de 18 ans.</p>}
+          <p className="mt-3 text-xs text-white/60">Aperçu en direct : tes cibles changent dès que tu enregistres.</p>
           {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
-          {saved && <p role="status" className="mt-4 rounded-xl bg-sprout px-3 py-2 text-sm font-semibold text-[#235c26]">Profil enregistré.</p>}
-          <button className="btn-primary mt-5 min-h-12 w-full justify-center" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button>
-        </Card>
+          {saved && <p role="status" className="mt-4 rounded-xl bg-[#a6dc8c] px-3 py-2 text-sm font-semibold text-spruce">Profil enregistré.</p>}
+          <button className="app-press mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#a6dc8c] text-[15px] font-bold text-spruce hover:bg-[#b8e5a2] disabled:opacity-60" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer"}</button>
+        </section>
       </form>
     </>
   );

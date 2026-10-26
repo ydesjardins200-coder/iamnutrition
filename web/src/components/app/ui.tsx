@@ -18,15 +18,60 @@ export const fmtWeightDelta = (kg: number, u: UnitSystem) => {
 };
 
 export function Card({ children, className = "", as: As = "section" }: { children: React.ReactNode; className?: string; as?: "section" | "div" }) {
-  return <As className={`rounded-[24px] border border-white/80 bg-white/85 p-5 shadow-[0_18px_40px_-30px_rgba(18,55,42,.55)] backdrop-blur sm:p-6 ${className}`}>{children}</As>;
+  return <As className={`rounded-[24px] bg-white p-5 shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)] sm:p-6 ${className}`}>{children}</As>;
+}
+
+/** Card heading with an icon tile, an optional line of text and an action on the right. */
+export function CardTitle({ icon, title, sub, action, tone = "leaf" }: { icon?: string; title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; tone?: "leaf" | "danger" | "citrus" | "sky" }) {
+  const t = { leaf: "bg-sprout-2 text-leaf-dark", danger: "bg-[#fbeceb] text-[#a3321f]", citrus: "bg-[#fcefd6] text-[#8a5410]", sky: "bg-[#eef5fb] text-[#1d4f7a]" }[tone];
+  return (
+    <div className="flex items-start gap-3">
+      {icon && <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] ${t}`}><Ico d={icon} size={19} /></span>}
+      <div className="min-w-0 flex-1">
+        <h2 className={`font-display text-lg font-bold leading-tight ${tone === "danger" ? "text-[#8a2a20]" : ""} ${icon ? "pt-0.5" : ""}`}>{title}</h2>
+        {sub && <p className="mt-1 text-sm text-spruce/65">{sub}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Empty state: soft illustration, title, one line, actions. */
+export function EmptyState({ icon, title, children, actions, className = "" }: { icon: string; title: string; children?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
+  return (
+    <Card className={`app-rise flex flex-col items-center px-6 py-10 text-center sm:py-12 ${className}`}>
+      <svg width="132" height="104" viewBox="0 0 132 104" aria-hidden className="text-leaf-dark">
+        <ellipse cx="66" cy="96" rx="40" ry="5" fill="#12372a" fillOpacity=".06" />
+        <path d="M24 52c0-26 18-44 42-44s44 16 44 40-20 42-46 42S24 78 24 52Z" fill="#eaf4e1" />
+        <circle cx="104" cy="22" r="5" fill="#fcefd6" /><circle cx="22" cy="30" r="3.5" fill="#efe6f1" /><circle cx="114" cy="66" r="3" fill="#d6ebc4" />
+        <path d="M96 14c6 0 9 4 9 9-6 0-9-4-9-9Z" fill="#a6dc8c" />
+        <circle cx="66" cy="50" r="27" fill="#fff" />
+        <g transform="translate(54 38)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg></g>
+      </svg>
+      <h2 className="mt-4 font-display text-2xl font-bold">{title}</h2>
+      {children && <div className="mx-auto mt-2 max-w-md text-spruce/70">{children}</div>}
+      {actions && <div className="mt-6 flex flex-wrap justify-center gap-2">{actions}</div>}
+    </Card>
+  );
+}
+
+/** Floating confirmation, above the mobile tab bar. */
+export function Toast({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 lg:bottom-8">
+      <p role="status" className="app-rise pointer-events-auto flex max-w-md items-center gap-2 rounded-full bg-spruce px-5 py-3 text-sm font-semibold text-white shadow-[0_18px_40px_-14px_rgba(6,24,17,.7)]">
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-[#a6dc8c] text-spruce"><Ico d="m5 12 5 5L20 7" size={12} /></span>{children}
+      </p>
+    </div>
+  );
 }
 
 export function PageHead({ title, sub, action }: { title: string; sub?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+    <div className="app-rise mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
       <div>
-        <h1 className="font-display text-[2rem] font-extrabold leading-tight text-spruce sm:text-[2.4rem]">{title}</h1>
-        {sub && <p className="mt-1 text-spruce/65">{sub}</p>}
+        <h1 className="font-display text-[2rem] font-extrabold leading-tight tracking-tight text-spruce sm:text-[2.5rem]">{title}</h1>
+        {sub && <p className="mt-1 max-w-2xl text-spruce/65">{sub}</p>}
       </div>
       {action}
     </div>
@@ -207,5 +252,14 @@ export const ICONS = {
   down: "M12 5v14M19 12l-7 7-7-7",
   up: "M12 19V5M5 12l7-7 7 7",
   book: "M4 19.5V5a2 2 0 0 1 2-2h14v14H6.5A2.5 2.5 0 0 0 4 19.5ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+  shield: "M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2ZM10 21h4",
+  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2",
+  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
   camera: "M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
 };

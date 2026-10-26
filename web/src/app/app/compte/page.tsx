@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Card, ErrorNote, PageHead } from "@/components/app/ui";
+import Link from "next/link";
+import { Card, CardTitle, ErrorNote, ICONS, Ico, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
@@ -13,22 +14,45 @@ const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-w
 
 export default function AccountPage() {
   const { me } = useMe();
+  const name = me.firstName || me.email.split("@")[0];
   return (
     <>
-      <PageHead title="Compte" sub={me.email} />
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <PasswordCard />
-        <div className="space-y-4">
-          {!me.emailConfirmed && <ConfirmCard />}
-          <InstallCard />
-          <NotificationsCard />
-          <ProsCard />
-          {me.premium && <PhotoConsentCard />}
-          <ExportCard />
-          <DeleteCard />
+      <PageHead title="Compte" />
+      <section className="app-rise mb-6 flex flex-wrap items-center gap-4 rounded-[28px] bg-spruce p-5 text-white sm:p-6">
+        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[#a6dc8c] font-display text-2xl font-extrabold text-spruce">{name.charAt(0).toLocaleUpperCase("fr-CA")}</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-2xl font-bold">{name}</div>
+          <div className="truncate text-sm text-[#c9e3b8]">{me.email}</div>
         </div>
-      </div>
+        <Link href="/app/abonnement" className={`app-press inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ${me.premium ? "bg-citrus text-spruce" : "bg-white text-spruce"}`}>
+          <Ico d={ICONS.plan} size={16} />{me.premium ? "Premium" : "Passer à Premium"}
+        </Link>
+      </section>
+
+      <Group title="Sécurité">
+        {!me.emailConfirmed && <ConfirmCard />}
+        <PasswordCard />
+      </Group>
+      <Group title="Application">
+        <NotificationsCard />
+        <InstallCard />
+      </Group>
+      <Group title="Confidentialité">
+        <ProsCard />
+        {me.premium && <PhotoConsentCard />}
+        <ExportCard />
+        <DeleteCard />
+      </Group>
     </>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-7 has-[>div:empty]:hidden">
+      <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.1em] text-spruce/55">{title}</h2>
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">{children}</div>
+    </section>
   );
 }
 
@@ -52,7 +76,7 @@ function PasswordCard() {
 
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold">Mot de passe</h2>
+      <CardTitle icon={ICONS.lock} title="Mot de passe" />
       <form onSubmit={submit} className="mt-3 space-y-3">
         <label className="block text-sm font-bold">Mot de passe actuel
           <input className={field} type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
@@ -71,8 +95,7 @@ function PasswordCard() {
 function ExportCard() {
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold">Tes données</h2>
-      <p className="mt-1 text-sm text-spruce/70">Télécharge une copie de ton profil, de ton journal, de tes pesées et de tes habitudes (format JSON).</p>
+      <CardTitle icon={ICONS.download} title="Tes données" sub="Télécharge une copie de ton profil, de ton journal, de tes pesées et de tes habitudes (format JSON)." />
       {/* Plain link: the browser downloads the file with the session cookie. */}
       <a href="/api/account/export" download className="btn-ghost mt-4 min-h-11 border-spruce/15 bg-white !px-5">Télécharger mes données</a>
     </Card>
@@ -100,9 +123,8 @@ function DeleteCard() {
   }
 
   return (
-    <Card className="border-[#f1d3cf]">
-      <h2 className="font-display text-lg font-bold text-[#8a2a20]">Supprimer mon compte</h2>
-      <p className="mt-1 text-sm text-spruce/70">Ton compte et toutes tes données (profil, journal, pesées, habitudes) sont effacés définitivement. Si tu as un abonnement actif, annule-le d&apos;abord.</p>
+    <Card className="ring-1 ring-[#f1d3cf]">
+      <CardTitle icon={ICONS.trash} tone="danger" title="Supprimer mon compte" sub={<>Ton compte et toutes tes données (profil, journal, pesées, habitudes) sont effacés définitivement. Si tu as un abonnement actif, annule-le d&apos;abord.</>} />
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac] hover:bg-[#fbeceb]">Supprimer mon compte…</button>
       ) : (
@@ -127,8 +149,7 @@ function ConfirmCard() {
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold">Confirme ton courriel</h2>
-      <p className="mt-1 text-sm text-spruce/70">Clique le lien reçu à l&apos;inscription. Ça protège ton compte et c&apos;est requis pour un accès professionnel.</p>
+      <CardTitle icon={ICONS.mail} tone="citrus" title="Confirme ton courriel" sub={<>Clique le lien reçu à l&apos;inscription. Ça protège ton compte et c&apos;est requis pour un accès professionnel.</>} />
       <button type="button" disabled={state === "busy" || state === "sent"} onClick={async () => { setState("busy"); try { await api.resendConfirmation(); setState("sent"); } catch { setState("error"); } }}
         className="btn-ghost mt-3 min-h-11 border-spruce/15 bg-white !px-5">{state === "sent" ? "Courriel envoyé" : state === "busy" ? "…" : "Renvoyer le courriel"}</button>
       {state === "error" && <p className="mt-2 text-sm text-[#8a2a20]">Réessaie dans quelques minutes.</p>}
@@ -143,8 +164,8 @@ function PhotoConsentCard() {
   if (!s?.enabled || !s.consented) return null;
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold">Photos de repas</h2>
-      <p className="mt-1 text-sm text-spruce/70">Tu as accepté que tes photos de repas soient analysées par notre fournisseur (Anthropic, aux États-Unis). Elles ne sont jamais conservées.</p>
+      <CardTitle icon={ICONS.camera} title="Photos de repas" />
+      <p className="mt-3 text-sm text-spruce/70">Tu as accepté que tes photos de repas soient analysées par notre fournisseur (Anthropic, aux États-Unis). Elles ne sont jamais conservées.</p>
       <button type="button" onClick={async () => { await photoApi.consent(false).catch(() => {}); setS({ ...s, consented: false }); }}
         className="mt-3 min-h-10 rounded-full px-4 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac]">Retirer mon consentement</button>
     </Card>
@@ -158,8 +179,8 @@ function ProsCard() {
   if (!pros || pros.length === 0) return null;
   return (
     <Card>
-      <h2 className="font-display text-lg font-bold">Professionnels liés</h2>
-      <p className="mt-1 text-sm text-spruce/70">Ils voient ton journal, tes pesées et tes habitudes. Tu peux retirer ton consentement en tout temps : l&apos;accès est coupé tout de suite.</p>
+      <CardTitle icon={ICONS.shield} title="Professionnels liés" />
+      <p className="mt-3 text-sm text-spruce/70">Ils voient ton journal, tes pesées et tes habitudes. Tu peux retirer ton consentement en tout temps : l&apos;accès est coupé tout de suite.</p>
       <ul className="mt-3 divide-y divide-spruce/[0.07]">
         {pros.map((p) => (
           <li key={p.linkId} className="flex flex-wrap items-center gap-3 py-3">

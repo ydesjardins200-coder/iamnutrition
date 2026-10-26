@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Card, ErrorNote, ICONS, Ico, PageHead, Spinner, nf0 } from "@/components/app/ui";
+import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { SplitBar } from "@/components/plans/SplitBar";
@@ -29,7 +29,7 @@ export default function TemplatesPage() {
       <Link href="/app/plans" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Mes plans</Link>
       <PageHead title="Plans types" sub="Des plans prêts à suivre, conçus par Dom. Les portions s'ajustent à tes calories et à tes macros." />
       {locked ? <Locked /> : error ? <ErrorNote>{error}</ErrorNote> : !list ? <Spinner /> : list.length === 0 ? (
-        <Card className="text-center"><p className="text-spruce/70">Les premiers plans types arrivent bientôt.</p></Card>
+        <EmptyState icon={ICONS.plan} title="Bientôt ici">Dom prépare les premiers plans types. Ils apparaîtront ici dès qu&apos;ils seront publiés.</EmptyState>
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

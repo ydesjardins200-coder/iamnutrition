@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Card, ErrorNote, PageHead, Spinner } from "@/components/app/ui";
+import { ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { PlanCards } from "@/components/PlanCards";
 import { api, type BillingStatus } from "@/lib/api";
@@ -16,7 +16,8 @@ const STATUS: Record<string, [string, string]> = {
   paused: ["En pause", "bg-[#fcefd6] text-[#7a4c0c]"], none: ["Gratuit", "bg-spruce/[0.06] text-spruce/70"],
 };
 
-const INCLUDED: [string, boolean][] = [["Plan de repas hebdomadaire et liste d'épicerie", true], ["Analyses avancées de tes progrès", false], ["Recettes exclusives", false], ["Coaching personnalisé par IA", false]];
+const INCLUDED: [string, boolean][] = [["Plan de repas hebdomadaire et liste d'épicerie", true], ["Plans types conçus par Dom", true], ["Analyses avancées de tes progrès", false], ["Recettes exclusives", false], ["Coaching personnalisé par IA", false]];
+const MINE: [string, string, string][] = [["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types conçus par Dom", ICONS.plan]];
 
 function Subscription() {
   const params = useSearchParams();
@@ -57,35 +58,53 @@ function Subscription() {
       {justPaid && status.premium && <p role="status" className="mb-4 rounded-2xl bg-sprout px-4 py-3 font-semibold text-[#235c26]">Merci! Ton abonnement Premium est actif.</p>}
       {justPaid && !status.premium && <p role="status" className="mb-4 rounded-2xl bg-white px-4 py-3 text-spruce/70">Confirmation du paiement en cours…</p>}
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-spruce/60">Ton forfait</p>
-            <p className="font-display text-2xl font-bold">{status.premium ? `Premium${plan ? ` · ${plan.label}` : ""}` : staff ? "Accès professionnel" : "Gratuit"}</p>
+      <section className={`app-rise rounded-[28px] p-5 sm:p-7 ${status.premium || staff ? "bg-spruce text-white" : "bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)]"}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className={`grid h-12 w-12 place-items-center rounded-2xl ${status.premium || staff ? "bg-citrus text-spruce" : "bg-sprout-2 text-leaf-dark"}`}><Ico d={ICONS.plan} size={22} /></span>
+            <div>
+              <p className={`text-sm ${status.premium || staff ? "text-[#c9e3b8]" : "text-spruce/60"}`}>Ton forfait</p>
+              <p className="font-display text-2xl font-bold">{status.premium ? `Premium${plan ? ` · ${plan.label}` : ""}` : staff ? "Accès professionnel" : "Gratuit"}</p>
+            </div>
           </div>
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${cls}`}>{staff ? "Inclus" : label}</span>
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${staff ? "bg-[#a6dc8c] text-spruce" : status.premium && status.status === "active" ? "bg-[#a6dc8c] text-spruce" : cls}`}>{staff ? "Inclus" : label}</span>
         </div>
         {status.premium && (
-          <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-            {plan && <div><dt className="text-spruce/60">Prix</dt><dd className="font-semibold">{plan.price}</dd></div>}
-            {status.currentPeriodEnd && <div><dt className="text-spruce/60">{status.cancelAtPeriodEnd ? "Se termine le" : "Prochain renouvellement"}</dt><dd className="font-semibold">{new Date(status.currentPeriodEnd).toLocaleDateString("fr-CA", { dateStyle: "long" })}</dd></div>}
+          <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+            {plan && <div className="rounded-2xl bg-white/[0.07] px-4 py-3"><dt className="text-sm text-[#c9e3b8]">Prix</dt><dd className="font-display text-lg font-bold">{plan.price}</dd></div>}
+            {status.currentPeriodEnd && <div className="rounded-2xl bg-white/[0.07] px-4 py-3"><dt className="text-sm text-[#c9e3b8]">{status.cancelAtPeriodEnd ? "Se termine le" : "Prochain renouvellement"}</dt><dd className="font-display text-lg font-bold">{new Date(status.currentPeriodEnd).toLocaleDateString("fr-CA", { dateStyle: "long" })}</dd></div>}
           </dl>
         )}
         {status.premium && (
-          <>
-            <button type="button" className="btn-ghost mt-5 min-h-11 border-spruce/15 bg-white !px-5" onClick={portal}>Gérer l&apos;abonnement</button>
-            <p className="mt-2 text-sm text-spruce/60">Factures, carte de paiement, changement de forfait ou annulation, dans le portail sécurisé de Stripe.</p>
-          </>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" className="app-press inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-bold text-spruce hover:bg-sprout-2" onClick={portal}>Gérer l&apos;abonnement</button>
+            <p className="text-sm text-[#c9e3b8]">Factures, carte de paiement, changement de forfait ou annulation, dans le portail sécurisé de Stripe.</p>
+          </div>
         )}
         {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
-      </Card>
+      </section>
+
+      {(status.premium || staff) && (
+        <section className="mt-6" aria-labelledby="inclus">
+          <h2 id="inclus" className="mb-3 text-xs font-bold uppercase tracking-[0.1em] text-spruce/55">Inclus dans ton forfait</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {MINE.map(([href, label, icon]) => (
+              <Link key={href} href={href} className="app-press flex items-center gap-3 rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-18px_rgba(18,55,42,.3)] hover:ring-1 hover:ring-leaf/30">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-sprout-2 text-leaf-dark"><Ico d={icon} size={19} /></span>
+                <span className="flex-1 font-semibold">{label}</span>
+                <Ico d={ICONS.chevR} size={18} className="text-spruce/40" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {!status.premium && !staff && (
         <section className="mt-8" aria-labelledby="premium-titre">
           <h2 id="premium-titre" className="font-display text-2xl font-bold">Passe à Premium</h2>
           <p className="mt-1 text-spruce/65">Un seul Premium, trois durées. Ton forfait Gratuit reste inclus.</p>
           <ul className="mt-3 flex flex-wrap gap-2">
-            {INCLUDED.map(([x, ready]) => <li key={x} className="rounded-full bg-white px-3 py-1.5 text-sm text-spruce/75 ring-1 ring-spruce/10">{x} {ready ? <span className="text-[#235c26]">· disponible</span> : <span className="text-[#7a4c0c]">· bientôt</span>}</li>)}
+            {INCLUDED.map(([x, ready]) => <li key={x} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm text-spruce/80 ring-1 ring-spruce/10">{ready && <Ico d={ICONS.check} size={14} className="text-leaf" />}{x}{!ready && <span className="text-[#7a4c0c]">· bientôt</span>}</li>)}
           </ul>
           <div className="mt-5"><PlanCards glass /></div>
           <p className="mt-3 text-sm text-spruce/60">Prix en dollars canadiens, taxes en sus. <Link href="/tarifs" className="underline">Comparer les forfaits</Link></p>
