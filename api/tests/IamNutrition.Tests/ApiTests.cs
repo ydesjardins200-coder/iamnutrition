@@ -686,6 +686,60 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/calc", new { age = 30, sex = "F", weightKg = 60, heightCm = 165, activityLevel = 99, goal = "Maintain" })).StatusCode);
     }
 
+    [Fact]
+    public async Task My_foods_and_recipes_are_private_versioned_and_usable_in_the_journal()
+    {
+        async Task<HttpClient> Member()
+        {
+            var c = await SignedInAsync();
+            (await c.PutAsJsonAsync("/api/profile", new { firstName = "M", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+            return c;
+        }
+        var a = await Member();
+        var b = await Member();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+
+        // Label values that don't add up are refused.
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync("/api/my-foods/foods", new { name = "Erreur", unit = "Gram", portion = 100, kcal = 50, proteinG = 30, carbG = 30, fatG = 30 })).StatusCode);
+        var granola = await (await a.PostAsJsonAsync("/api/my-foods/foods", new { name = $"Granola maison {tag}", unit = "Gram", portion = 50, kcal = 230, proteinG = 6, carbG = 30, fatG = 10, fibreG = 4 })).Content.ReadFromJsonAsync<JsonElement>();
+        var gid = granola.GetProperty("id").GetInt32();
+        Assert.True(granola.GetProperty("mine").GetBoolean());
+        Assert.Equal("Carb", granola.GetProperty("group").GetString());
+
+        // Private: A finds it first, B never sees nor uses it.
+        var found = await a.GetFromJsonAsync<JsonElement>($"/api/foods?q=granola%20maison%20{tag}");
+        Assert.Equal(gid, found[0].GetProperty("id").GetInt32());
+        Assert.Equal(0, (await b.GetFromJsonAsync<JsonElement>($"/api/foods?q=granola%20maison%20{tag}")).GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/foods/{gid}")).StatusCode);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync("/api/journal", new { date = today, meal = "Breakfast", foodId = gid, quantity = 50 })).StatusCode);
+
+        // Recipe: 4 portions from granola (100 g) + a shared food.
+        var milk = (await a.GetFromJsonAsync<JsonElement>("/api/foods?q=lait&take=1"))[0];
+        var mid = milk.GetProperty("id").GetInt32();
+        var recipe = await (await a.PostAsJsonAsync("/api/my-foods/recipes", new { name = $"Bols du matin {tag}", servings = 4, ingredients = new object[] { new { foodId = gid, quantity = 100 }, new { foodId = mid, quantity = milk.GetProperty("portion").GetDouble() } } })).Content.ReadFromJsonAsync<JsonElement>();
+        var rfood = recipe.GetProperty("food");
+        var rid = rfood.GetProperty("id").GetInt32();
+        Assert.True(rfood.GetProperty("recipe").GetBoolean());
+        Assert.Equal("Unit", rfood.GetProperty("unit").GetString());
+        var expected = (460 + milk.GetProperty("kcal").GetDouble()) / 4;
+        Assert.Equal(expected, rfood.GetProperty("kcal").GetDouble(), 0);
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync("/api/my-foods/recipes", new { name = "Vol", servings = 1, ingredients = new object[] { new { foodId = gid, quantity = 10 } } })).StatusCode);
+
+        // Logged, then edited: the old journal entry keeps the old values; the new version replaces it in lists.
+        (await a.PostAsJsonAsync("/api/journal", new { date = today, meal = "Breakfast", foodId = rid, quantity = 1 })).EnsureSuccessStatusCode();
+        var edited = await (await a.PutAsJsonAsync($"/api/my-foods/recipes/{rid}", new { name = $"Bols du matin {tag}", servings = 2, ingredients = new object[] { new { foodId = gid, quantity = 100 } } })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(rid, edited.GetProperty("food").GetProperty("id").GetInt32());
+        Assert.Equal(230, edited.GetProperty("food").GetProperty("kcal").GetDouble(), 0);
+        var day = await a.GetFromJsonAsync<JsonElement>($"/api/journal/{today}");
+        Assert.Equal(expected, day.GetProperty("totals").GetProperty("kcal").GetDouble(), 0);
+        var mine = await a.GetFromJsonAsync<JsonElement>("/api/my-foods");
+        Assert.Equal(2, mine.GetArrayLength());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync($"/api/my-foods/{gid}")).StatusCode);
+        Assert.Equal(0, (await a.GetFromJsonAsync<JsonElement>($"/api/foods?q=granola%20maison%20{tag}")).GetArrayLength());
+    }
+
     private async Task<HttpClient> ProAsync()
     {
         var email = $"prol{Guid.NewGuid():N}@test.local";

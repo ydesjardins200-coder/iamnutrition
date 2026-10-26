@@ -10,6 +10,8 @@ export const num1 = (n: number) => nf1.format(n);
 export const factor = (n: number) => new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 3 }).format(n);
 
 export const unitLabel: Record<FoodUnit, string> = { Gram: "g", Milliliter: "ml", Unit: "unité(s)" };
+/** Unit shown next to a quantity: a recipe counts in portions. */
+export const unitOf = (f: { unit: FoodUnit; recipe?: boolean }) => (f.recipe ? "portion(s)" : unitLabel[f.unit]);
 
 export const LB_PER_KG = 1 / 0.45359237;
 export const kgToLb = (kg: number) => kg * LB_PER_KG;

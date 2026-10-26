@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { proApi, type ClientAppData, type ClientSupplement, type LinkStatus } from "@/lib/api";
 import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
 import { addDays, dayLabel, todayISO } from "@/lib/day";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, Spinner, nf0, nf1 } from "../app/ui";
 import { WeightChart } from "../app/WeightChart";
 
@@ -152,7 +152,7 @@ export function ClientJournal({ clientId, onInvite }: { clientId: string; onInvi
               <div className="flex items-center justify-between px-5 pb-2 pt-4"><h3 className="font-display text-lg font-bold">{MEAL_LABEL[m.meal]}</h3><span className="text-sm font-semibold tabular-nums text-spruce/70">{nf0.format(m.totals.kcal)} kcal</span></div>
               {m.entries.length === 0 ? <p className="border-t border-spruce/[0.06] px-5 py-3 text-sm text-spruce/50">Rien d&apos;inscrit</p> : (
                 <ul className="divide-y divide-spruce/[0.06] border-t border-spruce/[0.06]">
-                  {m.entries.map((e) => <li key={e.id} className="flex items-center gap-3 px-5 py-2.5"><div className="min-w-0 flex-1"><div className="truncate font-medium">{e.food.name}</div><div className="text-xs text-spruce/55">{nf1.format(e.quantity)} {unitLabel[e.food.unit]}</div></div><span className="text-sm font-semibold tabular-nums">{nf0.format(e.nutrients.kcal)}</span></li>)}
+                  {m.entries.map((e) => <li key={e.id} className="flex items-center gap-3 px-5 py-2.5"><div className="min-w-0 flex-1"><div className="truncate font-medium">{e.food.name}</div><div className="text-xs text-spruce/55">{nf1.format(e.quantity)} {unitOf(e.food)}</div></div><span className="text-sm font-semibold tabular-nums">{nf0.format(e.nutrients.kcal)}</span></li>)}
                 </ul>
               )}
             </Card>

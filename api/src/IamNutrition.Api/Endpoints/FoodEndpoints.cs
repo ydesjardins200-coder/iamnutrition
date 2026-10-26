@@ -1,3 +1,4 @@
+using IamNutrition.Api.Auth;
 using IamNutrition.Api.Data;
 using IamNutrition.Api.Foods;
 using IamNutrition.Core.Nutrition;
@@ -8,38 +9,53 @@ namespace IamNutrition.Api.Endpoints;
 public static partial class FoodEndpoints
 {
     public sealed record FoodDto(int Id, string Name, FoodGroup Group, FoodUnit Unit, double Portion,
-        double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG);
+        double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG, bool Mine = false, bool Recipe = false);
 
     public sealed record ComputeItem(int FoodId, double Quantity);
 
-    internal static FoodDto ToDto(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG);
+    internal static FoodDto ToDto(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe");
+
+    /// <summary>Profile of the signed-in member (null for an account without profile).</summary>
+    internal static Task<Guid?> CallerProfileIdAsync(AppDbContext db, HttpContext http)
+    {
+        var uid = http.User.UserId();
+        return db.Profiles.Where(p => p.UserId == uid).Select(p => (Guid?)p.Id).FirstOrDefaultAsync();
+    }
+
+    /// <summary>Active foods of the shared database, plus the member's own foods and recipes. Nobody sees another member's foods.</summary>
+    internal static IQueryable<Food> Visible(this IQueryable<Food> q, Guid? profileId) =>
+        q.Where(f => f.IsActive && (f.OwnerProfileId == null || f.OwnerProfileId == profileId));
 
     public static void MapFoods(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/foods").WithTags("Foods").RequireAuthorization();
 
         // Accent-insensitive search; every word must appear. Results that start with the query come first.
-        g.MapGet("/", async (string? q, FoodGroup? group, int? take, AppDbContext db) =>
+        g.MapGet("/", async (string? q, FoodGroup? group, int? take, HttpContext http, AppDbContext db) =>
         {
             var n = Math.Clamp(take ?? 20, 1, 50);
-            var query = db.Foods.AsNoTracking().Where(f => f.IsActive);
+            var pid = await CallerProfileIdAsync(db, http);
+            var query = db.Foods.AsNoTracking().Visible(pid);
             if (group is { } gr) query = query.Where(f => f.Group == gr);
             var norm = TextNormalizer.Normalize(q);
             foreach (var word in norm.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 query = query.Where(f => f.NormalizedName.Contains(word));
             var list = await query
                 .OrderBy(f => norm.Length > 0 && f.NormalizedName.StartsWith(norm) ? 0 : 1)
+                .ThenBy(f => f.OwnerProfileId == null ? 1 : 0)
                 .ThenBy(f => f.Name.Length).ThenBy(f => f.Name)
                 .Take(n)
-                .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG))
+                .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe"))
                 .ToListAsync();
             return Results.Ok(list);
         });
 
-        g.MapGet("/{id:int}", async (int id, AppDbContext db) =>
-            await db.Foods.AsNoTracking().Where(f => f.Id == id)
-                .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG))
-                .FirstOrDefaultAsync() is { } f ? Results.Ok(f) : Results.NotFound());
+        g.MapGet("/{id:int}", async (int id, HttpContext http, AppDbContext db) =>
+        {
+            var pid = await CallerProfileIdAsync(db, http);
+            return await db.Foods.AsNoTracking().Where(f => f.Id == id && (f.OwnerProfileId == null || f.OwnerProfileId == pid))
+                .FirstOrDefaultAsync() is { } f ? Results.Ok(ToDto(f)) : Results.NotFound();
+        });
 
         // Barcode: our database first, then Open Food Facts (the product is saved, so the next scan is local).
         g.MapGet("/barcode/{code}", async (string code, AppDbContext db, IOpenFoodFacts off, CancellationToken ct) =>
@@ -47,7 +63,7 @@ public static partial class FoodEndpoints
             if (!BarcodeRx().IsMatch(code)) return Results.Problem("Code-barres invalide.", statusCode: 400);
             // UPC-A (12 digits) is the same product as EAN-13 with a leading 0.
             var codes = code.Length == 12 ? new[] { code, "0" + code } : code.Length == 13 && code[0] == '0' ? new[] { code, code[1..] } : new[] { code };
-            var local = await db.Foods.AsNoTracking().Where(f => f.IsActive && f.Barcode != null && codes.Contains(f.Barcode)).OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
+            var local = await db.Foods.AsNoTracking().Where(f => f.IsActive && f.OwnerProfileId == null && f.Barcode != null && codes.Contains(f.Barcode)).OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
             if (local is not null) return Results.Ok(ToDto(local));
 
             foreach (var c in codes)
@@ -70,11 +86,12 @@ public static partial class FoodEndpoints
         }).RequireRateLimiting("public");
 
         // Totals for a list of foods/quantities (meal, day).
-        g.MapPost("/compute", async (List<ComputeItem> items, AppDbContext db) =>
+        g.MapPost("/compute", async (List<ComputeItem> items, HttpContext http, AppDbContext db) =>
         {
             if (items.Count > 200) return Results.Problem("Trop d'éléments.", statusCode: 400);
             var ids = items.Select(i => i.FoodId).Distinct().ToList();
-            var foods = await db.Foods.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id);
+            var pid = await CallerProfileIdAsync(db, http);
+            var foods = await db.Foods.AsNoTracking().Where(f => ids.Contains(f.Id) && (f.OwnerProfileId == null || f.OwnerProfileId == pid)).ToDictionaryAsync(f => f.Id);
             var missing = ids.Where(id => !foods.ContainsKey(id)).ToList();
             if (missing.Count > 0) return Results.Problem($"Aliment(s) introuvable(s) : {string.Join(", ", missing)}", statusCode: 400);
             return Results.Ok(NutritionEngine.Sum(items.Select(i => (foods[i.FoodId].ToNutrients(), i.Quantity))));

@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { useMe } from "../MeProvider";
 import { api, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 
 export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
@@ -56,7 +57,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
       )}
       </div>
       <p className="mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-spruce/50">{results ? `${results.length} résultat${results.length > 1 ? "s" : ""}` : recent.length ? "Récents" : "Commence à taper pour chercher"}</p>
-      {results && results.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot, sans le format (ex. « poulet » plutôt que « poitrine de poulet grillée »).</p>}
+      {results && results.length === 0 && (
+        <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot (ex. « poulet » plutôt que « poitrine de poulet grillée »), ou{" "}
+          <Link href={`/app/aliments?nouveau=1&nom=${encodeURIComponent(q.trim())}`} className="font-semibold text-leaf">crée « {q.trim()} » dans Mes aliments</Link>.</p>
+      )}
       <ul className="mt-2 divide-y divide-spruce/[0.07]">
         {list.map((f) => {
           const last = recent.find((r) => r.food.id === f.id);
@@ -65,8 +69,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
               <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? f.portion })}
                 className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-sprout/30">
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium">{f.name}</div>
-                  <div className="text-xs text-spruce/55">{nf1.format(f.portion)} {unitLabel[f.unit]} · {nf0.format(f.kcal)} kcal · {GROUP[f.group]}</div>
+                  <div className="font-medium">{f.name}{f.mine && <span className="ml-1.5 rounded-full bg-sprout px-1.5 py-0.5 align-middle text-[11px] font-semibold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}</div>
+                  <div className="text-xs text-spruce/55">{nf1.format(f.portion)} {unitOf(f)} · {nf0.format(f.kcal)} kcal · {GROUP[f.group]}</div>
                 </div>
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sprout text-leaf"><Ico d={ICONS.plus} size={16} /></span>
               </button>
@@ -76,6 +80,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
       </ul>
       {/* Meal choice stays visible so a search can go to any meal */}
       <MealChips value={meal} onChange={setMeal} />
+      <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>
     </div>
   );
 }
@@ -121,9 +126,9 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
     <form onSubmit={submit}>
       {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Retour à la recherche</button>}
       <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
-      <p className="text-sm text-spruce/60">Portion de référence : {nf1.format(food.portion)} {unitLabel[food.unit]}</p>
+      <p className="text-sm text-spruce/60">Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</p>
 
-      <label htmlFor="qty" className="mt-5 block text-sm font-bold">Quantité ({unitLabel[food.unit]})</label>
+      <label htmlFor="qty" className="mt-5 block text-sm font-bold">Quantité ({unitOf(food)})</label>
       <div className="mt-2 flex items-center gap-2">
         <button type="button" aria-label="Diminuer" onClick={() => setQty(String(Math.max(step, Math.round((n - step) * 100) / 100)))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">−</button>
         <input id="qty" data-autofocus inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={!valid}

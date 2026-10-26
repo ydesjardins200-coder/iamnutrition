@@ -214,6 +214,7 @@ app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapMealPhoto();
 app.MapNotifications();
+app.MapMyFoods();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);

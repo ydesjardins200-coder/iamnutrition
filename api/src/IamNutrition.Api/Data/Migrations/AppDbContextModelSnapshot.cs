@@ -164,10 +164,16 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<Guid?>("OwnerProfileId")
+                        .HasColumnType("uuid");
+
                     b.Property<double>("Portion")
                         .HasColumnType("double precision");
 
                     b.Property<double>("ProteinG")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Servings")
                         .HasColumnType("double precision");
 
                     b.Property<string>("Source")
@@ -185,6 +191,8 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("Barcode");
 
                     b.HasIndex("NormalizedName");
+
+                    b.HasIndex("OwnerProfileId");
 
                     b.HasIndex("Group", "IsActive");
 
@@ -868,6 +876,33 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("Questionnaires");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.RecipeIngredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FoodId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("Quantity")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("RecipeFoodId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("RecipeFoodId");
+
+                    b.ToTable("RecipeIngredients");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Subscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1101,6 +1136,14 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.Food", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerProfileId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.FoodLogEntry", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.Food", "Food")
@@ -1282,6 +1325,23 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.RecipeIngredient", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Food", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IamNutrition.Api.Data.Food", null)
+                        .WithMany("Ingredients")
+                        .HasForeignKey("RecipeFoodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Subscription", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.AppUser", null)
@@ -1349,6 +1409,11 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.Food", b =>
+                {
+                    b.Navigation("Ingredients");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.MealPlan", b =>

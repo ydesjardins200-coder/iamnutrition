@@ -147,7 +147,7 @@ public static class MealPlanEndpoints
             else
             {
                 if (r.Quantity is not ({ } q and > 0 and <= 5000)) return Results.Problem("Quantité invalide.", statusCode: 400);
-                var food = await db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == r.FoodId && f.IsActive);
+                var food = await db.Foods.AsNoTracking().Visible(o.ProfileId).FirstOrDefaultAsync(f => f.Id == r.FoodId);
                 if (food is null) return Results.Problem("Aliment introuvable.", statusCode: 400);
                 if (food.Group != group) return Results.Problem($"Cette case attend un aliment du groupe {GroupLabel(group)}.", statusCode: 400);
                 if (existing is null)

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
@@ -8,7 +9,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
 import { addDays, dayLabel, todayISO } from "@/lib/day";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 
 function Journal() {
   const { me } = useMe();
@@ -41,7 +42,7 @@ function Journal() {
 
   return (
     <>
-      <PageHead title="Journal" />
+      <PageHead title="Journal" action={<Link href="/app/aliments" className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4">Mes aliments</Link>} />
 
       <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-white/80 p-1.5 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
         <button type="button" onClick={() => go(-1)} aria-label="Jour précédent" className="grid h-11 w-11 place-items-center rounded-xl hover:bg-spruce/5"><Ico d={ICONS.chevL} /></button>
@@ -69,7 +70,7 @@ function Journal() {
                         <button type="button" onClick={() => { setEditing(e); setEditMeal(e.meal); }} className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-sprout/25">
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-medium">{e.food.name}</div>
-                            <div className="text-xs text-spruce/55">{nf1.format(e.quantity)} {unitLabel[e.food.unit]} · P {nf0.format(e.nutrients.proteinG)} · G {nf0.format(e.nutrients.carbG)} · L {nf0.format(e.nutrients.fatG)}</div>
+                            <div className="text-xs text-spruce/55">{nf1.format(e.quantity)} {unitOf(e.food)} · P {nf0.format(e.nutrients.proteinG)} · G {nf0.format(e.nutrients.carbG)} · L {nf0.format(e.nutrients.fatG)}</div>
                           </div>
                           <span className="text-sm font-semibold tabular-nums">{nf0.format(e.nutrients.kcal)}</span>
                         </button>
