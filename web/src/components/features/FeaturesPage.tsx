@@ -20,7 +20,8 @@ import { JournalDemo } from "./JournalDemo";
 /* Availability confirmed in the code (2026-10-21):
 /*   Disponible: needs calculation, food search + totals, exercise expenditure.
 /*   Also available since 2026-10-24: daily journal, weight tracking, habits, meal plans (Premium).
-/*   À venir: barcode, favorites, community, integrations.
+/*   Since 2026-10-26: barcode scan, own foods and recipes, plan templates (Premium), reminders, weekly recap.
+/*   À venir: favorites, community, integrations.
 /* ------------------------------------------------------------------ */
 
 const EXAMPLE = compute({ age: 34, sex: "F", weightKg: lbToKg(140), heightCm: feetInchesToCm(5, 6), activityLevel: "Active" });
@@ -115,8 +116,8 @@ export function FeaturesPage() {
       {/* ---------------- Food journal (interactive demo) ---------------- */}
       <Feature reverse tint id="journal" status="dispo" icon={<ForkIcon />} kicker="Journal alimentaire" title="Note tes repas en quelques secondes."
         text="Cherche un aliment, ajoute-le : les calories et les macros de ton repas se mettent à jour. Essaie dans le téléphone."
-        bullets={["Plus de 1 100 aliments de Santé Canada", "Recherche sans accents", "Portions en grammes, millilitres ou unités"]}
-        later={["Favoris : à venir", "Lecture de codes-barres : à venir"]}
+        bullets={["Plus de 1 100 aliments de Santé Canada, recherche sans accents", "Scan du code-barres des produits emballés", "Tes propres aliments et recettes, valeurs par portion", "Copie d'un repas ou de la journée d'hier en un geste"]}
+        later={["Favoris : à venir"]}
         visual={
           <div className="relative mx-auto flex w-full max-w-[540px] justify-center">
             <Photo src={bol} alt="Bol de saumon, quinoa et légumes vu de haut" className="absolute -right-4 top-10 hidden h-64 w-64 rounded-full sm:block" pos="50% 50%" />
@@ -127,7 +128,7 @@ export function FeaturesPage() {
       {/* ---------------- Meal plans ---------------- */}
       <Feature id="plans" status="dispo" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas adaptés à tes objectifs."
         text="Un plan pour la journée ou la semaine qui respecte tes cibles, avec ta liste d'épicerie prête à cocher. Touche les jours et l'onglet Épicerie."
-        bullets={["Repas construits selon tes macros", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
+        bullets={["Repas construits selon tes macros", "Plans types conçus par Dom, ajustés à tes cibles", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
         cta={{ href: "/tarifs", label: "Voir Premium", ghost: true }}
         visual={
           <div className="relative mx-auto flex w-full max-w-[540px] justify-center">

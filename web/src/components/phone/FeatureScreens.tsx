@@ -2,7 +2,7 @@
  * Animated mockups of the 9 features (lightbox of the "9 fonctionnalités" section).
  * Animations in CSS (`fx-*` classes, globals.css), restarted by remounting (key) on each opening.
  * Values come from the Canadian Nutrient File / the engine; nothing promises features that do not exist:
- * features marked `soon` are presented as upcoming.
+ * features marked `soon` in JourneySection are presented as upcoming.
  */
 import { BrandPhone } from "./BrandPhone";
 
@@ -10,10 +10,10 @@ const Card = ({ children, className = "", style }: { children: React.ReactNode; 
   <div className={`rounded-2xl bg-white p-3 shadow-[0_6px_16px_-10px_rgba(18,55,42,.35)] ring-1 ring-spruce/5 ${className}`} style={style}>{children}</div>
 );
 
-/* 1. Food scan (upcoming) */
+/* 1. Food scan (barcode, Open Food Facts) */
 export function ScanMock() {
   return (
-    <BrandPhone dark title="Scanner un aliment" subtitle="Bientôt dans l'app">
+    <BrandPhone dark title="Scanner un aliment" subtitle="Code-barres">
       <div className="relative mt-1 flex-1 overflow-hidden rounded-3xl bg-[radial-gradient(circle_at_50%_40%,#2a4a3c,#0b1f17)]">
         {/* Product in the viewfinder */}
         <div className="absolute left-1/2 top-[22%] h-40 w-32 -translate-x-1/2 rounded-2xl bg-[linear-gradient(160deg,#f3efe6,#d9d2c3)] shadow-2xl">
@@ -79,33 +79,30 @@ export function FoodsMock() {
   );
 }
 
-/* 3. Recipes (upcoming) */
+/* 3. The member's own recipes (values per serving computed from the ingredients) */
 export function RecipesMock() {
   return (
-    <BrandPhone title="Recettes" subtitle="Bientôt dans l'app" tab="plan">
-      <div className="fx-rise relative h-36 overflow-hidden rounded-3xl bg-[radial-gradient(circle_at_30%_30%,#f6c25e,#e9a23b_40%,#a85e17)]">
-        <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/25" />
-        <div className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold">25 min · 2 portions</div>
-        <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white/90" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M5 11h14a7 7 0 0 1-14 0Z" /><path d="M9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3" /></svg>
-      </div>
-      <div className="fx-rise" style={{ animationDelay: ".25s" }}>
-        <div className="font-display text-[15px] font-bold">Bol de saumon, quinoa et légumes</div>
-        <div className="text-[10px] text-spruce/70">Adaptée à tes cibles</div>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5">
-        {[["Protéines", "#e3f2df", "#235c26"], ["Glucides", "#fcefd6", "#7a4c0c"], ["Lipides", "#efe6f2", "#5a3b65"]].map(([l, bg, fg], i) => (
-          <div key={l} className="fx-pop rounded-xl px-2 py-2 text-center" style={{ background: bg, color: fg, animationDelay: `${0.45 + i * 0.12}s` }}>
-            <div className="text-[10px] font-semibold">{l}</div>
-          </div>
-        ))}
-      </div>
-      <Card className="fx-rise !py-2.5" style={{ animationDelay: ".8s" }}>
-        <div className="font-semibold">Ingrédients</div>
-        <ul className="mt-1 space-y-0.5 text-[11px] text-spruce/70">
-          <li>• Saumon de l&apos;Atlantique</li><li>• Quinoa cuit</li><li>• Brocoli, poivron, épinards</li>
-        </ul>
+    <BrandPhone title="Nouvelle recette" subtitle="Mes aliments et recettes" tab="today">
+      <Card className="fx-rise">
+        <div className="text-[10px] text-spruce/70">Nom de la recette</div>
+        <div className="font-display text-[15px] font-bold">Lasagne maison</div>
+        <div className="mt-1 flex gap-1.5 text-[10px]"><span className="rounded-full bg-sprout px-2 py-0.5 font-semibold text-[#235c26]">6 portions</span></div>
       </Card>
-      <div className="fx-rise mt-auto rounded-2xl bg-spruce py-2 text-center text-[11px] font-semibold text-white" style={{ animationDelay: "1s" }}>Ajouter à mon plan</div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-spruce/60">Ingrédients</div>
+      {[["Pâtes à lasagne", "250 g"], ["Bœuf haché maigre", "450 g"], ["Sauce tomate", "500 ml"], ["Fromage mozzarella", "200 g"]].map(([n, q], i) => (
+        <Card key={n} className="fx-rise flex items-center justify-between !py-2" style={{ animationDelay: `${0.25 + i * 0.15}s` }}>
+          <span className="font-medium">{n}</span><span className="tabular-nums text-spruce/70">{q}</span>
+        </Card>
+      ))}
+      <div className="fx-pop rounded-2xl bg-spruce p-3 text-white" style={{ animationDelay: "1s" }}>
+        <div className="text-[10px] text-sprout/85">Par portion, calculé par l&apos;app</div>
+        <div className="mt-1.5 grid grid-cols-3 gap-1.5 text-center">
+          {[["Protéines", "#9ad48f"], ["Glucides", "#f2b75a"], ["Lipides", "#cfa8da"]].map(([l, c]) => (
+            <div key={l} className="rounded-xl bg-white/10 py-1.5"><span className="mx-auto mb-1 block h-1 w-5 rounded-full" style={{ background: c }} /><span className="text-[10px]">{l}</span></div>
+          ))}
+        </div>
+      </div>
+      <div className="fx-rise mt-auto rounded-2xl bg-leaf py-2 text-center text-[11px] font-semibold text-white" style={{ animationDelay: "1.2s" }}>Enregistrer la recette</div>
     </BrandPhone>
   );
 }
@@ -152,9 +149,9 @@ export function HabitsMock() {
 /* 5. Reminders (upcoming) */
 const NOTIFS = [
   { t: "8 h 00", m: "Déjeuner : vise 25 à 30 g de protéines." },
-  { t: "10 h 30", m: "Un verre d'eau? Tu es à 2 sur 8." },
-  { t: "18 h 00", m: "Souper : ajoute des légumes à ton assiette." },
-  { t: "22 h 30", m: "Bientôt l'heure de dormir. Cible : 7 à 9 h." },
+  { t: "10 h 30", m: "Pense à boire un verre d'eau." },
+  { t: "12 h 45", m: "As-tu noté ton dîner ?" },
+  { t: "18 h 00", m: "Ton bilan de la semaine est prêt." },
 ];
 export function RemindersMock() {
   return (
@@ -174,7 +171,7 @@ export function RemindersMock() {
           </div>
         ))}
       </div>
-      <div className="mt-auto text-center text-[10px] text-white/40">Bientôt dans l&apos;app</div>
+      <div className="mt-auto text-center text-[10px] text-white/40">Aucune donnée de santé dans les messages</div>
     </BrandPhone>
   );
 }
@@ -211,23 +208,27 @@ export function GoalsMock() {
   );
 }
 
-/* 7. Offline mode (upcoming) */
-export function OfflineMock() {
+/* 7. Installable app (home screen) */
+export function InstallMock() {
+  const apps = ["#e9a23b", "#7d5a86", "#2f7fc1", "#b3261e", "#56685e", "#3e8e41", "#d6ebc4", "#12372a"];
   return (
-    <BrandPhone title="Mon plan" subtitle="Mercredi" tab="plan">
-      <div className="fx-drop flex items-center gap-2 rounded-2xl bg-spruce px-3 py-2 text-[11px] text-white">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9fdc76" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10.2 16.4a3 3 0 0 1 3.6 0M3 3l18 18" /></svg>
-        Hors ligne : ton plan reste disponible
+    <BrandPhone dark>
+      <div className="mt-8 grid grid-cols-4 gap-x-3 gap-y-4 px-1">
+        {apps.map((c, i) => (
+          <div key={i} className="fx-fade flex flex-col items-center gap-1" style={{ animationDelay: `${0.1 + i * 0.05}s` }}>
+            <span className="h-11 w-11 rounded-[13px] opacity-60" style={{ background: c }} />
+            <span className="h-1.5 w-8 rounded-full bg-white/20" />
+          </div>
+        ))}
+        <div className="fx-pop flex flex-col items-center gap-1" style={{ animationDelay: ".9s" }}>
+          <span className="grid h-11 w-11 place-items-center rounded-[13px] bg-white font-display text-[11px] font-extrabold text-spruce shadow-[0_0_0_3px_rgba(159,220,118,.6)]">IAM</span>
+          <span className="text-[9px] font-semibold text-white">I AM</span>
+        </div>
       </div>
-      {[["Déjeuner", "Gruau, petits fruits, yogourt grec"], ["Dîner", "Poulet, riz brun et brocoli"], ["Collation", "Pomme et beurre d'arachide"], ["Souper", "Saumon, quinoa et salade"]].map(([m, d], i) => (
-        <Card key={m} className="fx-rise !py-2.5" style={{ animationDelay: `${0.4 + i * 0.15}s` }}>
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-leaf-dark">{m}</div>
-          <div className="font-medium">{d}</div>
-        </Card>
-      ))}
-      <div className="fx-fade mt-auto flex items-center justify-center gap-2 text-[10px] text-spruce/70" style={{ animationDelay: "1.3s" }}>
-        <span className="fx-spin inline-block h-3 w-3 rounded-full border-2 border-leaf border-t-transparent" />
-        Synchronisation au retour du réseau · Bientôt
+      <div className="fx-rise mt-auto rounded-2xl bg-white p-3 text-spruce" style={{ animationDelay: ".4s" }}>
+        <div className="font-semibold">Ajouter à l&apos;écran d&apos;accueil</div>
+        <div className="mt-1 text-[10px] text-spruce/70">S&apos;ouvre en plein écran, directement sur ta journée.</div>
+        <div className="mt-2 rounded-xl bg-leaf py-1.5 text-center text-[11px] font-semibold text-white">Ajouter</div>
       </div>
     </BrandPhone>
   );
@@ -264,7 +265,7 @@ export function UpdatesMock() {
       {[
         { tag: "Nouveau", title: "Dépense selon ton activité", text: "Course, vélo, marche, musculation : calculée selon ton poids.", c: "bg-sprout text-[#235c26]" },
         { tag: "Amélioré", title: "Calcul de tes besoins", text: "Calories, protéines, glucides, lipides, eau et fibres.", c: "bg-[#fcefd6] text-[#7a4c0c]" },
-        { tag: "Bientôt", title: "Scan des aliments", text: "Ajoute un produit avec son code-barres.", c: "bg-[#efe6f2] text-[#5a3b65]" },
+        { tag: "Nouveau", title: "Scan des aliments", text: "Ajoute un produit avec son code-barres.", c: "bg-sprout text-[#235c26]" },
       ].map((u, i) => (
         <Card key={u.title} className="fx-rise" style={{ animationDelay: `${0.25 + i * 0.25}s` }}>
           <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${u.c}`}>{u.tag}</span>

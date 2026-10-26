@@ -8,6 +8,7 @@ import { useMe } from "@/components/MeProvider";
 import { PlanCards } from "@/components/PlanCards";
 import { api, type BillingStatus } from "@/lib/api";
 import { PLANS } from "@/lib/format";
+import { PREMIUM_LIST } from "@/lib/content";
 
 const STATUS: Record<string, [string, string]> = {
   active: ["Actif", "bg-[#e3f2df] text-[#235c26]"], trialing: ["Essai", "bg-[#e3f2df] text-[#235c26]"],
@@ -16,7 +17,7 @@ const STATUS: Record<string, [string, string]> = {
   paused: ["En pause", "bg-[#fcefd6] text-[#7a4c0c]"], none: ["Gratuit", "bg-spruce/[0.06] text-spruce/70"],
 };
 
-const INCLUDED: [string, boolean][] = [["Plan de repas hebdomadaire et liste d'épicerie", true], ["Plans types conçus par Dom", true], ["Analyses avancées de tes progrès", false], ["Recettes exclusives", false], ["Coaching personnalisé par IA", false]];
+const INCLUDED: [string, boolean][] = PREMIUM_LIST.map((p) => [p.label, !p.soon]);
 const MINE: [string, string, string][] = [["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types conçus par Dom", ICONS.plan]];
 
 function Subscription() {
