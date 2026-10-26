@@ -72,8 +72,25 @@ public sealed class Food
     /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
     public string Source { get; set; } = "dom-excel";
     public bool IsActive { get; set; } = true;
+    /// <summary>Member's own food or recipe (visible to them only). Null = shared database.</summary>
+    public Guid? OwnerProfileId { get; set; }
+    /// <summary>Recipe: number of portions the ingredients make (values are per portion).</summary>
+    public double? Servings { get; set; }
+    public List<RecipeIngredient> Ingredients { get; set; } = [];
+    public bool IsRecipe => Source == "recipe";
 
     public FoodNutrients ToNutrients() => new(Portion, Kcal, ProteinG, CarbG, FatG, FibreG);
+}
+
+/// <summary>Ingredient of a member's recipe (a food of the shared database or one of their own foods).</summary>
+public sealed class RecipeIngredient
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public int RecipeFoodId { get; set; }
+    public int FoodId { get; set; }
+    public Food? Food { get; set; }
+    public double Quantity { get; set; }
+    public int Position { get; set; }
 }
 
 public enum MealType { Breakfast, Lunch, Dinner, Snack }

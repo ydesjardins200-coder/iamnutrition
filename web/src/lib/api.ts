@@ -52,6 +52,8 @@ export interface Me { id: string; email: string; roles: string[]; premium: boole
 export interface Food {
   id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;
   kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number | null;
+  /** The member's own food or recipe. */
+  mine?: boolean; recipe?: boolean;
 }
 
 export interface NutrientTotals { kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number }
@@ -269,6 +271,21 @@ export const notificationApi = {
   addDevice: (d: { endpoint: string; p256dh: string; auth: string }) => request<void>("/notifications/devices", { method: "POST", body: json(d) }),
   removeDevice: (endpoint: string) => request<void>("/notifications/devices", { method: "DELETE", body: json({ endpoint }) }),
   test: () => request<{ sent: number }>("/notifications/test", { method: "POST" }),
+};
+
+export interface FoodInput { name: string; unit: FoodUnit; portion: number; kcal: number; proteinG: number; carbG: number; fatG: number; fibreG?: number | null; group?: FoodGroup | null }
+export interface RecipeInput { name: string; servings: number; ingredients: { foodId: number; quantity: number }[] }
+export interface Recipe { food: Food; servings: number; ingredients: { food: Food; quantity: number; nutrients: NutrientTotals }[]; total: NutrientTotals }
+
+/** The member's own foods and recipes (private). Editing creates a new version: past journal days keep their values. */
+export const myFoodsApi = {
+  list: () => request<Food[]>("/my-foods"),
+  create: (f: FoodInput) => request<Food>("/my-foods/foods", { method: "POST", body: json(f) }),
+  update: (id: number, f: FoodInput) => request<Food>(`/my-foods/foods/${id}`, { method: "PUT", body: json(f) }),
+  remove: (id: number) => request<void>(`/my-foods/${id}`, { method: "DELETE" }),
+  recipe: (id: number) => request<Recipe>(`/my-foods/recipes/${id}`),
+  createRecipe: (r: RecipeInput) => request<Recipe>("/my-foods/recipes", { method: "POST", body: json(r) }),
+  updateRecipe: (id: number, r: RecipeInput) => request<Recipe>(`/my-foods/recipes/${id}`, { method: "PUT", body: json(r) }),
 };
 
 /** Client side of the pro link. */

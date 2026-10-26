@@ -67,7 +67,7 @@ public static class MealPhotoEndpoints
             var list = new List<PhotoItem>();
             foreach (var it in items)
             {
-                var candidates = await MatchAsync(db, it.Name, 4, ct);
+                var candidates = await MatchAsync(db, it.Name, 4, p.Id, ct);
                 var best = candidates.FirstOrDefault();
                 list.Add(new PhotoItem(it.Name, it.Grams, Math.Round(it.Confidence, 2), candidates.Select(FoodEndpoints.ToDto).ToList(),
                     best?.Id, best is null ? null : Quantity(best, it.Grams, engine)));
@@ -84,14 +84,14 @@ public static class MealPhotoEndpoints
     }
 
     /// <summary>Foods whose name holds the most words of the label; ties: names starting with the label, then shorter names.</summary>
-    internal static async Task<List<Food>> MatchAsync(AppDbContext db, string label, int take, CancellationToken ct = default)
+    internal static async Task<List<Food>> MatchAsync(AppDbContext db, string label, int take, Guid? profileId = null, CancellationToken ct = default)
     {
         var norm = TextNormalizer.Normalize(label.Replace("'", " ").Replace("’", " "));
         var words = norm.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !StopWords.Contains(w)).Distinct().ToList();
         if (words.Count == 0) return [];
         var pool = new Dictionary<int, Food>();
         foreach (var w in words)
-            foreach (var f in await db.Foods.AsNoTracking().Where(f => f.IsActive && f.NormalizedName.Contains(w)).Take(150).ToListAsync(ct))
+            foreach (var f in await db.Foods.AsNoTracking().Visible(profileId).Where(f => f.NormalizedName.Contains(w)).Take(150).ToListAsync(ct))
                 pool.TryAdd(f.Id, f);
         return pool.Values
             .Select(f => (f, score: words.Count(w => f.NormalizedName.Contains(w)) - (f.NormalizedName.StartsWith(words[0]) ? 0 : 0.5)))

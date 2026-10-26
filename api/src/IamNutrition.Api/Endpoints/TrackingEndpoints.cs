@@ -55,7 +55,7 @@ public static class TrackingEndpoints
             if (p is null) return NoProfile();
             if (BadDate(r.Date, clock)) return InvalidDate();
             if (r.Quantity is <= 0 or > MaxQuantity) return Results.Problem("Quantité invalide.", statusCode: 400);
-            var food = await db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == r.FoodId && f.IsActive);
+            var food = await db.Foods.AsNoTracking().Visible(p.Id).FirstOrDefaultAsync(f => f.Id == r.FoodId);
             if (food is null) return Results.Problem("Aliment introuvable.", statusCode: 400);
             var e = new FoodLogEntry { ProfileId = p.Id, Date = r.Date, Meal = r.Meal, FoodId = food.Id, Quantity = r.Quantity };
             db.FoodLog.Add(e);
@@ -95,7 +95,7 @@ public static class TrackingEndpoints
             if (p is null) return NoProfile();
             var n = Math.Clamp(take ?? 12, 1, 30);
             var recent = await db.FoodLog.AsNoTracking().Include(x => x.Food)
-                .Where(x => x.ProfileId == p.Id)
+                .Where(x => x.ProfileId == p.Id && x.Food!.IsActive)
                 .OrderByDescending(x => x.CreatedAt).Take(200).ToListAsync();
             var list = recent.DistinctBy(x => x.FoodId).Take(n)
                 .Select(x => new RecentFoodDto(FoodEndpoints.ToDto(x.Food!), x.Quantity, x.Meal)).ToList();

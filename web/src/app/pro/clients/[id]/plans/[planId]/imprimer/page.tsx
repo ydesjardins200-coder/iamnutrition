@@ -7,7 +7,7 @@ import { DAYS } from "@/components/app/PlanEditor";
 import { GROUP } from "@/components/app/FoodPicker";
 import { MEAL_LABEL, Spinner, nf0, nf1 } from "@/components/app/ui";
 import { proApi, type Client, type GroceryGroup, type MealPlan, type NutrientTotals, type PlanSlot } from "@/lib/api";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 
 /**
  * Print layout of a client's meal plan (browser "Save as PDF").
@@ -79,7 +79,7 @@ export default function PrintPlan() {
             <div key={g.group}>
               <h3 className="mb-1 font-bold">{GROUP[g.group]}</h3>
               <ul className="space-y-1">
-                {g.items.map((i) => <li key={i.food.id} className="flex gap-2"><span className="mt-1 h-3 w-3 shrink-0 rounded-sm border border-spruce/40" /><span className="flex-1">{i.food.name}</span><span className="tabular-nums text-spruce/70">{nf1.format(i.totalQuantity)} {unitLabel[i.food.unit]}</span></li>)}
+                {g.items.map((i) => <li key={i.food.id} className="flex gap-2"><span className="mt-1 h-3 w-3 shrink-0 rounded-sm border border-spruce/40" /><span className="flex-1">{i.food.name}</span><span className="tabular-nums text-spruce/70">{nf1.format(i.totalQuantity)} {unitOf(i.food)}</span></li>)}
                 {g.items.length === 0 && <li className="text-spruce/50">—</li>}
               </ul>
             </div>
@@ -101,7 +101,7 @@ function Rows({ slots }: { slots: (PlanSlot & { snack?: boolean })[] }) {
         {filled.map((s, i) => (
           <tr key={i} className="border-t border-spruce/10">
             <td className="py-1">{s.food!.name}{s.snack && <span className="ml-1 text-[10px] text-spruce/55">(collation)</span>}</td>
-            <td>{nf1.format(s.quantity ?? 0)} {unitLabel[s.food!.unit]}</td>
+            <td>{nf1.format(s.quantity ?? 0)} {unitOf(s.food!)}</td>
             <td className="text-right tabular-nums">{nf0.format(s.nutrients?.kcal ?? 0)}</td>
             <td className="text-right tabular-nums">{nf0.format(s.nutrients?.proteinG ?? 0)}</td>
             <td className="text-right tabular-nums">{nf0.format(s.nutrients?.carbG ?? 0)}</td>

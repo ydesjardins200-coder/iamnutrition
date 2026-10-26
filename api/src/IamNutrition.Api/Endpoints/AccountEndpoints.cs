@@ -119,6 +119,9 @@ public static class AccountEndpoints
                     devices = await db.PushDevices.AsNoTracking().Where(d => d.UserId == user.Id).Select(d => new { d.CreatedAt, d.LastSuccessAt }).ToListAsync(),
                     settings = await db.NotificationSettings.AsNoTracking().Where(x => x.ProfileId == pid).FirstOrDefaultAsync(),
                 },
+                myFoods = await db.Foods.AsNoTracking().Where(f => f.OwnerProfileId == pid && f.IsActive)
+                    .Select(f => new { f.Name, f.Source, unit = f.Unit.ToString(), f.Portion, f.Servings, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG,
+                        ingredients = f.Ingredients.OrderBy(i => i.Position).Select(i => new { food = i.Food!.Name, i.Quantity }) }).ToListAsync(),
                 mealPhotoAnalyses = await db.MealPhotoUsages.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
                     .Select(x => new { x.CreatedAt, x.Items }).ToListAsync(),
                 planPrograms = await db.PlanPrograms.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)

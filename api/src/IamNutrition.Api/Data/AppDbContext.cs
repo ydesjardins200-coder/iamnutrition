@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Profile> Profiles => Set<Profile>();
     public DbSet<ProfileExercise> ProfileExercises => Set<ProfileExercise>();
     public DbSet<Food> Foods => Set<Food>();
+    public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
     public DbSet<FoodLogEntry> FoodLog => Set<FoodLogEntry>();
     public DbSet<WeightLogEntry> WeightLog => Set<WeightLogEntry>();
     public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
@@ -68,6 +69,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => x.NormalizedName);
             e.HasIndex(x => x.Barcode);
             e.HasIndex(x => new { x.Group, x.IsActive });
+            e.HasIndex(x => x.OwnerProfileId);
+            e.Ignore(x => x.IsRecipe);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.OwnerProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Ingredients).WithOne().HasForeignKey(x => x.RecipeFoodId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<RecipeIngredient>(e =>
+        {
+            e.HasIndex(x => x.RecipeFoodId);
+            e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<FoodLogEntry>(e =>

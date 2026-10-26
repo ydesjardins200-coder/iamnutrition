@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { photoApi, type Food, type MealType, type PhotoItem } from "@/lib/api";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 import { MealChips } from "./FoodPicker";
 import { ICONS, Ico, MEAL_LABEL, nf0 } from "./ui";
 
@@ -123,7 +123,7 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
                       {r.item.candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </label>
-                  <label className="text-xs font-semibold text-spruce/60">Quantité{food ? ` (${unitLabel[food.unit]})` : ""}
+                  <label className="text-xs font-semibold text-spruce/60">Quantité{food ? ` (${unitOf(food)})` : ""}
                     <input inputMode="decimal" value={r.qty} onChange={(e) => update(i, { qty: e.target.value, include: true })}
                       className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-base text-spruce" />
                   </label>

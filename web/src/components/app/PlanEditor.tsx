@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type Food, type FoodGroup, type GroceryGroup, type MealPlan, type MealType, type PlanApi, type PlanDay, type PlanSlot } from "@/lib/api";
 import { todayISO } from "@/lib/day";
-import { unitLabel } from "@/lib/format";
+import { unitOf } from "@/lib/format";
 import { GROUP, QuantityStep } from "./FoodPicker";
 import { Card, ICONS, Ico, MacroBar, MEAL_LABEL, Sheet, Spinner, nf0, nf1 } from "./ui";
 
@@ -126,7 +126,7 @@ function SlotList({ slots, onPick, readOnly = false }: { slots: PlanSlot[]; onPi
               <>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{s.food.name}</div>
-                  <div className="text-xs text-spruce/55">{nf1.format(s.quantity ?? 0)} {unitLabel[s.food.unit]}</div>
+                  <div className="text-xs text-spruce/55">{nf1.format(s.quantity ?? 0)} {unitOf(s.food)}</div>
                 </div>
                 <span className="text-sm font-semibold tabular-nums">{nf0.format(s.nutrients?.kcal ?? 0)}</span>
               </>
@@ -171,7 +171,7 @@ function SlotPicker({ target, onSave, onClear }: { target: Target; onSave: (f: F
           {list.map((f) => (
             <li key={f.id}>
               <button type="button" onClick={() => setPicked({ food: f, quantity: f.portion })} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-sprout/30">
-                <div className="min-w-0 flex-1"><div className="font-medium">{f.name}</div><div className="text-xs text-spruce/55">{nf1.format(f.portion)} {unitLabel[f.unit]} · {nf0.format(f.kcal)} kcal</div></div>
+                <div className="min-w-0 flex-1"><div className="font-medium">{f.name}</div><div className="text-xs text-spruce/55">{nf1.format(f.portion)} {unitOf(f)} · {nf0.format(f.kcal)} kcal</div></div>
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sprout text-leaf"><Ico d={ICONS.plus} size={16} /></span>
               </button>
             </li>
@@ -250,7 +250,7 @@ function Grocery({ planId, p }: { planId: string; p: PlanApi }) {
                 <label className="flex min-h-11 cursor-pointer items-center gap-3">
                   <input type="checkbox" checked={done.includes(i.food.id)} onChange={() => toggle(i.food.id)} className="h-5 w-5 shrink-0 accent-[#3e8e41]" />
                   <span className={`min-w-0 flex-1 ${done.includes(i.food.id) ? "text-spruce/40 line-through" : ""}`}>{i.food.name}</span>
-                  <span className="shrink-0 text-sm tabular-nums text-spruce/60">{nf1.format(i.totalQuantity)} {unitLabel[i.food.unit]}</span>
+                  <span className="shrink-0 text-sm tabular-nums text-spruce/60">{nf1.format(i.totalQuantity)} {unitOf(i.food)}</span>
                 </label>
               </li>
             ))}
