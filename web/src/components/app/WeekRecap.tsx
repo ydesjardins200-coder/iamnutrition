@@ -3,55 +3,107 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type UnitSystem, type WeekRecap } from "@/lib/api";
-import { shortDate } from "@/lib/day";
-import { Card, ICONS, Ico, fmtWeightDelta, nf0, nf1 } from "./ui";
+import { addDays, fromISO, shortDate } from "@/lib/day";
+import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
 
-/** Weekly recap (last 7 days). compact = Today page on Sunday and Monday. */
+/** Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday). */
 export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; compact?: boolean }) {
   const [r, setR] = useState<WeekRecap | null>(null);
-  useEffect(() => { api.weekRecap().then(setR).catch(() => {}); }, []);
+  const [logged, setLogged] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    api.weekRecap().then((x) => {
+      setR(x);
+      if (!compact) api.journalDays(x.from, x.to).then((l) => setLogged(new Set(l))).catch(() => {});
+    }).catch(() => {});
+  }, [compact]);
   if (!r) return null;
   if (compact && r.daysLogged === 0) return null;
 
   if (compact) return (
-    <Card className="mt-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.progress} size={20} /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-bold">Ton bilan de la semaine</h2>
-          <p className="mt-1 text-sm text-spruce/75">{r.daysLogged} jour{r.daysLogged > 1 ? "s" : ""} noté{r.daysLogged > 1 ? "s" : ""} sur 7. {r.tip}</p>
-          <Link href="/app/progres#bilan" className="mt-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Voir le bilan<Ico d={ICONS.chevR} size={16} /></Link>
-        </div>
+    <section className="app-rise mt-4 flex flex-wrap items-center gap-4 rounded-[24px] bg-sprout-2 p-5 sm:p-6">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-leaf-dark"><Ico d={ICONS.progress} size={22} /></span>
+      <div className="min-w-[220px] flex-1">
+        <h2 className="font-display text-lg font-bold">Ton bilan de la semaine est prêt</h2>
+        <p className="mt-0.5 text-sm text-spruce/75">{r.daysLogged} jour{r.daysLogged > 1 ? "s" : ""} noté{r.daysLogged > 1 ? "s" : ""} sur 7. {r.tip}</p>
       </div>
-    </Card>
+      <Link href="/app/progres#bilan" className="app-press inline-flex min-h-11 items-center gap-1 rounded-full bg-spruce px-5 text-sm font-bold text-white hover:bg-spruce-2">Voir le bilan<Ico d={ICONS.chevR} size={16} /></Link>
+    </section>
   );
 
-  const pct = (a: number | null, b: number | null) => (a !== null && b ? Math.round((a / b) * 100) : null);
-  const stats: [string, string, string?][] = [
-    ["Jours notés", `${r.daysLogged} / 7`, r.streak > 1 ? `Série de ${r.streak} jours` : undefined],
-    ["Calories (moyenne)", r.avgKcal !== null ? `${nf0.format(r.avgKcal)} kcal` : "—", r.targetKcal ? `Cible ${nf0.format(r.targetKcal)} · ${r.daysOnTarget} j. dans la cible` : undefined],
-    ["Protéines (moyenne)", r.avgProteinG !== null ? `${nf0.format(r.avgProteinG)} g` : "—", r.targetProteinG ? `Cible ${nf0.format(r.targetProteinG)} g · ${r.daysProteinOk} j. atteinte` : undefined],
-    ["Eau (moyenne)", `${nf1.format(r.avgWaterCups)} verres`, `Objectif ${nf0.format(r.waterTargetCups)} · ${pct(r.avgWaterCups, r.waterTargetCups) ?? 0} %`],
-    ["Habitudes", `${r.habitsDone} / ${r.habitsPossible}`, undefined],
-    ["Poids", r.weightChangeKg !== null ? fmtWeightDelta(r.weightChangeKg, unit) : "—", r.weightChangeKg === null ? "Pèse-toi 2 fois dans la semaine" : undefined],
-  ];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(r.from, i));
+  const rows: { label: string; value: string; target?: string; pct: number; note?: string; color: string }[] = [];
+  if (r.avgKcal !== null && r.targetKcal) rows.push({ label: "Calories, moyenne par jour", value: `${nf0.format(r.avgKcal)} kcal`, target: `cible ${nf0.format(r.targetKcal)}`, pct: r.avgKcal / r.targetKcal, note: `${r.daysOnTarget} jour${r.daysOnTarget > 1 ? "s" : ""} dans la cible`, color: "#3e8e41" });
+  if (r.avgProteinG !== null && r.targetProteinG) rows.push({ label: "Protéines, moyenne par jour", value: `${nf0.format(r.avgProteinG)} g`, target: `cible ${nf0.format(r.targetProteinG)} g`, pct: r.avgProteinG / r.targetProteinG, note: `${r.daysProteinOk} jour${r.daysProteinOk > 1 ? "s" : ""} atteinte`, color: "#2f7232" });
+  rows.push({ label: "Eau, moyenne par jour", value: `${nf1.format(r.avgWaterCups)} verres`, target: `objectif ${nf0.format(r.waterTargetCups)}`, pct: r.waterTargetCups ? r.avgWaterCups / r.waterTargetCups : 0, color: "#2f7fc1" });
+  rows.push({ label: "Habitudes cochées", value: `${r.habitsDone} / ${r.habitsPossible}`, pct: r.habitsPossible ? r.habitsDone / r.habitsPossible : 0, color: "#e9a23b" });
 
   return (
-    <Card className="mb-4 scroll-mt-24" as="section">
-      <div id="bilan" className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl font-bold">Bilan des 7 derniers jours</h2>
-        <span className="text-sm text-spruce/60">{shortDate(r.from)} au {shortDate(r.to)}</span>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {stats.map(([l, v, sub]) => (
-          <div key={l} className="rounded-2xl bg-spruce/[0.035] p-3">
-            <dt className="text-xs text-spruce/60">{l}</dt>
-            <dd className="font-display text-xl font-bold tabular-nums">{v}</dd>
-            {sub && <dd className="text-xs text-spruce/60">{sub}</dd>}
+    <section aria-labelledby="bilan" className="app-rise mb-4 scroll-mt-24 overflow-hidden rounded-[28px] bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)]">
+      <div className="bg-spruce px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="bilan" className="font-display text-xl font-bold">Bilan des 7 derniers jours</h2>
+          <span className="text-sm text-[#c9e3b8]">{shortDate(r.from)} au {shortDate(r.to)}</span>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="font-display text-[3rem] font-extrabold leading-none tracking-tight tabular-nums">{r.daysLogged} / 7</div>
+            <div className="mt-1 text-sm text-[#c9e3b8]">jours notés{r.streak > 1 ? ` · série de ${r.streak} jours` : ""}</div>
           </div>
-        ))}
-      </dl>
-      <p className="mt-4 flex gap-2 rounded-2xl bg-sprout-2 p-4 text-sm text-spruce/85"><Ico d={ICONS.check} size={18} className="mt-0.5 shrink-0 text-leaf" />{r.tip}</p>
-    </Card>
+          <ol className="flex gap-1.5" aria-label="Jours notés">
+            {days.map((d) => {
+              const on = logged?.has(d) ?? false;
+              return (
+                <li key={d} className="flex flex-col items-center gap-1">
+                  <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${on ? "bg-[#a6dc8c] text-spruce" : "bg-white/10 text-white/60"}`}
+                    aria-label={`${fromISO(d).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric" })} : ${on ? "noté" : "non noté"}`}>
+                    {on ? <Ico d={ICONS.check} size={15} /> : fromISO(d).getDate()}
+                  </span>
+                  <span className="text-[11px] text-white/60" aria-hidden>{fromISO(d).toLocaleDateString("fr-CA", { weekday: "narrow" }).toUpperCase()}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+
+      <div className="grid gap-x-8 gap-y-5 px-5 py-6 sm:grid-cols-2 sm:px-7">
+        {rows.map((x) => <RecapRow key={x.label} {...x} />)}
+        <div>
+          <div className="text-sm text-spruce/65">Poids sur la semaine</div>
+          {r.weightChangeKg !== null ? (
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="whitespace-nowrap font-display text-2xl font-extrabold tabular-nums">{fmtWeightDelta(r.weightChangeKg, unit)}</span>
+              <span className="text-sm text-spruce/60">entre ta première et ta dernière pesée</span>
+            </div>
+          ) : <div className="mt-1 text-sm text-spruce/70">Pèse-toi au moins 2 fois dans la semaine pour voir la tendance.</div>}
+        </div>
+      </div>
+
+      <div className="mx-5 mb-5 flex gap-3 rounded-2xl bg-[#fcefd6] p-4 sm:mx-7 sm:mb-7">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#8a5410]"><Ico d={ICONS.bulb} size={18} /></span>
+        <div>
+          <div className="text-sm font-bold text-[#6b410c]">Le conseil de la semaine</div>
+          <p className="mt-0.5 text-sm text-[#5c3a0a]">{r.tip}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RecapRow({ label, value, target, pct, note, color }: { label: string; value: string; target?: string; pct: number; note?: string; color: string }) {
+  const mounted = useMounted();
+  const w = Math.max(0, Math.min(pct, 1)) * 100;
+  return (
+    <div>
+      <div className="text-sm text-spruce/65">{label}</div>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <span className="font-display text-2xl font-extrabold tabular-nums">{value}</span>
+        {target && <span className="text-sm text-spruce/60">{target}</span>}
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-spruce/[0.07]" role="progressbar" aria-label={label} aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full transition-[width] duration-[900ms] ease-[cubic-bezier(.2,.8,.2,1)]" style={{ width: `${mounted ? w : 0}%`, background: color }} />
+      </div>
+      {note && <div className="mt-1.5 text-[13px] text-spruce/60">{note}</div>}
+    </div>
   );
 }

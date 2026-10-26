@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
-import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, nf0, nf1 } from "@/components/app/ui";
+import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, nf1 } from "@/components/app/ui";
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
@@ -57,7 +57,7 @@ function Journal() {
       <WeekStrip date={date} onPick={(d) => { if (d !== date) { setDay(null); setDate(d); } }} refresh={day} />
 
       {error && <ErrorNote>{error}</ErrorNote>}
-      {toast && <p role="status" className="mb-3 rounded-xl bg-sprout px-4 py-2.5 text-sm font-semibold text-[#235c26]">{toast}</p>}
+      {toast && <Toast>{toast}</Toast>}
       {day && prev && day.meals.every((m) => m.entries.length === 0) && prev.meals.some((m) => m.entries.length > 0) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-leaf/30 bg-white/90 px-4 py-3">
           <span className="text-sm text-spruce/80">Journée vide. Tu as mangé pareil qu&apos;hier?</span>

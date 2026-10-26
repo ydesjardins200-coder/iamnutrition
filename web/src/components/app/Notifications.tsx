@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { notificationApi, type NotificationConfig, type NotificationSettings, type WeekDay } from "@/lib/api";
-import { Card, ICONS, Ico } from "./ui";
+import { Card, ICONS, Ico, CardTitle } from "./ui";
 
 const DAYS: [WeekDay, string][] = [["Monday", "Lundi"], ["Tuesday", "Mardi"], ["Wednesday", "Mercredi"], ["Thursday", "Jeudi"], ["Friday", "Vendredi"], ["Saturday", "Samedi"], ["Sunday", "Dimanche"]];
 type DeviceState = "unsupported" | "ios-install" | "denied" | "off" | "on";
@@ -71,7 +71,7 @@ export function NotificationsCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2"><Ico d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" size={20} className="text-leaf" /><h2 className="font-display text-lg font-bold">Notifications</h2></div>
+      <CardTitle icon={ICONS.bell} tone="sky" title="Notifications" />
 
       {device.state === "ios-install" && <p className="mt-2 rounded-xl bg-spruce/[0.04] px-3 py-2.5 text-sm text-spruce/75">Sur iPhone, installe d&apos;abord l&apos;app sur ton écran d&apos;accueil, puis ouvre-la depuis son icône pour activer les rappels.</p>}
       {device.state === "unsupported" && <p className="mt-2 text-sm text-spruce/70">Ce navigateur ne permet pas les notifications.</p>}
@@ -134,8 +134,7 @@ export function NotificationsPrompt() {
   if (hidden || !config?.enabled || device.state !== "off" || !standalone) return null;
   return (
     <Card className="mt-4">
-      <h2 className="font-display text-lg font-bold">Active tes rappels</h2>
-      <p className="mt-1 text-sm text-spruce/70">Un petit rappel pour noter tes repas et ta pesée. Tu choisis lesquels dans Compte.</p>
+      <CardTitle icon={ICONS.bell} tone="sky" title="Active tes rappels" sub="Un petit rappel pour noter tes repas et ta pesée. Tu choisis lesquels dans Compte." />
       {error && <p className="mt-2 text-sm text-[#8a2a20]">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={async () => { try { const r = await device.enable(); if (r) setError(r); } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); } }} className="btn-primary min-h-11 !px-5">Activer les rappels</button>

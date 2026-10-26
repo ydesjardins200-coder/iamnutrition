@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { GROUP } from "@/components/app/FoodPicker";
-import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf0, nf1 } from "@/components/app/ui";
+import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf0, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { myFoodsApi, type Food, type FoodInput, type FoodUnit } from "@/lib/api";
@@ -44,12 +44,11 @@ function MyFoods() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
       {!list ? <Spinner /> : shown.length === 0 ? (
-        <Card className="text-center">
-          <p className="font-display text-xl font-bold">{tab === "foods" ? "Aucun aliment perso" : "Aucune recette"}</p>
-          <p className="mx-auto mt-2 max-w-md text-spruce/70">{tab === "foods"
+        <EmptyState icon={tab === "foods" ? ICONS.book : ICONS.journal} title={tab === "foods" ? "Aucun aliment perso" : "Aucune recette"}>
+          {tab === "foods"
             ? "Un produit absent de la recherche? Entre les valeurs de son étiquette une fois, il sera toujours là."
-            : "Ta lasagne, ton smoothie du matin : ajoute les ingrédients, l'app calcule les valeurs par portion."}</p>
-        </Card>
+            : "Ta lasagne, ton smoothie du matin : ajoute les ingrédients, l'app calcule les valeurs par portion."}
+        </EmptyState>
       ) : (
         <Card className="!p-0">
           <ul className="divide-y divide-spruce/[0.07]">

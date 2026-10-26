@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PlanEditor } from "@/components/app/PlanEditor";
-import { Card, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
+import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { ApiError, linkApi, planApi, sharedPlanApi, type MealPlan, type PlanKind, type PlanSummary, type SharedPlanSummary } from "@/lib/api";
@@ -40,15 +40,13 @@ function OwnPlans() {
   if (plans.length === 0) return (
     <>
       <PageHead title="Plans de repas" />
-      <Card className="mx-auto max-w-2xl text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sprout text-leaf"><Ico d={ICONS.planMeal} size={26} /></span>
-        <h2 className="mt-4 font-display text-2xl font-bold">Bâtis ton premier plan</h2>
-        <p className="mx-auto mt-2 max-w-md text-spruce/70">Chaque repas a ses cases : 2 protéines, 1 lipide et 3 glucides, plus une collation. Les totaux se comparent à tes cibles pendant que tu remplis.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={() => create("Weekly")} className="btn-primary min-h-12 !px-6">Plan de la semaine</button>
-          <button type="button" onClick={() => create("SingleDay")} className="btn-ghost min-h-12 border-spruce/15 bg-white !px-6">Plan d&apos;une journée</button>
-        </div>
-      </Card>
+      <EmptyState icon={ICONS.planMeal} title="Bâtis ton premier plan" className="mx-auto max-w-2xl"
+        actions={<>
+          <button type="button" onClick={() => create("Weekly")} className="app-press btn-primary min-h-12 !px-6">Plan de la semaine</button>
+          <button type="button" onClick={() => create("SingleDay")} className="app-press btn-ghost min-h-12 border-spruce/15 bg-white !px-6">Plan d&apos;une journée</button>
+        </>}>
+        Chaque repas a ses cases : 2 protéines, 1 lipide et 3 glucides, plus une collation. Les totaux se comparent à tes cibles pendant que tu remplis.
+      </EmptyState>
       <TemplatesTeaser />
     </>
   );

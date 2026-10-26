@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { WeightChart } from "@/components/app/WeightChart";
-import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
+import { Card, CardTitle, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
@@ -37,7 +37,12 @@ function Progress() {
       {error && <ErrorNote>{error}</ErrorNote>}
       {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
       <WeekRecapCard unit={unit} />
-      {!h ? <Spinner /> : (
+      {!h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
+        <EmptyState icon={ICONS.scale} title="Ta première pesée"
+          actions={<button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12 !px-6"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>}>
+          Pèse-toi le matin, à la même heure. Ta courbe et ta tendance apparaîtront ici dès la deuxième pesée.
+        </EmptyState>
+      ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <Card>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -57,7 +62,7 @@ function Progress() {
           </Card>
 
           <Card>
-            <h2 className="font-display text-lg font-bold">Pesées</h2>
+            <CardTitle icon={ICONS.scale} title="Pesées" />
             {h.entries.length === 0 ? <p className="mt-2 text-sm text-spruce/65">Aucune pesée sur cette période.</p> : (
               <ul className="mt-2 max-h-[420px] divide-y divide-spruce/[0.07] overflow-y-auto">
                 {[...h.entries].reverse().map((e) => (
