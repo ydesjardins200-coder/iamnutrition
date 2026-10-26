@@ -48,3 +48,71 @@ jobs:
       - run: npm run build
         env:
           API_URL: http://localhost:5080
+
+  # End-to-end: the built site (next start) against the real API and Postgres, in a phone-sized Chromium.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ASPNETCORE_URLS: http://localhost:5080
+      ConnectionStrings__Default: Host=localhost;Username=postgres;Password=dev;Database=iam_e2e
+      Admin__Email: admin@e2e.test
+      Admin__Password: AdminPass123
+      MealPhoto__Provider: Fake
+      App__WebUrl: http://localhost:3000
+      API_URL: http://localhost:5080
+      E2E_PG: postgresql://postgres:dev@localhost:5432/iam_e2e
+      E2E_ADMIN_EMAIL: admin@e2e.test
+      E2E_ADMIN_PASSWORD: AdminPass123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start the API
+        working-directory: api
+        run: |
+          dotnet build -c Release src/IamNutrition.Api
+          nohup dotnet run -c Release --no-build --no-launch-profile --project src/IamNutrition.Api > ../api.log 2>&1 &
+      - name: Build and start the site
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          nohup npx next start -p 3000 > ../web.log 2>&1 &
+      - name: Wait for both
+        run: |
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:5080/health >/dev/null && curl -fs -o /dev/null http://localhost:3000 && exit 0
+            sleep 2
+          done
+          echo "Servers did not start"; tail -50 api.log; tail -50 web.log; exit 1
+      - name: Playwright
+        working-directory: web
+        run: npx playwright test
+        env:
+          CI: "true"
+      - name: Report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            web/playwright-report
+            web/test-results
+            api.log
+            web.log
+          retention-days: 7
