@@ -6,7 +6,11 @@ import {
 import { animate } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { FeatureLightbox, type FeatureDetail } from "./FeatureLightbox";
+import dynamic from "next/dynamic";
+import type { FeatureDetail } from "./FeatureLightbox";
+
+// The detail dialog (and its animation code) loads only when a feature is opened.
+const FeatureLightbox = dynamic(() => import("./FeatureLightbox").then((m) => m.FeatureLightbox), { ssr: false });
 import { usePrefersReducedMotion } from "./hero/shared";
 import { FoodsMock, GoalsMock, HabitsMock, OfflineMock, PrivacyMock, RecipesMock, RemindersMock, ScanMock, UpdatesMock } from "./phone/FeatureScreens";
 
@@ -220,7 +224,7 @@ function Features() {
       <ul className="mt-5 grid grid-cols-2 gap-3 sm:mt-7 sm:auto-rows-fr sm:gap-3.5 lg:grid-cols-3">
         {FEATURES.map(({ Icon, title, text, soon }, i) => (
           <li key={title}>
-          <button type="button" onClick={() => setOpen(i)} aria-haspopup="dialog" aria-label={`${title} : voir le détail`}
+          <button type="button" onClick={() => setOpen(i)} aria-haspopup="dialog"
             className="group flex h-full w-full flex-col items-start gap-3 rounded-2xl border border-line/80 bg-white/90 p-4 text-left sm:flex-row sm:gap-4 shadow-[0_8px_20px_-16px_rgba(18,55,42,0.4)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-leaf/40 hover:shadow-[0_18px_30px_-18px_rgba(18,55,42,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white bg-[linear-gradient(135deg,#ffffff,#d6ebc4)] sm:h-12 sm:w-12 text-leaf shadow-[0_6px_14px_-8px_rgba(62,142,65,0.7),inset_0_1px_0_#fff]">
               <Icon size={24} strokeWidth={2} aria-hidden />
@@ -229,6 +233,7 @@ function Features() {
               <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold leading-snug sm:text-[1.05rem]">
                 {title}
                 {soon && <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-xs font-semibold text-[#7a4c0c]">Bientôt</span>}
+                <span className="sr-only"> : voir le détail</span>
               </h3>
               <p className="mt-0.5 hidden text-base leading-snug text-spruce/75 sm:block">{text}</p>
               <span className="mt-2 hidden items-center gap-1 text-sm font-semibold text-leaf opacity-80 sm:inline-flex transition group-hover:gap-2 group-hover:opacity-100">
@@ -239,7 +244,7 @@ function Features() {
           </li>
         ))}
       </ul>
-      <FeatureLightbox items={FEATURES} index={open} onClose={() => setOpen(null)} onIndex={setOpen} />
+      {open !== null && <FeatureLightbox items={FEATURES} index={open} onClose={() => setOpen(null)} onIndex={setOpen} />}
     </div>
   );
 }

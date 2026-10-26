@@ -5,6 +5,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
   description: "Comment I AM NUTRITION recueille, utilise et protège tes renseignements personnels, conformément à la Loi 25.",
+  alternates: { canonical: "/confidentialite" },
 };
 
 export default function PrivacyPage() {

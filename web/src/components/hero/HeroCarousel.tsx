@@ -81,6 +81,13 @@ const AUTOPLAY_MS = 7000;
  */
 export function HeroCarousel() {
   const [index, setIndex] = useState(0);
+  // Photos: the first one at once, the others after the page has loaded (keeps the first paint light).
+  const [shown, setShown] = useState<Set<number>>(() => new Set([0]));
+  useEffect(() => {
+    const t = setTimeout(() => setShown(new Set(SLIDES.map((_, i) => i))), 3500);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => { setShown((s) => (s.has(index) ? s : new Set([...s, index]))); }, [index]);
   const [paused, setPaused] = useState(false);
   const [stopped, setStopped] = useState(false);
   const reduced = usePrefersReducedMotion();
@@ -139,7 +146,7 @@ export function HeroCarousel() {
           <motion.div className="absolute inset-0" style={{ x: sx, y: sy }}>
           {SLIDES.map((s, i) => (
             <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden={i !== index}>
-              {s.photo ? (
+              {s.photo && shown.has(i) ? (
                 <Image src={s.photo} alt={i === index ? s.photoAlt ?? "" : ""} fill priority={i === 0} placeholder="blur" sizes="100vw"
                   className="object-cover [object-position:var(--op-m)] xl:[object-position:var(--op)]"
                   style={{ "--op": s.objectPosition ?? "50% 50%", "--op-m": s.objectPositionMobile ?? s.objectPosition ?? "50% 50%", filter: s.photoFilter } as React.CSSProperties} />

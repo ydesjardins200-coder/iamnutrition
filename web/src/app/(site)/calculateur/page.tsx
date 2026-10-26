@@ -8,6 +8,7 @@ import { CalculatorExperience } from "@/components/calculator/CalculatorExperien
 export const metadata: Metadata = {
   title: "Calculateur de besoins nutritionnels",
   description: "Calcule gratuitement tes besoins en calories, protéines, glucides, lipides et eau selon ton activité et ton objectif.",
+  alternates: { canonical: "/calculateur" },
 };
 
 /** /calculateur: compact intro (the tool appears quickly), 3 steps, summary. */

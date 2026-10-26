@@ -80,7 +80,7 @@ p { text-wrap: pretty; }
   @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-leaf text-white hover:bg-leaf-dark;
+  @apply btn bg-leaf-dark text-white hover:bg-spruce;
 }
 @utility btn-ghost {
   @apply btn border border-line bg-surface text-spruce hover:border-leaf hover:text-leaf-dark;
