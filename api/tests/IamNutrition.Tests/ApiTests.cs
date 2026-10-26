@@ -134,6 +134,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var c = factory.NewClient();
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/health")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/health/ready")).StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(1107, await db.Foods.CountAsync(f => f.Source == "dom-excel"));
