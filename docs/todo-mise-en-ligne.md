@@ -28,6 +28,14 @@ Déjà en place : `DATABASE_URL`, `App__WebUrl`, `Admin__Email`, `Admin__Passwor
 
 Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
 
+## 2a00. Sauvegardes et surveillance (voir docs/exploitation.md)
+- [ ] Railway → Postgres → Backups : cocher Daily, Weekly et Monthly
+- [ ] Railway → Postgres → Networking : activer l'accès public (TCP Proxy) pour la copie hors Railway
+- [ ] GitHub, secrets : `BACKUP_DATABASE_URL` (URL publique Postgres), `BACKUP_PASSPHRASE` (phrase gardée dans un gestionnaire de mots de passe)
+- [ ] GitHub, variables : `PROD_WEB_URL`, `PROD_API_URL` (surveillance chaque heure)
+- [ ] Lancer une fois « Sauvegarde de la base » et « Surveillance » à la main (onglet Actions)
+- [ ] Désigner le responsable de la protection des renseignements personnels et publier son titre et ses coordonnées
+
 ## 2a0. Notifications (rappels sur le téléphone)
 Sans ces variables, les notifications restent cachées.
 - [ ] Connecté avec le compte admin, ouvrir `https://<site>/api/admin/vapid-keys` : copie les deux clés (une seule fois, ne pas les changer ensuite sinon les appareils doivent se réabonner)

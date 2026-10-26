@@ -156,6 +156,22 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous().ExcludeFromDescription();
+// For uptime monitors: also checks the database (503 if Postgres does not answer). No data in the answer.
+app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
+{
+    try
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        return await db.Database.CanConnectAsync(cts.Token)
+            ? Results.Ok(new { status = "ok", database = "ok" })
+            : Results.Json(new { status = "degraded", database = "down" }, statusCode: 503);
+    }
+    catch (Exception e) when (e is OperationCanceledException or Npgsql.NpgsqlException)
+    {
+        return Results.Json(new { status = "degraded", database = "down" }, statusCode: 503);
+    }
+}).AllowAnonymous().ExcludeFromDescription();
 app.MapGroup("/api/auth").WithTags("Auth").MapIdentityApi<AppUser>();
 app.MapAccount();
 app.MapNutrition();

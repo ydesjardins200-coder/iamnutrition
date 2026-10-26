@@ -1,0 +1,65 @@
+name: Sauvegarde de la base (hors Railway)
+
+# Every night: encrypted dump of the production database, kept 14 days as a GitHub artifact,
+# then restored into a throwaway Postgres to prove the backup is usable.
+# Complements Railway's own volume backups (which disappear if the volume is wiped).
+# Secrets: BACKUP_DATABASE_URL (Railway Postgres public URL), BACKUP_PASSPHRASE (long random sentence, kept in a password manager).
+on:
+  schedule:
+    - cron: "17 7 * * *" # 3 h 17 (Québec, heure d'été)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    services:
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$PASS" ]; then
+            echo "::warning::BACKUP_DATABASE_URL or BACKUP_PASSPHRASE not set: no backup."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Dump and encrypt
+        if: steps.check.outputs.skip != 'true'
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          name="iam-$(date -u +%Y-%m-%d).dump.enc"
+          docker run --rm --network host postgres:17 pg_dump --format=custom --no-owner --no-privileges "$URL" \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -out "$name"
+          test "$(stat -c %s "$name")" -gt 10000
+          echo "FILE=$name" >> "$GITHUB_ENV"
+      - name: Restore test
+        if: steps.check.outputs.skip != 'true'
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -in "$FILE" -out restore.dump
+          docker run --rm --network host -v "$PWD:/w" postgres:17 pg_restore --no-owner --no-privileges \
+            -d "postgresql://postgres:restore@localhost:5433/postgres" /w/restore.dump
+          foods=$(docker run --rm --network host postgres:17 psql "postgresql://postgres:restore@localhost:5433/postgres" -At -c 'select count(*) from "Foods"')
+          echo "Foods restored: $foods"
+          test "$foods" -gt 1000
+          rm -f restore.dump
+      - name: Keep the encrypted file
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 14
