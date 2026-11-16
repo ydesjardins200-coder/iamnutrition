@@ -17,7 +17,7 @@ test("mes aliments : créer un aliment et une recette, puis noter la recette", a
   await expectNoOverflow(page);
 
   await page.getByRole("tab", { name: "Recettes" }).click();
-  await page.getByRole("link", { name: "Nouvelle recette" }).click();
+  await page.getByRole("link", { name: "Nouvelle recette" }).first().click();
   await page.getByLabel("Nom de la recette").fill(`Bols du matin ${tag}`);
   await page.getByLabel("Nombre de portions").fill("2");
   await page.getByPlaceholder("Ajouter un ingrédient…").fill(`granola maison ${tag}`);
@@ -33,4 +33,21 @@ test("mes aliments : créer un aliment et une recette, puis noter la recette", a
   await page.getByRole("button", { name: new RegExp(`Bols du matin ${tag}.*Recette`) }).click();
   await page.getByRole("button", { name: "Ajouter au déjeuner" }).click();
   await expect(page.getByText(/^1 portion\(s\)/)).toBeVisible();
+});
+
+test("favoris : un cœur dans la recherche, l'aliment passe en premier et apparaît dans Mes aliments", async ({ page }) => {
+  await member(page.request, "favs");
+  await page.goto("/app/journal?repas=Lunch&ajouter=1");
+  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill("pomme");
+  const heart = page.getByRole("button", { name: "Ajouter aux favoris" }).nth(1);
+  await heart.click();
+  await expect(page.getByRole("button", { name: "Retirer des favoris" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Favoris", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Retirer des favoris" })).toHaveCount(1);
+  await expectNoOverflow(page);
+
+  await page.goto("/app/aliments?onglet=favoris");
+  await expect(page.getByRole("button", { name: /des favoris$/ })).toHaveCount(1);
+  await page.getByRole("button", { name: /des favoris$/ }).click();
+  await expect(page.getByText("Aucun favori")).toBeVisible();
 });

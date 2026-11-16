@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { WeightChart } from "@/components/app/WeightChart";
-import { Card, CardTitle, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
+import { BottomAction, Card, CardTitle, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, fmtWeight, fmtWeightDelta, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
@@ -40,7 +40,7 @@ function Progress() {
       {!h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
         <EmptyState icon={ICONS.scale} title="Ta première pesée"
           actions={<button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12 !px-6"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>}>
-          Pèse-toi le matin, à la même heure. Ta courbe et ta tendance apparaîtront ici dès la deuxième pesée.
+          Pèse-toi le matin, à jeun, toujours dans les mêmes conditions. Ta courbe et ta tendance apparaîtront ici dès la deuxième pesée.
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
@@ -79,6 +79,10 @@ function Progress() {
         </div>
       )}
 
+      {h && (h.entries.length > 0 || h.latest !== null) && (
+        <BottomAction><button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button></BottomAction>
+      )}
+
       <Sheet open={adding} onClose={() => setAdding(false)} title="Ajouter une pesée">
         <WeighInForm unit={unit} last={h?.latest ?? null} onSaved={() => { setAdding(false); load(days); }} />
       </Sheet>
@@ -113,10 +117,26 @@ function WeighInForm({ unit, last, onSaved }: { unit: UnitSystem; last: number |
         <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
           className="mt-2 h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf" />
       </label>
-      <p className="text-sm text-spruce/60">Pèse-toi idéalement le matin, à la même heure. Ta pesée la plus récente met à jour tes cibles.</p>
+      <WeighTip />
+      <p className="text-sm text-spruce/60">Ta pesée la plus récente met à jour tes cibles.</p>
       {error && <p role="alert" className="text-sm text-[#8a2a20]">{error}</p>}
       <button type="submit" disabled={busy} className="btn-primary min-h-12 w-full justify-center">{busy ? "Enregistrement…" : "Enregistrer"}</button>
     </form>
+  );
+}
+
+/** How to weigh in so two weigh-ins can be compared (operations feedback). */
+function WeighTip() {
+  return (
+    <div className="rounded-2xl bg-sprout-2 p-4 text-sm text-spruce">
+      <p className="flex items-center gap-2 font-bold"><Ico d={ICONS.bulb} size={18} className="text-leaf-dark" />Pour une pesée fiable</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-spruce/80">
+        <li>Le matin, à jeun, après être allé aux toilettes</li>
+        <li>Toujours à la même heure et dans le même état (mêmes vêtements ou sans vêtements)</li>
+        <li>Sur la même balance, posée sur une surface dure</li>
+      </ul>
+      <p className="mt-2 text-spruce/70">Le poids varie d&apos;un jour à l&apos;autre (eau, sel, repas) : fie-toi à la tendance, pas à une seule pesée.</p>
+    </div>
   );
 }
 

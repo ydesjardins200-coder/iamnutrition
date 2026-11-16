@@ -736,7 +736,19 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var mine = await a.GetFromJsonAsync<JsonElement>("/api/my-foods");
         Assert.Equal(2, mine.GetArrayLength());
 
+        // Favorites: private, idempotent, removable; B cannot star A's food.
+        Assert.Equal(HttpStatusCode.NoContent, (await a.PutAsync($"/api/foods/{gid}/favorite", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await a.PutAsync($"/api/foods/{mid}/favorite", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await a.PutAsync($"/api/foods/{mid}/favorite", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.PutAsync($"/api/foods/{gid}/favorite", null)).StatusCode);
+        var favs = await a.GetFromJsonAsync<JsonElement>("/api/foods/favorites");
+        Assert.Equal(2, favs.GetArrayLength());
+        Assert.Equal(0, (await b.GetFromJsonAsync<JsonElement>("/api/foods/favorites")).GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync($"/api/foods/{mid}/favorite")).StatusCode);
+        Assert.Equal(gid, (await a.GetFromJsonAsync<JsonElement>("/api/foods/favorites"))[0].GetProperty("id").GetInt32());
+
         Assert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync($"/api/my-foods/{gid}")).StatusCode);
+        Assert.Equal(0, (await a.GetFromJsonAsync<JsonElement>("/api/foods/favorites")).GetArrayLength());
         Assert.Equal(0, (await a.GetFromJsonAsync<JsonElement>($"/api/foods?q=granola%20maison%20{tag}")).GetArrayLength());
     }
 

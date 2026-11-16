@@ -60,8 +60,8 @@ export default function ReferencesPage() {
 
       {tab === "substituts" && (
         <Card className="!p-0">
-          <h2 className="px-5 pb-2 pt-4 font-display text-lg font-bold">Substituts de protéines <span className="font-sans text-sm font-normal text-spruce/55">(pour 100 g)</span></h2>
-          <Table head={["Aliment", "Protéines (g)", "Lipides (g)", "Glucides (g)"]} rows={SUBSTITUTES.filter(([l]) => match(l)).map(([l, p, f, c]) => [l, n(p), n(f), n(c)])} />
+          <h2 className="px-5 pb-2 pt-4 font-display text-lg font-bold">Substituts de protéines <span className="font-sans text-sm font-normal text-spruce/55">(grammes pour 100 g)</span></h2>
+          <Table compact head={["Aliment", "Prot.", "Lip.", "Gluc."]} rows={SUBSTITUTES.filter(([l]) => match(l)).map(([l, p, f, c]) => [l, n(p), n(f), n(c)])} />
         </Card>
       )}
 
@@ -79,18 +79,22 @@ export default function ReferencesPage() {
   );
 }
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+/** Fits the card on a phone: tighter cells when there are many columns ("compact"), and a horizontal scroll as a last resort. */
+function Table({ head, rows, compact = false }: { head: string[]; rows: string[][]; compact?: boolean }) {
   if (rows.length === 0) return <p className="border-t border-spruce/[0.07] px-5 py-4 text-sm text-spruce/55">Aucun résultat.</p>;
+  const cell = (i: number) => (compact ? (i === 0 ? "pl-4 pr-2 sm:px-5" : i === head.length - 1 ? "pl-2 pr-4 sm:px-5" : "px-2 sm:px-5") : "px-5");
   return (
-    <table className="w-full border-t border-spruce/[0.07] text-sm">
-      <thead><tr className="text-left text-xs uppercase tracking-wide text-spruce/55">{head.map((h, i) => <th key={h} scope="col" className={`px-5 py-2 font-semibold ${i ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r[0]} className="border-t border-spruce/[0.06]">
-            {r.map((c, i) => i === 0 ? <th key={i} scope="row" className="px-5 py-2.5 text-left font-medium">{c}</th> : <td key={i} className="px-5 py-2.5 text-right tabular-nums">{c}</td>)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="overflow-x-auto">
+      <table className="w-full border-t border-spruce/[0.07] text-sm">
+        <thead><tr className="text-left text-xs uppercase tracking-wide text-spruce/55">{head.map((h, i) => <th key={h} scope="col" className={`${cell(i)} py-2 font-semibold ${i ? "whitespace-nowrap text-right" : ""}`}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r[0]} className="border-t border-spruce/[0.06]">
+              {r.map((c, i) => i === 0 ? <th key={i} scope="row" className={`${cell(i)} py-2.5 text-left font-medium`}>{c}</th> : <td key={i} className={`${cell(i)} py-2.5 text-right tabular-nums`}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

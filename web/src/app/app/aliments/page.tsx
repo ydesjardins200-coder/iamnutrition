@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { GROUP } from "@/components/app/FoodPicker";
-import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf0, nf1 } from "@/components/app/ui";
+import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf0, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { myFoodsApi, type Food, type FoodInput, type FoodUnit } from "@/lib/api";
+import { favoritesApi, myFoodsApi, type Food, type FoodInput, type FoodUnit } from "@/lib/api";
 import { unitOf } from "@/lib/format";
 
 /** My foods (from a label) and my recipes: private, usable in the journal and my plans. */
@@ -16,7 +16,11 @@ function MyFoods() {
   const router = useRouter();
   const params = useSearchParams();
   const [list, setList] = useState<Food[] | null>(null);
-  const [tab, setTab] = useState<"foods" | "recipes">(params.get("onglet") === "recettes" ? "recipes" : "foods");
+  const onglet = params.get("onglet");
+  const [tab, setTab] = useState<"foods" | "recipes" | "favorites">(onglet === "recettes" ? "recipes" : onglet === "favoris" ? "favorites" : "foods");
+  const [favs, setFavs] = useState<Food[] | null>(null);
+  const loadFavs = useCallback(() => favoritesApi.list().then(setFavs).catch(() => setFavs([])), []);
+  useEffect(() => { if (me.hasProfile && tab === "favorites" && favs === null) loadFavs(); }, [me.hasProfile, tab, favs, loadFavs]);
   const [editing, setEditing] = useState<Food | "new" | null>(params.get("nouveau") === "1" ? "new" : null);
   const [armed, setArmed] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +30,9 @@ function MyFoods() {
 
   if (!me.hasProfile) return <Welcome />;
   const shown = (list ?? []).filter((f) => (tab === "recipes" ? f.recipe : !f.recipe));
+  const addButton = tab === "foods"
+    ? <button type="button" onClick={() => setEditing("new")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Nouvel aliment</button>
+    : tab === "recipes" ? <Link href="/app/aliments/recette" className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Nouvelle recette</Link> : null;
 
   return (
     <>
@@ -33,17 +40,17 @@ function MyFoods() {
       <PageHead title="Mes aliments" sub="Tes aliments et tes recettes, visibles par toi seulement. Ils apparaissent dans la recherche du journal et de tes plans."
         action={tab === "foods"
           ? <button type="button" onClick={() => setEditing("new")} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Nouvel aliment</button>
-          : <Link href="/app/aliments/recette" className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Nouvelle recette</Link>} />
+          : tab === "recipes" ? <Link href="/app/aliments/recette" className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Nouvelle recette</Link> : undefined} />
 
-      <div role="tablist" aria-label="Type" className="mb-4 inline-grid grid-cols-2 gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
-        {([["foods", "Aliments"], ["recipes", "Recettes"]] as const).map(([k, l]) => (
+      <div role="tablist" aria-label="Type" className="mb-4 inline-grid grid-cols-3 gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
+        {([["foods", "Aliments"], ["recipes", "Recettes"], ["favorites", "Favoris"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 rounded-xl px-5 text-sm font-semibold ${tab === k ? "bg-spruce text-white" : "text-spruce/65"}`}>{l}</button>
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold sm:px-5 ${tab === k ? "bg-spruce text-white" : "text-spruce/65"}`}>{l}</button>
         ))}
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
-      {!list ? <Spinner /> : shown.length === 0 ? (
+      {tab === "favorites" ? <Favorites list={favs} onRemove={async (id) => { await favoritesApi.remove(id).catch(() => {}); loadFavs(); }} /> : !list ? <Spinner /> : shown.length === 0 ? (
         <EmptyState icon={tab === "foods" ? ICONS.book : ICONS.journal} title={tab === "foods" ? "Aucun aliment perso" : "Aucune recette"}>
           {tab === "foods"
             ? "Un produit absent de la recherche? Entre les valeurs de son étiquette une fois, il sera toujours là."
@@ -68,13 +75,40 @@ function MyFoods() {
           </ul>
         </Card>
       )}
-      <p className="mt-4 text-sm text-spruce/60">Modifier un aliment ou une recette ne change pas les journées déjà notées.</p>
+      {tab !== "favorites" && <p className="mt-4 text-sm text-spruce/60">Modifier un aliment ou une recette ne change pas les journées déjà notées.</p>}
+      {addButton && <BottomAction>{addButton}</BottomAction>}
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "Nouvel aliment" : "Modifier l'aliment"}>
         {editing !== null && <FoodForm key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? null : editing} defaultName={params.get("nom") ?? ""}
           onSaved={async () => { setEditing(null); router.replace("/app/aliments", { scroll: false }); await load(); }} />}
       </Sheet>
     </>
+  );
+}
+
+/** Starred foods (from the search's heart): shown first when adding to the journal or a plan. */
+function Favorites({ list, onRemove }: { list: Food[] | null; onRemove: (id: number) => void }) {
+  if (!list) return <Spinner />;
+  if (list.length === 0) return (
+    <EmptyState icon={ICONS.heart} title="Aucun favori">
+      Touche le cœur à côté d&apos;un aliment dans la recherche : il apparaîtra ici et en premier quand tu ajoutes un aliment.
+    </EmptyState>
+  );
+  return (
+    <Card className="!p-0">
+      <ul className="divide-y divide-spruce/[0.07]">
+        {list.map((f) => (
+          <li key={f.id} className="flex items-center gap-3 px-5 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{f.name}</div>
+              <div className="text-xs text-spruce/60">{nf1.format(f.portion)} {unitOf(f)} · {nf0.format(f.kcal)} kcal · P {nf0.format(f.proteinG)} · G {nf0.format(f.carbG)} · L {nf0.format(f.fatG)} · {GROUP[f.group]}</div>
+            </div>
+            <button type="button" aria-label={`Retirer ${f.name} des favoris`} onClick={() => onRemove(f.id)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#c2453a] hover:bg-[#fbeceb]"><Ico d={ICONS.heart} size={20} className="fill-current" /></button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

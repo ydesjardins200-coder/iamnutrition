@@ -66,6 +66,14 @@ export function Toast({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * The page's main action repeated at the bottom of the content (mobile/tablet only), so it is not
+ * confused with the tab bar's central "+" (which always adds a food).
+ */
+export function BottomAction({ children }: { children: React.ReactNode }) {
+  return <div className="mt-6 lg:hidden [&>*]:w-full [&>*]:justify-center">{children}</div>;
+}
+
 export function PageHead({ title, sub, action }: { title: string; sub?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="app-rise mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
@@ -239,6 +247,7 @@ export const ICONS = {
   cart: "M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6M10 21a1 1 0 1 0 0-.01M17 21a1 1 0 1 0 0-.01",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   plus: "M12 5v14M5 12h14",
+  heart: "M12 20s-7.5-4.6-9.2-9.1C1.6 7.6 3.7 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.3 0 5.4 3.1 4.2 6.4C19.5 15.4 12 20 12 20Z",
   chevL: "m15 18-6-6 6-6",
   chevR: "m9 18 6-6-6-6",
   water: "M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0L12 2.7Z",

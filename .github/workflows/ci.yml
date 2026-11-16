@@ -51,7 +51,8 @@ jobs:
 
   # End-to-end: the built site (next start) against the real API and Postgres, in a phone-sized Chromium.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 does not support yet ("npx playwright install --with-deps" fails).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16

@@ -283,6 +283,13 @@ export interface RecipeInput { name: string; servings: number; ingredients: { fo
 export interface Recipe { food: Food; servings: number; ingredients: { food: Food; quantity: number; nutrients: NutrientTotals }[]; total: NutrientTotals }
 
 /** The member's own foods and recipes (private). Editing creates a new version: past journal days keep their values. */
+/** Starred foods: first in search, listed in My foods. */
+export const favoritesApi = {
+  list: () => request<Food[]>("/foods/favorites"),
+  add: (id: number) => request<void>(`/foods/${id}/favorite`, { method: "PUT" }),
+  remove: (id: number) => request<void>(`/foods/${id}/favorite`, { method: "DELETE" }),
+};
+
 export const myFoodsApi = {
   list: () => request<Food[]>("/my-foods"),
   create: (f: FoodInput) => request<Food>("/my-foods/foods", { method: "POST", body: json(f) }),
