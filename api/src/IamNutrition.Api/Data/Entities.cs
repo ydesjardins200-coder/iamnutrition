@@ -142,6 +142,15 @@ public sealed class FoodLogEntry
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>Food the member starred: shown first in search and in My foods.</summary>
+public sealed class FavoriteFood
+{
+    public Guid ProfileId { get; set; }
+    public int FoodId { get; set; }
+    public Food? Food { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class WeightLogEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();

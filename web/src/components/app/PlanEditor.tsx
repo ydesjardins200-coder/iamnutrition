@@ -12,12 +12,14 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside }: {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan" }: {
   plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean;
   /** Replaces the name/notes card (e.g. template editor), receives the day shown. */
   aside?: (day: PlanDay) => React.ReactNode;
+  /** "grocery" opens the grocery list directly (deep link /app/plans?vue=epicerie). */
+  initialTab?: "plan" | "grocery";
 }) {
-  const [tab, setTab] = useState<"plan" | "grocery">("plan");
+  const [tab, setTab] = useState<"plan" | "grocery">(initialTab);
   const [day, setDay] = useState(0);
   const [target, setTarget] = useState<Target | null>(null);
   const [copying, setCopying] = useState(false);

@@ -11,6 +11,8 @@ public static partial class FoodEndpoints
     public sealed record FoodDto(int Id, string Name, FoodGroup Group, FoodUnit Unit, double Portion,
         double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG, bool Mine = false, bool Recipe = false);
 
+    private const int MaxFavorites = 300;
+
     public sealed record ComputeItem(int FoodId, double Quantity);
 
     internal static FoodDto ToDto(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe");
@@ -55,6 +57,38 @@ public static partial class FoodEndpoints
             var pid = await CallerProfileIdAsync(db, http);
             return await db.Foods.AsNoTracking().Where(f => f.Id == id && (f.OwnerProfileId == null || f.OwnerProfileId == pid))
                 .FirstOrDefaultAsync() is { } f ? Results.Ok(ToDto(f)) : Results.NotFound();
+        });
+
+        // Favorites: the member's starred foods (active ones only), most recent first.
+        g.MapGet("/favorites", async (HttpContext http, AppDbContext db) =>
+        {
+            var pid = await CallerProfileIdAsync(db, http);
+            if (pid is null) return Results.Ok(Array.Empty<FoodDto>());
+            var list = await db.FavoriteFoods.AsNoTracking().Where(x => x.ProfileId == pid).OrderByDescending(x => x.CreatedAt)
+                .Select(x => x.Food!).Visible(pid).ToListAsync();
+            return Results.Ok(list.Select(ToDto));
+        });
+
+        g.MapPut("/{id:int}/favorite", async (int id, HttpContext http, AppDbContext db) =>
+        {
+            var pid = await CallerProfileIdAsync(db, http);
+            if (pid is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+            if (!await db.Foods.Visible(pid).AnyAsync(f => f.Id == id)) return Results.NotFound();
+            if (await db.FavoriteFoods.CountAsync(x => x.ProfileId == pid) >= MaxFavorites)
+                return Results.Problem($"Maximum de {MaxFavorites} favoris.", statusCode: 400);
+            if (!await db.FavoriteFoods.AnyAsync(x => x.ProfileId == pid && x.FoodId == id))
+            {
+                db.FavoriteFoods.Add(new FavoriteFood { ProfileId = pid.Value, FoodId = id });
+                await db.SaveChangesAsync();
+            }
+            return Results.NoContent();
+        });
+
+        g.MapDelete("/{id:int}/favorite", async (int id, HttpContext http, AppDbContext db) =>
+        {
+            var pid = await CallerProfileIdAsync(db, http);
+            await db.FavoriteFoods.Where(x => x.ProfileId == pid && x.FoodId == id).ExecuteDeleteAsync();
+            return Results.NoContent();
         });
 
         // Barcode: our database first, then Open Food Facts (the product is saved, so the next scan is local).

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { PlanEditor } from "@/components/app/PlanEditor";
-import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
+import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { ApiError, linkApi, planApi, sharedPlanApi, type MealPlan, type PlanKind, type PlanSummary, type SharedPlanSummary } from "@/lib/api";
@@ -12,6 +13,7 @@ const P = planApi("/meal-plans");
 
 function OwnPlans() {
   const { me } = useMe();
+  const grocery = useSearchParams().get("vue") === "epicerie";
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [locked, setLocked] = useState(false);
@@ -66,7 +68,8 @@ function OwnPlans() {
           <button type="button" onClick={() => create("Weekly")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.plus} size={18} />Nouveau plan</button>
         </div>
       } />
-      {!plan ? <Spinner /> : <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={async () => { const l = await P.list(); setPlans(l); setPlan(null); if (l[0]) open(l[0].id); }} />}
+      {!plan ? <Spinner /> : <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={async () => { const l = await P.list(); setPlans(l); setPlan(null); if (l[0]) open(l[0].id); }} />}
+      <BottomAction><button type="button" onClick={() => create("Weekly")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Nouveau plan</button></BottomAction>
     </>
   );
 }
@@ -104,6 +107,10 @@ function Upsell() {
 
 /** Plans page: the member's own plans, plus the plans shared by a linked professional (read only, no Premium needed). */
 export default function PlansPage() {
+  return <Suspense fallback={<Spinner />}><Plans /></Suspense>;
+}
+
+function Plans() {
   const { me } = useMe();
   const [shared, setShared] = useState<SharedPlanSummary[] | null>(null);
   const [view, setView] = useState<"shared" | "own">("shared");
@@ -125,6 +132,7 @@ export default function PlansPage() {
 function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
   const [id, setId] = useState(list[0].id);
   const [plan, setPlan] = useState<MealPlan | null>(null);
+  const grocery = useSearchParams().get("vue") === "epicerie";
   useEffect(() => { setPlan(null); sharedPlanApi.get(id).then(setPlan).catch(() => {}); }, [id]);
   const current = list.find((x) => x.id === id)!;
   return (
@@ -134,7 +142,7 @@ function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
           <select aria-label="Choisir un plan" value={id} onChange={(e) => setId(e.target.value)} className="h-11 rounded-xl border border-spruce/15 bg-white px-3 font-semibold">
             {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>) : undefined} />
-      {!plan ? <Spinner /> : <PlanEditor key={plan.id} p={sharedPlanApi} plan={plan} setPlan={setPlan} onDeleted={() => {}} readOnly />}
+      {!plan ? <Spinner /> : <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={sharedPlanApi} plan={plan} setPlan={setPlan} onDeleted={() => {}} readOnly />}
     </>
   );
 }

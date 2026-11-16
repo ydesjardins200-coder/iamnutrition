@@ -122,6 +122,24 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("ClientSupplements");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.FavoriteFood", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FoodId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ProfileId", "FoodId");
+
+                    b.HasIndex("FoodId");
+
+                    b.ToTable("FavoriteFoods");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Food", b =>
                 {
                     b.Property<int>("Id")
@@ -1137,6 +1155,23 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.FavoriteFood", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Food", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Food");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.Food", b =>

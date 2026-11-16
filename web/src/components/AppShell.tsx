@@ -48,6 +48,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} />{n.label}
             </Link>
           ))}
+          <Link href="/app/plans?vue=epicerie" className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-spruce/70 transition-colors hover:bg-spruce/[0.05] hover:text-spruce">
+            <Ico d={ICONS.cart} />Liste d&apos;épicerie
+          </Link>
           {isPro && (
             <Link href="/pro" className="mt-2 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce">
               <Ico d={ICONS.pro} />Portail pro
@@ -80,8 +83,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ) : (
             <Link key={i} href="/app/journal?ajouter=1" aria-label="Ajouter un aliment"
-              className="app-press mx-auto mb-2 grid h-[60px] w-[60px] -translate-y-3 place-items-center rounded-full bg-leaf-dark text-white shadow-[0_12px_24px_-8px_rgba(47,114,50,.75)] ring-[5px] ring-paper">
-              <Ico d={ICONS.plus} size={26} />
+              className="app-press flex flex-col items-center gap-0.5 pb-1.5 text-[11px] font-semibold text-leaf-dark">
+              <span className="-mt-5 grid h-[54px] w-[54px] place-items-center rounded-full bg-leaf-dark text-white shadow-[0_12px_24px_-8px_rgba(47,114,50,.75)] ring-[5px] ring-paper">
+                <Ico d={ICONS.plus} size={26} />
+              </span>
+              Aliment
             </Link>
           ))}
         </div>
@@ -118,7 +124,7 @@ function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
     </span>
   );
   const items: [string, string, string][] = [
-    ["/app/profil", "Profil", ICONS.profile], ["/app/aliments", "Mes aliments", ICONS.book],
+    ["/app/profil", "Profil", ICONS.profile], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
     ...(isPro ? [["/pro", "Portail pro", ICONS.pro] as [string, string, string]] : []),
   ];

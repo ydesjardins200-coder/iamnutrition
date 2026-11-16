@@ -5,15 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { useMe } from "../MeProvider";
-import { api, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
+import { api, favoritesApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
 import { unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
 
 export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
 
-type Filter = "all" | "recent" | "mine" | "Protein" | "Carb" | "Fat";
-const FILTERS: [Filter, string][] = [["all", "Tout"], ["recent", "Récents"], ["mine", "Mes aliments"], ["Protein", "Protéines"], ["Carb", "Glucides"], ["Fat", "Lipides"]];
+type Filter = "all" | "favorites" | "recent" | "mine" | "Protein" | "Carb" | "Fat";
+const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], ["recent", "Récents"], ["mine", "Mes aliments"], ["Protein", "Protéines"], ["Carb", "Glucides"], ["Fat", "Lipides"]];
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
 export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
@@ -32,8 +32,16 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   const [scanning, setScanning] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [mine, setMine] = useState<Food[] | null>(null);
+  const [favs, setFavs] = useState<Food[]>([]);
 
-  useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); }, []);
+  useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); favoritesApi.list().then(setFavs).catch(() => {}); }, []);
+  const isFav = (id: number) => favs.some((f) => f.id === id);
+  async function toggleFav(f: Food) {
+    const on = isFav(f.id);
+    setFavs(on ? favs.filter((x) => x.id !== f.id) : [f, ...favs]);
+    try { await (on ? favoritesApi.remove(f.id) : favoritesApi.add(f.id)); }
+    catch { favoritesApi.list().then(setFavs).catch(() => {}); }
+  }
   useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
   useEffect(() => { if (onAddMany && me.premium) photoApi.status().then(setPhoto).catch(() => {}); }, [onAddMany, me.premium]);
   useEffect(() => {
@@ -46,12 +54,17 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: f.portion }); }} />;
 
+  // Favorites first: in search results, and above recent foods when nothing is typed.
+  const favFirst = (l: Food[]) => [...l.filter((f) => isFav(f.id)), ...l.filter((f) => !isFav(f.id))];
+  const idle = [...favs, ...recent.map((r) => r.food).filter((f) => !isFav(f.id))];
   const base = filter === "recent" ? recent.map((r) => r.food)
+    : filter === "favorites" ? (results ? results.filter((f) => isFav(f.id)) : favs)
     : filter === "mine" ? (results ? results.filter((f) => f.mine) : mine ?? [])
-    : results ?? recent.map((r) => r.food);
+    : results ? favFirst(results) : idle;
   const list = filter === "Protein" || filter === "Carb" || filter === "Fat" ? base.filter((f) => f.group === filter) : base;
   const heading = results && filter !== "recent" ? `${list.length} résultat${list.length > 1 ? "s" : ""}`
-    : filter === "mine" ? "Mes aliments" : recent.length ? "Récents" : "Commence à taper pour chercher";
+    : filter === "mine" ? "Mes aliments" : filter === "favorites" ? "Favoris"
+    : filter === "recent" ? "Récents" : favs.length && recent.length ? "Favoris et récents" : favs.length ? "Favoris" : recent.length ? "Récents" : "Commence à taper pour chercher";
   return (
     <div>
       <div className="flex gap-2">
@@ -82,15 +95,20 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
           <Link href={`/app/aliments?nouveau=1&nom=${encodeURIComponent(q.trim())}`} className="font-semibold text-leaf">crée « {q.trim()} » dans Mes aliments</Link>.</p>
       )}
       {results && results.length > 0 && list.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun résultat dans ce filtre.</p>}
+      {!results && filter === "favorites" && favs.length === 0 && <p className="mt-3 text-sm text-spruce/65">Touche le cœur à côté d&apos;un aliment pour l&apos;ajouter à tes favoris. Ils apparaîtront ici et en premier dans la recherche.</p>}
       {list.length > 0 && (
         <ul className="mt-2 overflow-hidden rounded-[20px] bg-white">
           {list.map((f) => {
             const last = recent.find((r) => r.food.id === f.id);
             const n = splitFoodName(f.name);
             return (
-              <li key={f.id} className="border-b border-spruce/[0.06] last:border-0">
+              <li key={f.id} className="flex items-center border-b border-spruce/[0.06] last:border-0">
+                <button type="button" onClick={() => toggleFav(f)} aria-pressed={isFav(f.id)} aria-label={isFav(f.id) ? "Retirer des favoris" : "Ajouter aux favoris"}
+                  className={`grid h-11 w-10 shrink-0 place-items-center pl-1.5 ${isFav(f.id) ? "text-[#c2453a]" : "text-spruce/30 hover:text-[#c2453a]"}`}>
+                  <Ico d={ICONS.heart} size={19} className={isFav(f.id) ? "fill-current" : ""} />
+                </button>
                 <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? f.portion })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${nf1.format(f.portion)} ${unitOf(f)}, ${nf0.format(f.kcal)} kcal`}
-                  className="flex min-h-[64px] w-full items-center gap-3 py-2.5 pl-3.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
+                  className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
                   <FoodTile group={f.group} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
