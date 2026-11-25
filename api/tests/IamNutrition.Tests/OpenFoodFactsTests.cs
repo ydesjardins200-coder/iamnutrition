@@ -34,4 +34,26 @@ public sealed class OpenFoodFactsTests
         Assert.Equal(OffResult.Incomplete, Parse("""{"product":{"nutriments":{}}}""").Item1);
         Assert.Equal(OffResult.NotFound, Parse("""{"status":0}""").Item1);
     }
+
+    private const string Nutri = "\"nutriments\":{\"energy-kcal_100g\":375,\"proteins_100g\":0,\"carbohydrates_100g\":95,\"fat_100g\":1}";
+
+    [Theory]
+    [InlineData("\"serving_size\":\"1 gomme (1,5 g)\",\"serving_quantity\":1.5", 1.5, "1 gomme")]
+    [InlineData("\"serving_size\":\"2 pastilles = 3 g\",\"serving_quantity\":\"3\"", 3.0, "2 pastilles")]
+    [InlineData("\"serving_size\":\"30 g\",\"serving_quantity\":30", 30.0, null)]
+    [InlineData("\"serving_size\":\"250ml\"", 250.0, null)]
+    [InlineData("\"serving_size\":\"1 portion\"", 0.0, null)]
+    [InlineData("\"serving_quantity\":0", 0.0, null)]
+    [InlineData("\"serving_quantity\":5000", 0.0, null)]
+    [InlineData("\"quantity\":\"90 g\"", 0.0, null)]
+    public void Keeps_the_package_serving(string fields, double qty, string? label)
+    {
+        var (r, p) = Parse("{\"product\":{\"product_name\":\"Mentos Pure Fresh\"," + fields + "," + Nutri + "}}");
+        Assert.Equal(OffResult.Found, r);
+        Assert.Equal(qty, p!.ServingQuantity);
+        Assert.Equal(label, p.ServingLabel);
+        var food = OpenFoodFactsClient.ToFood(p);
+        Assert.Equal(100, food.Portion); // values stay per 100 g; the serving is only the default quantity
+        Assert.Equal(qty, food.ServingQuantity);
+    }
 }

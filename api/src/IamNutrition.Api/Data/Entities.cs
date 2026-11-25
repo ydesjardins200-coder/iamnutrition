@@ -20,6 +20,8 @@ public sealed class Profile
     public Guid? UserId { get; set; }
     public Guid? ProUserId { get; set; }
     public string FirstName { get; set; } = "";
+    /// <summary>The member added "Fasting" to their habits (opt-in: not everyone fasts).</summary>
+    public bool FastingHabit { get; set; }
     public string? LastName { get; set; }
     public DateOnly BirthDate { get; set; }
     public Sex Sex { get; set; }
@@ -69,6 +71,13 @@ public sealed class Food
     public double FatG { get; set; }
     public double? FibreG { get; set; }
     public string? Barcode { get; set; }
+    /// <summary>
+    /// Serving printed on the package (Open Food Facts), in <see cref="Unit"/>: proposed by default instead of
+    /// the 100 g reference (e.g. 1.5 g for one gum). 0 = looked up, none given; null = never looked up.
+    /// </summary>
+    public double? ServingQuantity { get; set; }
+    /// <summary>How the package names that serving ("1 gomme"); null = "1 portion".</summary>
+    public string? ServingLabel { get; set; }
     /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
     public string Source { get; set; } = "dom-excel";
     public bool IsActive { get; set; } = true;
@@ -108,7 +117,10 @@ public sealed class HabitLog
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// <summary>Fixed habits (mockups). "water" is derived from WaterCups vs the target, not stored in the mask.</summary>
+/// <summary>
+/// Fixed habits (mockups). "water" is derived from WaterCups vs the target, not stored in the mask.
+/// The bit index is the position in <see cref="Checkable"/>: only append, never reorder.
+/// </summary>
 public static class HabitCodes
 {
     public static readonly (string Code, string Label)[] Checkable =
@@ -117,7 +129,18 @@ public static class HabitCodes
         ("protein", "Protéines à chaque repas"),
         ("veggies", "Légumes au souper"),
         ("sleep", "Coucher avant 23 h"),
+        ("fasting", "Jeûne respecté"),
     ];
+
+    /// <summary>Index of the opt-in fasting habit (shown only when <see cref="Profile.FastingHabit"/> is on).</summary>
+    public const int FastingIndex = 4;
+
+    /// <summary>Habits shown to this member, with their bit index.</summary>
+    public static IEnumerable<(int Index, string Code, string Label)> For(bool fasting) =>
+        Checkable.Select((h, i) => (i, h.Code, h.Label)).Where(h => fasting || h.i != FastingIndex);
+
+    /// <summary>Bits that count for this member (a habit removed later no longer counts).</summary>
+    public static int Allowed(bool fasting) => For(fasting).Aggregate(0, (m, h) => m | 1 << h.Index);
 
     public static int Mask(IEnumerable<string> codes)
     {

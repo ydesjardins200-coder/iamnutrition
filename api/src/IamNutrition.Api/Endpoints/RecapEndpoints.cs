@@ -67,8 +67,9 @@ public static class RecapEndpoints
         var habits = await db.HabitLogs.AsNoTracking().Where(h => h.ProfileId == p.Id && h.Date >= from && h.Date <= to).ToListAsync();
         var waterTarget = t is null ? 8 : Math.Round(t.WaterCups);
         var avgWater = Math.Round(habits.Sum(h => h.WaterCups) / 7.0, 1);
-        var done = habits.Sum(h => System.Numerics.BitOperations.PopCount((uint)h.HabitsMask));
-        var possible = HabitCodes.Checkable.Length * 7;
+        var allowed = HabitCodes.Allowed(p.FastingHabit);
+        var done = habits.Sum(h => System.Numerics.BitOperations.PopCount((uint)(h.HabitsMask & allowed)));
+        var possible = HabitCodes.For(p.FastingHabit).Count() * 7;
 
         var weights = await db.WeightLog.AsNoTracking().Where(w => w.ProfileId == p.Id && w.Date >= from && w.Date <= to).OrderBy(w => w.Date).ToListAsync();
         double? wStart = weights.Count > 0 ? weights[0].WeightKg : null, wEnd = weights.Count > 0 ? weights[^1].WeightKg : null;
