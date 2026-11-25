@@ -95,7 +95,7 @@ public static class LinkEndpoints
             var habitLog = await db.HabitLogs.AsNoTracking().FirstOrDefaultAsync(x => x.ProfileId == own.Id && x.Date == d);
             var weights = await TrackingEndpoints.WeightHistoryAsync(db, own.Id, 180, d);
             return Results.Ok(new ClientAppData(d, own.UnitSystem, targets, day.Totals, day.Meals,
-                TrackingEndpoints.ToHabits(d, habitLog, targets is null ? 8 : (int)Math.Round(targets.WaterCups)),
+                TrackingEndpoints.ToHabits(d, habitLog, targets is null ? 8 : (int)Math.Round(targets.WaterCups), own.FastingHabit),
                 weights.Entries, await TrackingEndpoints.StreakAsync(db, own.Id, d)));
         });
 

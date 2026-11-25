@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, expectNoOverflow, member, sql, uniqueEmail } from "./helpers";
 
 test("inscription puis profil en 4 étapes", async ({ page }) => {
@@ -54,19 +54,59 @@ test("progrès : ajouter une pesée", async ({ page }) => {
   await expect(page.getByText("69,4 kg").first()).toBeVisible();
 });
 
+/** Manual barcode entry: the scanner switches to it by itself when there is no camera, otherwise we ask for it. */
+async function manualCode(page: Page, code: string) {
+  const field = page.getByLabel("Numéro sous le code-barres");
+  const manual = page.getByRole("button", { name: "Entrer le code à la main" });
+  // The button can vanish mid-click when the camera check fails and the field opens on its own.
+  if (!(await field.isVisible())) await manual.click({ timeout: 3000 }).catch(() => {});
+  await field.fill(code);
+}
+
 test("scan : code entré à la main, produit déjà connu", async ({ page }) => {
   const code = String(2_000_000_000_000 + Math.floor(Math.random() * 1e9)).slice(0, 13);
-  sql(`insert into "Foods" ("Name","NormalizedName","Group","Unit","Portion","Kcal","ProteinG","CarbG","FatG","Barcode","Source","IsActive")
-       values ('Barre e2e ${code}','barre e2e ${code}','Carb','Gram',100,420,8,62,15,'${code}','off',true)`);
+  sql(`insert into "Foods" ("Name","NormalizedName","Group","Unit","Portion","Kcal","ProteinG","CarbG","FatG","Barcode","Source","IsActive","ServingQuantity")
+       values ('Barre e2e ${code}','barre e2e ${code}','Carb','Gram',100,420,8,62,15,'${code}','off',true,0)`);
   await member(page.request, "scan");
   await page.goto("/app/journal?repas=Snack&ajouter=1");
   await page.getByRole("button", { name: "Scanner un code-barres" }).click();
-  await page.getByRole("button", { name: "Entrer le code à la main" }).click();
-  await page.getByLabel("Numéro sous le code-barres").fill(code);
+  await manualCode(page, code);
   await page.getByRole("button", { name: "Chercher le produit" }).click();
   await expect(page.getByText(`Barre e2e ${code}`)).toBeVisible();
   await page.getByRole("button", { name: "Ajouter aux collations" }).click();
   await expect(page.getByRole("button", { name: new RegExp(`Barre e2e ${code}`) })).toBeVisible();
+});
+
+test("scan : la portion de l'emballage est proposée (1 gomme, pas 100 g)", async ({ page }) => {
+  const code = String(3_000_000_000_000 + Math.floor(Math.random() * 1e9)).slice(0, 13);
+  sql(`insert into "Foods" ("Name","NormalizedName","Group","Unit","Portion","Kcal","ProteinG","CarbG","FatG","Barcode","Source","IsActive","ServingQuantity","ServingLabel")
+       values ('Gomme e2e ${code}','gomme e2e ${code}','Carb','Gram',100,375,0,95,1,'${code}','off',true,1.5,'1 gomme')`);
+  await member(page.request, "gomme");
+  await page.goto("/app/journal?repas=Snack&ajouter=1");
+  await page.getByRole("button", { name: "Scanner un code-barres" }).click();
+  await manualCode(page, code);
+  await page.getByRole("button", { name: "Chercher le produit" }).click();
+  await expect(page.getByText("Portion de l'emballage : 1 gomme (1,5 g)")).toBeVisible();
+  await expect(page.getByLabel("Quantité (g)")).toHaveValue("1.5");
+  await page.getByRole("button", { name: "2×" }).click();
+  await expect(page.getByText("= 2 × 1 gomme")).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("habitudes : ajouter le jeûne, le cocher, le retirer", async ({ page }) => {
+  await member(page.request, "jeune");
+  await page.goto("/app");
+  await expect(page.getByRole("checkbox", { name: "Jeûne respecté" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Ajoute-le à tes habitudes/ }).click();
+  const fast = page.getByRole("checkbox", { name: "Jeûne respecté" });
+  await fast.click();
+  await expect(fast).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox")).toHaveCount(5);
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Jeûne respecté" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Retirer le jeûne de mes habitudes" }).click();
+  await expect(page.getByRole("checkbox", { name: "Jeûne respecté" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(4); // water is a row of glasses, not a checkbox
 });
 
 test("compte : exporter mes données", async ({ page }) => {

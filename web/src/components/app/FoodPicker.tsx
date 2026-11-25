@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { useMe } from "../MeProvider";
-import { api, favoritesApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
+import { api, defaultQuantity, favoritesApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
 import { unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
@@ -52,7 +52,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
-  if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: f.portion }); }} />;
+  if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: defaultQuantity(f) }); }} />;
 
   // Favorites first: in search results, and above recent foods when nothing is typed.
   const favFirst = (l: Food[]) => [...l.filter((f) => isFav(f.id)), ...l.filter((f) => !isFav(f.id))];
@@ -107,7 +107,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
                   className={`grid h-11 w-10 shrink-0 place-items-center pl-1.5 ${isFav(f.id) ? "text-[#c2453a]" : "text-spruce/30 hover:text-[#c2453a]"}`}>
                   <Ico d={ICONS.heart} size={19} className={isFav(f.id) ? "fill-current" : ""} />
                 </button>
-                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? f.portion })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${nf1.format(f.portion)} ${unitOf(f)}, ${nf0.format(f.kcal)} kcal`}
+                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? defaultQuantity(f) })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${nf1.format(f.portion)} ${unitOf(f)}, ${nf0.format(f.kcal)} kcal`}
                   className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
                   <FoodTile group={f.group} />
                   <div className="min-w-0 flex-1">
@@ -160,7 +160,13 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
   const valid = Number.isFinite(n) && n > 0 && n <= 5000;
   const ratio = valid ? n / food.portion : 0;
   const nut = useMemo(() => ({ kcal: food.kcal * ratio, p: food.proteinG * ratio, c: food.carbG * ratio, f: food.fatG * ratio }), [food, ratio]);
-  const step = food.unit === "Unit" ? 1 : food.portion / 2;
+  const serving = food.servingQuantity ?? null;
+  const servingName = food.servingLabel ?? "1 portion";
+  const step = serving ?? (food.unit === "Unit" ? 1 : food.portion / 2);
+  // Package serving (scanned product): shortcuts in servings, plus the 100 g reference.
+  const shortcuts: [number, string][] = serving
+    ? [[serving, servingName], [serving * 2, "2×"], [serving * 3, "3×"], [food.portion, `${nf1.format(food.portion)} ${unitOf(food)}`]]
+    : [0.5, 1, 1.5, 2].map((k) => [food.portion * k, k === 1 ? "1 portion" : `${nf1.format(k)}×`]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -177,7 +183,9 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
         <FoodTile group={food.group} size={52} />
         <div className="min-w-0">
           <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
-          <p className="text-sm text-spruce/60">Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</p>
+          <p className="text-sm text-spruce/60">{serving
+            ? <>Portion de l&apos;emballage : {servingName} ({nf1.format(serving)} {unitOf(food)})</>
+            : <>Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</>}</p>
         </div>
       </div>
 
@@ -188,10 +196,11 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
           className="h-12 w-full rounded-2xl border border-spruce/15 bg-white text-center text-lg font-bold tabular-nums outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
         <button type="button" aria-label="Augmenter" onClick={() => setQty(String(Math.round(((valid ? n : 0) + step) * 100) / 100))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">+</button>
       </div>
+      {serving && valid && <p className="mt-1.5 text-center text-sm text-spruce/60" aria-live="polite">= {nf1.format(n / serving)} × {servingName}</p>}
       <div className="mt-2 flex gap-2">
-        {[0.5, 1, 1.5, 2].map((k) => (
-          <button key={k} type="button" onClick={() => setQty(String(Math.round(food.portion * k * 100) / 100))}
-            className="min-h-10 flex-1 rounded-xl bg-spruce/[0.05] text-sm font-semibold text-spruce/75 hover:bg-sprout">{k === 1 ? "1 portion" : `${nf1.format(k)}×`}</button>
+        {shortcuts.map(([q, label]) => (
+          <button key={label} type="button" onClick={() => setQty(String(Math.round(q * 100) / 100))}
+            className="min-h-10 min-w-0 flex-1 truncate rounded-xl bg-spruce/[0.05] px-1.5 text-sm font-semibold text-spruce/75 hover:bg-sprout">{label}</button>
         ))}
       </div>
 

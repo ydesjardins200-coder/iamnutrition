@@ -104,6 +104,7 @@ public sealed class FakeOpenFoodFacts : IamNutrition.Api.Foods.IOpenFoodFacts
         {
             "0055000000017" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Poitrine de poulet grillée (Test)", false, 165, 31, 0, 3.6, null))!,
             "06038300000016" => (IamNutrition.Api.Foods.OffResult.Incomplete, (IamNutrition.Api.Foods.OffProduct?)null),
+            "08714300000017" or "08714300000024" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Gomme Pure Fresh (Mentos)", false, 375, 0, 95, 1, null, 1.5, "1 gomme"))!,
             _ => (IamNutrition.Api.Foods.OffResult.NotFound, (IamNutrition.Api.Foods.OffProduct?)null),
         });
     }
@@ -248,6 +249,21 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(done["steps"] && done["sleep"] && !done["protein"] && !done["water"]);
         Assert.Equal(2, h.GetProperty("done").GetInt32());
         Assert.Equal(3, (await c.GetFromJsonAsync<JsonElement>($"/api/habits/{d(today)}")).GetProperty("waterCups").GetInt32());
+
+        // Fasting: opt-in. Ignored until added; removing it stops counting it.
+        h = await (await c.PutAsJsonAsync($"/api/habits/{d(today)}", new { waterCups = 3, habits = new[] { "steps", "fasting" } })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.DoesNotContain(h.GetProperty("habits").EnumerateArray(), x => x.GetProperty("code").GetString() == "fasting");
+        Assert.Equal(5, h.GetProperty("total").GetInt32());
+        h = await (await c.PutAsJsonAsync($"/api/habits/settings/{d(today)}", new { fasting = true })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(h.GetProperty("fastingEnabled").GetBoolean());
+        Assert.Equal(6, h.GetProperty("total").GetInt32());
+        h = await (await c.PutAsJsonAsync($"/api/habits/{d(today)}", new { waterCups = 3, habits = new[] { "steps", "fasting" } })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(h.GetProperty("habits").EnumerateArray().Single(x => x.GetProperty("code").GetString() == "fasting").GetProperty("done").GetBoolean());
+        Assert.Equal(2, h.GetProperty("done").GetInt32());
+        Assert.Equal(6, (await c.GetFromJsonAsync<JsonElement>("/api/dashboard")).GetProperty("habits").GetProperty("total").GetInt32());
+        h = await (await c.PutAsJsonAsync($"/api/habits/settings/{d(today)}", new { fasting = false })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(5, h.GetProperty("total").GetInt32());
+        Assert.Equal(1, h.GetProperty("done").GetInt32());
 
         // Account: password, export, deletion
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/account/password", new { currentPassword = "mauvais", newPassword = "Nouveau123" })).StatusCode);
@@ -535,6 +551,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("Poitrine de poulet grillée (Test)", food.GetProperty("name").GetString());
         Assert.Equal("Protein", food.GetProperty("group").GetString());
         Assert.Equal(100, food.GetProperty("portion").GetDouble());
+        Assert.Equal(JsonValueKind.Null, food.GetProperty("servingQuantity").ValueKind); // the package gives no serving
         var again = await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/0055000000017");
         Assert.Equal(food.GetProperty("id").GetInt32(), again.GetProperty("id").GetInt32());
         Assert.Equal(before + 2, factory.OpenFoodFacts.Calls); // 12-digit form tried, then 13-digit form; second scan is local
@@ -542,6 +559,30 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/foods/barcode/12345678")).StatusCode);
         // Usable in the journal like any food.
         Assert.Contains((await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poitrine%20poulet%20grillee%20test")).EnumerateArray(), x => x.GetProperty("id").GetInt32() == food.GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Barcode_proposes_the_package_serving_and_fills_it_for_foods_scanned_before()
+    {
+        var c = await SignedInAsync();
+        var gum = await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/08714300000017");
+        Assert.Equal(1.5, gum.GetProperty("servingQuantity").GetDouble());
+        Assert.Equal("1 gomme", gum.GetProperty("servingLabel").GetString());
+        Assert.Equal(100, gum.GetProperty("portion").GetDouble());
+
+        // A product saved before servings were kept (null) is completed on its next scan, then never looked up again.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Foods.Add(new Food { Name = "Ancien scan", NormalizedName = "ancien scan", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb, Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram,
+                Portion = 100, Kcal = 375, CarbG = 95, Barcode = "08714300000024", Source = "off" });
+            await db.SaveChangesAsync();
+        }
+        var before = factory.OpenFoodFacts.Calls;
+        var old = await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/08714300000024");
+        Assert.Equal(1.5, old.GetProperty("servingQuantity").GetDouble());
+        await c.GetFromJsonAsync<JsonElement>("/api/foods/barcode/08714300000024");
+        Assert.Equal(before + 1, factory.OpenFoodFacts.Calls);
     }
 
     [Fact]

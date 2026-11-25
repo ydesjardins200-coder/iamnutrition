@@ -54,7 +54,12 @@ export interface Food {
   kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number | null;
   /** The member's own food or recipe. */
   mine?: boolean; recipe?: boolean;
+  /** Serving printed on the package (scanned products), in `unit`; label like "1 gomme" (null = "1 portion"). */
+  servingQuantity?: number | null; servingLabel?: string | null;
 }
+
+/** Quantity proposed when a food is picked: the package serving when known (1 gum, not 100 g), else the reference portion. */
+export const defaultQuantity = (f: Food) => f.servingQuantity ?? f.portion;
 
 export interface NutrientTotals { kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number }
 
@@ -63,7 +68,7 @@ export interface MealDay { meal: MealType; totals: NutrientTotals; entries: Jour
 export interface JournalDay { date: string; totals: NutrientTotals; meals: MealDay[] }
 export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealType }
 export interface HabitItem { code: string; label: string; done: boolean }
-export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number }
+export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number; fastingEnabled?: boolean }
 export interface WeightPoint { date: string; weightKg: number }
 export interface WeekRecap {
   from: string; to: string; daysLogged: number; avgKcal: number | null; avgProteinG: number | null; targetKcal: number | null; targetProteinG: number | null;
@@ -372,6 +377,9 @@ export const api = {
   habits: (date: string) => request<Habits>(`/habits/${date}`),
   putHabits: (date: string, waterCups: number, habits: string[]) =>
     request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits }) }),
+  /** Opt-in habits (fasting); returns the day's habits with the new list. */
+  habitSettings: (date: string, fasting: boolean) =>
+    request<Habits>(`/habits/settings/${date}`, { method: "PUT", body: json({ fasting }) }),
 
   forgotPassword: (email: string) => request<void>("/account/forgot-password", { method: "POST", body: json({ email }) }),
   resetPassword: (email: string, code: string, newPassword: string) =>

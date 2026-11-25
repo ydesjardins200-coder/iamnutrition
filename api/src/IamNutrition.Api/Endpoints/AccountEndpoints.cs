@@ -113,6 +113,7 @@ public static class AccountEndpoints
                     activityLevel = profile.ActivityLevel.ToString(), goal = profile.Goal.ToString(), unitSystem = profile.UnitSystem.ToString(),
                     exercises = profile.Exercises.Select(e => new { e.ActivityCode, e.MinutesPerDay }),
                     mealPhotoConsentAt = profile.PhotoConsentAt,
+                    fastingHabit = profile.FastingHabit,
                 },
                 notifications = new
                 {

@@ -191,6 +191,12 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double>("ProteinG")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("ServingLabel")
+                        .HasColumnType("text");
+
+                    b.Property<double?>("ServingQuantity")
+                        .HasColumnType("double precision");
+
                     b.Property<double?>("Servings")
                         .HasColumnType("double precision");
 
@@ -746,6 +752,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FastingHabit")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("FirstName")
                         .IsRequired()

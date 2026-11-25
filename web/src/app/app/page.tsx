@@ -227,6 +227,11 @@ function HabitsCard({ date, initial }: { date: string; initial: Habits }) {
     return { ...h, habits, done: habits.filter((x) => x.done).length };
   };
   const glasses = Math.max(h.waterTargetCups, h.waterCups);
+  // Fasting is opt-in: not everyone fasts, so it only counts once the member adds it.
+  async function setFasting(on: boolean) {
+    setError(false);
+    try { setH(await api.habitSettings(date, on)); } catch { setError(true); }
+  }
 
   return (
     <Card className="app-rise [animation-delay:.12s]">
@@ -267,6 +272,10 @@ function HabitsCard({ date, initial }: { date: string; initial: Habits }) {
           </li>
         ))}
       </ul>
+      <button type="button" onClick={() => setFasting(!h.fastingEnabled)}
+        className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-leaf hover:underline">
+        {h.fastingEnabled ? "Retirer le jeûne de mes habitudes" : <><Ico d={ICONS.plus} size={16} />Tu fais du jeûne? Ajoute-le à tes habitudes</>}
+      </button>
       {error && <p role="alert" className="mt-3 text-sm text-[#8a2a20]">La sauvegarde n&apos;a pas fonctionné. Réessaie.</p>}
     </Card>
   );

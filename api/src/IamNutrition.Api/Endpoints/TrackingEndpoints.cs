@@ -25,7 +25,8 @@ public static class TrackingEndpoints
 
     public sealed record HabitsRequest(int WaterCups, List<string> Habits);
     public sealed record HabitItem(string Code, string Label, bool Done);
-    public sealed record HabitsDto(DateOnly Date, int WaterCups, int WaterTargetCups, List<HabitItem> Habits, int Done, int Total);
+    public sealed record HabitsDto(DateOnly Date, int WaterCups, int WaterTargetCups, List<HabitItem> Habits, int Done, int Total, bool FastingEnabled = false);
+    public sealed record HabitSettingsRequest(bool Fasting);
 
     public sealed record DashboardDto(
         DateOnly Date, string FirstName, UnitSystem UnitSystem, NutritionTargets? Targets,
@@ -153,7 +154,19 @@ public static class TrackingEndpoints
             if (p is null) return NoProfile();
             if (BadDate(date, clock)) return InvalidDate();
             var log = await db.HabitLogs.AsNoTracking().FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == date);
-            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock)));
+            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), p.FastingHabit));
+        }).WithTags("Habits");
+
+        // Opt-in habits (fasting). Returns the given day's habits with the new list.
+        g.MapPut("/habits/settings/{date}", async (DateOnly date, HabitSettingsRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await ProfileAsync(db, http, tracking: true);
+            if (p is null) return NoProfile();
+            if (BadDate(date, clock)) return InvalidDate();
+            p.FastingHabit = r.Fasting;
+            await db.SaveChangesAsync();
+            var log = await db.HabitLogs.AsNoTracking().FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == date);
+            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), r.Fasting));
         }).WithTags("Habits");
 
         g.MapPut("/habits/{date}", async (DateOnly date, HabitsRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
@@ -165,10 +178,10 @@ public static class TrackingEndpoints
             var log = await db.HabitLogs.FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == date);
             if (log is null) { log = new HabitLog { ProfileId = p.Id, Date = date }; db.HabitLogs.Add(log); }
             log.WaterCups = r.WaterCups;
-            log.HabitsMask = HabitCodes.Mask(r.Habits ?? []);
+            log.HabitsMask = HabitCodes.Mask(r.Habits ?? []) & HabitCodes.Allowed(p.FastingHabit);
             log.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
-            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock)));
+            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), p.FastingHabit));
         }).WithTags("Habits");
 
         // ---------------- Dashboard ----------------
@@ -184,7 +197,7 @@ public static class TrackingEndpoints
             var weights = await WeightHistoryAsync(db, p.Id, 30, d);
             return Results.Ok(new DashboardDto(
                 d, p.FirstName, p.UnitSystem, targets, day.Totals, day.Meals,
-                ToHabits(d, log, targets is null ? 8 : (int)Math.Round(targets.WaterCups)),
+                ToHabits(d, log, targets is null ? 8 : (int)Math.Round(targets.WaterCups), p.FastingHabit),
                 weights.Latest ?? p.WeightKg, weights.ChangeKg, await StreakAsync(db, p.Id, d)));
         }).WithTags("Dashboard");
     }
@@ -246,12 +259,12 @@ public static class TrackingEndpoints
     private static int WaterTarget(Profile p, NutritionEngine engine, TimeProvider clock) =>
         NutritionEndpoints.TargetsFor(p, engine, clock) is { } t ? (int)Math.Round(t.WaterCups) : 8;
 
-    internal static HabitsDto ToHabits(DateOnly date, HabitLog? log, int waterTarget)
+    internal static HabitsDto ToHabits(DateOnly date, HabitLog? log, int waterTarget, bool fasting)
     {
         var cups = log?.WaterCups ?? 0;
         var mask = log?.HabitsMask ?? 0;
         var items = new List<HabitItem> { new("water", $"Boire {waterTarget} verres d'eau", cups >= waterTarget) };
-        items.AddRange(HabitCodes.Checkable.Select((h, i) => new HabitItem(h.Code, h.Label, HabitCodes.Has(mask, i))));
-        return new HabitsDto(date, cups, waterTarget, items, items.Count(i => i.Done), items.Count);
+        items.AddRange(HabitCodes.For(fasting).Select(h => new HabitItem(h.Code, h.Label, HabitCodes.Has(mask, h.Index))));
+        return new HabitsDto(date, cups, waterTarget, items, items.Count(i => i.Done), items.Count, fasting);
     }
 }

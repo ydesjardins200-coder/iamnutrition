@@ -7,7 +7,8 @@ using IamNutrition.Core.Nutrition;
 namespace IamNutrition.Api.Foods;
 
 /// <summary>Product found on Open Food Facts, values per 100 g (or 100 ml).</summary>
-public sealed record OffProduct(string Code, string Name, bool Liquid, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG);
+public sealed record OffProduct(string Code, string Name, bool Liquid, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG,
+    double? ServingQuantity = null, string? ServingLabel = null);
 
 public enum OffResult { Found, NotFound, Incomplete, Unavailable }
 
@@ -19,7 +20,7 @@ public interface IOpenFoodFacts
 
 public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoodFactsClient> log) : IOpenFoodFacts
 {
-    private const string Fields = "code,product_name,product_name_fr,brands,quantity,nutriments";
+    private const string Fields = "code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,nutriments";
 
     public async Task<(OffResult, OffProduct?)> GetAsync(string code, CancellationToken ct = default)
     {
@@ -57,8 +58,32 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
         if (k is < 0 or > 950 || new[] { pr, c, f }.Any(x => x is < 0 or > 100)) return (OffResult.Incomplete, null);
 
         var liquid = Str(p, "quantity") is { } q && LiquidRx().IsMatch(q);
+        var (servingQty, servingLabel) = Serving(p);
         return (OffResult.Found, new OffProduct(code, name, liquid, Math.Round(k, 1), Math.Round(pr, 1), Math.Round(c, 1), Math.Round(f, 1),
-            Num(n, "fiber_100g") is { } fi && fi is >= 0 and <= 100 ? Math.Round(fi, 1) : null));
+            Num(n, "fiber_100g") is { } fi && fi is >= 0 and <= 100 ? Math.Round(fi, 1) : null, servingQty, servingLabel));
+    }
+
+    /// <summary>
+    /// Serving printed on the package: quantity in g/ml (serving_quantity) and its name taken from serving_size,
+    /// e.g. "1 gomme (1,5 g)" → (1.5, "1 gomme"); "30 g" → (30, null). (0, null) when the package gives none.
+    /// </summary>
+    public static (double Quantity, string? Label) Serving(JsonElement p)
+    {
+        var qty = Num(p, "serving_quantity");
+        var size = Str(p, "serving_size");
+        if (qty is null && size is not null && AmountRx().Match(size) is { Success: true } m
+            && double.TryParse(m.Groups[1].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            qty = parsed;
+        if (qty is not { } q || q is <= 0 or > 2000) return (0, null);
+
+        string? label = null;
+        if (size is not null)
+        {
+            var text = ParenRx().Replace(size.Split('=')[0], "").Trim().TrimEnd(',', ';', ':').Trim();
+            // Keep a name only when it is more than the amount itself ("30 g", "250ml").
+            if (text.Length is > 0 and <= 40 && !OnlyAmountRx().IsMatch(text)) label = text;
+        }
+        return (Math.Round(q, 1), label);
     }
 
     /// <summary>Food for the database: per 100 g/ml, group = the macro bringing the most calories.</summary>
@@ -70,6 +95,7 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
             Name = o.Name, NormalizedName = TextNormalizer.Normalize(o.Name), Group = group, Unit = o.Liquid ? FoodUnit.Milliliter : FoodUnit.Gram,
             Portion = 100, Kcal = o.Kcal, ProteinG = o.ProteinG, CarbG = o.CarbG, FatG = o.FatG, FibreG = o.FibreG,
             Barcode = o.Code, Source = "off", IsActive = true,
+            ServingQuantity = o.ServingQuantity ?? 0, ServingLabel = o.ServingLabel,
         };
     }
 
@@ -86,4 +112,13 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
 
     [GeneratedRegex(@"\d\s*(ml|cl|dl|l|litres?|liters?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex LiquidRx();
+
+    [GeneratedRegex(@"(\d+(?:[.,]\d+)?)\s*(g|ml)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AmountRx();
+
+    [GeneratedRegex(@"\([^)]*\)")]
+    private static partial Regex ParenRx();
+
+    [GeneratedRegex(@"^[\d.,\s]*(g|gr|grammes?|ml|oz|cl|l)?\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlyAmountRx();
 }
