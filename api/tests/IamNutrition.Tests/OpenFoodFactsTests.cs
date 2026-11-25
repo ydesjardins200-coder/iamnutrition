@@ -38,6 +38,19 @@ public sealed class OpenFoodFactsTests
     private const string Nutri = "\"nutriments\":{\"energy-kcal_100g\":375,\"proteins_100g\":0,\"carbohydrates_100g\":95,\"fat_100g\":1}";
 
     [Fact]
+    public void Restaurant_food_and_treats_file_loads_with_sodium_and_servings()
+    {
+        var foods = IamNutrition.Api.Data.ExtraFoodSeeder.Load(Path.Combine(AppContext.BaseDirectory, IamNutrition.Api.Data.ExtraFoodSeeder.SeedFile));
+        Assert.True(foods.Count > 2000);
+        Assert.All(foods, f => { Assert.Equal(100, f.Portion); Assert.Equal("usda", f.Source); Assert.True(f.Kcal >= 0); });
+        Assert.True(foods.Count(f => f.SodiumMg is not null) > foods.Count * 0.95);
+        Assert.Contains(foods, f => f.Name.Contains("(PFK / KFC)"));
+        Assert.Contains(foods, f => f.Name.Contains("(Monster)") && f.Unit == IamNutrition.Core.Nutrition.FoodUnit.Milliliter);
+        Assert.All(foods.Where(f => f.ServingLabel is not null), f => Assert.True(f.ServingQuantity > 0));
+        Assert.Equal(foods.Count, foods.Select(f => f.Name).Distinct().Count());
+    }
+
+    [Fact]
     public void Keeps_sodium_in_mg_saturated_fat_and_sugars()
     {
         var (_, p) = Parse("{\"product\":{\"product_name\":\"Croustilles\",\"nutriments\":{\"energy-kcal_100g\":536,\"proteins_100g\":6.5,\"carbohydrates_100g\":53,\"fat_100g\":34,\"sodium_100g\":0.52,\"saturated-fat_100g\":3.1,\"sugars_100g\":0.4}}}");
