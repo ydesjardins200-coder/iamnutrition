@@ -131,6 +131,34 @@ test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additi
   await expectNoOverflow(page);
 });
 
+test("mon frigo : ajouter, expire demain, épuisé puis racheté", async ({ page }) => {
+  await member(page.request, "frigo");
+  await page.goto("/app/frigo");
+  await expect(page.getByText("Rien ici pour l'instant")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByLabel("Aliment", { exact: true }).fill("Lait 2 % e2e");
+  await page.getByLabel(/Quantité/).fill("2");
+  await page.getByLabel("Unité").selectOption("l");
+  await page.getByRole("button", { name: "3 jours" }).click();
+  await page.getByLabel("Date d'expiration").fill(new Date(Date.now() + 86400000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }));
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Expire demain")).toBeVisible();
+  await expect(page.getByText("À utiliser bientôt")).toBeVisible();
+  await expectNoOverflow(page);
+
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: /À utiliser bientôt/ })).toBeVisible();
+
+  await page.goto("/app/frigo");
+  await page.getByRole("button", { name: "Lait 2 % e2e : épuisé, à racheter" }).click();
+  await page.getByRole("tab", { name: /À racheter/ }).click();
+  await expect(page.getByText("Lait 2 % e2e")).toBeVisible();
+  await page.getByRole("button", { name: "Racheté" }).click();
+  await expect(page.getByText("Rien à racheter")).toBeVisible();
+  await page.getByRole("tab", { name: /Frigo/ }).click();
+  await expect(page.getByText("Lait 2 % e2e")).toBeVisible();
+});
+
 test("compte : exporter mes données", async ({ page }) => {
   await member(page.request, "export");
   const res = await page.request.get("/api/account/export");

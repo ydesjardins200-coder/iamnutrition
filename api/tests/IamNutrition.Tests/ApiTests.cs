@@ -697,6 +697,70 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Fridge_tracks_expiry_use_restock_and_reminds()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "F", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
+        string D(DateOnly x) => x.ToString("yyyy-MM-dd");
+        var apple = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0].GetProperty("id").GetInt32();
+
+        async Task<JsonElement> Add(object body) { var r = await c.PostAsJsonAsync($"/api/fridge?today={D(today)}", body); r.EnsureSuccessStatusCode(); return await r.Content.ReadFromJsonAsync<JsonElement>(); }
+        var milk = await Add(new { name = "Lait 2 %", quantity = 2, unit = "l", location = "Fridge", expiresOn = D(today.AddDays(1)) });
+        Assert.Equal("soon", milk.GetProperty("status").GetString());
+        var apples = await Add(new { foodId = apple, quantity = 6, unit = "unité(s)", location = "Fridge" });
+        Assert.False(string.IsNullOrEmpty(apples.GetProperty("name").GetString()));
+        await Add(new { name = "Yogourt", location = "Fridge", expiresOn = D(today.AddDays(-1)) });
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/fridge?today={D(today)}", new { name = "", location = "Fridge" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/fridge?today={D(today)}", new { name = "X", location = "Fridge", expiresOn = D(today.AddYears(5)) })).StatusCode);
+
+        var f = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={D(today)}");
+        Assert.Equal(3, f.GetProperty("items").GetArrayLength());
+        Assert.Equal("expired", f.GetProperty("items")[0].GetProperty("status").GetString()); // sorted by days left
+        Assert.Equal(2, f.GetProperty("expiringSoon").GetInt32());
+
+        // Not used for 14 days (as seen from the future), then logging the food in the journal counts as a use.
+        var later = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={D(today.AddDays(1))}");
+        Assert.Equal(D(today), later.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("foodId").ValueKind == JsonValueKind.Number).GetProperty("addedOn").GetString());
+        (await c.PostAsJsonAsync("/api/journal", new { date = D(today), meal = "Snack", foodId = apple, quantity = 150 })).EnsureSuccessStatusCode();
+        f = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={D(today)}");
+        Assert.Equal(D(today), f.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("foodId").ValueKind == JsonValueKind.Number).GetProperty("lastUsedOn").GetString());
+
+        // Finished → "À racheter" → bought again (also through the grocery bulk add).
+        var id = milk.GetProperty("id").GetString();
+        (await c.PostAsJsonAsync($"/api/fridge/{id}/out", new { today = D(today) })).EnsureSuccessStatusCode();
+        f = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={D(today)}");
+        Assert.Equal("Lait 2 %", f.GetProperty("toBuy")[0].GetProperty("name").GetString());
+        Assert.Equal(2, f.GetProperty("items").GetArrayLength());
+        (await c.PostAsJsonAsync("/api/fridge/bulk", new { today = D(today), items = new[] { new { name = "Lait 2 %", location = "Fridge", expiresOn = D(today.AddDays(10)) }, new { name = "Épinards", location = "Fridge", expiresOn = D(today.AddDays(2)) } } })).EnsureSuccessStatusCode();
+        f = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={D(today)}");
+        Assert.Equal(0, f.GetProperty("toBuy").GetArrayLength());
+        Assert.Equal(4, f.GetProperty("items").GetArrayLength());
+
+        // Someone else cannot touch it.
+        var other = await SignedInAsync();
+        (await other.PutAsJsonAsync("/api/profile", new { firstName = "O", birthDate = "1990-01-01", sex = "M", heightCm = 180, weightKg = 80, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync($"/api/fridge/{id}/out", new { today = D(today) })).StatusCode);
+        Assert.Equal(0, (await other.GetFromJsonAsync<JsonElement>("/api/fridge")).GetProperty("items").GetArrayLength());
+
+        // 17 h reminder: what expires within 2 days (yogourt already expired, épinards in 2 days).
+        var endpoint = $"https://push.test/{Guid.NewGuid():N}";
+        (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint, p256dh = "key", auth = "auth" })).EnsureSuccessStatusCode();
+        var local = today.ToDateTime(new TimeOnly(17, 5));
+        var at = new DateTimeOffset(local, tz.GetUtcOffset(local)).ToUniversalTime();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<AppDbContext>();
+            var clock = new FixedClock(at);
+            await new IamNutrition.Api.Notifications.ReminderRunner(db, new IamNutrition.Api.Notifications.Notifier(db, factory.Push, clock), sp.GetRequiredService<NutritionEngine>(), clock).RunOnceAsync();
+        }
+        Assert.Contains(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt : Yogourt") && m.Contains("Épinards"));
+        Assert.Equal(4, (await (await c.GetAsync("/api/account/export")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fridge").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Security_confirmation_roles_pro_name_push_hosts_and_input_limits()
     {
         // Sign-up sends the confirmation link to the site; confirming flips EmailConfirmed.

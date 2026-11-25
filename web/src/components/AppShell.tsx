@@ -48,6 +48,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} />{n.label}
             </Link>
           ))}
+          <Link href="/app/frigo" aria-current={path.startsWith("/app/frigo") ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${path.startsWith("/app/frigo") ? "bg-sprout text-spruce" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
+            <Ico d={ICONS.fridge} />Mon frigo
+          </Link>
           <Link href="/app/plans?vue=epicerie" className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-spruce/70 transition-colors hover:bg-spruce/[0.05] hover:text-spruce">
             <Ico d={ICONS.cart} />Liste d&apos;épicerie
           </Link>
@@ -124,7 +128,7 @@ function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
     </span>
   );
   const items: [string, string, string][] = [
-    ["/app/profil", "Profil", ICONS.profile], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
+    ["/app/profil", "Profil", ICONS.profile], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
     ...(isPro ? [["/pro", "Portail pro", ICONS.pro] as [string, string, string]] : []),
   ];
