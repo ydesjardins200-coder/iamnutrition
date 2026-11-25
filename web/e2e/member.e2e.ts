@@ -86,7 +86,7 @@ test("scan : la portion de l'emballage est proposée (1 gomme, pas 100 g)", asyn
   await page.getByRole("button", { name: "Scanner un code-barres" }).click();
   await manualCode(page, code);
   await page.getByRole("button", { name: "Chercher le produit" }).click();
-  await expect(page.getByText("Portion de l'emballage : 1 gomme (1,5 g)")).toBeVisible();
+  await expect(page.getByText("Portion : 1 gomme (1,5 g)")).toBeVisible();
   await expect(page.getByLabel("Quantité (g)")).toHaveValue("1.5");
   await page.getByRole("button", { name: "2×" }).click();
   await expect(page.getByText("= 2 × 1 gomme")).toBeVisible();
@@ -107,6 +107,19 @@ test("habitudes : ajouter le jeûne, le cocher, le retirer", async ({ page }) =>
   await page.getByRole("button", { name: "Retirer le jeûne de mes habitudes" }).click();
   await expect(page.getByRole("checkbox", { name: "Jeûne respecté" })).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(4); // water is a row of glasses, not a checkbox
+});
+
+test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additionne", async ({ page }) => {
+  await member(page.request, "pfk");
+  await page.goto("/app/journal?repas=Lunch&ajouter=1");
+  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill("pfk poitrine");
+  await page.getByRole("button", { name: /PFK \/ KFC/ }).first().click();
+  await expect(page.getByText(/^Sodium \d[\d\s]* mg · Gras saturés/)).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter au dîner" }).click();
+  await page.goto("/app/progres");
+  await expect(page.getByRole("heading", { name: "Sodium et gras saturés" })).toBeVisible();
+  await expect(page.getByText("Ce qui a apporté le plus de sodium")).toBeVisible();
+  await expectNoOverflow(page);
 });
 
 test("compte : exporter mes données", async ({ page }) => {

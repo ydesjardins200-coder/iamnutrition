@@ -56,6 +56,8 @@ export interface Food {
   mine?: boolean; recipe?: boolean;
   /** Serving printed on the package (scanned products), in `unit`; label like "1 gomme" (null = "1 portion"). */
   servingQuantity?: number | null; servingLabel?: string | null;
+  /** For `portion`; null = unknown for this food. */
+  sodiumMg?: number | null; satFatG?: number | null; sugarG?: number | null;
 }
 
 /** Quantity proposed when a food is picked: the package serving when known (1 gum, not 100 g), else the reference portion. */
@@ -74,6 +76,12 @@ export interface WeekRecap {
   from: string; to: string; daysLogged: number; avgKcal: number | null; avgProteinG: number | null; targetKcal: number | null; targetProteinG: number | null;
   daysOnTarget: number; daysProteinOk: number; avgWaterCups: number; waterTargetCups: number; habitsDone: number; habitsPossible: number;
   weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
+  sodium?: WeekSodium | null;
+}
+/** Daily averages vs Health Canada daily values; coverage = share of logged calories with a known sodium value. */
+export interface WeekSodium {
+  avgSodiumMg: number; avgSatFatG: number; sodiumDailyValueMg: number; satFatDailyValueG: number; coverage: number;
+  topSodium: { name: string; sodiumMg: number }[];
 }
 export interface WeightHistory { entries: WeightPoint[]; latest: number | null; changeKg: number | null; days: number }
 export interface Dashboard {

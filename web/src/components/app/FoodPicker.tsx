@@ -107,18 +107,18 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
                   className={`grid h-11 w-10 shrink-0 place-items-center pl-1.5 ${isFav(f.id) ? "text-[#c2453a]" : "text-spruce/30 hover:text-[#c2453a]"}`}>
                   <Ico d={ICONS.heart} size={19} className={isFav(f.id) ? "fill-current" : ""} />
                 </button>
-                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? defaultQuantity(f) })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${nf1.format(f.portion)} ${unitOf(f)}, ${nf0.format(f.kcal)} kcal`}
+                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? defaultQuantity(f) })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${shownAmount(f)}, ${nf0.format(shownKcal(f))} kcal`}
                   className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
                   <FoodTile group={f.group} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate font-bold">{n.title}</span>
+                      <span className="line-clamp-2 font-bold leading-snug">{n.title}</span>
                       {f.mine && <span className="shrink-0 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}
                       {last && results && <span className="shrink-0 rounded-full bg-[#eef5fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1d4f7a]">Récent</span>}
                     </div>
-                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{nf1.format(f.portion)} {unitOf(f)}</div>
+                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{shownAmount(f)}</div>
                   </div>
-                  <span className="shrink-0 text-sm font-bold tabular-nums">{nf0.format(f.kcal)}<span className="font-medium text-spruce/55"> kcal</span></span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">{nf0.format(shownKcal(f))}<span className="font-medium text-spruce/55"> kcal</span></span>
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.plus} size={18} /></span>
                 </button>
               </li>
@@ -131,6 +131,22 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
       <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>
     </div>
   );
+}
+
+/** List rows show the serving when the food has one ("1 poitrine (212 g)"), else the reference portion. */
+const shownAmount = (f: Food) => f.servingQuantity ? `${f.servingLabel ?? "1 portion"} (${nf1.format(f.servingQuantity)} ${unitOf(f)})` : `${nf1.format(f.portion)} ${unitOf(f)}`;
+const shownKcal = (f: Food) => f.kcal * (f.servingQuantity ?? f.portion) / f.portion;
+
+/** Sodium, saturated fat and sugars for the chosen quantity, when the food has them. */
+function Extras({ food, quantity }: { food: Food; quantity: number }) {
+  const r = quantity / food.portion;
+  const parts = [
+    food.sodiumMg != null && `Sodium ${nf0.format(food.sodiumMg * r)} mg`,
+    food.satFatG != null && `Gras saturés ${nf1.format(food.satFatG * r)} g`,
+    food.sugarG != null && `Sucres ${nf1.format(food.sugarG * r)} g`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <p className="mt-2 text-center text-[13px] text-spruce/65" aria-live="polite">{parts.join(" · ")}</p>;
 }
 
 export function MealChips({ value, onChange }: { value: MealType; onChange: (m: MealType) => void }) {
@@ -184,7 +200,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
         <div className="min-w-0">
           <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
           <p className="text-sm text-spruce/60">{serving
-            ? <>Portion de l&apos;emballage : {servingName} ({nf1.format(serving)} {unitOf(food)})</>
+            ? <>Portion : {servingName} ({nf1.format(serving)} {unitOf(food)})</>
             : <>Portion de référence : {nf1.format(food.portion)} {unitOf(food)}</>}</p>
         </div>
       </div>
@@ -209,6 +225,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
           <div key={l as string}><div className="font-display text-lg font-bold tabular-nums">{nf0.format(v as number)}</div><div className="text-[11px] text-white/70">{l === "kcal" ? "kcal" : `${l} (g)`}</div></div>
         ))}
       </div>
+      <Extras food={food} quantity={valid ? n : 0} />
 
       {showMeal && <MealChips value={meal} onChange={onMeal} />}
       {error && <p role="alert" className="mt-4 text-sm text-[#8a2a20]">{error}</p>}

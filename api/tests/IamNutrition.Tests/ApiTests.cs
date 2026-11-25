@@ -829,6 +829,43 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("R", (await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("firstName").GetString());
     }
 
+    [Fact]
+    public async Task Week_recap_sums_sodium_and_saturated_fat_against_health_canada_daily_values()
+    {
+        int salty, plain;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var a = new Food { Name = $"Frites test {Guid.NewGuid():N}", NormalizedName = "frites test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
+                Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 300, CarbG = 40, FatG = 15, SodiumMg = 500, SatFatG = 3, Source = "usda" };
+            var b = new Food { Name = $"Riz test {Guid.NewGuid():N}", NormalizedName = "riz test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
+                Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 150, CarbG = 30, Source = "test" };
+            db.Foods.AddRange(a, b);
+            await db.SaveChangesAsync();
+            (salty, plain) = (a.Id, b.Id);
+        }
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "S", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Lunch", foodId = salty, quantity = 200 })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Lunch", foodId = plain, quantity = 200 })).EnsureSuccessStatusCode();
+
+        var s = (await c.GetFromJsonAsync<JsonElement>("/api/recap/week")).GetProperty("sodium");
+        Assert.Equal(1000, s.GetProperty("avgSodiumMg").GetDouble());
+        Assert.Equal(6, s.GetProperty("avgSatFatG").GetDouble());
+        Assert.Equal(2300, s.GetProperty("sodiumDailyValueMg").GetDouble());
+        Assert.Equal(20, s.GetProperty("satFatDailyValueG").GetDouble());
+        Assert.Equal(0.67, s.GetProperty("coverage").GetDouble()); // 600 of 900 kcal have a known sodium value
+        var top = s.GetProperty("topSodium").EnumerateArray().Single();
+        Assert.StartsWith("Frites test", top.GetProperty("name").GetString());
+        Assert.Equal(1000, top.GetProperty("sodiumMg").GetDouble());
+
+        // The food itself exposes the values (per portion).
+        var food = await c.GetFromJsonAsync<JsonElement>($"/api/foods/{salty}");
+        Assert.Equal(500, food.GetProperty("sodiumMg").GetDouble());
+        Assert.Equal(JsonValueKind.Null, (await c.GetFromJsonAsync<JsonElement>($"/api/foods/{plain}")).GetProperty("sodiumMg").ValueKind);
+    }
+
     private async Task<HttpClient> ProAsync()
     {
         var email = $"prol{Guid.NewGuid():N}@test.local";

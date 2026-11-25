@@ -70,6 +70,10 @@ public sealed class Food
     public double CarbG { get; set; }
     public double FatG { get; set; }
     public double? FibreG { get; set; }
+    /// <summary>Sodium (mg), saturated fat (g) and sugars (g) for <see cref="Portion"/>; null = unknown for this food.</summary>
+    public double? SodiumMg { get; set; }
+    public double? SatFatG { get; set; }
+    public double? SugarG { get; set; }
     public string? Barcode { get; set; }
     /// <summary>
     /// Serving printed on the package (Open Food Facts), in <see cref="Unit"/>: proposed by default instead of

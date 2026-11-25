@@ -11,7 +11,16 @@ public static class RecapEndpoints
     public sealed record WeekRecap(
         DateOnly From, DateOnly To, int DaysLogged, double? AvgKcal, double? AvgProteinG, double? TargetKcal, double? TargetProteinG,
         int DaysOnTarget, int DaysProteinOk, double AvgWaterCups, double WaterTargetCups, int HabitsDone, int HabitsPossible,
-        double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip);
+        double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip,
+        WeekSodium? Sodium = null);
+
+    /// <summary>
+    /// Sodium and saturated fat of the week, against Health Canada daily values. Coverage = share of the logged
+    /// calories whose food has a known sodium value (foods without it count as 0, so the averages are a minimum).
+    /// </summary>
+    public sealed record WeekSodium(double AvgSodiumMg, double AvgSatFatG, double SodiumDailyValueMg, double SatFatDailyValueG,
+        double Coverage, List<Contributor> TopSodium);
+    public sealed record Contributor(string Name, double SodiumMg);
 
     public static void MapRecap(this IEndpointRouteBuilder app)
     {
@@ -42,17 +51,18 @@ public static class RecapEndpoints
         }).WithTags("Journal");
 
         // Last 7 days ending on `end` (default: today).
-        g.MapGet("/recap/week", async (DateOnly? end, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        g.MapGet("/recap/week", async (DateOnly? end, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock,
+            Microsoft.Extensions.Options.IOptions<NutritionSettings> settings) =>
         {
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var to = end is { } e && e <= today && e >= new DateOnly(2020, 1, 7) ? e : today;
-            return Results.Ok(await BuildAsync(db, p, to, engine, clock));
+            return Results.Ok(await BuildAsync(db, p, to, engine, clock, settings.Value));
         }).WithTags("Journal");
     }
 
-    internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock)
+    internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null)
     {
         var from = to.AddDays(-6);
         var t = NutritionEndpoints.TargetsFor(p, engine, clock);
@@ -76,8 +86,26 @@ public static class RecapEndpoints
         double? change = weights.Count > 1 ? Math.Round(wEnd!.Value - wStart!.Value, 2) : null;
         var streak = await TrackingEndpoints.StreakAsync(db, p.Id, to);
 
+        var sodium = Sodium(entries, days.Count, settings ?? new NutritionSettings());
         return new WeekRecap(from, to, days.Count, avgKcal, avgProt, t is null ? null : Math.Round(t.TargetKcal), t is null ? null : Math.Round(t.ProteinRefG),
-            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t));
+            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium);
+    }
+
+    /// <summary>Daily averages over the days logged; top 3 foods by sodium for the week (null when nothing logged).</summary>
+    internal static WeekSodium? Sodium(List<FoodLogEntry> entries, int daysLogged, NutritionSettings s)
+    {
+        if (daysLogged == 0) return null;
+        double Ratio(FoodLogEntry e) => e.Quantity / e.Food!.Portion;
+        var sodium = entries.Sum(e => (e.Food!.SodiumMg ?? 0) * Ratio(e));
+        var satFat = entries.Sum(e => (e.Food!.SatFatG ?? 0) * Ratio(e));
+        var kcal = entries.Sum(e => e.Food!.Kcal * Ratio(e));
+        var known = entries.Where(e => e.Food!.SodiumMg is not null).Sum(e => e.Food!.Kcal * Ratio(e));
+        var top = entries.Where(e => e.Food!.SodiumMg > 0)
+            .GroupBy(e => e.Food!.Name)
+            .Select(g => new Contributor(g.Key, Math.Round(g.Sum(e => e.Food!.SodiumMg!.Value * Ratio(e)))))
+            .OrderByDescending(c => c.SodiumMg).Take(3).ToList();
+        return new WeekSodium(Math.Round(sodium / daysLogged), Math.Round(satFat / daysLogged, 1), s.SodiumDailyValueMg, s.SatFatDailyValueG,
+            kcal > 0 ? Math.Round(known / kcal, 2) : 0, top);
     }
 
     /// <summary>One simple, positive suggestion (never a medical statement).</summary>

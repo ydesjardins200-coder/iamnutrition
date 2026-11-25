@@ -150,9 +150,25 @@ public static class MyFoodEndpoints
             Kcal = Math.Round(total.Kcal * per, 1), ProteinG = Math.Round(total.ProteinG * per, 1), CarbG = Math.Round(total.CarbG * per, 1),
             FatG = Math.Round(total.FatG * per, 1), FibreG = Math.Round(total.FibreG * per, 1),
             Group = GroupOf(total.ProteinG, total.CarbG, total.FatG),
+            SodiumMg = SumKnown(items, foods, f => f.SodiumMg, per, 0),
+            SatFatG = SumKnown(items, foods, f => f.SatFatG, per, 1),
+            SugarG = SumKnown(items, foods, f => f.SugarG, per, 1),
             Ingredients = items.Select((i, k) => new RecipeIngredient { FoodId = i.FoodId, Quantity = i.Quantity, Position = k }).ToList(),
         };
         return (recipe, null, foods);
+    }
+
+    /// <summary>Per-serving total of an optional nutrient; null when one ingredient does not have it.</summary>
+    private static double? SumKnown(List<IngredientInput> items, Dictionary<int, Food> foods, Func<Food, double?> get, double per, int digits)
+    {
+        double sum = 0;
+        foreach (var i in items)
+        {
+            var f = foods[i.FoodId];
+            if (get(f) is not { } v) return null;
+            sum += v * i.Quantity / f.Portion;
+        }
+        return Math.Round(sum * per, digits);
     }
 
     private static RecipeDto ToRecipe(Food f, Dictionary<int, Food>? foods = null)

@@ -79,6 +79,8 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
         </div>
       </div>
 
+      {r.sodium && <SodiumBlock s={r.sodium} />}
+
       <div className="mx-5 mb-5 flex gap-3 rounded-2xl bg-[#fcefd6] p-4 sm:mx-7 sm:mb-7">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#8a5410]"><Ico d={ICONS.bulb} size={18} /></span>
         <div>
@@ -87,6 +89,42 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
         </div>
       </div>
     </section>
+  );
+}
+
+/** Sodium and saturated fat vs Health Canada daily values, and the foods that brought the most sodium. */
+function SodiumBlock({ s }: { s: NonNullable<WeekRecap["sodium"]> }) {
+  const over = (v: number, dv: number) => v > dv;
+  const note = (v: number, dv: number) => over(v, dv) ? `${nf0.format((v / dv - 1) * 100)} % au-dessus de la valeur quotidienne` : `${nf0.format((v / dv) * 100)} % de la valeur quotidienne`;
+  return (
+    <div className="mx-5 mb-5 border-t border-spruce/[0.07] pt-5 sm:mx-7">
+      <h3 className="font-display text-lg font-bold">Sodium et gras saturés</h3>
+      <div className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <RecapRow label="Sodium, moyenne par jour" value={`${nf0.format(s.avgSodiumMg)} mg`} target={`valeur quotidienne ${nf0.format(s.sodiumDailyValueMg)} mg`}
+          pct={s.avgSodiumMg / s.sodiumDailyValueMg} note={note(s.avgSodiumMg, s.sodiumDailyValueMg)} color={over(s.avgSodiumMg, s.sodiumDailyValueMg) ? "#c2453a" : "#7a8c84"} />
+        <RecapRow label="Gras saturés, moyenne par jour" value={`${nf1.format(s.avgSatFatG)} g`} target={`valeur quotidienne ${nf0.format(s.satFatDailyValueG)} g`}
+          pct={s.avgSatFatG / s.satFatDailyValueG} note={note(s.avgSatFatG, s.satFatDailyValueG)} color={over(s.avgSatFatG, s.satFatDailyValueG) ? "#c2453a" : "#7a8c84"} />
+      </div>
+      {s.topSodium.length > 0 && (
+        <div className="mt-4">
+          <div className="text-sm text-spruce/65">Ce qui a apporté le plus de sodium</div>
+          <ol className="mt-1.5 space-y-1">
+            {s.topSodium.map((c) => (
+              <li key={c.name} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate font-semibold">{c.name}</span>
+                <span className="shrink-0 tabular-nums text-spruce/70">{nf0.format(c.sodiumMg)} mg</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {s.coverage < 0.9 && (
+        <p className="mt-3 text-[13px] text-spruce/60">
+          Le sodium est connu pour {nf0.format(s.coverage * 100)} % des calories notées : la moyenne réelle est probablement plus élevée.
+        </p>
+      )}
+      <p className="mt-2 text-[12px] text-spruce/50">Valeurs quotidiennes de Santé Canada (étiquetage nutritionnel).</p>
+    </div>
   );
 }
 
