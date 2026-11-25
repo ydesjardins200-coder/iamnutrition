@@ -6,7 +6,7 @@ import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { useMe } from "../MeProvider";
 import { api, defaultQuantity, favoritesApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
-import { unitOf } from "@/lib/format";
+import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
 
@@ -116,7 +116,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
                       {f.mine && <span className="shrink-0 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}
                       {last && results && <span className="shrink-0 rounded-full bg-[#eef5fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1d4f7a]">Récent</span>}
                     </div>
-                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{shownAmount(f)}</div>
+                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{shownAmount(f)}{f.glycemicIndex != null ? ` · IG ${giBand(f.glycemicIndex)}` : ""}</div>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums">{nf0.format(shownKcal(f))}<span className="font-medium text-spruce/55"> kcal</span></span>
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.plus} size={18} /></span>
@@ -144,6 +144,7 @@ function Extras({ food, quantity }: { food: Food; quantity: number }) {
     food.sodiumMg != null && `Sodium ${nf0.format(food.sodiumMg * r)} mg`,
     food.satFatG != null && `Gras saturés ${nf1.format(food.satFatG * r)} g`,
     food.sugarG != null && `Sucres ${nf1.format(food.sugarG * r)} g`,
+    food.glycemicIndex != null && `Indice glycémique ${giBand(food.glycemicIndex)} (${food.glycemicIndex})`,
   ].filter(Boolean);
   if (parts.length === 0) return null;
   return <p className="mt-2 text-center text-[13px] text-spruce/65" aria-live="polite">{parts.join(" · ")}</p>;

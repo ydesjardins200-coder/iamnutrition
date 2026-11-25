@@ -78,6 +78,8 @@ public sealed class Food
     public int? CnfFoodId { get; set; }
     /// <summary>Vitamins and minerals for <see cref="Portion"/>, by code (Micronutrients.All); null = unknown.</summary>
     public Dictionary<string, double>? Micros { get; set; }
+    /// <summary>Glycemic index (Pat's guide, LeNaturoPat.com); null = unknown or not meaningful (meat, fish, cheese…).</summary>
+    public int? GlycemicIndex { get; set; }
     public string? Barcode { get; set; }
     /// <summary>
     /// Serving printed on the package (Open Food Facts), in <see cref="Unit"/>: proposed by default instead of

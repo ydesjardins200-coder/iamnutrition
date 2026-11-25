@@ -12,7 +12,14 @@ public static partial class RecapEndpoints
         DateOnly From, DateOnly To, int DaysLogged, double? AvgKcal, double? AvgProteinG, double? TargetKcal, double? TargetProteinG,
         int DaysOnTarget, int DaysProteinOk, double AvgWaterCups, double WaterTargetCups, int HabitsDone, int HabitsPossible,
         double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip,
-        WeekSodium? Sodium = null, WeekMicros? Micros = null);
+        WeekSodium? Sodium = null, WeekMicros? Micros = null, WeekGlycemic? Glycemic = null);
+
+    /// <summary>
+    /// Carbohydrates by glycemic index (low ≤ 55, medium 56–69, high ≥ 70), as shares of the carbs whose food has a
+    /// known GI; Coverage = share of all logged carbs with a known GI. TopHigh = the 3 high-GI foods bringing the most carbs.
+    /// </summary>
+    public sealed record WeekGlycemic(double LowShare, double MediumShare, double HighShare, double Coverage, List<GiContributor> TopHigh);
+    public sealed record GiContributor(string Name, int GlycemicIndex, double CarbG);
 
     /// <summary>
     /// Vitamins and minerals: daily average over the days logged vs Health Canada's recommended intake for the
@@ -98,8 +105,23 @@ public static partial class RecapEndpoints
 
         var sodium = Sodium(entries, days.Count, settings ?? new NutritionSettings());
         var micros = await MicrosAsync(db, entries, days.Count, p.Sex, p.AgeOn(to));
+        var glycemic = Glycemic(entries);
         return new WeekRecap(from, to, days.Count, avgKcal, avgProt, t is null ? null : Math.Round(t.TargetKcal), t is null ? null : Math.Round(t.ProteinRefG),
-            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium, micros);
+            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium, micros, glycemic);
+    }
+
+    internal static WeekGlycemic? Glycemic(List<FoodLogEntry> entries)
+    {
+        double Carbs(FoodLogEntry e) => e.Food!.CarbG * e.Quantity / e.Food!.Portion;
+        var total = entries.Sum(Carbs);
+        var known = entries.Where(e => e.Food!.GlycemicIndex is not null).ToList();
+        var knownCarbs = known.Sum(Carbs);
+        if (total <= 0 || knownCarbs <= 0) return null;
+        double Share(Func<int, bool> band) => Math.Round(known.Where(e => band(e.Food!.GlycemicIndex!.Value)).Sum(Carbs) / knownCarbs, 2);
+        var top = known.Where(e => e.Food!.GlycemicIndex >= 70).GroupBy(e => e.Food!.Name)
+            .Select(g => new GiContributor(g.Key, g.First().Food!.GlycemicIndex!.Value, Math.Round(g.Sum(Carbs))))
+            .OrderByDescending(c => c.CarbG).Take(3).ToList();
+        return new WeekGlycemic(Share(g => g <= 55), Share(g => g is > 55 and < 70), Share(g => g >= 70), Math.Round(knownCarbs / total, 2), top);
     }
 
     internal static async Task<WeekMicros?> MicrosAsync(AppDbContext db, List<FoodLogEntry> entries, int daysLogged, Sex sex, int age)

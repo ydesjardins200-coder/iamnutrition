@@ -1,0 +1,414 @@
+source,aliment,unite,portion,ig,reference
+dom-excel,"Simili-crabe, à base de surimi",Ml,125,50,Surimi
+dom-excel,Abricots crus,Un,3,30,Abricot (fruit frais)
+dom-excel,"Abricots, séchés",Un,3,35,Abricot sec
+dom-excel,"All Bran Buds avec psyllium, Kellogg's MC",Ml,75,50,All Bran™
+dom-excel,"All Bran, Kellogg's MC",Ml,125,50,All Bran™
+dom-excel,"Ananas, en conserve, dans du jus",Ml,125,65,Ananas ( boîte)
+dom-excel,"Artichaut, bouilli, égoutté",Un,1,20,Artichaut
+dom-excel,"Artichaut, coeurs, en conserve dans l'eau",Un,1,20,Artichaut
+dom-excel,"Artichaut, coeurs, marinés dans l'huile",Un,1,20,Artichaut
+dom-excel,"Asperges, en conserve, égouttées",Un,6,15,Asperge
+dom-excel,"Asperges, fraîches ou congelées, bouillies, égouttées",Un,6,15,Asperge
+dom-excel,"Aubergine, en morceaux, bouillie, égouttée",Ml,125,20,Aubergine
+dom-excel,Avocat (1/2),Un,1,10,Avocat
+dom-excel,"Avoine, sans raisins secs, maison",Un,2,60,"Porridge, bouillie de flocons d'avoine"
+dom-excel,"Bagel, nature (10 cm diam)",Un,1,70,Bagels
+dom-excel,Banane,Un,1,60,Banane (mûre)
+dom-excel,"Beigne à la levure, fourré de gelée (9 cm x 6 cm)",Un,1,75,Doughnuts
+dom-excel,"Beigne à la levure, glacé au miel (9 cm x 6 cm)",Un,1,75,Doughnuts
+dom-excel,"Beigne, type-gâteau, nature (8 cm diam)",Un,1,75,Doughnuts
+dom-excel,"Beigne, type-gâteau, nature, glacé au chocolat (9 cm diam)",Un,1,75,Doughnuts
+dom-excel,"Bette à carde, hachée, bouillie, égouttée",Ml,125,15,"Blette, bette"
+dom-excel,"Betteraves, en conserve, tranchées, égouttées",Ml,125,65,Betterave (cuite)*
+dom-excel,"Betteraves, marinées, tranchées, non égoutées",Ml,125,65,Betterave (cuite)*
+dom-excel,"Betteraves, tranchées, bouillies, égouttées",Ml,125,65,Betterave (cuite)*
+dom-excel,"Beurre d'arachide, maison",Un,2,40,Beurre de cacahuète (sans sucre ajouté)
+dom-excel,Bière régulière (5% alcool par volume),Un,1,110,Bière*
+dom-excel,"Bière, élevée en alcool (7% alcool par volume)",Un,1,110,Bière*
+dom-excel,"Bière, légère (4% alcool par volume)",Un,1,110,Bière*
+dom-excel,Biscotte melba nature,Un,2,70,Biscotte
+dom-excel,Biscotte ordinaire,Un,1,70,Biscotte
+dom-excel,Bleuets crus,Ml,125,25,"Airelle, myrtille"
+dom-excel,"Bleuets, congelés, non sucrés",Ml,125,25,"Airelle, myrtille"
+dom-excel,"Brocoli, haché, bouilli, égoutté",Ml,125,15,Brocoli
+dom-excel,"Brocoli, haché, cru",Ml,125,15,Brocoli
+dom-excel,"Brocoli, tige et bouquets, congelé, bouilli, égoutté",Ml,125,15,Brocoli
+dom-excel,"Bulgur, cuit",Ml,125,55,"Boulgour, bulgur (blé, cuit)"
+dom-excel,Carottes naine crues,Un,8,30,Carottes (crues)
+dom-excel,"Carottes, fraîches ou congelées, bouillies, égouttées",Ml,125,85,Carottes (cuites)*
+dom-excel,Carrottes crues,Un,1,30,Carottes (crues)
+dom-excel,Cassonade,Ml,5,70,Sucre roux / complet / intégral
+dom-excel,Cerises de terre,Un,10,15,Physalis
+dom-excel,Cerises sucrées,Un,10,25,Cerises
+dom-excel,"Champignons portobello, grillés",Ml,125,15,Champignon
+dom-excel,"Champignons shiitake, tranchés, sautés à la chinoise",Ml,125,15,Champignon
+dom-excel,"Champignons, en conserve, en morceaux, égouttés",Ml,125,15,Champignon
+dom-excel,"Chocolat malt-nougat et caramel, enrobé de chocolat (Mars MC)",Un,1,65,"Mars®, Sneakers®, Nuts®, etc."
+dom-excel,"Chou rouge, râpé, cru",Ml,125,15,Choux
+dom-excel,"Chou vert frisé (kale), haché, bouilli",Ml,125,15,Choux
+dom-excel,"Chou vert, râpé, bouilli, égoutté",Ml,125,15,Choux
+dom-excel,"Choucroute, en conserve, non égouttée",Ml,125,15,Choucroute
+dom-excel,"Chou-fleur, en morceaux, bouilli, égoutté",Ml,125,15,Chou-fleur
+dom-excel,"Chou-fleur, en morceaux, cru",Ml,125,15,Chou-fleur
+dom-excel,"Choux de Bruxelles, frais ou congelés, bouillis, égouttés",Un,4,15,Choux de Bruxelles
+dom-excel,"Citrouille, en conserve",Ml,125,75,Potiron*
+dom-excel,Clémentine,Un,1,30,"Mandarines, clémentines"
+dom-excel,"Coeurs de palmier, en conserve",Un,2,20,Cœur de palmier
+dom-excel,Cola,Ml,250,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+dom-excel,"Cola, décaféiné",Ml,250,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+dom-excel,Confiture,Ml,15,65,Confiture standard (sucrée)
+dom-excel,"Corn Flakes, Kellogg's MC",Ml,250,85,"Corn Flakes, flocons de mais"
+dom-excel,Cornichons à l'aneth,Un,1,15,Cornichon
+dom-excel,"Courge musquée (butternut), en dés, cuite au four",Ml,125,75,Courges (diverses)*
+dom-excel,"Courge poivrée (courgeron), en dés, cuite au four",Ml,125,75,Courges (diverses)*
+dom-excel,"Courge spaghetti, cuite au four",Ml,125,75,Courges (diverses)*
+dom-excel,"Courgette, tranchée, bouillie, égouttée",Ml,125,15,Courgettes
+dom-excel,"Couscous, cuit",Ml,125,65,"Couscous, semoule"
+dom-excel,Croissant au beurre,Un,1,70,Croissant
+dom-excel,Dattes séchées,Un,3,70,Dattes
+dom-excel,Edamame,Ml,125,15,Soja (graines/noix)
+dom-excel,"Épinards, bouillis, égouttés",Ml,125,15,Epinards
+dom-excel,Farine de blé à gâteau,Ml,125,85,Farine de blé (blanche)
+dom-excel,Farine de blé à grains entiers,Ml,125,45,Farine de blé (intégrale)
+dom-excel,Farine de blé à pain,Ml,125,85,Farine de blé (blanche)
+dom-excel,Farine de blé tout usage,Ml,125,85,Farine de blé (blanche)
+dom-excel,Farine de pois chiches,Ml,125,35,Farine de pois chiche
+dom-excel,Farine de soya,Ml,125,25,Farine de soja
+dom-excel,Figues crues,Un,1,35,Figue; figue de barbarie (fraîche)
+dom-excel,Figues séchées,Un,2,40,Figue sèche
+dom-excel,Fraises,Un,7,25,Fraise (fruit frais)
+dom-excel,"Fraises, congelées, non sucrées",Ml,125,25,Fraise (fruit frais)
+dom-excel,Framboises,Ml,125,25,Framboise (fruit frais)
+dom-excel,"Galette de riz, nature",Un,1,85,"Riz souﬄé, galettes de riz"
+dom-excel,Germe de blé grillé,Ml,15,15,Germe de blé
+dom-excel,Gingembre,Un,2,15,Gingembre
+dom-excel,"Grenade (9,5 cm diam) (1/2)",Un,1,35,Grenade (fruit frais)
+dom-excel,"Gruau, gros flocons ou à cuisson rapide",Ml,175,60,"Porridge, bouillie de flocons d'avoine"
+dom-excel,"Haricots (verts, jaunes, italiens), en conserve, égouttés",Ml,125,30,Haricots verts
+dom-excel,"Haricots (verts, jaunes, italiens), frais ou congelés, bouillis, égouttés",Ml,125,30,Haricots verts
+dom-excel,"Haricots blancs, en conserve, non drainé",Ml,175,35,"Haricots blancs, cannellini"
+dom-excel,"Haricots blancs, petits, en conserve, non drainé",Ml,175,35,"Haricots blancs, cannellini"
+dom-excel,"Haricots de soya, bouillis",Ml,175,15,Soja (graines/noix)
+dom-excel,"Haricots noirs, en conserve, non drainé",Ml,175,35,Haricots noirs
+dom-excel,"Haricots rouge foncé, en conserve, non drainé",Ml,175,40,Haricots rouges (boîte)
+dom-excel,"Hoummos (hummus), commercial",Ml,60,25,"Hummus, homus, humus"
+dom-excel,"Jus d'ananas, prêt-à-boire, avec vitamine C",Ml,125,50,Ananas [Jus de] (sans sucre)
+dom-excel,"Jus de canneberges, non sucré, prêt-à-boire",Ml,125,50,Airelle rouge / canneberge [Jus de] (sans sucre)
+dom-excel,Jus de carottes,Ml,125,40,Carottes [Jus de] (sans sucre)
+dom-excel,"Jus de pamplemousse, prêt-à-boire, non sucré ou -fraîchement pressé",Ml,125,45,Pamplemousse [Jus de] (sans sucre)
+dom-excel,"Jus de pomme, prêt-à-boire, avec vitamine C",Ml,125,50,Pomme [Jus de] (sans sucre)
+dom-excel,"Jus de raisins, prêt-à-boire, avec vitamine C",Ml,125,55,Raisin [Jus de] (sans sucre)
+dom-excel,Jus de tomate,Ml,125,35,Tomate [Jus de]
+dom-excel,"Jus de tomate, sans sel ajouté",Ml,125,35,Tomate [Jus de]
+dom-excel,"Jus d'orange, congelé, dilué",Ml,125,45,Orange [Jus de] (sans sucre et pressé)
+dom-excel,"Jus d'orange, prêt-à-boire",Ml,125,45,Orange [Jus de] (sans sucre et pressé)
+dom-excel,"Jus d'orange, prêt-à-boire, réfrigéré, avec vitamine D et calcium",Ml,125,45,Orange [Jus de] (sans sucre et pressé)
+dom-excel,Ketchup,Ml,15,55,Ketchup
+dom-excel,Kiwi,Un,1,50,Kiwi*
+dom-excel,Litchi,Un,10,50,Litchi (fruit frais)
+dom-excel,"Macaroni, cuit",Ml,250,50,Macaronis (blé dur)
+dom-excel,"Maïs, sucré, avec ou sans épi (20 cm), frais ou congelé, bouilli, égoutté",Ml,125,65,Maïs courant en grains
+dom-excel,"Maïs, sucré, en grains, en conserve",Ml,125,65,Maïs courant en grains
+dom-excel,Mangue (1/2),Un,1,50,Mangue (fruit frais)
+dom-excel,Marmalade,Ml,15,65,Marmelade (sucrée)
+dom-excel,Mélasse,Un,2,70,Mélasse
+dom-excel,Mélasse,Ml,15,70,Mélasse
+dom-excel,Mélasse,Un,2,70,Mélasse
+dom-excel,Mélasse,Ml,15,70,Mélasse
+dom-excel,"Melon d'eau (pastèque), en dés",Ml,125,75,Pastèque*
+dom-excel,"Melon, cantaloup, en dés",Ml,125,60,Melon*
+dom-excel,"Melon, miel, en dés",Ml,125,60,Melon*
+dom-excel,Miel,Ml,5,60,Miel
+dom-excel,Mûres,Ml,125,25,Mûres
+dom-excel,"Navet, en dés, bouilli, égoutté",Ml,125,85,Navet (cuit)*
+dom-excel,Nectarine,Un,1,35,"Brugnons, nectarines (blancs ou jaunes fruit frais)"
+dom-excel,"Nouilles aux oeufs, cuites",Ml,250,70,Nouilles (blé tendre)
+dom-excel,"Nouilles de riz, cuites",Ml,250,65,Nouilles / vermicelle chinois (riz)
+dom-excel,"Oignon, jaune, haché, cru",Ml,60,15,Oignons
+dom-excel,"Oignon, jaune, haché, sauté",Ml,125,15,Oignons
+dom-excel,Orange,Un,1,35,Orange (fruit frais)
+dom-excel,"Orge, perlé, cuit",Ml,125,60,Orge perlé
+dom-excel,"Pain à hamburger ou à hot-dog, blanc",Un,1,85,Pain hamburger
+dom-excel,Pain blanc commercial,Un,1,70,"Baguette, pain blanc"
+dom-excel,"Pain blanc maison, fait avec lait 2%",Un,1,70,"Baguette, pain blanc"
+dom-excel,Pain de blé entier commercial,Un,1,65,Pain complet
+dom-excel,"Pain de blé entier maison, fait avec lait 2%",Un,1,65,Pain complet
+dom-excel,Pain de seigle,Un,1,65,Pain au seigle (30% de seigle)
+dom-excel,Pain de seigle foncé (pumpernickel),Un,1,40,Pain Allemand (Pumpernickel)
+dom-excel,Pain français ou viennois,Un,1,70,"Baguette, pain blanc"
+dom-excel,Pamplemousse blanc (1/2),Un,1,30,Pamplemousse (fruit frais)
+dom-excel,Pamplemousse rose ou rouge (1/2),Un,1,30,Pamplemousse (fruit frais)
+dom-excel,"Panais, tranché, bouilli, égoutté",Ml,125,85,Panais*
+dom-excel,"Papaye, en dés",Ml,125,55,Papaye (fruit frais)
+dom-excel,"Patate douce, bouillie sans la pelure (1/2)",Un,1,50,Patate douce
+dom-excel,"Patate douce, cuite au four, pelée après cuisson (1/2)",Un,1,50,Patate douce
+dom-excel,Pêche,Un,1,35,Pêches (fruit frais)
+dom-excel,"Pêches, en conserve, moitiés ou tranchées, sirop léger",Ml,125,55,"Pêches ( boîte, au sirop)"
+dom-excel,"Plantain, cuit au four ou bouilli, tranché",Ml,125,70,Banane plantain (cuite)
+dom-excel,Poire avec pelure,Un,1,30,Poires (fruits frais)
+dom-excel,"Poireaux, hachés, bouillis, égouttés",Ml,125,15,Poireaux
+dom-excel,"Pois cassés, bouillis",Ml,175,25,Pois cassés
+dom-excel,"Pois chiches (garbanzo), en conserve, non drainé",Ml,175,35,Pois chiches ( boîte)
+dom-excel,"Pois mange-tout, bouillis, égouttés",Ml,125,15,Pois mange tout
+dom-excel,"Pois mange-tout, crus",Un,10,15,Pois mange tout
+dom-excel,"Pois verts, congelés, bouillis, égouttés",Ml,125,35,Petits pois (frais)
+dom-excel,"Pois verts, en conserve, égouttés",Ml,125,45,Petits pois ( boîte)
+dom-excel,"Poivron jaune, cru (1/2)",Un,1,15,Poivrons
+dom-excel,"Poivron jaune, sauté",Ml,125,15,Poivrons
+dom-excel,Poivron rouge cru (1/2),Un,1,15,Poivrons
+dom-excel,"Poivron rouge, sauté",Ml,125,15,Poivrons
+dom-excel,Poivron vert cru (1/2),Un,1,15,Poivrons
+dom-excel,Pomme avec pelure (7 cm diam),Un,1,35,Pomme (fruit frais)
+dom-excel,"Pomme de terre au four, chair",Un,1,95,Pomme de terre au four
+dom-excel,"Pomme de terre au four, chair et pelure",Un,1,95,Pomme de terre au four
+dom-excel,"Pomme de terre, bouillie sans la pelure",Un,1,70,Pomme de terre bouillies pelées
+dom-excel,"Pomme de terre, bouillie, chair et pelure",Un,1,65,Pomme de terre cuite dans sa peau (eau/vapeur)
+dom-excel,"Pommes de terre, en purée, flocons, préparées avec lait 2% et margarine",Ml,125,90,Pomme de terre en flocons (instantanée)
+dom-excel,"Pommes de terre, en purée, maison, préparées avec lait 2% et margarine",Ml,125,80,Pomme de terre en purée
+dom-excel,"Pommes de terre, frites, congelées, réchauffées au four",Un,20,95,Pomme de terre frites
+dom-excel,Prune,Un,1,35,Prune (fruit frais)
+dom-excel,"Pruneaux, séchés",Un,3,40,Pruneaux
+dom-excel,"Pruneaux, séchés, cuits sans sucre",Ml,60,40,Pruneaux
+dom-excel,"Purée de pommes, non sucrée",Ml,125,35,Pomme (compote)
+dom-excel,"Quinoa, cuit",Ml,125,35,Quinoa
+dom-excel,Raisins,Un,20,45,Raisin (fruit frais)
+dom-excel,Raisins secs,Ml,60,65,Raisins secs
+dom-excel,"Riz blanc à grains longs, cuit",Ml,125,70,Riz blanc standard
+dom-excel,"Riz blanc à grains longs, instantané, préparé",Ml,125,85,Riz a cuisson rapide (précuit)
+dom-excel,"Riz brun à grains longs, cuit",Ml,125,50,Riz complet brun
+dom-excel,"Riz sauvage, cuit",Ml,125,35,Riz sauvage
+dom-excel,"Rutabaga, en dés, bouilli, égoutté",Ml,125,70,Rutabaga
+dom-excel,"Sablés, maison",Un,2,55,"Biscuit sablé (farine, beurre, sucre)"
+dom-excel,"Sablés, nature, commercial",Un,2,55,"Biscuit sablé (farine, beurre, sucre)"
+dom-excel,Semoule de maïs,Ml,125,70,"Polenta, semoule de maïs"
+dom-excel,Sirop de maïs,Ml,15,115,Sirop de maïs
+dom-excel,Sirop d'érable,Ml,15,65,Sirop d’érable
+dom-excel,Soda au citron et à la lime,Ml,250,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+dom-excel,Soda au gingembre,Ml,250,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+dom-excel,Son d'avoine,Ml,175,15,"Son (de blé, d'avoine...)"
+dom-excel,Son d'avoine sec,Ml,125,15,"Son (de blé, d'avoine...)"
+dom-excel,Sorbet à l'orange,Ml,125,65,Sorbet (sucré)
+dom-excel,"Special K, Kellogg's MC",Ml,250,70,Special K®
+dom-excel,"Sushi avec légumes, sans poisson",Un,4,55,Sushi
+dom-excel,Sushi avec poisson,Un,4,55,Sushi
+dom-excel,"Taco, coquille cuite au four (13 cm diam)",Un,1,70,Tacos
+dom-excel,Tangerine (mandarine),Un,1,30,"Mandarines, clémentines"
+dom-excel,Tartinade au chocolat et noisettes (Nutella MC),Ml,30,55,Nutella
+dom-excel,Tomate crue,Un,1,30,Tomate
+dom-excel,"Boisson de riz, nature et arômatisée, enrichie",Ml,250,85,Lait de riz
+dom-excel,"Boisson de soya, originale et vanille, enrichie",Ml,250,30,Lait de soja
+dom-excel,"Crème glacée, chocolat",Ml,125,60,Crème glacée classique (sucrée)
+dom-excel,"Crème glacée, fraises",Ml,125,60,Crème glacée classique (sucrée)
+dom-excel,"Crème glacée, vanille, premium",Ml,125,60,Crème glacée classique (sucrée)
+dom-excel,"Crème glacée, vanille, régulière",Ml,125,60,Crème glacée classique (sucrée)
+dom-excel,"Croustilles Pommes de terre déshydratées, nature (Pringles MC)",Un,17,70,Chips
+dom-excel,"Croustilles Pommes de terre, arômatisées (Lay's MC)",Un,15,70,Chips
+dom-excel,"Croustilles Pommes de terre, nature (Lay's MC)",Un,47,70,Chips
+dom-excel,"Croustilles Pommes de terre, nature (Ruffles MC)",Un,22,70,Chips
+dom-excel,"Graines de lin, entières et moulues",Ml,15,35,Lin (graines de)
+dom-excel,"Haricots de soya, rôtis, salés",Ml,60,15,Soja (graines/noix)
+dom-excel,Lait écrémé,Ml,250,30,Lait** (écrémé ou non)
+dom-excel,"Lait entier, 3.3% M.G.",Ml,250,30,Lait** (écrémé ou non)
+dom-excel,"Lait partiellement écrémé, 1% M.G.",Ml,250,30,Lait** (écrémé ou non)
+dom-excel,"Lait partiellement écrémé, 2% M.G.",Ml,250,30,Lait** (écrémé ou non)
+dom-excel,Lait reconstitué à base de poudre de lait écrémé,Ml,250,30,Lait frais/poudre**
+dom-excel,"Lait, partiellement écrémé, 2% M.G., avec solides de lait ajoutés",Ml,250,30,Lait** (écrémé ou non)
+dom-excel,Pizza avec fromage (moyenne - 12 pouces) (1/6),Un,1,60,Pizza
+dom-excel,Pizza avec fromage et légumes (moyenne - 12 pouces) (1/6),Un,1,60,Pizza
+dom-excel,Pizza avec fromage et pepperoni (moyenne - 12 pouces) (1/6),Un,1,60,Pizza
+dom-excel,"Pizza avec fromage, viande et légumes (moyenne - 12 pouces) (1/6)",Un,1,60,Pizza
+dom-excel,"Pommes de terre, frites",Un,22,95,Pomme de terre frites
+dom-excel,"Popcorn Micro-onde, peu de gras et moins de sel",Ml,250,85,Pop corn (sans sucre)
+dom-excel,Popcorn Nature,Ml,250,85,Pop corn (sans sucre)
+dom-excel,"Yogourt, nature, 1-2% M.G.",Ml,175,35,"Yaourt, yoghourt, yogourt (nature)**"
+dom-excel,"Yogourt, nature, 2-4% M.G.",Ml,175,35,"Yaourt, yoghourt, yogourt (nature)**"
+dom-excel,"Yogourt, nature, sans gras",Ml,175,35,"Yaourt, yoghourt, yogourt (nature)**"
+usda,Bière,Ml,100,110,Bière*
+usda,Bière (Budweiser),Ml,100,110,Bière*
+usda,Boisson au cola,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse aromatisée au chocolat,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,"Boisson gazeuse aromatisée aux fruits, avec caféine",Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse au cola,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse au gingembre (ginger ale),Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse au raisin,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse aux agrumes et jus de fruits,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,"Boisson gazeuse aux agrumes, vert jaune, avec caféine",Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,"Boisson gazeuse aux jus de fruits, sans agrumes",Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,"Boisson gazeuse citron-lime, sans caféine",Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse poivrée (type Dr Pepper),Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse à l'orange,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Boisson gazeuse à la crème,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Cola sans caféine,Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Racinette (root beer),Ml,100,70,"Colas, boissons gazeuses, sodas (type Coca-Cola®)"
+usda,Frites (Burger King),Gr,100,95,Pomme de terre frites
+usda,Frites (McDonald's),Gr,100,95,Pomme de terre frites
+usda,"Frites de pommes de terre fraîches, cuites au four",Gr,100,95,Pomme de terre frites
+usda,"Frites de pommes de terre fraîches, frites",Gr,100,95,Pomme de terre frites
+usda,"Frites de pommes de terre surgelées, frites",Gr,100,95,Pomme de terre frites
+usda,Frites à l'huile végétale,Gr,100,95,Pomme de terre frites
+usda,"Frites, fraîches ou surgelées, non spécifiées",Gr,100,95,Pomme de terre frites
+usda,"Frites, non spécifiées",Gr,100,95,Pomme de terre frites
+usda,"Frites, repas pour enfants (Wendy's)",Gr,100,95,Pomme de terre frites
+usda,Pizza au fromage,Gr,100,60,Pizza
+usda,"Pizza au fromage ronde originale, 14 pouces, croûte régulière (Little Caesars)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 12 pouces, croûte mince et croustillante (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 12 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 12 pouces, croûte épaisse pan (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte classique lancée à la main (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte farcie",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte farcie (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte mince",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte mince (Little Caesars)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte mince (Papa John's)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte mince et croustillante (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte mince et croustillante (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte originale (Papa John's)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte Ultimate Deep Dish (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte épaisse",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte épaisse (Little Caesars)",Gr,100,60,Pizza
+usda,"Pizza au fromage, 14 pouces, croûte épaisse pan (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au fromage, croûte farcie au fromage, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza au fromage, croûte levée, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza au fromage, croûte mince et croustillante, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,Pizza au pepperoni,Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 12 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 12 pouces, croûte épaisse pan (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte classique lancée à la main (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte mince",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte mince et croustillante (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte mince et croustillante (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte originale (Papa John's)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte Ultimate Deep Dish (Domino's)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte épaisse",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, croûte épaisse pan (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, 14 pouces, grande croûte épaisse (Little Caesars)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, croûte farcie au fromage, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, croûte levée, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, croûte mince et croustillante, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, croûte régulière, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza au pepperoni, ronde originale, 14 pouces, croûte régulière (Little Caesars)",Gr,100,60,Pizza
+usda,"Pizza Extravaganzza, 14 pouces, croûte classique lancée à la main (Domino's)",Gr,100,60,Pizza
+usda,"Pizza garnie de fromage, croûte levée, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza garnie de fromage, croûte mince, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza garnie de fromage, croûte régulière, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza garnie de viande, croûte épaisse, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza Super Supreme, 12 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza Super Supreme, 14 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza suprême, croûte levée, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza suprême, croûte mince et croustillante, surgelée, cuite (DiGiorno)",Gr,100,60,Pizza
+usda,"Pizza The Works, 14 pouces, croûte originale (Papa John's)",Gr,100,60,Pizza
+usda,"Pizza viande et légumes, croûte levée, surgelée, cuite",Gr,100,60,Pizza
+usda,"Pizza viande et légumes, croûte régulière, surgelée, cuite",Gr,100,60,Pizza
+usda,Pizza à la saucisse,Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte classique lancée à la main (Domino's)",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte mince",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte mince et croustillante (Domino's)",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte mince et croustillante (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte Ultimate Deep Dish (Domino's)",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte à la main (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte épaisse",Gr,100,60,Pizza
+usda,"Pizza à la saucisse, 14 pouces, croûte épaisse pan (Pizza Hut)",Gr,100,60,Pizza
+usda,"Pizza à la viande et aux légumes, 14 pouces, croûte régulière",Gr,100,60,Pizza
+usda,"Pizza à la viande et aux légumes, ronde originale, 14 pouces, croûte régulière (Little Cae",Gr,100,60,Pizza
+usda,Purée de pommes de terre,Gr,100,80,Pomme de terre en purée
+usda,Frites,Gr,100,95,Pomme de terre frites
+usda,Frites (Applebee's),Gr,100,95,Pomme de terre frites
+usda,Frites (Denny's),Gr,100,95,Pomme de terre frites
+usda,Frites (TGI Fridays),Gr,100,95,Pomme de terre frites
+usda,Frites épaisses (Cracker Barrel),Gr,100,95,Pomme de terre frites
+usda,"Frites, style famille",Gr,100,95,Pomme de terre frites
+usda,"Croustilles de pommes de terre cuites au four, aromatisées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées (reconstituées), multigrains",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées, crème sure et oignon",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées, nature",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées, réduites en gras",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées, sans gras, à l'olestra",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre déshydratées, saveur de fromage",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre reconstituées, aromatisées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre reconstituées, légèrement salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre reconstituées, nature",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre sans gras, salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre sans gras, à l'olestra",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, aromatisées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, crème sure et oignon",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, huile de soya partiellement hydrogénée, non salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, huile de soya partiellement hydrogénée, salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, légèrement salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, légèrement salées (2)",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, non salées",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, réduites en gras",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, réduites en gras (2)",Gr,100,70,Chips
+usda,"Croustilles de pommes de terre, sans sel, réduites en gras",Gr,100,70,Chips
+usda,"Croustilles nature, non salées",Gr,100,70,Chips
+usda,"Croustilles nature, salées",Gr,100,70,Chips
+usda,Galettes de riz brun et graines de sésame,Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,"Galettes de riz brun et graines de sésame, non salées",Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,Galettes de riz brun et maïs,Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,Galettes de riz brun et sarrasin,Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,"Galettes de riz brun et sarrasin, non salées",Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,Galettes de riz brun et seigle,Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,Galettes de riz brun multigrains,Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,"Galettes de riz brun multigrains, non salées",Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,"Galettes de riz brun, nature",Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,"Galettes de riz brun, nature, non salées",Gr,100,85,"Riz souﬄé, galettes de riz"
+usda,Maïs soufflé au micro-ondes,Gr,100,85,Pop corn (sans sucre)
+usda,Maïs soufflé au micro-ondes (2),Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes à l'huile, saveur de beurre, sans gras trans",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, faible en gras",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, faible en gras et en sodium",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, faible en sodium",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, léger, saveur de beurre",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, nature",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, nature, léger",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, non salé",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, saveur de beurre",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, saveur de beurre, huile partiellement hydrogénée",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé au micro-ondes, saveur de beurre, à l'huile de palme",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé blanc à l'huile, avec sel ajouté",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé de cinéma, sans beurre",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé maison à l'huile, non salé",Gr,100,85,Pop corn (sans sucre)
+usda,Maïs soufflé prêt à manger,Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, faible en sodium",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, nature",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, nature, léger",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, non salé",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, saveur de beurre",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé prêt à manger, emballé, saveur de beurre, léger",Gr,100,85,Pop corn (sans sucre)
+usda,Maïs soufflé à l'air chaud,Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé à l'air chaud, avec beurre ou margarine",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé à l'air chaud, nature",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé à l'air chaud, non salé",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé à l'huile, avec beurre ou margarine",Gr,100,85,Pop corn (sans sucre)
+usda,"Maïs soufflé à l'huile, sans beurre",Gr,100,85,Pop corn (sans sucre)
+usda,Barre (3 Musketeers),Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Barre (Milky Way),Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Barre Snickers,Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Barre Snickers aux amandes,Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Barre Snickers Cruncher,Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Barre Snickers Munch,Gr,100,65,"Mars®, Sneakers®, Nuts®, etc."
+usda,Caroube non sucrée,Gr,100,15,Poudre de caroube
+usda,Cassonade,Gr,100,70,Sucre roux / complet / intégral
+usda,Chocolat noir (70 à 85 % de cacao),Gr,100,25,Chocolat noir (>70% de cacao)
+usda,Confiture d'abricots,Gr,100,65,Confiture standard (sucrée)
+usda,Crème glacée au chocolat,Gr,100,60,Crème glacée classique (sucrée)
+usda,Crème glacée riche au chocolat,Gr,100,60,Crème glacée classique (sucrée)
+usda,Crème glacée riche à la vanille,Gr,100,60,Crème glacée classique (sucrée)
+usda,Crème glacée à la fraise,Gr,100,60,Crème glacée classique (sucrée)
+usda,Crème glacée à la vanille,Gr,100,60,Crème glacée classique (sucrée)
+usda,Marmelade d'orange,Gr,100,65,Marmelade (sucrée)
+usda,Miel,Gr,100,60,Miel
+usda,Mélasse,Gr,100,70,Mélasse
+usda,Poudre de cacao,Gr,100,20,Cacao en poudre (sans sucre)
+usda,"Poudre de cacao, traitée à l'alcali",Gr,100,20,Cacao en poudre (sans sucre)
+usda,Sirop d'agave (édulcorant),Gr,100,15,Agave (sirop)
+usda,Sirop d'érable,Gr,100,65,Sirop d’érable
+usda,Sirop d'érable canadien,Gr,100,65,Sirop d’érable
+usda,Sirop de maïs foncé,Gr,100,115,Sirop de maïs
+usda,Sirop de maïs léger,Gr,100,115,Sirop de maïs
+usda,Sorbet à l'orange,Gr,100,65,Sorbet (sucré)
+usda,Sucre,Gr,100,70,Sucre blanc (saccharose)
+usda,Tartinade de noisettes au chocolat,Gr,100,55,Nutella
+usda,Tartinade de noisettes au chocolat (2),Gr,100,55,Nutella

@@ -83,6 +83,7 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
 
       {r.sodium && <SodiumBlock s={r.sodium} />}
       {r.micros && <MicrosBlock m={r.micros} />}
+      {r.glycemic && <GlycemicBlock g={r.glycemic} />}
 
       <div className="mx-5 mb-5 flex gap-3 rounded-2xl bg-[#fcefd6] p-4 sm:mx-7 sm:mb-7">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#8a5410]"><Ico d={ICONS.bulb} size={18} /></span>
@@ -92,6 +93,50 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
         </div>
       </div>
     </section>
+  );
+}
+
+/** Carbohydrates split by glycemic index band, and the high-GI foods that brought the most carbs. */
+function GlycemicBlock({ g }: { g: NonNullable<WeekRecap["glycemic"]> }) {
+  const bands = [
+    { label: "IG bas", share: g.lowShare, color: "#3e8e41" },
+    { label: "IG moyen", share: g.mediumShare, color: "#e9a23b" },
+    { label: "IG élevé", share: g.highShare, color: "#c2453a" },
+  ];
+  return (
+    <div className="mx-5 mb-5 border-t border-spruce/[0.07] pt-5 sm:mx-7">
+      <h3 className="font-display text-lg font-bold">Indice glycémique</h3>
+      <p className="mt-0.5 text-sm text-spruce/65">D&apos;où viennent tes glucides : les aliments à IG bas font monter le sucre sanguin moins vite.</p>
+      <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-spruce/[0.07]" role="img"
+        aria-label={bands.map((b) => `${b.label} ${nf0.format(b.share * 100)} %`).join(", ")}>
+        {bands.map((b) => <span key={b.label} style={{ width: `${b.share * 100}%`, background: b.color }} />)}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {bands.map((b) => (
+          <li key={b.label} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: b.color }} aria-hidden />
+            {b.label} <b className="tabular-nums">{nf0.format(b.share * 100)} %</b>
+          </li>
+        ))}
+      </ul>
+      {g.topHigh.length > 0 && (
+        <div className="mt-4">
+          <div className="text-sm text-spruce/65">Les glucides à IG élevé viennent surtout de</div>
+          <ol className="mt-1.5 space-y-1">
+            {g.topHigh.map((c) => (
+              <li key={c.name} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate font-semibold">{c.name}</span>
+                <span className="shrink-0 tabular-nums text-spruce/70">{nf0.format(c.carbG)} g · IG {c.glycemicIndex}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {g.coverage < 0.9 && (
+        <p className="mt-3 text-[13px] text-spruce/60">Indice connu pour {nf0.format(g.coverage * 100)} % des glucides notés (les plats composés n&apos;en ont pas).</p>
+      )}
+      <p className="mt-2 text-[12px] text-spruce/50">Indices glycémiques : guide de LeNaturoPat.com. Bas ≤ 55, moyen 56 à 69, élevé ≥ 70.</p>
+    </div>
   );
 }
 

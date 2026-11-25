@@ -58,6 +58,8 @@ export interface Food {
   servingQuantity?: number | null; servingLabel?: string | null;
   /** For `portion`; null = unknown for this food. */
   sodiumMg?: number | null; satFatG?: number | null; sugarG?: number | null;
+  /** Glycemic index (Pat's guide); null = unknown or not meaningful. */
+  glycemicIndex?: number | null;
 }
 
 /** Quantity proposed when a food is picked: the package serving when known (1 gum, not 100 g), else the reference portion. */
@@ -78,6 +80,12 @@ export interface WeekRecap {
   weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
   sodium?: WeekSodium | null;
   micros?: WeekMicros | null;
+  glycemic?: WeekGlycemic | null;
+}
+/** Carbs by GI band (shares of the carbs with a known GI); coverage = share of all carbs with a known GI. */
+export interface WeekGlycemic {
+  lowShare: number; mediumShare: number; highShare: number; coverage: number;
+  topHigh: { name: string; glycemicIndex: number; carbG: number }[];
 }
 /** Vitamins and minerals: daily average vs Health Canada intake; low = 2 furthest below 75 %, with foods rich in it. */
 export interface WeekMicros {

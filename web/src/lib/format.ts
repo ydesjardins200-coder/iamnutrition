@@ -11,6 +11,9 @@ export const factor = (n: number) => new Intl.NumberFormat("fr-CA", { maximumFra
 
 export const unitLabel: Record<FoodUnit, string> = { Gram: "g", Milliliter: "ml", Unit: "unité(s)" };
 /** Unit shown next to a quantity: a recipe counts in portions. */
+/** Glycemic index bands: low ≤ 55, medium 56–69, high ≥ 70. */
+export const giBand = (ig: number) => (ig <= 55 ? "bas" : ig < 70 ? "moyen" : "élevé");
+
 export const unitOf = (f: { unit: FoodUnit; recipe?: boolean }) => (f.recipe ? "portion(s)" : unitLabel[f.unit]);
 
 export const LB_PER_KG = 1 / 0.45359237;
