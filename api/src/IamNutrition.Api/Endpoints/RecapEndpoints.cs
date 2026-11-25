@@ -5,14 +5,24 @@ using Microsoft.EntityFrameworkCore;
 namespace IamNutrition.Api.Endpoints;
 
 /// <summary>Copy a meal (or a whole day) of the journal, and the weekly recap.</summary>
-public static class RecapEndpoints
+public static partial class RecapEndpoints
 {
     public sealed record CopyRequest(DateOnly FromDate, MealType? FromMeal, DateOnly ToDate, MealType? ToMeal);
     public sealed record WeekRecap(
         DateOnly From, DateOnly To, int DaysLogged, double? AvgKcal, double? AvgProteinG, double? TargetKcal, double? TargetProteinG,
         int DaysOnTarget, int DaysProteinOk, double AvgWaterCups, double WaterTargetCups, int HabitsDone, int HabitsPossible,
         double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip,
-        WeekSodium? Sodium = null);
+        WeekSodium? Sodium = null, WeekMicros? Micros = null);
+
+    /// <summary>
+    /// Vitamins and minerals: daily average over the days logged vs Health Canada's recommended intake for the
+    /// member's sex and age. Low = the 2 furthest below 75 %, each with 3 foods of Dominic's list rich in it.
+    /// Coverage = share of the logged calories whose food has known values (unknown counts as 0).
+    /// </summary>
+    public sealed record WeekMicros(List<MicroItem> Items, double Coverage, List<MicroLow> Low);
+    public sealed record MicroItem(string Code, string Name, string Unit, double AvgPerDay, double Target, double Pct);
+    public sealed record MicroLow(string Code, string Name, List<MicroFood> Foods);
+    public sealed record MicroFood(int FoodId, string Name, double Amount, double Portion, FoodUnit Unit);
 
     /// <summary>
     /// Sodium and saturated fat of the week, against Health Canada daily values. Coverage = share of the logged
@@ -87,9 +97,51 @@ public static class RecapEndpoints
         var streak = await TrackingEndpoints.StreakAsync(db, p.Id, to);
 
         var sodium = Sodium(entries, days.Count, settings ?? new NutritionSettings());
+        var micros = await MicrosAsync(db, entries, days.Count, p.Sex, p.AgeOn(to));
         return new WeekRecap(from, to, days.Count, avgKcal, avgProt, t is null ? null : Math.Round(t.TargetKcal), t is null ? null : Math.Round(t.ProteinRefG),
-            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium);
+            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium, micros);
     }
+
+    internal static async Task<WeekMicros?> MicrosAsync(AppDbContext db, List<FoodLogEntry> entries, int daysLogged, Sex sex, int age)
+    {
+        if (daysLogged == 0) return null;
+        double Ratio(FoodLogEntry e) => e.Quantity / e.Food!.Portion;
+        var kcal = entries.Sum(e => e.Food!.Kcal * Ratio(e));
+        var known = entries.Where(e => e.Food!.Micros is { Count: > 0 }).Sum(e => e.Food!.Kcal * Ratio(e));
+        var coverage = kcal > 0 ? Math.Round(known / kcal, 2) : 0;
+        var items = Micronutrients.All.Select(m =>
+        {
+            var avg = entries.Sum(e => (e.Food!.Micros is { } d && d.TryGetValue(m.Code, out var v) ? v : 0) * Ratio(e)) / daysLogged;
+            var target = Micronutrients.Target(m.Code, sex, age);
+            return new MicroItem(m.Code, m.Name, m.Unit, Math.Round(avg, avg < 10 ? 1 : 0), target, Math.Round(avg / target, 2));
+        }).ToList();
+
+        var low = new List<MicroLow>();
+        if (coverage >= 0.5)
+        {
+            var lows = items.Where(i => i.Pct < 0.75).OrderBy(i => i.Pct).Take(2).ToList();
+            if (lows.Count > 0)
+            {
+                // Suggestions come from Dominic's list only (validated foods, realistic portions).
+                var pool = await db.Foods.AsNoTracking().Where(f => f.Source == "dom-excel" && f.IsActive && f.OwnerProfileId == null && f.Micros != null).ToListAsync();
+                foreach (var i in lows)
+                {
+                    var picks = pool.Where(f => f.Micros!.TryGetValue(i.Code, out var v) && v > 0 && !NotAFood().IsMatch(f.Name))
+                        .OrderByDescending(f => f.Micros![i.Code])
+                        // One food per kind ("Brocoli, bouilli" and "Brocoli, cru" count once).
+                        .DistinctBy(f => f.Name.Split(',', ' ')[0].ToLowerInvariant())
+                        .Take(3)
+                        .Select(f => new MicroFood(f.Id, f.Name, Math.Round(f.Micros![i.Code], 1), f.Portion, f.Unit)).ToList();
+                    low.Add(new MicroLow(i.Code, i.Name, picks));
+                }
+            }
+        }
+        return new WeekMicros(items, coverage, low);
+    }
+
+    /// <summary>Ingredients and fortified products that are poor suggestions on their own (flour, powders, mixes, bran, fortified drinks).</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(farine|poudre|mélange|levure|son d'|boisson|substitut|déshydrat)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex NotAFood();
 
     /// <summary>Daily averages over the days logged; top 3 foods by sodium for the week (null when nothing logged).</summary>
     internal static WeekSodium? Sodium(List<FoodLogEntry> entries, int daysLogged, NutritionSettings s)

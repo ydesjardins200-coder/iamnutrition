@@ -162,4 +162,14 @@ public sealed class NutritionEngineTests
         Assert.Contains("non résolue", Assert.Throws<InvalidOperationException>(() => DatabaseUrl.FromUrl("${{Postgres.DATABASE_URL}}")).Message);
         Assert.DoesNotContain("secret", Assert.Throws<InvalidOperationException>(() => DatabaseUrl.FromUrl("mysql://u:secret@h/db")).Message);
     }
+
+    [Theory]
+    [InlineData("fe", Sex.F, 30, 18)]
+    [InlineData("fe", Sex.F, 55, 8)]
+    [InlineData("b6", Sex.M, 60, 1.7)]
+    [InlineData("k", Sex.M, 16, 3000)]
+    [InlineData("vitD", Sex.F, 75, 20)]
+    [InlineData("ca", Sex.M, 12, 1300)]
+    public void Health_canada_recommended_intakes(string code, Sex sex, int age, double expected) =>
+        Assert.Equal(expected, Micronutrients.Target(code, sex, age));
 }

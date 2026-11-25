@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type UnitSystem, type WeekRecap } from "@/lib/api";
 import { addDays, fromISO, shortDate } from "@/lib/day";
+import { unitLabel } from "@/lib/format";
+import { MICRO_INFO } from "@/lib/micronutrients";
 import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
 
 /** Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday). */
@@ -80,6 +82,7 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
       </div>
 
       {r.sodium && <SodiumBlock s={r.sodium} />}
+      {r.micros && <MicrosBlock m={r.micros} />}
 
       <div className="mx-5 mb-5 flex gap-3 rounded-2xl bg-[#fcefd6] p-4 sm:mx-7 sm:mb-7">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#8a5410]"><Ico d={ICONS.bulb} size={18} /></span>
@@ -89,6 +92,69 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
         </div>
       </div>
     </section>
+  );
+}
+
+/** Vitamins and minerals vs Health Canada recommended intakes; the 2 lowest come with foods to add. */
+function MicrosBlock({ m }: { m: NonNullable<WeekRecap["micros"]> }) {
+  const fmt = (v: number) => (v < 10 ? nf1 : nf0).format(v);
+  return (
+    <div className="mx-5 mb-5 border-t border-spruce/[0.07] pt-5 sm:mx-7">
+      <h3 className="font-display text-lg font-bold">Vitamines et minéraux</h3>
+      <p className="mt-0.5 text-sm text-spruce/65">Moyenne par jour, comparée à l&apos;apport recommandé pour ton âge et ton sexe.</p>
+
+      {m.low.map((l) => (
+        <div key={l.code} className="mt-3 rounded-2xl bg-sprout-2 p-4">
+          <p className="text-sm font-bold text-spruce">Peu de {l.name.charAt(0).toLowerCase() + l.name.slice(1)} cette semaine</p>
+          {l.foods.length > 0 && (
+            <>
+              <p className="mt-0.5 text-sm text-spruce/75">Pour en ajouter :</p>
+              <ul className="mt-1.5 space-y-1">
+                {l.foods.map((f) => (
+                  <li key={f.foodId} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold">{f.name}</span>
+                    <span className="shrink-0 tabular-nums text-spruce/70">{fmt(f.amount)} {m.items.find((i) => i.code === l.code)?.unit} / {nf0.format(f.portion)} {unitLabel[f.unit]}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ))}
+
+      <ul className="mt-4 divide-y divide-spruce/[0.06]">
+        {m.items.map((i) => {
+          const low = m.low.some((l) => l.code === i.code);
+          const info = MICRO_INFO[i.code];
+          return (
+            <li key={i.code}>
+              <details className="group py-2">
+                <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                  <span className="w-28 shrink-0 text-sm font-semibold">{i.name}</span>
+                  <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-spruce/[0.07]" role="progressbar" aria-label={i.name}
+                    aria-valuenow={Math.round(i.pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+                    <span className="block h-full rounded-full" style={{ width: `${Math.min(i.pct, 1) * 100}%`, background: low ? "#e9a23b" : "#3e8e41" }} />
+                  </span>
+                  <span className="w-11 shrink-0 text-right text-sm font-bold tabular-nums">{nf0.format(i.pct * 100)} %</span>
+                  <Ico d={ICONS.chevR} size={14} className="shrink-0 text-spruce/40 transition-transform group-open:rotate-90" />
+                </summary>
+                <div className="mt-2 rounded-xl bg-spruce/[0.03] p-3 text-[13px] text-spruce/75">
+                  <p><b className="text-spruce">{fmt(i.avgPerDay)} {i.unit}</b> par jour en moyenne, pour {fmt(i.target)} {i.unit} recommandés.</p>
+                  {info && <p className="mt-1.5"><b className="text-spruce">Son rôle :</b> {info.role}</p>}
+                  {info && <p className="mt-1"><b className="text-spruce">Où le trouver :</b> {info.sources}</p>}
+                </div>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+      {m.coverage < 0.5 ? (
+        <p className="mt-3 text-[13px] text-spruce/60">Les vitamines et minéraux ne sont connus que pour {nf0.format(m.coverage * 100)} % des calories notées : pas assez pour te conseiller cette semaine.</p>
+      ) : m.coverage < 0.9 && (
+        <p className="mt-3 text-[13px] text-spruce/60">Connus pour {nf0.format(m.coverage * 100)} % des calories notées : tes apports réels sont probablement plus élevés.</p>
+      )}
+      <p className="mt-2 text-[12px] text-spruce/50">Apports nutritionnels de référence de Santé Canada. Rôles et sources : aide-mémoire de LeNaturoPat.com.</p>
+    </div>
   );
 }
 

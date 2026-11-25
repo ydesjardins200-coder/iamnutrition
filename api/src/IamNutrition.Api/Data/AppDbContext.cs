@@ -72,6 +72,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.Group, x.IsActive });
             e.HasIndex(x => x.OwnerProfileId);
             e.Ignore(x => x.IsRecipe);
+            e.Property(x => x.Micros).HasColumnType("jsonb").HasConversion(
+                v => v == null ? null : System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => v == null ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(v, (System.Text.Json.JsonSerializerOptions?)null),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, double>?>(
+                    (a, b) => a == null ? b == null : b != null && a.Count == b.Count && !a.Except(b).Any(),
+                    v => v == null ? 0 : v.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key, kv.Value)),
+                    v => v == null ? null : new Dictionary<string, double>(v)));
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.OwnerProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Ingredients).WithOne().HasForeignKey(x => x.RecipeFoodId).OnDelete(DeleteBehavior.Cascade);
         });

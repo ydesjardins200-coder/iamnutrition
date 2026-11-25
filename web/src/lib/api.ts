@@ -77,6 +77,13 @@ export interface WeekRecap {
   daysOnTarget: number; daysProteinOk: number; avgWaterCups: number; waterTargetCups: number; habitsDone: number; habitsPossible: number;
   weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
   sodium?: WeekSodium | null;
+  micros?: WeekMicros | null;
+}
+/** Vitamins and minerals: daily average vs Health Canada intake; low = 2 furthest below 75 %, with foods rich in it. */
+export interface WeekMicros {
+  items: { code: string; name: string; unit: string; avgPerDay: number; target: number; pct: number }[];
+  coverage: number;
+  low: { code: string; name: string; foods: { foodId: number; name: string; amount: number; portion: number; unit: FoodUnit }[] }[];
 }
 /** Daily averages vs Health Canada daily values; coverage = share of logged calories with a known sodium value. */
 export interface WeekSodium {

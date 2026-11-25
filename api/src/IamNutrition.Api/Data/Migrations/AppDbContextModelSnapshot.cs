@@ -175,6 +175,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double>("Kcal")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("Micros")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)

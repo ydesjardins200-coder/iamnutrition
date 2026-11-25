@@ -119,6 +119,9 @@ test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additi
   await page.goto("/app/progres");
   await expect(page.getByRole("heading", { name: "Sodium et gras saturés" })).toBeVisible();
   await expect(page.getByText("Ce qui a apporté le plus de sodium")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vitamines et minéraux" })).toBeVisible();
+  await page.getByText("Potassium", { exact: true }).click();
+  await expect(page.locator("details[open]").getByText(/Son rôle :/)).toBeVisible();
   await expectNoOverflow(page);
 });
 
