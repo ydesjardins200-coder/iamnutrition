@@ -164,6 +164,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double?>("FibreG")
                         .HasColumnType("double precision");
 
+                    b.Property<int?>("GlycemicIndex")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Group")
                         .IsRequired()
                         .HasMaxLength(10)

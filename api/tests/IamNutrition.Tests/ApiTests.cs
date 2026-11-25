@@ -156,6 +156,8 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Sodium etc. from the Canadian Nutrient File for most of Dominic's foods (the rest stay unknown rather than guessed).
         Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.SodiumMg != null && f.CnfFoodId != null) > 800);
         Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.Micros != null) > 800);
+        Assert.True(await db.Foods.CountAsync(f => f.GlycemicIndex != null) > 350);
+        Assert.Equal(30, (await db.Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Carottes naine crues")).GlycemicIndex);
 
         // A database seeded before those columns existed is completed at startup, by name, once.
         var apple = await db.Foods.AsNoTracking().OrderBy(f => f.Id).FirstAsync(f => f.Source == "dom-excel" && f.CnfFoodId != null && f.SodiumMg != null);
@@ -852,7 +854,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var a = new Food { Name = $"Frites test {Guid.NewGuid():N}", NormalizedName = "frites test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
                 Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 300, CarbG = 40, FatG = 15, SodiumMg = 500, SatFatG = 3, Source = "usda",
-                Micros = new() { ["k"] = 100, ["vitC"] = 10 } };
+                Micros = new() { ["k"] = 100, ["vitC"] = 10 }, GlycemicIndex = 95 };
             var b = new Food { Name = $"Riz test {Guid.NewGuid():N}", NormalizedName = "riz test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
                 Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 150, CarbG = 30, Source = "test" };
             db.Foods.AddRange(a, b);
@@ -885,6 +887,12 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var low = m.GetProperty("low").EnumerateArray().ToList();
         Assert.Equal(2, low.Count);
         Assert.All(low, l => Assert.Equal(3, l.GetProperty("foods").GetArrayLength()));
+
+        // Glycemic index: 80 g of carbs at GI 95 out of 140 g logged.
+        var gi = (await c.GetFromJsonAsync<JsonElement>("/api/recap/week")).GetProperty("glycemic");
+        Assert.Equal(1, gi.GetProperty("highShare").GetDouble());
+        Assert.Equal(0.57, gi.GetProperty("coverage").GetDouble());
+        Assert.Equal(80, gi.GetProperty("topHigh")[0].GetProperty("carbG").GetDouble());
 
         // The food itself exposes the values (per portion).
         var food = await c.GetFromJsonAsync<JsonElement>($"/api/foods/{salty}");

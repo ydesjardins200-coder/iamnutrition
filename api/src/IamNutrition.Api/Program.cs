@@ -236,6 +236,8 @@ using (var scope = app.Services.CreateScope())
     if (extra > 0) log.LogInformation("{Count} aliments de restaurant et gâteries importés", extra);
     var micros = await MicroSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (micros > 0) log.LogInformation("{Count} aliments complétés (vitamines et minéraux)", micros);
+    var gi = await MicroSeeder.SeedGlycemicAsync(db, app.Environment.ContentRootPath);
+    if (gi > 0) log.LogInformation("{Count} aliments complétés (indice glycémique)", gi);
     await IdentitySeeder.SeedAsync(sp, config, log);
 }
 

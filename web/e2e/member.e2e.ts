@@ -116,10 +116,16 @@ test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additi
   await page.getByRole("button", { name: /PFK \/ KFC/ }).first().click();
   await expect(page.getByText(/^Sodium \d[\d\s]* mg · Gras saturés/)).toBeVisible();
   await page.getByRole("button", { name: "Ajouter au dîner" }).click();
+  // A food with a glycemic index (cola) so the recap shows its GI section.
+  const cola = (await (await page.request.get("/api/foods?q=cola&take=10")).json()).find((f: { glycemicIndex?: number }) => f.glycemicIndex);
+  expect(cola).toBeTruthy();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  expect((await page.request.post("/api/journal", { data: { date: today, meal: "Lunch", foodId: cola.id, quantity: 355 } })).ok()).toBe(true);
   await page.goto("/app/progres");
   await expect(page.getByRole("heading", { name: "Sodium et gras saturés" })).toBeVisible();
   await expect(page.getByText("Ce qui a apporté le plus de sodium")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vitamines et minéraux" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Indice glycémique" })).toBeVisible();
   await page.getByText("Potassium", { exact: true }).click();
   await expect(page.locator("details[open]").getByText(/Son rôle :/)).toBeVisible();
   await expectNoOverflow(page);
