@@ -24,17 +24,19 @@ public static class FoodSeeder
 
     /// <summary>
     /// For a database seeded before those columns existed: fills sodium, saturated fat, sugars and the CNF id
-    /// of Dominic's foods that do not have them yet, matched by name. Idempotent.
+    /// of Dominic's foods that do not have them yet, matched by name, unit and portion. Idempotent.
     /// </summary>
     public static async Task<int> BackfillAsync(AppDbContext db, string contentRoot, CancellationToken ct = default)
     {
-        var byName = Load(Path.Combine(contentRoot, SeedFile)).Where(f => f.CnfFoodId is not null).ToDictionary(f => f.Name);
-        if (byName.Count == 0) return 0;
+        // Same name can appear twice in the list (other unit or portion): match on all three.
+        var byKey = Load(Path.Combine(contentRoot, SeedFile)).Where(f => f.CnfFoodId is not null)
+            .GroupBy(f => (f.Name, f.Unit, f.Portion)).ToDictionary(g => g.Key, g => g.First());
+        if (byKey.Count == 0) return 0;
         var todo = await db.Foods.Where(f => f.Source == "dom-excel" && f.CnfFoodId == null).ToListAsync(ct);
         var n = 0;
         foreach (var f in todo)
         {
-            if (!byName.TryGetValue(f.Name, out var s)) continue;
+            if (!byKey.TryGetValue((f.Name, f.Unit, f.Portion), out var s)) continue;
             (f.SodiumMg, f.SatFatG, f.SugarG, f.CnfFoodId) = (s.SodiumMg, s.SatFatG, s.SugarG, s.CnfFoodId);
             n++;
         }

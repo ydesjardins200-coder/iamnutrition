@@ -153,6 +153,19 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(1107, await db.Foods.CountAsync(f => f.Source == "dom-excel"));
+        // Sodium etc. from the Canadian Nutrient File for most of Dominic's foods (the rest stay unknown rather than guessed).
+        Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.SodiumMg != null && f.CnfFoodId != null) > 800);
+
+        // A database seeded before those columns existed is completed at startup, by name, once.
+        var apple = await db.Foods.AsNoTracking().OrderBy(f => f.Id).FirstAsync(f => f.Source == "dom-excel" && f.CnfFoodId != null && f.SodiumMg != null);
+        var (na, cnf) = (apple.SodiumMg, apple.CnfFoodId);
+        await db.Foods.Where(f => f.Id == apple.Id).ExecuteUpdateAsync(x => x.SetProperty(f => f.SodiumMg, (double?)null).SetProperty(f => f.CnfFoodId, (int?)null));
+        db.ChangeTracker.Clear();
+        Assert.True(await FoodSeeder.BackfillAsync(db, AppContext.BaseDirectory) >= 1);
+        db.ChangeTracker.Clear();
+        var again = await db.Foods.AsNoTracking().FirstAsync(f => f.Id == apple.Id);
+        Assert.Equal((na, cnf), (again.SodiumMg, again.CnfFoodId));
+        Assert.Equal(0, await FoodSeeder.BackfillAsync(db, AppContext.BaseDirectory));
     }
 
     [Fact]
