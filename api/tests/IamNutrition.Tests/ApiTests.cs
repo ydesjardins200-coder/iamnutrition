@@ -155,6 +155,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(1107, await db.Foods.CountAsync(f => f.Source == "dom-excel"));
         // Sodium etc. from the Canadian Nutrient File for most of Dominic's foods (the rest stay unknown rather than guessed).
         Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.SodiumMg != null && f.CnfFoodId != null) > 800);
+        Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.Micros != null) > 800);
 
         // A database seeded before those columns existed is completed at startup, by name, once.
         var apple = await db.Foods.AsNoTracking().OrderBy(f => f.Id).FirstAsync(f => f.Source == "dom-excel" && f.CnfFoodId != null && f.SodiumMg != null);
@@ -850,7 +851,8 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var a = new Food { Name = $"Frites test {Guid.NewGuid():N}", NormalizedName = "frites test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
-                Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 300, CarbG = 40, FatG = 15, SodiumMg = 500, SatFatG = 3, Source = "usda" };
+                Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 300, CarbG = 40, FatG = 15, SodiumMg = 500, SatFatG = 3, Source = "usda",
+                Micros = new() { ["k"] = 100, ["vitC"] = 10 } };
             var b = new Food { Name = $"Riz test {Guid.NewGuid():N}", NormalizedName = "riz test", Group = IamNutrition.Core.Nutrition.FoodGroup.Carb,
                 Unit = IamNutrition.Core.Nutrition.FoodUnit.Gram, Portion = 100, Kcal = 150, CarbG = 30, Source = "test" };
             db.Foods.AddRange(a, b);
@@ -872,6 +874,17 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var top = s.GetProperty("topSodium").EnumerateArray().Single();
         Assert.StartsWith("Frites test", top.GetProperty("name").GetString());
         Assert.Equal(1000, top.GetProperty("sodiumMg").GetDouble());
+
+        // Vitamins and minerals vs Health Canada intakes for a woman of 30+ (born 1990): potassium AI 2,600 mg.
+        var m = (await c.GetFromJsonAsync<JsonElement>("/api/recap/week")).GetProperty("micros");
+        Assert.Equal(13, m.GetProperty("items").GetArrayLength());
+        var k = m.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == "k");
+        Assert.Equal(200, k.GetProperty("avgPerDay").GetDouble());
+        Assert.Equal(2600, k.GetProperty("target").GetDouble());
+        Assert.Equal(0.67, m.GetProperty("coverage").GetDouble());
+        var low = m.GetProperty("low").EnumerateArray().ToList();
+        Assert.Equal(2, low.Count);
+        Assert.All(low, l => Assert.Equal(3, l.GetProperty("foods").GetArrayLength()));
 
         // The food itself exposes the values (per portion).
         var food = await c.GetFromJsonAsync<JsonElement>($"/api/foods/{salty}");

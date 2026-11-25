@@ -153,6 +153,9 @@ public static class MyFoodEndpoints
             SodiumMg = SumKnown(items, foods, f => f.SodiumMg, per, 0),
             SatFatG = SumKnown(items, foods, f => f.SatFatG, per, 1),
             SugarG = SumKnown(items, foods, f => f.SugarG, per, 1),
+            Micros = Micronutrients.All
+                .Select(m => (m.Code, v: SumKnown(items, foods, f => f.Micros is { } d && d.TryGetValue(m.Code, out var x) ? x : null, per, 2)))
+                .Where(x => x.v is not null).ToDictionary(x => x.Code, x => x.v!.Value) is { Count: > 0 } d ? d : null,
             Ingredients = items.Select((i, k) => new RecipeIngredient { FoodId = i.FoodId, Quantity = i.Quantity, Position = k }).ToList(),
         };
         return (recipe, null, foods);
