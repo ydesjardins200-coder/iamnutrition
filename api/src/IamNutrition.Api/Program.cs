@@ -230,6 +230,8 @@ using (var scope = app.Services.CreateScope())
     else await db.Database.EnsureCreatedAsync();
     var seeded = await FoodSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (seeded > 0) log.LogInformation("{Count} aliments importés", seeded);
+    var filled = await FoodSeeder.BackfillAsync(db, app.Environment.ContentRootPath);
+    if (filled > 0) log.LogInformation("{Count} aliments complétés (sodium, gras saturés, sucres)", filled);
     var extra = await ExtraFoodSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (extra > 0) log.LogInformation("{Count} aliments de restaurant et gâteries importés", extra);
     await IdentitySeeder.SeedAsync(sp, config, log);
