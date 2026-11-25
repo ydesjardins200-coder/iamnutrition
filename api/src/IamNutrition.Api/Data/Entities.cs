@@ -74,6 +74,8 @@ public sealed class Food
     public double? SodiumMg { get; set; }
     public double? SatFatG { get; set; }
     public double? SugarG { get; set; }
+    /// <summary>Canadian Nutrient File FoodID this food comes from (Dominic's list), for its micronutrients.</summary>
+    public int? CnfFoodId { get; set; }
     public string? Barcode { get; set; }
     /// <summary>
     /// Serving printed on the package (Open Food Facts), in <see cref="Unit"/>: proposed by default instead of

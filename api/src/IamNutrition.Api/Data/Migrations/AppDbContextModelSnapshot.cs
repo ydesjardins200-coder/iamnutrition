@@ -155,6 +155,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double>("CarbG")
                         .HasColumnType("double precision");
 
+                    b.Property<int?>("CnfFoodId")
+                        .HasColumnType("integer");
+
                     b.Property<double>("FatG")
                         .HasColumnType("double precision");
 
