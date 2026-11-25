@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, fridgeApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation } from "@/lib/api";
+import Link from "next/link";
+import { api, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type RecipeIdea } from "@/lib/api";
+import { unitLabel } from "@/lib/format";
 import { addDays, todayISO } from "@/lib/day";
 
 const PLACES: [FridgeLocation | "toBuy", string][] = [["Fridge", "Frigo"], ["Freezer", "Congélateur"], ["Pantry", "Garde-manger"], ["toBuy", "À racheter"]];
@@ -32,6 +34,9 @@ export default function FridgePage() {
   const [editing, setEditing] = useState<FridgeItem | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [ideasOn, setIdeasOn] = useState(false);
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  useEffect(() => { if (me.hasProfile && me.premium) fridgeApi.ideasStatus().then((s) => setIdeasOn(s.enabled)).catch(() => {}); }, [me.hasProfile, me.premium]);
   const load = useCallback(() => fridgeApi.get(todayISO()).then(setF).catch(() => setError("Impossible de charger ton frigo.")), []);
   useEffect(() => { if (me.hasProfile) load(); }, [me.hasProfile, load]);
   if (!me.hasProfile) return <Welcome />;
@@ -60,6 +65,18 @@ export default function FridgePage() {
           <p className="font-bold text-[#6b410c]">À utiliser bientôt</p>
           <p className="mt-0.5 text-sm text-[#5c3a0a]">{urgent.map((i) => i.name).join(", ")}</p>
         </Card>
+      )}
+
+      {ideasOn && f && f.items.length >= 2 && (
+        <button type="button" onClick={() => setIdeasOpen(true)}
+          className="app-rise app-press mb-4 flex w-full items-center gap-4 rounded-[24px] bg-spruce p-5 text-left text-white">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/10"><Ico d={ICONS.bulb} size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-bold">Que cuisiner ?</span>
+            <span className="block text-sm text-[#c9e3b8]">3 idées de recettes avec ce que tu as, en commençant par ce qui expire.</span>
+          </span>
+          <Ico d={ICONS.chevR} size={18} className="shrink-0" />
+        </button>
       )}
 
       <div role="tablist" aria-label="Emplacement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
@@ -114,6 +131,10 @@ export default function FridgePage() {
 
       <BottomAction><button type="button" onClick={() => setEditing("new")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Ajouter un aliment</button></BottomAction>
 
+      <Sheet open={ideasOpen} onClose={() => setIdeasOpen(false)} title="Que cuisiner ?">
+        {ideasOpen && <Ideas onToBuy={load} />}
+      </Sheet>
+
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "Ajouter à mon frigo" : "Modifier"}>
         {editing !== null && (
           <ItemForm key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} place={place === "toBuy" ? "Fridge" : place}
@@ -125,6 +146,87 @@ export default function FridgePage() {
         )}
       </Sheet>
     </>
+  );
+}
+
+/** Recipe ideas from the fridge (AI); nutrition per serving comes from our foods. Save to "Mes recettes", missing items to "À racheter". */
+function Ideas({ onToBuy }: { onToBuy: () => void }) {
+  const [ideas, setIdeas] = useState<RecipeIdea[] | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Record<number, number>>({});
+  const [added, setAdded] = useState<string[]>([]);
+  const ask = useCallback(() => {
+    setIdeas(null); setError(null);
+    fridgeApi.ideas(todayISO()).then((r) => { setIdeas(r.ideas); setLeft(r.remainingToday); })
+      .catch((e) => { setError(e instanceof Error ? e.message : "Les idées ne répondent pas pour le moment."); setIdeas([]); });
+  }, []);
+  useEffect(() => { ask(); }, [ask]);
+
+  async function save(i: number, idea: RecipeIdea) {
+    const ingredients = idea.ingredients.filter((x) => x.foodId && x.quantity).map((x) => ({ foodId: x.foodId!, quantity: x.quantity! }));
+    try { const r = await myFoodsApi.createRecipe({ name: idea.name, servings: idea.servings, ingredients }); setSaved({ ...saved, [i]: r.food.id }); }
+    catch (e) { setError(e instanceof Error ? e.message : "L'enregistrement n'a pas fonctionné."); }
+  }
+  async function toBuy(name: string, foodId: number | null) {
+    try { await fridgeApi.add(todayISO(), { name, foodId, location: "Fridge", out: true }); setAdded([...added, name]); onToBuy(); } catch { /* ignore */ }
+  }
+
+  if (!ideas) return (
+    <div className="py-10 text-center">
+      <Spinner />
+      <p className="mt-3 text-sm text-spruce/65">On regarde ton frigo et on cherche des idées…</p>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {ideas.map((idea, i) => {
+        const missing = idea.ingredients.filter((x) => !x.fromFridge && !x.basic);
+        return (
+          <Card key={i} className="!p-4 sm:!p-5">
+            <h3 className="font-display text-lg font-bold leading-snug">{idea.name}</h3>
+            <p className="mt-0.5 text-sm text-spruce/65">
+              {idea.minutes} min · {idea.servings} portion{idea.servings > 1 ? "s" : ""} · {idea.perServing.complete ? "" : "environ "}{idea.perServing.kcal} kcal et {idea.perServing.proteinG} g de protéines par portion
+            </p>
+            <ul className="mt-3 space-y-1.5">
+              {idea.ingredients.map((x) => (
+                <li key={x.name} className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0">
+                    {x.name}
+                    {x.fromFridge && <span className="ml-1.5 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">Dans ton frigo</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-spruce/60">{nf1.format(x.quantity ?? x.grams)} {x.unit && x.quantity ? unitLabel[x.unit] : "g"}</span>
+                </li>
+              ))}
+            </ul>
+            {missing.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {missing.map((x) => added.includes(x.name)
+                  ? <span key={x.name} className="inline-flex min-h-9 items-center rounded-full bg-spruce/[0.05] px-3 text-sm text-spruce/60">{x.name} : à racheter ✓</span>
+                  : <button key={x.name} type="button" onClick={() => toBuy(x.name, x.foodId)} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white px-3 text-sm font-semibold text-spruce/75 ring-1 ring-spruce/10"><Ico d={ICONS.plus} size={14} />{x.name} à racheter</button>)}
+              </div>
+            )}
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-semibold text-leaf">Voir les étapes</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-spruce/80">{idea.steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
+            </details>
+            <div className="mt-4">
+              {saved[i]
+                ? <Link href={`/app/aliments?onglet=recettes`} className="text-sm font-semibold text-leaf underline">Enregistrée dans Mes recettes</Link>
+                : <button type="button" onClick={() => save(i, idea)} className="app-press btn-primary min-h-11 !px-5">Enregistrer dans Mes recettes</button>}
+            </div>
+          </Card>
+        );
+      })}
+      {left !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-spruce/60">
+          <span>{left} demande{left > 1 ? "s" : ""} restante{left > 1 ? "s" : ""} aujourd&apos;hui</span>
+          {left > 0 && <button type="button" onClick={ask} className="font-semibold text-leaf hover:underline">D&apos;autres idées</button>}
+        </div>
+      )}
+      <p className="text-[12px] text-spruce/50">Idées générées par IA à partir de ton frigo : vérifie les allergies et la cuisson. Les valeurs nutritives viennent de notre base d&apos;aliments.</p>
+    </div>
   );
 }
 

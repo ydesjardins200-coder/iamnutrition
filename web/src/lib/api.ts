@@ -320,7 +320,13 @@ export interface FridgeItem {
   daysLeft: number | null; daysUnused: number; status: "expired" | "soon" | "unused" | "ok";
 }
 export interface Fridge { items: FridgeItem[]; toBuy: FridgeItem[]; expiringSoon: number; unused: number }
-export interface FridgeInput { name?: string; foodId?: number | null; quantity?: number | null; unit?: string | null; location: FridgeLocation; expiresOn?: string | null }
+export interface FridgeInput { name?: string; foodId?: number | null; quantity?: number | null; unit?: string | null; location: FridgeLocation; expiresOn?: string | null; out?: boolean }
+export interface IdeaIngredient { name: string; grams: number; fromFridge: boolean; basic: boolean; foodId: number | null; foodName: string | null; unit: FoodUnit | null; quantity: number | null }
+/** A recipe idea: written by the AI, nutrition per serving computed from our foods (complete = every ingredient matched). */
+export interface RecipeIdea {
+  name: string; servings: number; minutes: number; ingredients: IdeaIngredient[]; steps: string[];
+  perServing: { kcal: number; proteinG: number; carbG: number; fatG: number; complete: boolean };
+}
 /** "Mon frigo". `today` = the device's local day (expiry and "not used for" are counted from it). */
 export const fridgeApi = {
   get: (today: string) => request<Fridge>(`/fridge?today=${today}`),
@@ -330,6 +336,8 @@ export const fridgeApi = {
   out: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/out`, { method: "POST", body: json({ today }) }),
   restock: (today: string, id: string, expiresOn?: string | null) => request<FridgeItem>(`/fridge/${id}/restock`, { method: "POST", body: json({ today, expiresOn }) }),
   remove: (id: string) => request<void>(`/fridge/${id}`, { method: "DELETE" }),
+  ideasStatus: () => request<{ enabled: boolean; remainingToday: number; dailyLimit: number; fridgeItems: number }>("/fridge/ideas/status"),
+  ideas: (today: string) => request<{ ideas: RecipeIdea[]; remainingToday: number }>(`/fridge/ideas?today=${today}`, { method: "POST" }),
   bulk: (today: string, items: FridgeInput[]) => request<{ added: number }>("/fridge/bulk", { method: "POST", body: json({ today, items }) }),
 };
 

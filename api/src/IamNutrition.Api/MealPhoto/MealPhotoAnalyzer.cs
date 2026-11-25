@@ -17,6 +17,8 @@ public sealed class MealPhotoOptions
     public string BaseUrl { get; set; } = "https://api.anthropic.com/";
     /// <summary>Analyses per member per day (cost control).</summary>
     public int DailyLimit { get; set; } = 20;
+    /// <summary>"Que cuisiner ?" requests per member per day (same key and model).</summary>
+    public int RecipeDailyLimit { get; set; } = 10;
     /// <summary>Largest accepted upload (the web app resizes to ~1024 px before sending).</summary>
     public int MaxBytes { get; set; } = 5_000_000;
 }

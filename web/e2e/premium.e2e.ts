@@ -68,3 +68,24 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
   await page.getByRole("button", { name: /Ajouter \d+ aliments? au souper/ }).click();
   await expect(page.getByRole("heading", { name: "Souper" })).toBeVisible();
 });
+
+test("que cuisiner : idées du frigo, à racheter, enregistrer la recette (fournisseur Fake)", async ({ page }) => {
+  const email = await member(page.request, "idees");
+  makePremium(email);
+  const st = await (await page.request.get("/api/fridge/ideas/status")).json();
+  test.skip(!st.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
+  const today = new Date().toLocaleDateString("en-CA");
+  expect((await page.request.post(`/api/fridge/bulk`, { data: { today, items: [
+    { name: "Poitrine de poulet", location: "Fridge" }, { name: "Épinards", location: "Fridge" },
+  ] } })).ok()).toBeTruthy();
+  await page.goto("/app/frigo");
+  await page.getByRole("button", { name: /Que cuisiner/ }).click();
+  await expect(page.getByText("Omelette aux légumes")).toBeVisible();
+  await expect(page.getByText("Dans ton frigo").first()).toBeVisible();
+  await expect(page.getByText(/demandes? restantes? aujourd/)).toBeVisible();
+  await page.getByRole("button", { name: /riz brun cuit à racheter/ }).first().click();
+  await expect(page.getByText("riz brun cuit : à racheter ✓").first()).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer dans Mes recettes" }).first().click();
+  await expect(page.getByRole("link", { name: "Enregistrée dans Mes recettes" })).toBeVisible();
+  await expectNoOverflow(page);
+});

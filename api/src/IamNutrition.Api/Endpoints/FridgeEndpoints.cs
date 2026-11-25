@@ -13,7 +13,8 @@ public static class FridgeEndpoints
     public const int UnusedDays = 14;
     public const int SoonDays = 2;
 
-    public sealed record ItemInput(string? Name, int? FoodId, double? Quantity, string? Unit, FridgeLocation Location, DateOnly? ExpiresOn);
+    /// <param name="Out">Add straight to "À racheter" (e.g. a missing recipe ingredient).</param>
+    public sealed record ItemInput(string? Name, int? FoodId, double? Quantity, string? Unit, FridgeLocation Location, DateOnly? ExpiresOn, bool Out = false);
     public sealed record BulkInput(DateOnly Today, List<ItemInput>? Items);
     public sealed record DayInput(DateOnly Today, DateOnly? ExpiresOn = null);
     public sealed record ItemDto(Guid Id, string Name, int? FoodId, double? Quantity, string? Unit, FridgeLocation Location,
@@ -150,7 +151,7 @@ public static class FridgeEndpoints
         return (new FridgeItem
         {
             ProfileId = profileId, FoodId = r.FoodId, Name = name, Quantity = r.Quantity, Unit = string.IsNullOrWhiteSpace(r.Unit) ? null : r.Unit.Trim(),
-            Location = r.Location, AddedOn = today, ExpiresOn = r.ExpiresOn,
+            Location = r.Location, AddedOn = today, ExpiresOn = r.ExpiresOn, Out = r.Out,
         }, null);
     }
 

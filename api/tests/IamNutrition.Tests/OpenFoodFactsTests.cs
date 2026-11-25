@@ -83,4 +83,20 @@ public sealed class OpenFoodFactsTests
         Assert.Equal(100, food.Portion); // values stay per 100 g; the serving is only the default quantity
         Assert.Equal(qty, food.ServingQuantity);
     }
+
+    [Fact]
+    public void Recipe_ideas_tool_call_is_parsed_and_cleaned()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+        {"content":[{"type":"tool_use","input":{"recipes":[
+          {"name":"Poulet aux épinards","servings":20,"minutes":2,"ingredients":[{"name":"poitrine de poulet","grams":400,"from_fridge":true},{"name":"","grams":5,"from_fridge":false},{"name":"sel","grams":0,"from_fridge":false}],"steps":["Cuire.",""]},
+          {"name":"Sans étapes","servings":2,"minutes":10,"ingredients":[{"name":"riz","grams":100,"from_fridge":false}],"steps":[]}]}}]}
+        """);
+        var ideas = IamNutrition.Api.MealPhoto.AnthropicRecipeIdeas.Parse(doc.RootElement)!;
+        var r = Assert.Single(ideas);
+        Assert.Equal(8, r.Servings);
+        Assert.Equal(5, r.Minutes);
+        Assert.Equal("poitrine de poulet", Assert.Single(r.Ingredients).Name);
+        Assert.Equal(["Cuire."], r.Steps);
+    }
 }
