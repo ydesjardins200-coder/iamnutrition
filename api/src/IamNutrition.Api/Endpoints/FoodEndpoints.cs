@@ -10,14 +10,14 @@ public static partial class FoodEndpoints
 {
     public sealed record FoodDto(int Id, string Name, FoodGroup Group, FoodUnit Unit, double Portion,
         double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG, bool Mine = false, bool Recipe = false,
-        double? ServingQuantity = null, string? ServingLabel = null);
+        double? ServingQuantity = null, string? ServingLabel = null, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null);
 
     private const int MaxFavorites = 300;
 
     public sealed record ComputeItem(int FoodId, double Quantity);
 
     internal static FoodDto ToDto(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe",
-        f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null);
+        f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null, f.SodiumMg, f.SatFatG, f.SugarG);
 
     /// <summary>Profile of the signed-in member (null for an account without profile).</summary>
     internal static Task<Guid?> CallerProfileIdAsync(AppDbContext db, HttpContext http)
@@ -47,10 +47,12 @@ public static partial class FoodEndpoints
             var list = await query
                 .OrderBy(f => norm.Length > 0 && f.NormalizedName.StartsWith(norm) ? 0 : 1)
                 .ThenBy(f => f.OwnerProfileId == null ? 1 : 0)
+                // Dominic's list before restaurant food and treats (USDA) when both match as well.
+                .ThenBy(f => f.Source == ExtraFoodSeeder.Source ? 1 : 0)
                 .ThenBy(f => f.Name.Length).ThenBy(f => f.Name)
                 .Take(n)
                 .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe",
-                    f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null))
+                    f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null, f.SodiumMg, f.SatFatG, f.SugarG))
                 .ToListAsync();
             return Results.Ok(list);
         });

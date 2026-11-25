@@ -28,6 +28,13 @@ public sealed class NutritionSettings
         [ActivityLevel.ExtraActive] = 1.9,
     };
 
+    /// <summary>
+    /// Health Canada daily values (nutrition labelling, adults and children 4+): sodium 2,300 mg,
+    /// saturated + trans fat 20 g. Used as the weekly-recap reference, not as a personal target.
+    /// </summary>
+    public double SodiumDailyValueMg { get; set; } = 2300;
+    public double SatFatDailyValueG { get; set; } = 20;
+
     /// <summary>Exercise catalog (METs). Excel: "Kcal exercice".</summary>
     public Dictionary<string, ExerciseActivity> Exercises { get; set; } = new()
     {

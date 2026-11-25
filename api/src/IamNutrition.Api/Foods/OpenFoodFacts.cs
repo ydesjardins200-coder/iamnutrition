@@ -8,7 +8,7 @@ namespace IamNutrition.Api.Foods;
 
 /// <summary>Product found on Open Food Facts, values per 100 g (or 100 ml).</summary>
 public sealed record OffProduct(string Code, string Name, bool Liquid, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG,
-    double? ServingQuantity = null, string? ServingLabel = null);
+    double? ServingQuantity = null, string? ServingLabel = null, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null);
 
 public enum OffResult { Found, NotFound, Incomplete, Unavailable }
 
@@ -59,8 +59,13 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
 
         var liquid = Str(p, "quantity") is { } q && LiquidRx().IsMatch(q);
         var (servingQty, servingLabel) = Serving(p);
+        double? Per100(string key, double max) => Num(n, key) is { } v && v >= 0 && v <= max ? v : null;
         return (OffResult.Found, new OffProduct(code, name, liquid, Math.Round(k, 1), Math.Round(pr, 1), Math.Round(c, 1), Math.Round(f, 1),
-            Num(n, "fiber_100g") is { } fi && fi is >= 0 and <= 100 ? Math.Round(fi, 1) : null, servingQty, servingLabel));
+            Num(n, "fiber_100g") is { } fi && fi is >= 0 and <= 100 ? Math.Round(fi, 1) : null, servingQty, servingLabel,
+            // Open Food Facts gives sodium in g per 100 g.
+            Per100("sodium_100g", 40) is { } na ? Math.Round(na * 1000) : null,
+            Per100("saturated-fat_100g", 100) is { } sf ? Math.Round(sf, 1) : null,
+            Per100("sugars_100g", 100) is { } su ? Math.Round(su, 1) : null));
     }
 
     /// <summary>
@@ -96,6 +101,7 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
             Portion = 100, Kcal = o.Kcal, ProteinG = o.ProteinG, CarbG = o.CarbG, FatG = o.FatG, FibreG = o.FibreG,
             Barcode = o.Code, Source = "off", IsActive = true,
             ServingQuantity = o.ServingQuantity ?? 0, ServingLabel = o.ServingLabel,
+            SodiumMg = o.SodiumMg, SatFatG = o.SatFatG, SugarG = o.SugarG,
         };
     }
 

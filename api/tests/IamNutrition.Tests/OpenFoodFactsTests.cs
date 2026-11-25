@@ -37,6 +37,20 @@ public sealed class OpenFoodFactsTests
 
     private const string Nutri = "\"nutriments\":{\"energy-kcal_100g\":375,\"proteins_100g\":0,\"carbohydrates_100g\":95,\"fat_100g\":1}";
 
+    [Fact]
+    public void Keeps_sodium_in_mg_saturated_fat_and_sugars()
+    {
+        var (_, p) = Parse("{\"product\":{\"product_name\":\"Croustilles\",\"nutriments\":{\"energy-kcal_100g\":536,\"proteins_100g\":6.5,\"carbohydrates_100g\":53,\"fat_100g\":34,\"sodium_100g\":0.52,\"saturated-fat_100g\":3.1,\"sugars_100g\":0.4}}}");
+        Assert.Equal(520, p!.SodiumMg);
+        Assert.Equal(3.1, p.SatFatG);
+        Assert.Equal(0.4, p.SugarG);
+        var f = OpenFoodFactsClient.ToFood(p);
+        Assert.Equal((520.0, 3.1, 0.4), (f.SodiumMg!.Value, f.SatFatG!.Value, f.SugarG!.Value));
+
+        var (_, none) = Parse("{\"product\":{\"product_name\":\"Eau\",\"nutriments\":{\"energy-kcal_100g\":0,\"proteins_100g\":0,\"carbohydrates_100g\":0,\"fat_100g\":0,\"sodium_100g\":-1}}}");
+        Assert.Null(none!.SodiumMg);
+    }
+
     [Theory]
     [InlineData("\"serving_size\":\"1 gomme (1,5 g)\",\"serving_quantity\":1.5", 1.5, "1 gomme")]
     [InlineData("\"serving_size\":\"2 pastilles = 3 g\",\"serving_quantity\":\"3\"", 3.0, "2 pastilles")]

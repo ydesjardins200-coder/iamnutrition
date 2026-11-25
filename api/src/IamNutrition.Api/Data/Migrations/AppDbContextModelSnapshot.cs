@@ -191,6 +191,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double>("ProteinG")
                         .HasColumnType("double precision");
 
+                    b.Property<double?>("SatFatG")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("ServingLabel")
                         .HasColumnType("text");
 
@@ -200,10 +203,16 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<double?>("Servings")
                         .HasColumnType("double precision");
 
+                    b.Property<double?>("SodiumMg")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<double?>("SugarG")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("Unit")
                         .IsRequired()

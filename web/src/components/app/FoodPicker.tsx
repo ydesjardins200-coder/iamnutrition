@@ -133,6 +133,18 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   );
 }
 
+/** Sodium, saturated fat and sugars for the chosen quantity, when the food has them. */
+function Extras({ food, quantity }: { food: Food; quantity: number }) {
+  const r = quantity / food.portion;
+  const parts = [
+    food.sodiumMg != null && `Sodium ${nf0.format(food.sodiumMg * r)} mg`,
+    food.satFatG != null && `Gras saturés ${nf1.format(food.satFatG * r)} g`,
+    food.sugarG != null && `Sucres ${nf1.format(food.sugarG * r)} g`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <p className="mt-2 text-center text-[13px] text-spruce/65" aria-live="polite">{parts.join(" · ")}</p>;
+}
+
 export function MealChips({ value, onChange }: { value: MealType; onChange: (m: MealType) => void }) {
   return (
     <fieldset className="mt-5">
@@ -209,6 +221,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
           <div key={l as string}><div className="font-display text-lg font-bold tabular-nums">{nf0.format(v as number)}</div><div className="text-[11px] text-white/70">{l === "kcal" ? "kcal" : `${l} (g)`}</div></div>
         ))}
       </div>
+      <Extras food={food} quantity={valid ? n : 0} />
 
       {showMeal && <MealChips value={meal} onChange={onMeal} />}
       {error && <p role="alert" className="mt-4 text-sm text-[#8a2a20]">{error}</p>}
