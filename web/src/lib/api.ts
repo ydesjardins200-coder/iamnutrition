@@ -294,6 +294,7 @@ export type WeekDay = "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday"
 export interface NotificationSettings {
   timeZone: string; mealsEnabled: boolean; breakfastAt: string; lunchAt: string; dinnerAt: string;
   weighInEnabled: boolean; weighInDay: WeekDay; weighInAt: string; waterEnabled: boolean; programEnabled: boolean; proEnabled: boolean; weeklyRecapEnabled: boolean;
+  fridgeEnabled?: boolean;
 }
 export interface NotificationConfig { enabled: boolean; publicKey: string | null; devices: number; settings: NotificationSettings | null }
 
@@ -311,6 +312,27 @@ export interface RecipeInput { name: string; servings: number; ingredients: { fo
 export interface Recipe { food: Food; servings: number; ingredients: { food: Food; quantity: number; nutrients: NutrientTotals }[]; total: NutrientTotals }
 
 /** The member's own foods and recipes (private). Editing creates a new version: past journal days keep their values. */
+export type FridgeLocation = "Fridge" | "Freezer" | "Pantry";
+export interface FridgeItem {
+  id: string; name: string; foodId: number | null; quantity: number | null; unit: string | null; location: FridgeLocation;
+  addedOn: string; expiresOn: string | null; lastUsedOn: string | null; out: boolean;
+  /** Days until expiry (negative = expired); daysUnused = since last use or since added. */
+  daysLeft: number | null; daysUnused: number; status: "expired" | "soon" | "unused" | "ok";
+}
+export interface Fridge { items: FridgeItem[]; toBuy: FridgeItem[]; expiringSoon: number; unused: number }
+export interface FridgeInput { name?: string; foodId?: number | null; quantity?: number | null; unit?: string | null; location: FridgeLocation; expiresOn?: string | null }
+/** "Mon frigo". `today` = the device's local day (expiry and "not used for" are counted from it). */
+export const fridgeApi = {
+  get: (today: string) => request<Fridge>(`/fridge?today=${today}`),
+  add: (today: string, x: FridgeInput) => request<FridgeItem>(`/fridge?today=${today}`, { method: "POST", body: json(x) }),
+  update: (today: string, id: string, x: FridgeInput) => request<FridgeItem>(`/fridge/${id}?today=${today}`, { method: "PUT", body: json(x) }),
+  used: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/used`, { method: "POST", body: json({ today }) }),
+  out: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/out`, { method: "POST", body: json({ today }) }),
+  restock: (today: string, id: string, expiresOn?: string | null) => request<FridgeItem>(`/fridge/${id}/restock`, { method: "POST", body: json({ today, expiresOn }) }),
+  remove: (id: string) => request<void>(`/fridge/${id}`, { method: "DELETE" }),
+  bulk: (today: string, items: FridgeInput[]) => request<{ added: number }>("/fridge/bulk", { method: "POST", body: json({ today, items }) }),
+};
+
 /** Starred foods: first in search, listed in My foods. */
 export const favoritesApi = {
   list: () => request<Food[]>("/foods/favorites"),

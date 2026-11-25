@@ -1,0 +1,212 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf1 } from "@/components/app/ui";
+import { Welcome } from "@/components/app/Welcome";
+import { useMe } from "@/components/MeProvider";
+import { api, fridgeApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation } from "@/lib/api";
+import { addDays, todayISO } from "@/lib/day";
+
+const PLACES: [FridgeLocation | "toBuy", string][] = [["Fridge", "Frigo"], ["Freezer", "Congélateur"], ["Pantry", "Garde-manger"], ["toBuy", "À racheter"]];
+const UNITS = ["", "g", "kg", "ml", "l", "unité(s)", "paquet(s)"];
+const EXPIRY: [string, number | null][] = [["Aucune", null], ["3 jours", 3], ["1 semaine", 7], ["2 semaines", 14], ["1 mois", 30]];
+
+/** Status line of an item: expiry first, then "not used for". */
+function statusOf(i: FridgeItem): { text: string; tone: "bad" | "warn" | "muted" } | null {
+  if (i.daysLeft !== null && i.daysLeft < 0) return { text: i.daysLeft === -1 ? "Expiré hier" : `Expiré depuis ${-i.daysLeft} jours`, tone: "bad" };
+  if (i.daysLeft === 0) return { text: "Expire aujourd'hui", tone: "bad" };
+  if (i.daysLeft === 1) return { text: "Expire demain", tone: "warn" };
+  if (i.daysLeft === 2) return { text: "Expire dans 2 jours", tone: "warn" };
+  if (i.status === "unused") return { text: `Pas utilisé depuis ${i.daysUnused} jours`, tone: "warn" };
+  if (i.daysLeft !== null) return { text: `Expire dans ${i.daysLeft} jours`, tone: "muted" };
+  return null;
+}
+
+const TONE = { bad: "bg-[#fbeceb] text-[#8a2a20]", warn: "bg-[#fcefd6] text-[#6b410c]", muted: "text-spruce/55" };
+
+/** "Mon frigo": what is at home, what to use soon, what has been sleeping, and what to buy again. */
+export default function FridgePage() {
+  const { me } = useMe();
+  const [f, setF] = useState<Fridge | null>(null);
+  const [place, setPlace] = useState<FridgeLocation | "toBuy">("Fridge");
+  const [editing, setEditing] = useState<FridgeItem | "new" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const load = useCallback(() => fridgeApi.get(todayISO()).then(setF).catch(() => setError("Impossible de charger ton frigo.")), []);
+  useEffect(() => { if (me.hasProfile) load(); }, [me.hasProfile, load]);
+  if (!me.hasProfile) return <Welcome />;
+
+  async function act(fn: () => Promise<unknown>) {
+    setError(null);
+    try { await fn(); await load(); } catch (e) { setError(e instanceof Error ? e.message : "L'action n'a pas fonctionné."); }
+  }
+  const shown = !f ? [] : place === "toBuy" ? f.toBuy : f.items.filter((i) => i.location === place);
+  const count = (p: FridgeLocation | "toBuy") => (!f ? 0 : p === "toBuy" ? f.toBuy.length : f.items.filter((i) => i.location === p).length);
+  const urgent = f?.items.filter((i) => i.status === "expired" || i.status === "soon") ?? [];
+
+  async function copyList() {
+    if (!f) return;
+    try { await navigator.clipboard.writeText(f.toBuy.map((i) => `- ${i.name}`).join("\n")); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* clipboard unavailable */ }
+  }
+
+  return (
+    <>
+      <PageHead title="Mon frigo" sub="Ce que tu as à la maison, ce qu'il faut utiliser bientôt et ce qu'il faut racheter."
+        action={<button type="button" onClick={() => setEditing("new")} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter</button>} />
+      {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
+
+      {urgent.length > 0 && (
+        <Card className="app-rise mb-4 !bg-[#fcefd6]">
+          <p className="font-bold text-[#6b410c]">À utiliser bientôt</p>
+          <p className="mt-0.5 text-sm text-[#5c3a0a]">{urgent.map((i) => i.name).join(", ")}</p>
+        </Card>
+      )}
+
+      <div role="tablist" aria-label="Emplacement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        {PLACES.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={place === k} onClick={() => setPlace(k)}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${place === k ? "bg-spruce text-white" : "bg-white text-spruce/70 ring-1 ring-spruce/10"}`}>
+            {l}{f ? <span className="ml-1.5 opacity-70">{count(k)}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {!f ? <Spinner /> : shown.length === 0 ? (
+        place === "toBuy"
+          ? <EmptyState icon={ICONS.cart} title="Rien à racheter">Quand un aliment est fini, touche « Épuisé » : il s&apos;ajoute ici, prêt pour ta prochaine épicerie.</EmptyState>
+          : <EmptyState icon={ICONS.fridge} title="Rien ici pour l'instant">Ajoute ce que tu as à la maison, avec sa date d&apos;expiration : on te rappellera de l&apos;utiliser avant qu&apos;il se perde.</EmptyState>
+      ) : (
+        <Card className="!p-0">
+          <ul className="divide-y divide-spruce/[0.07]">
+            {shown.map((i) => {
+              const st = place === "toBuy" ? null : statusOf(i);
+              return (
+                <li key={i.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                  <button type="button" onClick={() => setEditing(i)} className="min-w-0 flex-1 text-left">
+                    <span className="block truncate font-semibold">{i.name}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-spruce/60">
+                      {i.quantity !== null && <span>{nf1.format(i.quantity)} {i.unit ?? ""}</span>}
+                      {st && <span className={`rounded-full ${st.tone === "muted" ? "" : "px-2 py-0.5 font-semibold"} ${TONE[st.tone]}`}>{st.text}</span>}
+                    </span>
+                  </button>
+                  {place === "toBuy" ? (
+                    <button type="button" onClick={() => act(() => fridgeApi.restock(todayISO(), i.id))}
+                      className="app-press min-h-10 shrink-0 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark">Racheté</button>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => act(() => fridgeApi.used(todayISO(), i.id))} aria-label={`${i.name} : utilisé aujourd'hui`}
+                        className="app-press min-h-10 shrink-0 rounded-full bg-sprout px-3 text-sm font-bold text-leaf-dark">Utilisé</button>
+                      <button type="button" onClick={() => act(() => fridgeApi.out(todayISO(), i.id))} aria-label={`${i.name} : épuisé, à racheter`}
+                        className="app-press min-h-10 shrink-0 rounded-full bg-spruce/[0.06] px-3 text-sm font-bold text-spruce/75">Épuisé</button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+      {place === "toBuy" && f && f.toBuy.length > 0 && (
+        <button type="button" onClick={copyList} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-leaf hover:underline">
+          {copied ? "Liste copiée" : "Copier la liste"}
+        </button>
+      )}
+
+      <BottomAction><button type="button" onClick={() => setEditing("new")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Ajouter un aliment</button></BottomAction>
+
+      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? "Ajouter à mon frigo" : "Modifier"}>
+        {editing !== null && (
+          <ItemForm key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} place={place === "toBuy" ? "Fridge" : place}
+            onSave={async (x) => {
+              await (editing === "new" ? fridgeApi.add(todayISO(), x) : fridgeApi.update(todayISO(), editing.id, x));
+              setEditing(null); await load();
+            }}
+            onDelete={editing === "new" ? undefined : async () => { await fridgeApi.remove(editing.id); setEditing(null); await load(); }} />
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/** Name (optionally linked to a food: logging it in the journal then counts as a use), quantity, place, expiry. */
+function ItemForm({ item, place, onSave, onDelete }: { item: FridgeItem | null; place: FridgeLocation; onSave: (x: FridgeInput) => Promise<void>; onDelete?: () => Promise<void> }) {
+  const [name, setName] = useState(item?.name ?? "");
+  const [foodId, setFoodId] = useState<number | null>(item?.foodId ?? null);
+  const [hits, setHits] = useState<Food[]>([]);
+  const [qty, setQty] = useState(item?.quantity != null ? String(item.quantity) : "");
+  const [unit, setUnit] = useState(item?.unit ?? "");
+  const [loc, setLoc] = useState<FridgeLocation>(item?.location ?? place);
+  const [expires, setExpires] = useState(item?.expiresOn ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (foodId || name.trim().length < 2) { setHits([]); return; }
+    const t = setTimeout(() => api.searchFoods(name.trim()).then((l) => setHits(l.slice(0, 5))).catch(() => setHits([])), 250);
+    return () => clearTimeout(t);
+  }, [name, foodId]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = qty.trim() === "" ? null : Number(qty.replace(",", "."));
+    if (!name.trim()) return setError("Donne un nom à l'aliment.");
+    if (q !== null && (!Number.isFinite(q) || q < 0)) return setError("Quantité invalide.");
+    setBusy(true); setError(null);
+    try { await onSave({ name: name.trim(), foodId, quantity: q, unit: unit || null, location: loc, expiresOn: expires || null }); }
+    catch (err) { setError(err instanceof Error ? err.message : "L'enregistrement n'a pas fonctionné."); }
+    finally { setBusy(false); }
+  }
+
+  const input = "h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div>
+        <label htmlFor="fr-name" className="text-sm font-semibold">Aliment</label>
+        <input id="fr-name" data-autofocus value={name} onChange={(e) => { setName(e.target.value); setFoodId(null); }} placeholder="Lait, épinards, poulet…" className={`mt-1.5 ${input}`} autoComplete="off" />
+        {foodId && <p className="mt-1 text-xs text-leaf-dark">Lié à ta base d&apos;aliments : le noter au journal compte comme utilisé.</p>}
+        {hits.length > 0 && (
+          <ul className="mt-1.5 overflow-hidden rounded-2xl bg-white ring-1 ring-spruce/10">
+            {hits.map((h) => (
+              <li key={h.id}><button type="button" onClick={() => { setName(h.name); setFoodId(h.id); setHits([]); }} className="block min-h-11 w-full truncate px-4 py-2 text-left text-sm hover:bg-sprout/40">{h.name}</button></li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="fr-qty" className="text-sm font-semibold">Quantité <span className="font-normal text-spruce/55">(facultatif)</span></label>
+          <input id="fr-qty" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} className={`mt-1.5 ${input}`} />
+        </div>
+        <div className="w-36">
+          <label htmlFor="fr-unit" className="text-sm font-semibold">Unité</label>
+          <select id="fr-unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={`mt-1.5 ${input}`}>
+            {UNITS.map((u) => <option key={u} value={u}>{u || "—"}</option>)}
+          </select>
+        </div>
+      </div>
+      <fieldset>
+        <legend className="text-sm font-semibold">Où</legend>
+        <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-2xl bg-spruce/[0.05] p-1">
+          {PLACES.filter(([k]) => k !== "toBuy").map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={loc === k} onClick={() => setLoc(k as FridgeLocation)}
+              className={`min-h-11 rounded-xl text-sm font-semibold ${loc === k ? "bg-white text-spruce shadow-sm" : "text-spruce/60"}`}>{l}</button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="text-sm font-semibold">Expire</legend>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {EXPIRY.map(([l, d]) => {
+            const v = d === null ? "" : addDays(todayISO(), d);
+            return <button key={l} type="button" aria-pressed={expires === v} onClick={() => setExpires(v)}
+              className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${expires === v ? "bg-spruce text-white" : "bg-white text-spruce/70 ring-1 ring-spruce/10"}`}>{l}</button>;
+          })}
+        </div>
+        <input type="date" aria-label="Date d'expiration" value={expires} onChange={(e) => setExpires(e.target.value)} className={`mt-2 ${input}`} />
+      </fieldset>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <button type="submit" disabled={busy} className="btn-primary min-h-12 w-full justify-center disabled:opacity-50">{busy ? "Enregistrement…" : "Enregistrer"}</button>
+      {onDelete && <button type="button" onClick={() => onDelete()} className="min-h-11 w-full text-sm font-semibold text-[#8a2a20]">Retirer de mon frigo</button>}
+    </form>
+  );
+}

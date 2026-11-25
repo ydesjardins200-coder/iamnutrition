@@ -276,6 +276,59 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("FoodLog");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.FridgeItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("AddedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("FoodId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("LastUsedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("Out")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("Quantity")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("ProfileId", "Out");
+
+                    b.ToTable("FridgeItems");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.HabitLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -503,6 +556,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<TimeOnly>("DinnerAt")
                         .HasColumnType("time without time zone");
+
+                    b.Property<bool>("FridgeEnabled")
+                        .HasColumnType("boolean");
 
                     b.Property<TimeOnly>("LunchAt")
                         .HasColumnType("time without time zone");
@@ -1216,6 +1272,22 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasForeignKey("FoodId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.FridgeItem", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Food", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()

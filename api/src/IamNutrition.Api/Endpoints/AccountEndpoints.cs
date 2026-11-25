@@ -123,6 +123,8 @@ public static class AccountEndpoints
                 myFoods = await db.Foods.AsNoTracking().Where(f => f.OwnerProfileId == pid && f.IsActive)
                     .Select(f => new { f.Name, f.Source, unit = f.Unit.ToString(), f.Portion, f.Servings, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG,
                         ingredients = f.Ingredients.OrderBy(i => i.Position).Select(i => new { food = i.Food!.Name, i.Quantity }) }).ToListAsync(),
+                fridge = await db.FridgeItems.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.AddedOn)
+                    .Select(x => new { x.Name, x.Quantity, x.Unit, location = x.Location.ToString(), x.AddedOn, x.ExpiresOn, x.LastUsedOn, x.Out }).ToListAsync(),
                 favoriteFoods = await db.FavoriteFoods.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
                     .Select(x => new { food = x.Food!.Name, x.CreatedAt }).ToListAsync(),
                 mealPhotoAnalyses = await db.MealPhotoUsages.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)

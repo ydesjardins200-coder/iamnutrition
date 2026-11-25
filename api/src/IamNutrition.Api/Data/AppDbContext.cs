@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
     public DbSet<FoodLogEntry> FoodLog => Set<FoodLogEntry>();
     public DbSet<FavoriteFood> FavoriteFoods => Set<FavoriteFood>();
+    public DbSet<FridgeItem> FridgeItems => Set<FridgeItem>();
     public DbSet<WeightLogEntry> WeightLog => Set<WeightLogEntry>();
     public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
     public DbSet<ProNote> ProNotes => Set<ProNote>();
@@ -87,6 +88,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             e.HasIndex(x => x.RecipeFoodId);
             e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<FridgeItem>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Unit).HasMaxLength(20);
+            e.Property(x => x.Location).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => new { x.ProfileId, x.Out });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<FavoriteFood>(e =>

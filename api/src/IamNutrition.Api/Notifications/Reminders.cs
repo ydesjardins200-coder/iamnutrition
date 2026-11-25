@@ -17,6 +17,8 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
     internal static readonly (TimeOnly At, double Share)[] Water = [(new(10, 30), 0.25), (new(14, 0), 0.5), (new(16, 30), 0.75)];
     internal static readonly TimeOnly ProgramAt = new(9, 0);
     internal static readonly TimeOnly RecapAt = new(18, 0);
+    internal static readonly TimeOnly FridgeExpiryAt = new(17, 0);
+    internal static readonly TimeOnly FridgeUnusedAt = new(10, 0);
 
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
     {
@@ -89,8 +91,30 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
         if (s.WeeklyRecapEnabled && date.DayOfWeek == DayOfWeek.Sunday && Due(time, RecapAt)
             && await db.FoodLog.AnyAsync(f => f.ProfileId == p.Id && f.Date > date.AddDays(-7) && f.Date <= date, ct))
             due.Add(("recap", new PushMessage("I AM NUTRITION", "Ton bilan de la semaine est prêt.", "/app/progres#bilan", "recap")));
+        if (s.FridgeEnabled)
+        {
+            if (Due(time, FridgeExpiryAt))
+            {
+                var soon = await db.FridgeItems.AsNoTracking().Where(x => x.ProfileId == p.Id && !x.Out && x.ExpiresOn != null && x.ExpiresOn <= date.AddDays(2))
+                    .OrderBy(x => x.ExpiresOn).Select(x => x.Name).ToListAsync(ct);
+                if (soon.Count > 0)
+                    due.Add(("fridge-expiry", new PushMessage("Mon frigo", $"À utiliser bientôt : {FridgeList(soon)}.", "/app/frigo", "fridge")));
+            }
+            if (date.DayOfWeek == DayOfWeek.Saturday && Due(time, FridgeUnusedAt))
+            {
+                var old = await db.FridgeItems.AsNoTracking().Where(x => x.ProfileId == p.Id && !x.Out && x.Location != FridgeLocation.Freezer
+                        && (x.LastUsedOn ?? x.AddedOn) <= date.AddDays(-14))
+                    .OrderBy(x => x.LastUsedOn ?? x.AddedOn).Select(x => x.Name).ToListAsync(ct);
+                if (old.Count > 0)
+                    due.Add(("fridge-unused", new PushMessage("Mon frigo", $"Pas utilisé depuis 2 semaines : {FridgeList(old)}.", "/app/frigo", "fridge")));
+            }
+        }
         return due;
     }
+
+    /// <summary>"lait, épinards et 2 autres".</summary>
+    internal static string FridgeList(List<string> names) =>
+        names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(2))} et {names.Count - 2} autres";
 }
 
 /// <summary>Runs the reminders every minute.</summary>

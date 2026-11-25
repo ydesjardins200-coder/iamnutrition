@@ -10,7 +10,7 @@ import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, MiniRing, Ring, Skeleton, fmtW
 import { FoodStack, mealSummary } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeightHistory } from "@/lib/api";
+import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 
 export default function TodayPage() {
@@ -102,6 +102,7 @@ export default function TodayPage() {
 
       {me.premium && <ProgramCard unit={d.unitSystem} compact />}
       {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
+      <FridgeNudge />
       <ProRecommendations />
       <InstallCard dismissible />
       <NotificationsPrompt />
@@ -278,6 +279,25 @@ function HabitsCard({ date, initial }: { date: string; initial: Habits }) {
       </button>
       {error && <p role="alert" className="mt-3 text-sm text-[#8a2a20]">La sauvegarde n&apos;a pas fonctionné. Réessaie.</p>}
     </Card>
+  );
+}
+
+/** "Mon frigo": a banner when something expires within 2 days (nothing shown otherwise). */
+function FridgeNudge() {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    fridgeApi.get(todayISO()).then((f) => setNames(f.items.filter((i) => i.status === "expired" || i.status === "soon").map((i) => i.name))).catch(() => {});
+  }, []);
+  if (names.length === 0) return null;
+  return (
+    <Link href="/app/frigo" className="app-rise app-press mt-4 flex items-center gap-4 rounded-[24px] bg-[#fcefd6] p-5">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[#8a5410]"><Ico d={ICONS.fridge} size={22} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-[#6b410c]">À utiliser bientôt</span>
+        <span className="block truncate text-sm text-[#5c3a0a]">{names.join(", ")}</span>
+      </span>
+      <Ico d={ICONS.chevR} size={18} className="shrink-0 text-[#8a5410]" />
+    </Link>
   );
 }
 

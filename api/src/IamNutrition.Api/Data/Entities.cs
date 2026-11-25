@@ -175,6 +175,30 @@ public sealed class FoodLogEntry
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public enum FridgeLocation { Fridge, Freezer, Pantry }
+
+/// <summary>
+/// "Mon frigo": what the member has at home. Out = finished, waiting to be bought again (shown in "À racheter").
+/// LastUsedAt is set by the member or when the linked food is logged in the journal.
+/// </summary>
+public sealed class FridgeItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public int? FoodId { get; set; }
+    public Food? Food { get; set; }
+    public string Name { get; set; } = "";
+    public double? Quantity { get; set; }
+    /// <summary>Free unit typed or picked by the member ("g", "ml", "unité(s)", "pot"…).</summary>
+    public string? Unit { get; set; }
+    public FridgeLocation Location { get; set; }
+    public DateOnly AddedOn { get; set; }
+    public DateOnly? ExpiresOn { get; set; }
+    public DateOnly? LastUsedOn { get; set; }
+    public bool Out { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Food the member starred: shown first in search and in My foods.</summary>
 public sealed class FavoriteFood
 {
@@ -272,6 +296,8 @@ public sealed class NotificationSettings
     public bool ProEnabled { get; set; } = true;
     /// <summary>Sunday evening: "your weekly recap is ready".</summary>
     public bool WeeklyRecapEnabled { get; set; } = true;
+    /// <summary>"Mon frigo": what expires within 2 days (daily, 17 h) and what has not been used for 14 days (Saturday, 10 h).</summary>
+    public bool FridgeEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

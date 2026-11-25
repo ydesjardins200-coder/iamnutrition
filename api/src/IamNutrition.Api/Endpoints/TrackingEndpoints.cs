@@ -72,6 +72,9 @@ public static class TrackingEndpoints
             var e = new FoodLogEntry { ProfileId = p.Id, Date = r.Date, Meal = r.Meal, FoodId = food.Id, Quantity = r.Quantity };
             db.FoodLog.Add(e);
             await db.SaveChangesAsync();
+            // Logging a food that is in "Mon frigo" counts as using it.
+            await db.FridgeItems.Where(x => x.ProfileId == p.Id && x.FoodId == food.Id && !x.Out && (x.LastUsedOn == null || x.LastUsedOn < r.Date))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastUsedOn, r.Date));
             e.Food = food;
             return Results.Created($"/api/journal/entries/{e.Id}", ToEntry(e));
         }).WithTags("Journal");

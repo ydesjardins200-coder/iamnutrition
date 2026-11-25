@@ -244,6 +244,7 @@ export const ICONS = {
   back: "M19 12H5M11 6l-6 6 6 6",
   note: "M4 4h16v12l-4 4H4zM16 16v4M8 9h8M8 13h5",
   form: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4",
+  fridge: "M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1ZM5 10h14M9 5v2M9 13v3",
   cart: "M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6M10 21a1 1 0 1 0 0-.01M17 21a1 1 0 1 0 0-.01",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   plus: "M12 5v14M5 12h14",
