@@ -259,6 +259,14 @@ public sealed class MealPlanTemplate
 }
 
 /// <summary>One meal photo analysis (for the daily limit). The photo itself is never stored.</summary>
+/// <summary>One "Que cuisiner ?" request (daily limit; nothing about the fridge is kept).</summary>
+public sealed class RecipeIdeaUsage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ProfileId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class MealPhotoUsage
 {
     public Guid Id { get; set; } = Guid.NewGuid();

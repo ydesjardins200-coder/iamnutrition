@@ -51,6 +51,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IamNutrition.Api.Notifications.IPushSender>(Push);
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
+            s.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
+            s.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
             s.AddSingleton<IamNutrition.Api.Foods.IOpenFoodFacts>(OpenFoodFacts);
             s.AddSingleton<IEmailService>(Emails);
@@ -758,6 +760,51 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
         Assert.Contains(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt : Yogourt") && m.Contains("Épinards"));
         Assert.Equal(4, (await (await c.GetAsync("/api/account/export")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fridge").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Recipe_ideas_need_premium_use_the_fridge_and_compute_nutrition_from_our_foods()
+    {
+        var email = $"ri{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "R", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync("/api/fridge/ideas", null)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}", Status = "active", CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(30) });
+            await db.SaveChangesAsync();
+        }
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync($"/api/fridge/ideas?today={today}", null)).StatusCode); // empty fridge
+        var chicken = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poitrine%20poulet&take=1"))[0];
+        (await c.PostAsJsonAsync($"/api/fridge?today={today}", new { foodId = chicken.GetProperty("id").GetInt32(), name = "Poitrine de poulet", location = "Fridge", expiresOn = today })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync($"/api/fridge?today={today}", new { name = "Brocoli", location = "Fridge" })).EnsureSuccessStatusCode();
+
+        var status = await c.GetFromJsonAsync<JsonElement>("/api/fridge/ideas/status");
+        Assert.True(status.GetProperty("enabled").GetBoolean());
+        Assert.Equal(2, status.GetProperty("fridgeItems").GetInt32());
+
+        var res = await c.PostAsync($"/api/fridge/ideas?today={today}", null);
+        res.EnsureSuccessStatusCode();
+        var ideas = await res.Content.ReadFromJsonAsync<JsonElement>();
+        var first = ideas.GetProperty("ideas")[0];
+        Assert.StartsWith("Sauté de poitrine de poulet", first.GetProperty("name").GetString()); // the expiring item comes first
+        var fromFridge = first.GetProperty("ingredients").EnumerateArray().First(i => i.GetProperty("fromFridge").GetBoolean());
+        Assert.Equal(chicken.GetProperty("id").GetInt32(), fromFridge.GetProperty("foodId").GetInt32()); // the fridge's own food
+        var oil = first.GetProperty("ingredients").EnumerateArray().Single(i => i.GetProperty("name").GetString() == "huile d'olive");
+        Assert.True(oil.GetProperty("basic").GetBoolean());
+        Assert.True(first.GetProperty("perServing").GetProperty("kcal").GetDouble() > 100);
+        Assert.Equal(9, ideas.GetProperty("remainingToday").GetInt32());
+
+        // A missing ingredient can go straight to "À racheter".
+        (await c.PostAsJsonAsync($"/api/fridge?today={today}", new { name = "Riz brun", location = "Pantry", @out = true })).EnsureSuccessStatusCode();
+        Assert.Equal("Riz brun", (await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={today}")).GetProperty("toBuy")[0].GetProperty("name").GetString());
+
+        Assert.True(IamNutrition.Api.Endpoints.RecipeIdeaEndpoints.IsBasic("Sel"));
+        Assert.True(IamNutrition.Api.Endpoints.RecipeIdeaEndpoints.IsBasic("épices à steak"));
+        Assert.False(IamNutrition.Api.Endpoints.RecipeIdeaEndpoints.IsBasic("Saumon"));
     }
 
     [Fact]

@@ -81,15 +81,26 @@ builder.Services.AddHttpClient<IamNutrition.Api.Email.IEmailService, IamNutritio
 builder.Services.Configure<IamNutrition.Api.MealPhoto.MealPhotoOptions>(config.GetSection("MealPhoto"));
 switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
 {
-    case "fake": builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>(); break;
+    case "fake":
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
+        break;
     case "anthropic":
         builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.AnthropicMealPhotoAnalyzer>(c =>
         {
             c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
             c.Timeout = TimeSpan.FromSeconds(45);
         });
+        builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.AnthropicRecipeIdeas>(c =>
+        {
+            c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(60);
+        });
         break;
-    default: builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>(); break;
+    default:
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.DisabledRecipeIdeas>();
+        break;
 }
 // Notifications (Web Push, VAPID keys in Push__PublicKey / Push__PrivateKey) and the reminder loop.
 builder.Services.Configure<IamNutrition.Api.Notifications.PushOptions>(config.GetSection("Push"));
@@ -217,6 +228,7 @@ app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();
 app.MapFridge();
+app.MapRecipeIdeas();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);

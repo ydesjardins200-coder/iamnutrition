@@ -980,6 +980,25 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("Questionnaires");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.RecipeIdeaUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "CreatedAt");
+
+                    b.ToTable("RecipeIdeaUsages");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.RecipeIngredient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1454,6 +1473,15 @@ namespace IamNutrition.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.QuestionnaireResponse", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.RecipeIdeaUsage", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()
