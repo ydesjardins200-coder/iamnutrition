@@ -18,7 +18,7 @@ export const fmtWeightDelta = (kg: number, u: UnitSystem) => {
 };
 
 export function Card({ children, className = "", as: As = "section" }: { children: React.ReactNode; className?: string; as?: "section" | "div" }) {
-  return <As className={`rounded-[24px] bg-white p-5 shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)] sm:p-6 ${className}`}>{children}</As>;
+  return <As className={`rounded-[28px] border border-spruce/[0.05] bg-white p-5 shadow-[0_1px_2px_rgba(18,55,42,.04),0_24px_48px_-32px_rgba(18,55,42,.32)] sm:p-6 ${className}`}>{children}</As>;
 }
 
 /** Card heading with an icon tile, an optional line of text and an action on the right. */
@@ -74,12 +74,13 @@ export function BottomAction({ children }: { children: React.ReactNode }) {
   return <div className="mt-6 lg:hidden [&>*]:w-full [&>*]:justify-center">{children}</div>;
 }
 
-export function PageHead({ title, sub, action }: { title: string; sub?: React.ReactNode; action?: React.ReactNode }) {
+export function PageHead({ title, sub, action, kicker }: { title: string; sub?: React.ReactNode; action?: React.ReactNode; kicker?: string }) {
   return (
     <div className="app-rise mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
       <div>
-        <h1 className="font-display text-[2rem] font-extrabold leading-tight tracking-tight text-spruce sm:text-[2.5rem]">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-spruce/65">{sub}</p>}
+        {kicker && <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{kicker}</p>}
+        <h1 className="font-display text-[2.1rem] font-bold leading-[1.05] tracking-[-0.02em] text-spruce sm:text-[2.6rem]">{title}</h1>
+        {sub && <p className="mt-1.5 max-w-2xl text-[15px] text-spruce/70 sm:text-base">{sub}</p>}
       </div>
       {action}
     </div>
