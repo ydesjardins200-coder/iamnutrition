@@ -24,6 +24,14 @@ public static class AdminEndpoints
     public sealed record RolesRequest(List<string> Roles);
     public sealed record AuditDto(DateTimeOffset At, string ActorEmail, string Action, string Target, string? Details);
 
+    /// <summary>free · premium · trial · offered · past_due · canceled</summary>
+    public sealed record MemberRow(Guid Id, string Email, string? FirstName, DateTimeOffset CreatedAt, bool EmailConfirmed, List<string> Roles, string Access, DateTimeOffset? LastActiveAt);
+    public sealed record MemberPage(List<MemberRow> Items, int Total, int Page, int PageSize);
+    public sealed record MemberSubscription(string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, string? StripeCustomerId, string? StripeUrl);
+    public sealed record MemberActivity(int DaysLogged30, int Entries30, int WeighIns, bool HasProfile, bool FollowsPlan, DateTimeOffset? LastActiveAt);
+    public sealed record MemberDetail(MemberRow Member, MemberSubscription? Subscription, DateTimeOffset? OfferedPremiumUntil, string? OfferedPremiumNote, MemberActivity Activity, List<AuditDto> History);
+    public sealed record OfferRequest(DateOnly Until, string? Note);
+
     public static void MapAdmin(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
@@ -119,6 +127,8 @@ public static class AdminEndpoints
             return Results.Ok(new { roles = wanted });
         });
 
+        MapMembers(g);
+
         g.MapGet("/audit", async (int? take, AppDbContext db, CancellationToken ct) =>
         {
             var n = Math.Clamp(take ?? 100, 1, 500);
@@ -126,6 +136,148 @@ public static class AdminEndpoints
                 .Select(x => new AuditDto(x.At, x.ActorEmail, x.Action, x.Target, x.Details)).ToListAsync(ct);
             return Results.Ok(list);
         });
+    }
+
+    private static void MapMembers(RouteGroupBuilder g)
+    {
+        // Search by email or first name; filter by access. 50 per page, newest first.
+        g.MapGet("/members", async (string? q, string? access, int? page, AppDbContext db, IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken ct) =>
+        {
+            var now = clock.GetUtcNow();
+            var users = db.Users.AsNoTracking().AsQueryable();
+            var term = (q ?? "").Trim().ToLower();
+            if (term.Length > 0)
+                users = users.Where(u => u.Email!.ToLower().Contains(term) || db.Profiles.Any(p => p.UserId == u.Id && p.FirstName.ToLower().Contains(term)));
+            var subs = db.Subscriptions.AsNoTracking();
+            users = access switch
+            {
+                "premium" => users.Where(u => subs.Any(s => s.UserId == u.Id && (s.Status == "active" || s.Status == "trialing") && (s.CurrentPeriodEnd == null || s.CurrentPeriodEnd > now)) || u.OfferedPremiumUntil > now),
+                "offered" => users.Where(u => u.OfferedPremiumUntil > now),
+                "past_due" => users.Where(u => subs.Any(s => s.UserId == u.Id && s.Status == "past_due")),
+                "free" => users.Where(u => !(u.OfferedPremiumUntil > now) && !subs.Any(s => s.UserId == u.Id && (s.Status == "active" || s.Status == "trialing") && (s.CurrentPeriodEnd == null || s.CurrentPeriodEnd > now))),
+                _ => users,
+            };
+            var total = await users.CountAsync(ct);
+            const int size = 50;
+            var p = Math.Max(1, page ?? 1);
+            var list = await users.OrderByDescending(u => u.CreatedAt).Skip((p - 1) * size).Take(size).ToListAsync(ct);
+            return Results.Ok(new MemberPage(await RowsAsync(db, list, now, ct), total, p, size));
+        });
+
+        g.MapGet("/members/{id:guid}", async (Guid id, AppDbContext db, IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken ct) =>
+        {
+            var now = clock.GetUtcNow();
+            var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
+            if (user is null) return Results.NotFound();
+            var row = (await RowsAsync(db, [user], now, ct))[0];
+            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id, ct);
+            var o = stripe.Value;
+            var test = o.SecretKey.StartsWith("sk_test") || o.SecretKey.StartsWith("rk_test");
+            var subDto = sub is null ? null : new MemberSubscription(sub.Status, o.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd,
+                sub.StripeCustomerId.Length > 0 ? sub.StripeCustomerId : null,
+                sub.StripeCustomerId.StartsWith("cus_") ? $"https://dashboard.stripe.com/{(test ? "test/" : "")}customers/{sub.StripeCustomerId}" : null);
+            var profile = await db.Profiles.AsNoTracking().Where(p => p.UserId == id).Select(p => new { p.Id, p.FollowedPlanId }).FirstOrDefaultAsync(ct);
+            var since = DateOnly.FromDateTime(now.UtcDateTime).AddDays(-30);
+            // Counts only: the admin never sees what a member ate or weighs (Law 25).
+            var activity = profile is null ? new MemberActivity(0, 0, 0, false, false, row.LastActiveAt) : new MemberActivity(
+                await db.FoodLog.Where(e => e.ProfileId == profile.Id && e.Date >= since).Select(e => e.Date).Distinct().CountAsync(ct),
+                await db.FoodLog.CountAsync(e => e.ProfileId == profile.Id && e.Date >= since, ct),
+                await db.WeightLog.CountAsync(w => w.ProfileId == profile.Id, ct),
+                true, profile.FollowedPlanId != null, row.LastActiveAt);
+            var email = user.Email ?? "";
+            var history = await db.AdminAudit.AsNoTracking().Where(a => a.Target == email).OrderByDescending(a => a.At).Take(20)
+                .Select(a => new AuditDto(a.At, a.ActorEmail, a.Action, a.Target, a.Details)).ToListAsync(ct);
+            return Results.Ok(new MemberDetail(row, subDto, user.OfferedPremiumUntil, user.OfferedPremiumNote, activity, history));
+        });
+
+        // Premium offered (testers, partners): no Stripe, until a date (at most 2 years).
+        g.MapPut("/members/{id:guid}/offer", async (Guid id, OfferRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (user is null) return Results.NotFound();
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            if (r.Until <= today || r.Until > today.AddYears(2)) return Results.Problem("Choisis une date de fin dans les 2 prochaines années.", statusCode: 400);
+            var note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim()[..Math.Min(200, r.Note.Trim().Length)];
+            user.OfferedPremiumUntil = new DateTimeOffset(r.Until.ToDateTime(new TimeOnly(23, 59)), TimeSpan.Zero);
+            user.OfferedPremiumNote = note;
+            await db.SaveChangesAsync();
+            await AuditAsync(db, http, "premium.offer", user.Email ?? "", $"jusqu'au {r.Until:yyyy-MM-dd}{(note is null ? "" : $" · {note}")}");
+            return Results.NoContent();
+        });
+
+        g.MapDelete("/members/{id:guid}/offer", async (Guid id, HttpContext http, AppDbContext db) =>
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (user is null) return Results.NotFound();
+            user.OfferedPremiumUntil = null;
+            user.OfferedPremiumNote = null;
+            await db.SaveChangesAsync();
+            await AuditAsync(db, http, "premium.revoke", user.Email ?? "");
+            return Results.NoContent();
+        });
+
+        // Sends the member the usual "reset your password" email (the admin never sets or sees a password).
+        g.MapPost("/members/{id:guid}/password-reset", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, IamNutrition.Api.Email.IEmailService email, IConfiguration config) =>
+        {
+            var user = await users.FindByIdAsync(id.ToString());
+            if (user?.Email is not { } to) return Results.NotFound();
+            var token = await users.GeneratePasswordResetTokenAsync(user);
+            var code = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(token));
+            var link = $"{IamNutrition.Api.Email.IdentityEmailSender.WebUrl(config)}/reinitialiser?courriel={Uri.EscapeDataString(to)}&code={code}";
+            await email.SendAsync(IamNutrition.Api.Email.EmailTemplates.PasswordReset(to, link));
+            await AuditAsync(db, http, "member.password-reset", to);
+            return Results.Accepted();
+        });
+
+        // Refreshes the subscription from Stripe (after a change made in the Stripe dashboard).
+        g.MapPost("/members/{id:guid}/stripe-sync", async (Guid id, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, Stripe.IStripeClient stripe) =>
+        {
+            if (!opt.Value.IsConfigured) return Results.Problem("Stripe n'est pas configuré.", statusCode: 503);
+            var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.UserId == id);
+            if (sub?.StripeSubscriptionId is not { Length: > 0 } sid) return Results.Problem("Aucun abonnement Stripe pour ce membre.", statusCode: 404);
+            try { await BillingEndpoints.SyncAsync(db, await new Stripe.SubscriptionService(stripe).GetAsync(sid)); }
+            catch (Stripe.StripeException) { return Results.Problem("Stripe ne répond pas pour le moment.", statusCode: 502); }
+            return Results.NoContent();
+        });
+
+        // Permanent deletion (Law 25 request, spam). Not yourself, not an admin, and a running subscription is cancelled in Stripe first.
+        g.MapDelete("/members/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock) =>
+        {
+            if (id == http.User.UserId()) return Results.Problem("Tu ne peux pas supprimer ton propre compte ici.", statusCode: 409);
+            var user = await users.FindByIdAsync(id.ToString());
+            if (user is null) return Results.NotFound();
+            if (await users.IsInRoleAsync(user, Roles.Admin)) return Results.Problem("Retire d'abord l'accès admin de ce compte.", statusCode: 409);
+            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id);
+            if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
+                return Results.Problem("Cet abonnement Stripe est encore actif : annule-le dans Stripe, puis supprime le compte.", statusCode: 409);
+            var email = user.Email ?? id.ToString();
+            if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
+            await AuditAsync(db, http, "member.delete", email);
+            return Results.NoContent();
+        });
+    }
+
+    private static async Task<List<MemberRow>> RowsAsync(AppDbContext db, List<AppUser> list, DateTimeOffset now, CancellationToken ct)
+    {
+        var ids = list.Select(u => u.Id).ToList();
+        var profiles = await db.Profiles.AsNoTracking().Where(p => p.UserId != null && ids.Contains(p.UserId.Value))
+            .Select(p => new { UserId = p.UserId!.Value, p.Id, p.FirstName }).ToListAsync(ct);
+        var pids = profiles.Select(p => p.Id).ToList();
+        var last = await db.FoodLog.Where(e => pids.Contains(e.ProfileId)).GroupBy(e => e.ProfileId)
+            .Select(x => new { x.Key, At = x.Max(e => e.CreatedAt) }).ToListAsync(ct);
+        var subs = await db.Subscriptions.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct);
+        var roles = await (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where ids.Contains(ur.UserId) select new { ur.UserId, r.Name }).ToListAsync(ct);
+        return list.Select(u =>
+        {
+            var p = profiles.FirstOrDefault(x => x.UserId == u.Id);
+            var s = subs.FirstOrDefault(x => x.UserId == u.Id);
+            var access = s is not null && s.IsPremium(now) ? (s.Status == "trialing" ? "trial" : "premium")
+                : u.OfferedPremiumUntil > now ? "offered"
+                : s?.Status == "past_due" ? "past_due"
+                : s?.Status == "canceled" ? "canceled" : "free";
+            return new MemberRow(u.Id, u.Email ?? "", string.IsNullOrWhiteSpace(p?.FirstName) ? null : p!.FirstName, u.CreatedAt, u.EmailConfirmed,
+                roles.Where(r => r.UserId == u.Id).Select(r => r.Name!).ToList(), access, p is null ? null : last.FirstOrDefault(l => l.Key == p.Id)?.At);
+        }).ToList();
     }
 
     /// <summary>Records an admin action. Details: no personal health data (Law 25).</summary>

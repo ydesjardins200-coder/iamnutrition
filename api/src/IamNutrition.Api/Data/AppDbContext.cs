@@ -42,7 +42,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(b);
 
-        b.Entity<AppUser>(e => e.Property(x => x.ProDisplayName).HasMaxLength(100));
+        b.Entity<AppUser>(e => { e.Property(x => x.ProDisplayName).HasMaxLength(100); e.Property(x => x.OfferedPremiumNote).HasMaxLength(200); });
         b.Entity<AdminAuditEntry>(e =>
         {
             e.HasIndex(x => x.At);

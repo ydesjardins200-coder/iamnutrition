@@ -504,7 +504,23 @@ export interface AdminDashboard {
 }
 export interface TeamMember { email: string; roles: StaffRole[]; emailConfirmed: boolean; createdAt: string; isMe: boolean }
 export interface AuditEntry { at: string; actorEmail: string; action: string; target: string; details: string | null }
+export type MemberAccess = "free" | "premium" | "trial" | "offered" | "past_due" | "canceled";
+export interface MemberRow { id: string; email: string; firstName: string | null; createdAt: string; emailConfirmed: boolean; roles: StaffRole[]; access: MemberAccess; lastActiveAt: string | null }
+export interface MemberDetail {
+  member: MemberRow;
+  subscription: { status: string; plan: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; stripeCustomerId: string | null; stripeUrl: string | null } | null;
+  offeredPremiumUntil: string | null; offeredPremiumNote: string | null;
+  activity: { daysLogged30: number; entries30: number; weighIns: number; hasProfile: boolean; followsPlan: boolean; lastActiveAt: string | null };
+  history: AuditEntry[];
+}
 export const adminApi = {
+  members: (q: string, access: string, page = 1) => request<{ items: MemberRow[]; total: number; page: number; pageSize: number }>(`/admin/members?q=${encodeURIComponent(q)}&access=${access}&page=${page}`),
+  member: (id: string) => request<MemberDetail>(`/admin/members/${id}`),
+  offer: (id: string, until: string, note: string) => request<void>(`/admin/members/${id}/offer`, { method: "PUT", body: json({ until, note }) }),
+  revokeOffer: (id: string) => request<void>(`/admin/members/${id}/offer`, { method: "DELETE" }),
+  passwordReset: (id: string) => request<void>(`/admin/members/${id}/password-reset`, { method: "POST" }),
+  stripeSync: (id: string) => request<void>(`/admin/members/${id}/stripe-sync`, { method: "POST" }),
+  deleteMember: (id: string) => request<void>(`/admin/members/${id}`, { method: "DELETE" }),
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
