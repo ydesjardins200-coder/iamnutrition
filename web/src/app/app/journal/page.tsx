@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
 import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, nf1 } from "@/components/app/ui";
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
+import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { SwapList } from "@/components/app/SwapList";
@@ -15,7 +16,6 @@ import { unitOf } from "@/lib/format";
 
 function Journal() {
   const { me } = useMe();
-  const router = useRouter();
   const params = useSearchParams();
   const [date, setDate] = useState(params.get("date") ?? todayISO());
   const [day, setDay] = useState<JournalDay | null>(null);
@@ -43,6 +43,9 @@ function Journal() {
     return api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal."));
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
+  // Adds made without network were sent: show the day as the server has it now.
+  const resync = useCallback(() => { load(date); }, [load, date]);
+  useSynced(resync);
   async function copy(c: Parameters<typeof api.copyJournal>[0], message: string) {
     try { const r = await api.copyJournal(c); setToast(`${message} (${r.added} aliment${r.added > 1 ? "s" : ""})`); await load(date); }
     catch (e) { setToast(e instanceof Error ? e.message : "La copie n'a pas fonctionné."); }
@@ -70,9 +73,10 @@ function Journal() {
       setAdding(m && MEALS.includes(m) ? m : defaultMeal());
       const mode = params.get("mode");
       setStart(mode === "scan" || mode === "photo" || mode === "phrase" ? mode : undefined);
-      router.replace("/app/journal", { scroll: false });
+      // Not router.replace: without network it would reload the page (and close the sheet just opened).
+      window.history.replaceState(null, "", "/app/journal");
     }
-  }, [params, router]);
+  }, [params]);
 
   if (!me.hasProfile) return <Welcome />;
 
@@ -134,7 +138,10 @@ function Journal() {
                                 <FoodTile group={e.food.group} image={e.food.imageUrl} />
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate font-bold">{n.title}</div>
-                                  <div className="truncate text-[13px] text-spruce/60">{nf1.format(e.quantity)} {unitOf(e.food)}{n.detail && ` · ${n.detail}`}</div>
+                                  <div className="truncate text-[13px] text-spruce/60">
+                                    {e.pending && <span className="mr-1.5 rounded-full bg-[#fdf1dc] px-1.5 py-0.5 text-[11px] font-bold text-[#6b4a10]">En attente</span>}
+                                    {nf1.format(e.quantity)} {unitOf(e.food)}{n.detail && ` · ${n.detail}`}
+                                  </div>
                                 </div>
                                 <div className="shrink-0 text-right"><div className="font-bold tabular-nums">{nf0.format(e.nutrients.kcal)}</div><div className="text-xs text-spruce/55">kcal</div></div>
                               </button>

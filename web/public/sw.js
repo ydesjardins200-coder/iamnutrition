@@ -1,13 +1,36 @@
 /*
  * I AM NUTRITION service worker.
- * - Never caches /api: health data stays on the server (Law 25), and the session is checked on every call.
+ * - Never caches /api: the app itself keeps the little it needs offline (lib/offline.ts), erased at logout.
  * - Static files (_next/static, icons, fonts): cache first, they are versioned by their name.
- * - Pages: network first; without network, the offline page.
+ * - Aujourd'hui and the Journal: network first, the last copy without network. These pages hold no personal
+ *   data (the app loads it after), so the copy is the same for everyone.
+ * - Other pages: network first; without network, the offline page.
  * - Push: reminders sent by the API (neutral text, no health values), a tap opens the right page.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC = `iam-static-${VERSION}`;
 const OFFLINE = "/hors-ligne";
+/** Pages that work without network. */
+const SHELL = ["/app", "/app/journal"];
+
+/** Keeps a page and the scripts, styles and fonts it names, for the next time without network. */
+async function warm(path) {
+  const res = await fetch(path, { credentials: "same-origin" });
+  if (!res.ok || res.redirected) return;
+  const cache = await caches.open(STATIC);
+  await cache.put(path, res.clone());
+  const html = await res.text();
+  const files = [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) || [])];
+  await Promise.all(files.map(async (f) => {
+    if (await cache.match(f)) return;
+    const r = await fetch(f).catch(() => null);
+    if (r && r.ok) await cache.put(f, r);
+  }));
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "warm") event.waitUntil(Promise.all(SHELL.map((p) => warm(p).catch(() => {}))));
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC).then((c) => c.addAll([OFFLINE, "/icons/icon-192.png", "/icon.svg"])).then(() => self.skipWaiting()));
@@ -38,7 +61,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE).then((r) => r || Response.error())));
+    const shell = SHELL.includes(url.pathname.replace(/\/$/, "") || "/");
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (shell && res.ok && !res.redirected) { const copy = res.clone(); caches.open(STATIC).then((c) => c.put(url.pathname, copy)); }
+        return res;
+      }).catch(() => (shell ? caches.match(url.pathname) : Promise.resolve(undefined)).then((r) => r || caches.match(OFFLINE)).then((r) => r || Response.error())),
+    );
   }
 });
 

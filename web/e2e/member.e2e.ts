@@ -309,3 +309,46 @@ test("mode sombre : choisi dans Compte, gardé au rechargement, pas sur le site 
   await page.getByRole("radio", { name: /Clair/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+test("hors ligne : voir sa journée, noter un repas, envoi au retour du réseau", async ({ page, context }) => {
+  await member(page.request, "horsligne");
+  // With network: one apple, so the day and the food are known on this device.
+  await page.goto("/app/journal?repas=Lunch&ajouter=1");
+  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill("pomme");
+  await page.getByRole("button", { name: /Pomme avec pelure/ }).first().click();
+  await page.getByRole("button", { name: "Ajouter au dîner" }).click();
+  await expect(page.getByRole("button", { name: /Pomme avec pelure/ })).toHaveCount(1);
+
+  // The service worker keeps Aujourd'hui and the Journal; one more visit of each under its control keeps their files.
+  await page.waitForFunction(async () => {
+    const c = await caches.open("iam-static-v3");
+    return !!(await c.match("/app")) && !!(await c.match("/app/journal"));
+  }, null, { timeout: 20_000 });
+  await page.goto("/app");
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
+  await page.goto("/app/journal");
+  await expect(page.getByRole("button", { name: /Pomme avec pelure/ })).toHaveCount(1);
+
+  await context.setOffline(true);
+  await page.goto("/app");
+  await expect(page.getByText("Hors ligne.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Julie/ })).toBeVisible();
+
+  // Log a second apple without network: found in the foods already seen, kept as "En attente".
+  await page.goto("/app/journal?repas=Dinner&ajouter=1");
+  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill("pomme");
+  await expect(page.getByText(/Hors ligne : la recherche/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: /Pomme avec pelure/ }).first().click();
+  await page.getByRole("button", { name: "Ajouter au souper" }).click();
+  await expect(page.getByText("En attente", { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/1 ajout en attente/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("En attente", { exact: true })).toHaveCount(1);
+  await expectNoOverflow(page);
+
+  // Network back: sent by itself, the journal shows both apples from the server.
+  await context.setOffline(false);
+  await expect(page.getByText(/1 ajout envoyé/)).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("En attente", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Pomme avec pelure/ })).toHaveCount(2);
+});

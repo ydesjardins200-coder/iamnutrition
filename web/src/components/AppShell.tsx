@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, can } from "@/lib/api";
+import { OfflineBar } from "./app/Offline";
 import { ICONS, Ico, Sheet } from "./app/ui";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
@@ -85,6 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Soft mint band behind every page title (Today has its own, by time of day). A background, not a layer:
             no stacking context here, so full-screen pages (the story) can cover the header and the tab bar. */}
         <main id="contenu" className={`mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10 ${path !== "/app" ? "bg-[linear-gradient(180deg,#e2efdb_0px,rgb(237_244_233/.7)_150px,transparent_340px)] bg-no-repeat" : ""}`}>
+          <OfflineBar />
           {children}
         </main>
       </div>

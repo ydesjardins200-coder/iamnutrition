@@ -51,6 +51,14 @@ export default function PrivacyPage() {
           Nous utilisons un seul témoin essentiel, qui garde ta session ouverte. Nous n&apos;utilisons aucun témoin publicitaire ni de pistage
           par des tiers. Si nous ajoutons un outil de mesure d&apos;audience, nous te demanderons ton consentement d&apos;abord.
         </p>
+        <h3>Ce qui reste sur ton appareil</h3>
+        <p>
+          Pour que tu puisses voir ta journée et noter un repas sans Internet, l&apos;application garde sur ton appareil, dans ton navigateur
+          seulement : ton prénom et ton forfait, ta dernière journée consultée (les aliments notés et tes cibles), les aliments que tu as déjà
+          vus, et les repas notés sans réseau en attente d&apos;envoi. Tout est effacé quand tu te déconnectes ou si un autre compte se connecte
+          sur le même appareil. Ton poids, tes habitudes et tes plans ne sont pas gardés sur l&apos;appareil. Sur un appareil partagé,
+          déconnecte-toi après usage.
+        </p>
 
         <h2>Pourquoi nous les utilisons</h2>
         <ul>

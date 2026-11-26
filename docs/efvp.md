@@ -38,7 +38,7 @@
 - **Cloisonnement** : chaque route vérifie que la donnée appartient à la personne connectée (revue indépendante sans faille trouvée, octobre 2026). Un pro ne voit que ses dossiers; l'accès au journal d'un client lié est coupé dès le retrait du consentement.
 - **Rôles** : accordés seulement à un courriel confirmé; nom du pro affiché aux clients fixé par l'admin (jamais un champ public).
 - **Consentements** : profil (santé), lien pro, photo de repas, notifications; chacun retirable.
-- **Navigateur** : politique de sécurité du contenu, interdiction d'intégration dans un cadre, caméra limitée au site, HSTS; aucune donnée de santé gardée en cache sur le téléphone.
+- **Navigateur** : politique de sécurité du contenu, interdiction d'intégration dans un cadre, caméra et micro limités au site, HSTS. Mode hors-ligne (novembre 2026) : le navigateur garde sur l'appareil le résumé du compte, la dernière journée consultée (aliments notés, cibles), les aliments déjà vus et les ajouts en attente d'envoi; effacés à la déconnexion ou au changement de compte; le poids, les habitudes, les plans et les dossiers des pros n'y sont jamais. Risque résiduel : appareil partagé ou perdu sans verrouillage (mention dans la politique de confidentialité).
 - **Journaux** : aucune donnée personnelle (règle du projet).
 - **Droits des personnes** : export complet (JSON) et suppression du compte depuis l'app.
 - **Continuité** : sauvegardes Railway + copie chiffrée hors Railway, restauration testée chaque nuit; surveillance chaque heure.

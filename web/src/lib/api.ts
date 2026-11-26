@@ -1,3 +1,4 @@
+import { PENDING, isNetworkError, offline, pendingEntry, setNetworkDown, type PendingAdd } from "./offline";
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
 
 export type Sex = "M" | "F";
@@ -78,7 +79,11 @@ export interface NutrientTotals { kcal: number; proteinG: number; carbG: number;
 
 /** What logging a food did to "Mon frigo": before/after in the item's unit (null = only marked used). */
 export interface FridgeUse { id: string; name: string; before: number | null; after: number | null; unit: string | null }
-export interface JournalEntry { id: string; meal: MealType; food: Food; quantity: number; nutrients: NutrientTotals; fridge?: FridgeUse | null }
+export interface JournalEntry {
+  id: string; meal: MealType; food: Food; quantity: number; nutrients: NutrientTotals; fridge?: FridgeUse | null;
+  /** Added without network: kept on this device, sent when the network is back. */
+  pending?: boolean;
+}
 export interface MealDay { meal: MealType; totals: NutrientTotals; entries: JournalEntry[] }
 export interface JournalDay { date: string; totals: NutrientTotals; meals: MealDay[] }
 export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealType }
@@ -189,11 +194,15 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+    });
+  } catch (e) { setNetworkDown(true); throw e; } // no network (see lib/offline.ts)
+  setNetworkDown(false);
   if (!res.ok) {
     let body: unknown;
     try { body = await res.json(); } catch { /* empty */ }
@@ -396,8 +405,35 @@ export const fridgeApi = {
 };
 
 /** Starred foods: first in search, listed in My foods. */
+let flushing = false;
+/**
+ * Sends the adds made without network, oldest first. Stops at the first network failure (tries again later);
+ * an add the API refuses (food removed since, date too old) is dropped. Tells the pages with "iam-synced".
+ */
+export async function flushQueue(): Promise<{ sent: number; dropped: number }> {
+  const out = { sent: 0, dropped: 0 };
+  if (flushing || typeof window === "undefined") return out;
+  flushing = true;
+  try {
+    for (const p of offline.queue()) {
+      try {
+        await request<JournalEntry>("/journal", { method: "POST", body: json({ date: p.date, meal: p.meal, foodId: p.food.id, quantity: p.quantity, useFridge: p.useFridge, clientId: p.clientId }) });
+        offline.remove(p.clientId);
+        out.sent++;
+      } catch (e) {
+        if (isNetworkError(e) || (e instanceof ApiError && (e.status === 401 || e.status >= 500 || e.status === 429))) break;
+        offline.remove(p.clientId);
+        out.dropped++;
+      }
+    }
+  } finally { flushing = false; }
+  if (out.sent || out.dropped) window.dispatchEvent(new CustomEvent("iam-synced", { detail: out }));
+  return out;
+}
+
 export const favoritesApi = {
-  list: () => request<Food[]>("/foods/favorites"),
+  list: () => request<Food[]>("/foods/favorites")
+    .then((l) => { offline.saveFavorites(l); return l; }, (e) => { if (isNetworkError(e)) return offline.favorites(); throw e; }),
   add: (id: number) => request<void>(`/foods/${id}/favorite`, { method: "PUT" }),
   remove: (id: number) => request<void>(`/foods/${id}/favorite`, { method: "DELETE" }),
 };
@@ -437,8 +473,14 @@ export const api = {
   register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
   login: (email: string, password: string) =>
     request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
-  logout: () => request<void>("/auth/logout", { method: "POST" }),
-  me: () => request<Me>("/me"),
+  logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => offline.clear()),
+  /** Without network: the account as last seen on this device, so the app can open. */
+  me: () => request<Me>("/me").then((m) => { offline.owner(m.id); offline.saveMe(m); return m; }, (e) => {
+    if (e instanceof ApiError && e.status === 401) offline.clear();
+    const kept = isNetworkError(e) ? offline.me() : null;
+    if (kept) return kept;
+    throw e;
+  }),
 
   activityLevels: () => request<ActivityLevelInfo[]>("/meta/activity-levels"),
   exercises: () => request<ExerciseInfo[]>("/meta/exercises"),
@@ -451,8 +493,10 @@ export const api = {
 
   /** Barcode (EAN/UPC): our database, then Open Food Facts. 404 not found, 422 incomplete values, 503 unavailable. */
   barcode: (code: string) => request<Food>(`/foods/barcode/${encodeURIComponent(code)}`),
+  /** Without network: looks in the foods already seen on this device. */
   searchFoods: (q: string, group?: FoodGroup) =>
-    request<Food[]>(`/foods?q=${encodeURIComponent(q)}${group ? `&group=${group}` : ""}&take=20`),
+    request<Food[]>(`/foods?q=${encodeURIComponent(q)}${group ? `&group=${group}` : ""}&take=20`)
+      .then((l) => { offline.saveFoods(l); return l; }, (e) => { if (isNetworkError(e)) return offline.searchFoods(q, group); throw e; }),
   computeFoods: (items: { foodId: number; quantity: number }[]) =>
     request<NutrientTotals>("/foods/compute", { method: "POST", body: json(items) }),
 
@@ -463,8 +507,16 @@ export const api = {
     request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items }) }),
   portal: () => request<{ url: string }>("/billing/portal", { method: "POST" }),
 
-  dashboard: (date: string) => request<Dashboard>(`/dashboard?date=${date}`),
-  journal: (date: string) => request<JournalDay>(`/journal/${date}`),
+  /** Both include the adds waiting to be sent; without network, the day as last seen on this device. */
+  dashboard: (date: string) => request<Dashboard>(`/dashboard?date=${date}`).then((d) => { offline.saveDashboard(d); return offline.dashboard(date, d)!; }, (e) => {
+    const kept = isNetworkError(e) ? offline.dashboard(date) : null;
+    if (kept) return kept;
+    throw e;
+  }),
+  journal: (date: string) => request<JournalDay>(`/journal/${date}`).then((d) => { offline.saveDay(d); return offline.day(date, d); }, (e) => {
+    if (isNetworkError(e)) return offline.day(date);
+    throw e;
+  }),
   /** Days with at least one entry (ISO dates), max 62 days. */
   journalDays: (from: string, to: string) => request<string[]>(`/journal/days?from=${from}&to=${to}`),
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
@@ -473,12 +525,32 @@ export const api = {
   weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
   badges: () => request<Badge[]>("/badges"),
   /** useFridge = false: only marks the fridge item used (no quantity taken off). */
-  addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }) =>
-    request<JournalEntry>("/journal", { method: "POST", body: json(e) }),
-  updateEntry: (id: string, e: { quantity?: number; meal?: MealType }) =>
-    request<JournalEntry>(`/journal/entries/${id}`, { method: "PATCH", body: json(e) }),
-  deleteEntry: (id: string) => request<void>(`/journal/entries/${id}`, { method: "DELETE" }),
-  recentFoods: () => request<RecentFood[]>("/journal/recent-foods"),
+  /** Without network (and for a food already seen on this device): kept in the queue, sent later by flushQueue. */
+  addEntry: async (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }): Promise<JournalEntry> => {
+    const clientId = crypto.randomUUID(); // the API saves an add only once per clientId
+    try { return await request<JournalEntry>("/journal", { method: "POST", body: json({ ...e, clientId }) }); }
+    catch (err) {
+      const food = isNetworkError(err) ? offline.food(e.foodId) : null;
+      if (!food) throw err;
+      const p: PendingAdd = { clientId, date: e.date, meal: e.meal, food, quantity: e.quantity, useFridge: e.useFridge, at: Date.now() };
+      offline.enqueue(p);
+      return pendingEntry(p);
+    }
+  },
+  updateEntry: async (id: string, e: { quantity?: number; meal?: MealType }): Promise<JournalEntry> => {
+    if (id.startsWith(PENDING)) {
+      const p = offline.update(id.slice(PENDING.length), e);
+      if (!p) throw new ApiError(404, "Cet ajout a déjà été envoyé. Recharge la page.", null);
+      return pendingEntry(p);
+    }
+    return request<JournalEntry>(`/journal/entries/${id}`, { method: "PATCH", body: json(e) });
+  },
+  deleteEntry: async (id: string): Promise<void> => {
+    if (id.startsWith(PENDING)) { offline.remove(id.slice(PENDING.length)); return; }
+    return request<void>(`/journal/entries/${id}`, { method: "DELETE" });
+  },
+  recentFoods: () => request<RecentFood[]>("/journal/recent-foods")
+    .then((l) => { offline.saveRecents(l); return l; }, (e) => { if (isNetworkError(e)) return offline.recents(); throw e; }),
 
   weight: (days: number) => request<WeightHistory>(`/weight?days=${days}`),
   putWeight: (date: string, weightKg: number) => request<WeightPoint>(`/weight/${date}`, { method: "PUT", body: json({ weightKg }) }),

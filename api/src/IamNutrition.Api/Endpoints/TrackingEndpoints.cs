@@ -13,7 +13,7 @@ namespace IamNutrition.Api.Endpoints;
 public static class TrackingEndpoints
 {
     /// <param name="UseFridge">Take the quantity off "Mon frigo" (false: only mark it used, e.g. a photo the member did not confirm).</param>
-    public sealed record AddEntryRequest(DateOnly Date, MealType Meal, int FoodId, double Quantity, bool UseFridge = true);
+    public sealed record AddEntryRequest(DateOnly Date, MealType Meal, int FoodId, double Quantity, bool UseFridge = true, Guid? ClientId = null);
     public sealed record UpdateEntryRequest(double? Quantity, MealType? Meal);
     public sealed record EntryDto(Guid Id, MealType Meal, FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients, FridgeEndpoints.FridgeUse? Fridge = null);
     public sealed record MealDto(MealType Meal, NutrientTotals Totals, List<EntryDto> Entries);
@@ -68,9 +68,12 @@ public static class TrackingEndpoints
             if (p is null) return NoProfile();
             if (BadDate(r.Date, clock)) return InvalidDate();
             if (r.Quantity is <= 0 or > MaxQuantity) return Results.Problem("Quantité invalide.", statusCode: 400);
+            // Same add sent again (offline queue, lost answer): return the entry already saved, add nothing.
+            if (r.ClientId is { } cid && await db.FoodLog.AsNoTracking().Include(x => x.Food).FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.ClientId == cid) is { } same)
+                return Results.Ok(ToEntry(same));
             var food = await db.Foods.AsNoTracking().Visible(p.Id).FirstOrDefaultAsync(f => f.Id == r.FoodId);
             if (food is null) return Results.Problem("Aliment introuvable.", statusCode: 400);
-            var e = new FoodLogEntry { ProfileId = p.Id, Date = r.Date, Meal = r.Meal, FoodId = food.Id, Quantity = r.Quantity };
+            var e = new FoodLogEntry { ProfileId = p.Id, Date = r.Date, Meal = r.Meal, FoodId = food.Id, Quantity = r.Quantity, ClientId = r.ClientId };
             db.FoodLog.Add(e);
             await db.SaveChangesAsync();
             // Logging a food that is in "Mon frigo" counts as using it (and takes the quantity off).
