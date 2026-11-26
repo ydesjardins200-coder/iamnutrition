@@ -8,7 +8,8 @@ import { Card, ErrorNote, ICONS, Ico, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { SplitBar } from "@/components/plans/SplitBar";
-import { DURATION_LABEL, DURATION_WEEKS, rangeText, stableText } from "@/components/plans/templates";
+import { DURATION_LABEL, DURATION_WEEKS, GOAL_ICON, TONE, rangeText, stableText } from "@/components/plans/templates";
+import { PhotoCard } from "@/components/app/PhotoCard";
 import { ApiError, api, planApi, templateApi, type MealPlan, type PlanProgram, type ProgramDuration, type TemplateDetail, type UnitSystem } from "@/lib/api";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
 
@@ -58,9 +59,15 @@ export default function TemplateDetailPage() {
       <Back />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-leaf-dark">Plan type · {TEMPLATE_GOAL_LABEL[card.goal]} · par I AM NUTRITION</p>
-          <h1 className="mt-1 font-display text-[2.2rem] font-extrabold leading-tight sm:text-[2.6rem]">{card.name}</h1>
-          <p className="mt-2 max-w-2xl text-spruce/75">{data.description || card.summary}</p>
+          <div className="app-rise">
+            <PhotoCard heading="h1" image={card.imageUrl} tone={TONE[card.goal]} icon={GOAL_ICON[card.goal]} title={card.name}
+              tags={[TEMPLATE_GOAL_LABEL[card.goal], "Par I AM NUTRITION"]}
+              meta={[
+                { icon: ICONS.planMeal, text: card.kind === "Weekly" ? "Semaine type de 7 jours" : "1 journée type" },
+                ...(personal ? [{ icon: ICONS.flame, text: `${nf0.format(personal.targetKcal)} kcal/jour pour toi` }] : []),
+              ]} />
+          </div>
+          <p className="mt-3 max-w-2xl text-[15px] text-spruce/75">{card.summary}{data.description && data.description !== card.summary ? ` ${data.description}` : ""}</p>
 
           <div role="radiogroup" aria-label="Durée" className={`mt-5 inline-grid gap-1 rounded-full border border-spruce/10 bg-white p-1 ${durations.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
             {durations.map((d) => (

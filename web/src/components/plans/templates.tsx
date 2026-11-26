@@ -1,7 +1,11 @@
 import type { PersonalTargets, ProgramDuration, TemplateGoal, UnitSystem } from "@/lib/api";
 import { kgToLb } from "@/lib/format";
+import type { Tone } from "@/components/app/PhotoCard";
 
 /** Icons per goal (stroke paths, 24×24). */
+/** Card color per goal. */
+export const TONE: Record<TemplateGoal, Tone> = { WeightLoss: "coral", Muscle: "plum", Cardio: "amber", Maintain: "leaf", Energy: "teal" };
+
 export const GOAL_ICON: Record<TemplateGoal, string> = {
   WeightLoss: "M3 7l6 6 4-4 8 8M15 17h6v-6",
   Muscle: "M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12",

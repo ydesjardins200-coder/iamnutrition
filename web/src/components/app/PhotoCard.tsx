@@ -16,13 +16,16 @@ const TONES: Record<Tone, { bg: string; band: string; glow: string }> = {
  * Big card with a cover photo (or a colored placeholder with the icon until the photo exists), tags on top
  * and a tinted band at the bottom with the title and a few facts. Used for plan templates and recipes.
  */
-export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, compact = false }: {
-  href: string; image?: string | null; tone: Tone; icon: string; tags: string[]; title: string; badge?: string;
-  meta: { icon: string; text: string }[]; compact?: boolean;
+export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, compact = false, heading = "h2" }: {
+  /** Without a link: a cover (e.g. at the top of a plan's page). */
+  href?: string; image?: string | null; tone: Tone; icon: string; tags: string[]; title: string; badge?: string;
+  meta: { icon: string; text: string }[]; compact?: boolean; heading?: "h1" | "h2";
 }) {
   const t = TONES[tone];
-  return (
-    <Link href={href} className={`app-press group relative block overflow-hidden rounded-[28px] bg-gradient-to-br shadow-[0_24px_48px_-30px_rgba(18,55,42,.55)] ${t.bg} ${compact ? "aspect-[4/3]" : "aspect-[16/11] sm:aspect-[16/10]"}`}>
+  const H = heading;
+  const cls = `group relative block overflow-hidden rounded-[28px] bg-gradient-to-br shadow-[0_24px_48px_-30px_rgba(18,55,42,.55)] ${t.bg} ${compact ? "aspect-[4/3]" : "aspect-[16/11] sm:aspect-[16/10]"}`;
+  const body = (
+    <>
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -36,17 +39,18 @@ export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, c
         <div className="flex flex-wrap gap-1.5">
           {tags.map((x) => <span key={x} className="rounded-full bg-black/35 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur-sm">{x}</span>)}
         </div>
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm"><Ico d={ICONS.chevR} size={17} /></span>
+        {href && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm"><Ico d={ICONS.chevR} size={17} /></span>}
       </div>
       <div className={`absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-3 text-white backdrop-blur-[2px] ${t.band}`}>
         <div className="flex items-center gap-2">
-          <h2 className={`min-w-0 truncate font-display font-bold leading-tight ${compact ? "text-[1.05rem]" : "text-[1.35rem]"}`}>{title}</h2>
+          <H className={`min-w-0 truncate font-display font-bold leading-tight ${compact ? "text-[1.05rem]" : heading === "h1" ? "text-[1.7rem] sm:text-[2rem]" : "text-[1.35rem]"}`}>{title}</H>
           {badge && <span className="shrink-0 rounded-md bg-[#ffe24d] px-1.5 py-0.5 text-[11px] font-extrabold uppercase text-[#2a2200]">{badge}</span>}
         </div>
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-white/90">
           {meta.map((m) => <span key={m.text} className="inline-flex items-center gap-1.5"><Ico d={m.icon} size={15} />{m.text}</span>)}
         </div>
       </div>
-    </Link>
+    </>
   );
+  return href ? <Link href={href} className={`app-press ${cls}`}>{body}</Link> : <div className={cls}>{body}</div>;
 }

@@ -5,12 +5,11 @@ import { useEffect, useState } from "react";
 import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { PhotoCard, type Tone } from "@/components/app/PhotoCard";
+import { PhotoCard } from "@/components/app/PhotoCard";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
-import { GOAL_ICON, expectedText } from "@/components/plans/templates";
-import { ApiError, api, templateApi, type TemplateCard, type TemplateGoal, type UnitSystem } from "@/lib/api";
+import { GOAL_ICON, TONE, expectedText } from "@/components/plans/templates";
+import { ApiError, api, templateApi, type TemplateCard, type UnitSystem } from "@/lib/api";
 
-const TONE: Record<TemplateGoal, Tone> = { WeightLoss: "coral", Muscle: "plum", Cardio: "amber", Maintain: "leaf", Energy: "teal" };
 
 /** Goal, then what stands out in the macros (at most 3 tags). */
 function templateTags(t: TemplateCard) {
