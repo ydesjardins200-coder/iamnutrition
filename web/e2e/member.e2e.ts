@@ -352,3 +352,10 @@ test("hors ligne : voir sa journée, noter un repas, envoi au retour du réseau"
   await expect(page.getByText("En attente", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pomme avec pelure/ })).toHaveCount(2);
 });
+
+test("liste d'épicerie sans plan : la page Plans explique pourquoi", async ({ page }) => {
+  await member(page.request, "epicerie");
+  await page.goto("/app/plans?vue=epicerie");
+  await expect(page.getByText("Pas encore de liste d'épicerie.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+});
