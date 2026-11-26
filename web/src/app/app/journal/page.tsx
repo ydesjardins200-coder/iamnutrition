@@ -71,12 +71,13 @@ function Journal() {
       {!day ? <JournalSkeleton /> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="space-y-4">
+            {targets && <DayStrip kcal={day.totals.kcal} target={targets.targetKcal} p={[day.totals.proteinG, targets.proteinRefG]} c={[day.totals.carbG, targets.carbG.mid]} f={[day.totals.fatG, targets.fatG.mid]} />}
             {day.meals.map((m, i) => {
               const fromYesterday = m.entries.length === 0 && (prev?.meals.find((x) => x.meal === m.meal)?.entries.length ?? 0) > 0;
               const k = m.totals, kcalP = k.proteinG * 4, kcalC = k.carbG * 4, kcalF = k.fatG * 9, sum = kcalP + kcalC + kcalF || 1;
               return (
                 <section key={m.meal} aria-labelledby={`meal-${m.meal}`} style={{ animationDelay: `${i * 0.04}s` }}
-                  className="app-rise overflow-hidden rounded-[24px] bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-18px_rgba(18,55,42,.3)]">
+                  className="app-rise overflow-hidden rounded-[28px] border border-spruce/[0.05] bg-white shadow-[0_1px_2px_rgba(18,55,42,.04),0_24px_48px_-32px_rgba(18,55,42,.32)]">
                   <div className="flex items-center gap-2 py-3.5 pl-5 pr-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
@@ -203,6 +204,26 @@ function FridgeToast({ uses, onClose }: { uses: FridgeUse[]; onClose: () => void
       {finished && <button type="button" onClick={out} className={btn}>À racheter</button>}
       <button type="button" onClick={undo} className={btn}>Annuler</button>
     </Toast>
+  );
+}
+
+/** Phone only: the day at a glance above the meals (the full total stays at the bottom / on the side). */
+function DayStrip({ kcal, target, p, c, f }: { kcal: number; target: number; p: [number, number]; c: [number, number]; f: [number, number] }) {
+  const left = Math.round(target - kcal);
+  const bar = ([v, t]: [number, number], color: string, label: string) => (
+    <div className="min-w-0 flex-1">
+      <div className="flex items-baseline justify-between text-[12px]"><span className="text-spruce/60">{label}</span><b className="tabular-nums">{nf0.format(v)}<span className="font-medium text-spruce/50">/{nf0.format(t)}</span></b></div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-spruce/[0.07]"><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(100, t > 0 ? (v / t) * 100 : 0)}%`, background: color }} /></div>
+    </div>
+  );
+  return (
+    <section aria-label="Résumé de la journée" className="glass-card app-rise !rounded-[24px] p-4 lg:hidden">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-display text-[1.6rem] font-bold leading-none tabular-nums">{nf0.format(Math.abs(left))}<span className="ml-1 font-sans text-[13px] font-semibold text-spruce/60">{left >= 0 ? "kcal restantes" : "kcal de plus"}</span></p>
+        <p className="text-[13px] tabular-nums text-spruce/60">{nf0.format(kcal)} / {nf0.format(target)}</p>
+      </div>
+      <div className="mt-3 flex gap-3">{bar(p, "#3e8e41", "Prot.")}{bar(c, "#e9a23b", "Gluc.")}{bar(f, "#9b74a6", "Lip.")}</div>
+    </section>
   );
 }
 

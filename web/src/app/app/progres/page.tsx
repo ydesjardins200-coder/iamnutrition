@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { WeightChart } from "@/components/app/WeightChart";
@@ -23,11 +24,13 @@ function Progress() {
   const [unit, setUnit] = useState<UnitSystem>("Imperial");
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<"semaine" | "poids">("semaine");
+  useEffect(() => { if (location.hash === "#poids") setTab("poids"); }, []);
 
   const load = useCallback((n: number) => api.weight(n).then(setH).catch(() => setError("Impossible de charger ton suivi.")), []);
   useEffect(() => { if (me.hasProfile) { load(days); } }, [me.hasProfile, days, load]);
   useEffect(() => { if (me.hasProfile) api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {}); }, [me.hasProfile]);
-  useEffect(() => { if (params.get("pesee") === "1") { setAdding(true); router.replace("/app/progres", { scroll: false }); } }, [params, router]);
+  useEffect(() => { if (params.get("pesee") === "1") { setAdding(true); setTab("poids"); router.replace("/app/progres", { scroll: false }); } }, [params, router]);
 
   if (!me.hasProfile) return <Welcome />;
 
@@ -36,8 +39,22 @@ function Progress() {
       <PageHead title="Progrès" action={<button type="button" onClick={() => setAdding(true)} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
-      <WeekRecapCard unit={unit} />
-      {!h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
+      <div role="tablist" aria-label="Vue" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-spruce/[0.06] bg-white/80 p-1 backdrop-blur sm:inline-grid sm:w-[360px]">
+        {([["semaine", "Ma semaine"], ["poids", "Mon poids"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`app-press min-h-11 rounded-full px-4 text-[15px] font-bold transition-colors ${tab === k ? "bg-spruce text-white" : "text-spruce/65 hover:text-spruce"}`}>{l}</button>
+        ))}
+      </div>
+      {tab === "semaine" ? (
+        <>
+          <Link href="/app/semaine" className="app-rise app-press mb-4 flex items-center gap-3 rounded-[24px] bg-[#5e3f68] px-5 py-4 text-white">
+            <span className="flex shrink-0 gap-1" aria-hidden><span className="h-9 w-2 rounded-full bg-[#b6e59e]" /><span className="h-9 w-2 rounded-full bg-[#f2b75a]" /><span className="h-9 w-2 rounded-full bg-white/40" /></span>
+            <span className="min-w-0 flex-1"><span className="block font-display text-lg font-bold leading-tight">Ta semaine en story</span><span className="block text-sm text-[#e7cdef]">Ton résumé en 5 écrans, à partager.</span></span>
+            <Ico d={ICONS.chevR} size={18} className="shrink-0" />
+          </Link>
+          <WeekRecapCard unit={unit} />
+        </>
+      ) : !h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
         <EmptyState icon={ICONS.scale} title="Ta première pesée"
           actions={<button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12 !px-6"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>}>
           Pèse-toi le matin, à jeun, toujours dans les mêmes conditions. Ta courbe et ta tendance apparaîtront ici dès la deuxième pesée.
@@ -79,12 +96,12 @@ function Progress() {
         </div>
       )}
 
-      {h && (h.entries.length > 0 || h.latest !== null) && (
+      {tab === "poids" && h && (h.entries.length > 0 || h.latest !== null) && (
         <BottomAction><button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button></BottomAction>
       )}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Ajouter une pesée">
-        <WeighInForm unit={unit} last={h?.latest ?? null} onSaved={() => { setAdding(false); load(days); }} />
+        <WeighInForm unit={unit} last={h?.latest ?? null} onSaved={() => { setAdding(false); setTab("poids"); load(days); }} />
       </Sheet>
     </>
   );

@@ -380,7 +380,7 @@ function WeightCard({ d }: { d: Dashboard }) {
     <Card className="app-rise flex flex-col [animation-delay:.04s]">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-xl font-bold">Poids</h2>
-        <Link href="/app/progres" className="text-sm font-semibold text-leaf hover:underline">Voir mes progrès</Link>
+        <Link href="/app/progres#poids" className="text-sm font-semibold text-leaf hover:underline">Voir mes progrès</Link>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="font-display text-[2.5rem] font-extrabold leading-none tracking-tight tabular-nums">{d.latestWeightKg ? fmtWeight(d.latestWeightKg, d.unitSystem) : "—"}</span>
