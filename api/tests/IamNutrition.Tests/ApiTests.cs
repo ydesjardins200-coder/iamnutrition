@@ -764,6 +764,33 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Week_story_counts_days_protein_and_the_food_of_the_week()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "Julie", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        string D(DateOnly x) => x.ToString("yyyy-MM-dd");
+        var yogurt = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=yogourt%20grec&take=1"))[0];
+        var chicken = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poitrine%20poulet&take=1"))[0];
+        async Task Log(DateOnly d, string meal, JsonElement f, double q) =>
+            (await c.PostAsJsonAsync("/api/journal", new { date = D(d), meal, foodId = f.GetProperty("id").GetInt32(), quantity = q })).EnsureSuccessStatusCode();
+        await Log(today, "Breakfast", yogurt, 175);
+        await Log(today.AddDays(-1), "Breakfast", yogurt, 175);
+        await Log(today.AddDays(-1), "Dinner", chicken, 300);
+
+        var s = await c.GetFromJsonAsync<JsonElement>($"/api/recap/story?end={D(today)}");
+        Assert.Equal("Julie", s.GetProperty("firstName").GetString());
+        Assert.Equal(2, s.GetProperty("daysLogged").GetInt32());
+        Assert.Equal(3, s.GetProperty("mealsLogged").GetInt32());
+        Assert.Equal(2, s.GetProperty("topFood").GetProperty("times").GetInt32()); // yogurt: 2 days
+        Assert.StartsWith("Yogourt", s.GetProperty("topFood").GetProperty("name").GetString());
+        Assert.Equal(D(today.AddDays(-1)), s.GetProperty("proteinRecordDate").GetString());
+        Assert.True(s.GetProperty("proteinTotalG").GetDouble() > s.GetProperty("proteinRecordG").GetDouble());
+        Assert.Equal(D(today.AddDays(-6)), s.GetProperty("from").GetString());
+        Assert.Equal("Yogourt grec", IamNutrition.Api.Endpoints.RecapEndpoints.ShortName("Yogourt grec, nature, 2 % M.G."));
+    }
+
+    [Fact]
     public async Task Grocery_scan_fills_the_fridge_and_the_journal_takes_from_it()
     {
         var c = await SignedInAsync();

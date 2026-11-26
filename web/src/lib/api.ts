@@ -76,6 +76,12 @@ export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealTy
 export interface HabitItem { code: string; label: string; done: boolean }
 export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number; fastingEnabled?: boolean }
 export interface WeightPoint { date: string; weightKg: number }
+/** "Ta semaine" (Monday to Sunday): counts and food names only, made to be shared. */
+export interface WeekStory {
+  from: string; to: string; firstName: string; daysLogged: number; daysOnTarget: number;
+  proteinTotalG: number; proteinRecordG: number | null; proteinRecordDate: string | null; daysProteinOk: number; targetProteinG: number | null;
+  topFood: { name: string; times: number } | null; streak: number; fridgeUsed: number; habitsDone: number; habitsPossible: number; mealsLogged: number;
+}
 export interface WeekRecap {
   from: string; to: string; daysLogged: number; avgKcal: number | null; avgProteinG: number | null; targetKcal: number | null; targetProteinG: number | null;
   daysOnTarget: number; daysProteinOk: number; avgWaterCups: number; waterTargetCups: number; habitsDone: number; habitsPossible: number;
@@ -421,6 +427,7 @@ export const api = {
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
   copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),
+  weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
   /** useFridge = false: only marks the fridge item used (no quantity taken off). */
   addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }) =>
     request<JournalEntry>("/journal", { method: "POST", body: json(e) }),

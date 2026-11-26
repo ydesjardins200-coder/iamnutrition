@@ -39,6 +39,15 @@ public static partial class RecapEndpoints
         double Coverage, List<Contributor> TopSodium);
     public sealed record Contributor(string Name, double SodiumMg);
 
+    /// <summary>
+    /// "Ta semaine": the week as a shareable story (Monday to Sunday). Only counts and food names, nothing about
+    /// weight or health, since the member may share it.
+    /// </summary>
+    public sealed record WeekStory(DateOnly From, DateOnly To, string FirstName, int DaysLogged, int DaysOnTarget,
+        double ProteinTotalG, double? ProteinRecordG, DateOnly? ProteinRecordDate, int DaysProteinOk, double? TargetProteinG,
+        StoryFood? TopFood, int Streak, int FridgeUsed, int HabitsDone, int HabitsPossible, int MealsLogged);
+    public sealed record StoryFood(string Name, int Times);
+
     public static void MapRecap(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api").RequireAuthorization();
@@ -77,7 +86,53 @@ public static partial class RecapEndpoints
             var to = end is { } e && e <= today && e >= new DateOnly(2020, 1, 7) ? e : today;
             return Results.Ok(await BuildAsync(db, p, to, engine, clock, settings.Value));
         }).WithTags("Journal");
+
+        // The story of the week ending on `end` (a Sunday on the device; default: the last Sunday, or today if Sunday).
+        g.MapGet("/recap/story", async (DateOnly? end, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var to = end is { } e && e <= today.AddDays(1) && e >= new DateOnly(2020, 1, 7) ? e : today.AddDays(-(((int)today.DayOfWeek) % 7));
+            return Results.Ok(await StoryAsync(db, p, to, engine, clock));
+        }).WithTags("Journal");
     }
+
+    internal static async Task<WeekStory> StoryAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock)
+    {
+        var from = to.AddDays(-6);
+        var t = NutritionEndpoints.TargetsFor(p, engine, clock);
+        var entries = await db.FoodLog.AsNoTracking().Include(e => e.Food).Where(e => e.ProfileId == p.Id && e.Date >= from && e.Date <= to).ToListAsync();
+        var days = entries.GroupBy(e => e.Date)
+            .Select(d => (Date: d.Key, N: d.Aggregate(NutrientTotals.Zero, (a, e) => a + NutritionEngine.ForQuantity(e.Food!.ToNutrients(), e.Quantity)))).ToList();
+        var record = days.OrderByDescending(d => d.N.ProteinG).Select(d => ((double, DateOnly)?)(Math.Round(d.N.ProteinG), d.Date)).FirstOrDefault();
+        // The food logged on the most different days (then most often); water and seasonings don't count.
+        var top = entries.Where(e => !NotAFood().IsMatch(e.Food!.Name) && !Seasoning().IsMatch(TextNormalizer.Normalize(e.Food!.Name)))
+            .GroupBy(e => e.FoodId)
+            .Select(g => (Name: g.First().Food!.Name, Days: g.Select(e => e.Date).Distinct().Count(), Times: g.Count()))
+            .OrderByDescending(x => x.Days).ThenByDescending(x => x.Times).FirstOrDefault();
+        var habits = await db.HabitLogs.AsNoTracking().Where(h => h.ProfileId == p.Id && h.Date >= from && h.Date <= to).ToListAsync();
+        var allowed = HabitCodes.Allowed(p.FastingHabit);
+        var fridgeUsed = await db.FridgeItems.CountAsync(x => x.ProfileId == p.Id && x.LastUsedOn >= from && x.LastUsedOn <= to);
+        return new WeekStory(from, to, p.FirstName, days.Count,
+            t is null ? 0 : days.Count(d => Math.Abs(d.N.Kcal - t.TargetKcal) <= t.TargetKcal * 0.10),
+            Math.Round(days.Sum(d => d.N.ProteinG)), record?.Item1, record?.Item2,
+            t is null ? 0 : days.Count(d => d.N.ProteinG >= t.ProteinG.Min), t is null ? null : Math.Round(t.ProteinRefG),
+            top.Name is null ? null : new StoryFood(ShortName(top.Name), top.Days),
+            await TrackingEndpoints.StreakAsync(db, p.Id, to), fridgeUsed,
+            habits.Sum(h => System.Numerics.BitOperations.PopCount((uint)(h.HabitsMask & allowed))), HabitCodes.For(p.FastingHabit).Count() * 7,
+            entries.Select(e => (e.Date, e.Meal)).Distinct().Count());
+    }
+
+    /// <summary>"Yogourt grec, nature, 2 % M.G." → "Yogourt grec": the name before the first detail.</summary>
+    public static string ShortName(string name)
+    {
+        var s = name.Split(',', '(')[0].Trim();
+        return s.Length is > 0 and <= 40 ? s : name.Length <= 40 ? name : name[..40].TrimEnd();
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(sel|poivre|huile|epice|vinaigre|cafe|the|eau|sucre|edulcorant|lait 2|lait 1|lait ecreme)\b")]
+    private static partial System.Text.RegularExpressions.Regex Seasoning();
 
     internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null)
     {

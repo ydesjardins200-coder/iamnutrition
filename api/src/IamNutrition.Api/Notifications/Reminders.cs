@@ -90,7 +90,7 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
         }
         if (s.WeeklyRecapEnabled && date.DayOfWeek == DayOfWeek.Sunday && Due(time, RecapAt)
             && await db.FoodLog.AnyAsync(f => f.ProfileId == p.Id && f.Date > date.AddDays(-7) && f.Date <= date, ct))
-            due.Add(("recap", new PushMessage("I AM NUTRITION", "Ton bilan de la semaine est prêt.", "/app/progres#bilan", "recap")));
+            due.Add(("recap", new PushMessage("I AM NUTRITION", "Ta semaine est prête : viens voir ton résumé.", "/app/semaine", "recap")));
         if (s.FridgeEnabled)
         {
             if (Due(time, FridgeExpiryAt))
