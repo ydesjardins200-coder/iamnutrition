@@ -21,6 +21,10 @@ public sealed class MealPhotoOptions
     public int RecipeDailyLimit { get; set; } = 10;
     /// <summary>"Ajout en une phrase" (text or voice) per member per day: text only, much cheaper than a photo.</summary>
     public int TextDailyLimit { get; set; } = 40;
+    /// <summary>Estimated cost of one call, in US dollars (admin dashboard only; the real bill is Anthropic's).</summary>
+    public decimal CostPhotoUsd { get; set; } = 0.0006m;
+    public decimal CostTextUsd { get; set; } = 0.0003m;
+    public decimal CostRecipeUsd { get; set; } = 0.004m;
     /// <summary>Largest accepted upload (the web app resizes to ~1024 px before sending).</summary>
     public int MaxBytes { get; set; } = 5_000_000;
 }

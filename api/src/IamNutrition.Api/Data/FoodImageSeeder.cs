@@ -18,7 +18,7 @@ public static class FoodImageSeeder
         if (!File.Exists(path)) return 0;
         var map = Load(path);
         var foods = await db.Foods.Where(f => f.OwnerProfileId == null && (f.Source == "dom-excel" || f.Source == ExtraFoodSeeder.Source)
-                                              && (f.ImageUrl == null || f.ImageUrl.StartsWith(Prefix))).ToListAsync(ct);
+                                              && f.EditedAt == null && (f.ImageUrl == null || f.ImageUrl.StartsWith(Prefix))).ToListAsync(ct);
         var n = 0;
         foreach (var f in foods)
         {

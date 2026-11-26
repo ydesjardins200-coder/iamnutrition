@@ -167,6 +167,25 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("ClientSupplements");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.CoachMessage", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("CoachMessages");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.FavoriteFood", b =>
                 {
                     b.Property<Guid>("ProfileId")
@@ -222,6 +241,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<int?>("CnfFoodId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<double>("FatG")
                         .HasColumnType("double precision");
@@ -345,6 +367,25 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("ProfileId", "Date");
 
                     b.ToTable("FoodLog");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.FoodSearchMiss", b =>
+                {
+                    b.Property<string>("Term")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("LastAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Term");
+
+                    b.HasIndex("Count");
+
+                    b.ToTable("FoodSearchMisses");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.FridgeItem", b =>
