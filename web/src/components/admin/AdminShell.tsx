@@ -23,6 +23,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const nav = [
     ...(isAdmin ? [{ href: "/admin", label: "Tableau de bord", icon: DASH, active: path === "/admin" }] : []),
     { href: "/admin/plans", label: "Plans types", icon: ICONS.planMeal, active: path.startsWith("/admin/plans") },
+    { href: "/admin/recettes", label: "Recettes", icon: ICONS.journal, active: path.startsWith("/admin/recettes") },
     { href: "/admin/aliments", label: "Aliments", icon: ICONS.book, active: path.startsWith("/admin/aliments") },
     { href: "/admin/coach", label: "Conseils du coach", icon: ICONS.bulb, active: path.startsWith("/admin/coach") },
     ...(isAdmin ? [

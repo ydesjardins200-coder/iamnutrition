@@ -56,6 +56,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${path.startsWith("/app/frigo") ? "bg-sprout text-spruce" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
             <Ico d={ICONS.fridge} />Mon frigo
           </Link>
+          <Link href="/app/recettes" aria-current={path.startsWith("/app/recettes") ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${path.startsWith("/app/recettes") ? "bg-sprout text-spruce" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
+            <Ico d={ICONS.book} />Recettes
+          </Link>
           <Link href="/app/plans?vue=epicerie" className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-spruce/70 transition-colors hover:bg-spruce/[0.05] hover:text-spruce">
             <Ico d={ICONS.cart} />Liste d&apos;épicerie
           </Link>
@@ -121,7 +125,7 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
     { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/frigo", label: "Mon frigo", sub: "Ton inventaire", icon: ICONS.fridge, tint: "from-[#dff1ea] to-[#f4fbf8] text-[#1f5a47]" },
-    { href: "/app/aliments/recette", label: "Recette", sub: "Créer une recette", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
+    { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 pb-2">

@@ -83,6 +83,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Group).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.Unit).HasConversion<string>().HasMaxLength(12);
             e.Property(x => x.Source).HasMaxLength(20);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.Property(x => x.Instructions).HasMaxLength(6000);
             e.Property(x => x.Barcode).HasMaxLength(20);
             e.HasIndex(x => x.NormalizedName);
             e.HasIndex(x => x.Barcode);

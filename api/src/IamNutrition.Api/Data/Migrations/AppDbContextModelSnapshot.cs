@@ -242,6 +242,10 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<int?>("CnfFoodId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<DateTimeOffset?>("EditedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -261,6 +265,10 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<string>("ImageUrl")
                         .HasColumnType("text");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(6000)
+                        .HasColumnType("character varying(6000)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -289,6 +297,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<double>("Portion")
                         .HasColumnType("double precision");
+
+                    b.Property<int?>("PrepMinutes")
+                        .HasColumnType("integer");
 
                     b.Property<double>("ProteinG")
                         .HasColumnType("double precision");

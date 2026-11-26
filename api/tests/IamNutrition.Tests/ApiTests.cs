@@ -828,6 +828,44 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Team_publishes_recipes_members_browse_log_and_copy_them()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "R", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/content/recipes")).StatusCode);
+        var foods = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz")).EnumerateArray().Where(f => !f.GetProperty("recipe").GetBoolean()).Take(2).Select(f => f.GetProperty("id").GetInt32()).ToList();
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var name = $"Bol {Guid.NewGuid():N}"[..14];
+        var edit = new { name, servings = 2, ingredients = foods.Select(id => new { foodId = id, quantity = 150 }).ToArray(), description = "Rapide et nourrissant.", instructions = "Cuire le riz.\nServir.", prepMinutes = 20, imageUrl = "/recettes/bol.webp", isActive = false };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/content/recipes", edit with { imageUrl = "javascript:x" })).StatusCode);
+        var id = (await (await admin.PostAsJsonAsync("/api/admin/content/recipes", edit)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        // Not published yet: members don't see it.
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/api/recipes/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/content/recipes/{id}", edit with { isActive = true, servings = 3 })).StatusCode);
+
+        var list = await c.GetFromJsonAsync<JsonElement>("/api/recipes");
+        var card = list.EnumerateArray().Single(r => r.GetProperty("food").GetProperty("id").GetInt32() == id);
+        Assert.Equal(3, card.GetProperty("servings").GetDouble());
+        var page = await c.GetFromJsonAsync<JsonElement>($"/api/recipes/{id}");
+        Assert.Equal("Cuire le riz.\nServir.", page.GetProperty("instructions").GetString());
+        Assert.Equal(2, page.GetProperty("recipe").GetProperty("ingredients").GetArrayLength());
+        // Shared: found in the search like any food, not "mine".
+        var hit = (await c.GetFromJsonAsync<JsonElement>($"/api/foods?q={Uri.EscapeDataString(name)}")).EnumerateArray().Single();
+        Assert.True(hit.GetProperty("recipe").GetBoolean());
+        Assert.False(hit.GetProperty("mine").GetBoolean());
+
+        // Copy into "Mes recettes".
+        var copy = await (await c.PostAsJsonAsync($"/api/recipes/{id}/copy", new { })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(copy.GetProperty("food").GetProperty("mine").GetBoolean());
+        Assert.Equal(3, copy.GetProperty("servings").GetDouble());
+
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "recipe.create");
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();
