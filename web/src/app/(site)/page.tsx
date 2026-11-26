@@ -33,15 +33,12 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <HeroCarousel />
 
-      <PocketFeaturesSection />
-
-      <JourneySection />
-
-      <SupplementsSection />
-
-      <PricingSection />
-
-      <FinalStepSection />
+      {/* Below the fold: the browser skips layout and paint until they come near the screen (same HTML for search engines). */}
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_1100px]"><PocketFeaturesSection /></div>
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_1400px]"><JourneySection /></div>
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><SupplementsSection /></div>
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><PricingSection /></div>
+      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_600px]"><FinalStepSection /></div>
     </>
   );
 }

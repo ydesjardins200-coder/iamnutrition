@@ -124,7 +124,11 @@ public static class AdminEndpoints
                 if ((await users.GetUsersInRoleAsync(Roles.Admin)).Count <= 1) return Results.Problem("Il doit toujours rester au moins un admin.", statusCode: 409);
             }
             if (add.Count > 0) await users.AddToRolesAsync(user, add);
-            if (remove.Count > 0) await users.RemoveFromRolesAsync(user, remove);
+            if (remove.Count > 0)
+            {
+                await users.RemoveFromRolesAsync(user, remove);
+                await users.UpdateSecurityStampAsync(user); // open sessions lose the access within a minute (SecurityStamp check)
+            }
             foreach (var x in add) await AuditAsync(db, http, "role.add", user.Email ?? email, x);
             foreach (var x in remove) await AuditAsync(db, http, "role.remove", user.Email ?? email, x);
             return Results.Ok(new { roles = wanted });

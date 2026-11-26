@@ -75,7 +75,7 @@ const SLIDES: Slide[] = [
 const AUTOPLAY_MS = 7000;
 
 /**
- * Full-screen hero, 3 slides. Every card stays mounted (state preserved between slides).
+ * Full-screen hero, 3 slides. A card is mounted the first time its slide shows, then stays mounted (state preserved).
  * Autoplay 7 s: paused on hover/focus, stopped for good after any interaction,
  * disabled under prefers-reduced-motion.
  */
@@ -84,10 +84,13 @@ export function HeroCarousel() {
   // Photos: the first one at once, the others after the page has loaded (keeps the first paint light).
   const [shown, setShown] = useState<Set<number>>(() => new Set([0]));
   useEffect(() => {
-    const t = setTimeout(() => setShown(new Set(SLIDES.map((_, i) => i))), 3500);
+    const t = setTimeout(() => setShown(new Set(SLIDES.map((_, i) => i))), 6000); // just before the first autoplay (7 s)
     return () => clearTimeout(t);
   }, []);
   useEffect(() => { setShown((s) => (s.has(index) ? s : new Set([...s, index]))); }, [index]);
+  // Cards: only the first one at load (lighter hydration on phones), the others when their slide first shows.
+  const [visited, setVisited] = useState<Set<number>>(() => new Set([0]));
+  useEffect(() => { setVisited((s) => (s.has(index) ? s : new Set([...s, index]))); }, [index]);
   const [paused, setPaused] = useState(false);
   const [stopped, setStopped] = useState(false);
   const reduced = usePrefersReducedMotion();
@@ -189,7 +192,7 @@ export function HeroCarousel() {
             {SLIDES.map((s, i) => (
               <div key={s.id} hidden={i !== index}>
                 <div style={{ "--glass-a": s.glass } as React.CSSProperties}>
-                  <SlideActivation active={i === index}><s.Card /></SlideActivation>
+                  {visited.has(i) && <SlideActivation active={i === index}><s.Card /></SlideActivation>}
                 </div>
               </div>
             ))}

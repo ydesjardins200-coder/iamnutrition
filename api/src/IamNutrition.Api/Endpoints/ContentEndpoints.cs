@@ -148,7 +148,7 @@ public static class ContentEndpoints
         if (new[] { r.Kcal, r.ProteinG, r.CarbG, r.FatG }.Any(v => v is < 0 or > 5000)) return "Valeurs nutritives invalides.";
         if (new[] { r.FibreG, r.SodiumMg, r.SatFatG, r.SugarG }.Any(v => v is < 0 or > 50000)) return "Valeurs nutritives invalides.";
         if (r.GlycemicIndex is < 0 or > 150) return "Indice glycémique invalide.";
-        if (r.ImageUrl is { Length: > 0 } u && !(u.StartsWith(FoodImageSeeder.Prefix) || u.StartsWith(ImageEndpoints.Prefix) || u.StartsWith("https://"))) return "Photo : choisis une photo de la bibliothèque.";
+        if (r.ImageUrl is { Length: > 0 } u && !(u.StartsWith(FoodImageSeeder.Prefix) || u.StartsWith(ImageEndpoints.Prefix))) return "Photo : choisis une photo de la bibliothèque ou téléverse-la.";
         return null;
     }
 }

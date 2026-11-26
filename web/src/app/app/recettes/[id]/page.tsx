@@ -49,7 +49,7 @@ export default function RecipeView() {
       <Back />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div className="space-y-4">
-          <PhotoCard heading="h1" image={f.imageUrl} tone={TONES[f.id % 5]} icon={ICONS.book} title={f.name}
+          <PhotoCard eager heading="h1" image={f.imageUrl} tone={TONES[f.id % 5]} icon={ICONS.book} title={f.name}
             tags={["I AM NUTRITION", ...(r.prepMinutes ? [`${r.prepMinutes} min`] : [])]}
             meta={[{ icon: ICONS.flame, text: `${nf0.format(f.kcal)} kcal / portion` }, { icon: ICONS.user, text: `${nf1.format(r.recipe.servings)} portion${r.recipe.servings > 1 ? "s" : ""}` }]} />
           {r.description && <p className="text-[17px] leading-relaxed text-spruce/80">{r.description}</p>}

@@ -28,7 +28,7 @@ export default function Recipes() {
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((r, i) => (
               <li key={r.food.id} className="app-rise" style={{ animationDelay: `${i * 0.04}s` }}>
-                <PhotoCard compact href={`/app/recettes/${r.food.id}`} image={r.food.imageUrl} tone={TONES[r.food.id % 5]} icon={ICONS.book} title={r.food.name}
+                <PhotoCard compact eager={i === 0} href={`/app/recettes/${r.food.id}`} image={r.food.imageUrl} tone={TONES[r.food.id % 5]} icon={ICONS.book} title={r.food.name}
                   tags={[...(r.prepMinutes ? [`${r.prepMinutes} min`] : []), ...(r.food.proteinG >= 25 ? ["Protéines+"] : []), ...(r.food.kcal <= 400 ? ["Léger"] : [])]}
                   meta={[{ icon: ICONS.flame, text: `${nf0.format(r.food.kcal)} kcal` }, { icon: ICONS.check, text: `${nf0.format(r.food.proteinG)} g de protéines` }]} />
                 {r.description && <p className="mt-1.5 line-clamp-2 px-1 text-sm text-spruce/65">{r.description}</p>}

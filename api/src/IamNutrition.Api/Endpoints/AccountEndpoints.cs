@@ -185,6 +185,7 @@ public static class AccountEndpoints
             var user = await users.FindByEmailAsync(email);
             if (user is null) return Results.NotFound();
             await users.RemoveFromRoleAsync(user, role);
+            await users.UpdateSecurityStampAsync(user);
             return Results.NoContent();
         });
     }

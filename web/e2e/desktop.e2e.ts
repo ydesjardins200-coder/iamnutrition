@@ -90,7 +90,7 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   // Photo uploaded from the computer: resized in the browser, stored by the API.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4UWGDFTEMLQkAQfNfAVTFtrMAAAAASUVORK5CYII=", "base64");
   await page.locator('input[type="file"]').setInputFiles({ name: "bol.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByLabel("Chemin ou adresse de la photo")).toHaveValue(/^\/api\/images\//);
+  await expect(page.getByLabel("Chemin de la photo sur le site")).toHaveValue(/^\/api\/images\//);
   await page.getByLabel("Publiée (visible par les membres)").check();
   await page.getByRole("button", { name: "Créer la recette" }).click();
   await expect(page.getByRole("heading", { name: recipeName })).toBeVisible();

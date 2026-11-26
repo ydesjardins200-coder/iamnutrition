@@ -65,7 +65,7 @@ export default function TemplateDetailPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div>
           <div className="app-rise">
-            <PhotoCard heading="h1" image={card.imageUrl} tone={TONE[card.goal]} icon={GOAL_ICON[card.goal]} title={card.name}
+            <PhotoCard eager heading="h1" image={card.imageUrl} tone={TONE[card.goal]} icon={GOAL_ICON[card.goal]} title={card.name}
               tags={[TEMPLATE_GOAL_LABEL[card.goal], "Par I AM NUTRITION"]}
               meta={[
                 { icon: ICONS.planMeal, text: card.kind === "Weekly" ? "Semaine type de 7 jours" : "1 journée type" },

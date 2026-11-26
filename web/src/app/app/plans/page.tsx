@@ -52,7 +52,9 @@ function Plans() {
     linkApi.sharedPlans().then(setShared).catch(() => {});
     api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {});
     if (can(me, "plan-templates")) templateApi.current().then((p) => setProgram(p ?? null)).catch(() => {});
-    P.list().then(setMine).catch((e) => { if (e instanceof ApiError && e.status === 403) setLocked(true); setMine([]); });
+    // Without the "meal-plans" access, don't ask (the API would answer 403): show the lock right away.
+    if (!can(me, "meal-plans")) { setLocked(true); setMine([]); }
+    else P.list().then(setMine).catch((e) => { if (e instanceof ApiError && e.status === 403) setLocked(true); setMine([]); });
   }, [me]);
 
   // Old deep link (menu "Liste d'épicerie"): the grocery list of the plan you follow, else your latest plan.
@@ -182,7 +184,7 @@ function Gallery({ templates, unit, premium, following }: { templates: TemplateC
         <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-3">
           {list.map((t, i) => (
             <li key={t.id} className="app-rise w-[84%] shrink-0 snap-center sm:w-[60%] md:w-auto" style={{ animationDelay: `${i * 0.05}s` }}>
-              <PhotoCard href={`/app/plans-types/${t.id}`} image={t.imageUrl} tone={TONE[t.goal]} icon={GOAL_ICON[t.goal]} tags={templateTags(t)} title={t.name}
+              <PhotoCard eager={i < 2} href={`/app/plans-types/${t.id}`} image={t.imageUrl} tone={TONE[t.goal]} icon={GOAL_ICON[t.goal]} tags={templateTags(t)} title={t.name}
                 meta={[
                   { icon: ICONS.planMeal, text: t.kind === "Weekly" ? "7 jours" : "1 journée" },
                   { icon: GOAL_ICON[t.goal], text: expectedText(t.goal, t.personal, unit) },
