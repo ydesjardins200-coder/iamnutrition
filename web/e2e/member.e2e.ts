@@ -213,3 +213,24 @@ test("épicerie scannée dans le frigo, puis le journal en retire (avec annulati
     return f.items.find((i: { name: string }) => i.name === `Lait e2e ${code}`)?.quantity;
   }).toBe(1);
 });
+
+test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de protéines", async ({ page }) => {
+  await member(page.request, "celebre");
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/(Bon matin|Bon après-midi|Bonsoir), Julie\./);
+  await expect(page.getByText("Commence par ton déjeuner, on s'occupe du reste.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Défi protéines" })).toBeVisible();
+
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const food = (await (await page.request.get("/api/foods?q=poitrine%20poulet&take=1")).json())[0];
+  expect((await page.request.post("/api/journal", { data: { date: today, meal: "Dinner", foodId: food.id, quantity: 2000 } })).ok()).toBeTruthy();
+  await page.reload();
+  const dialog = page.getByRole("dialog", { name: "Protéines : cible atteinte!" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Continuer" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload(); // once a day only
+  await expect(page.getByRole("region", { name: "Calories et macronutriments" })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expectNoOverflow(page);
+});
