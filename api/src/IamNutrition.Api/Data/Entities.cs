@@ -461,3 +461,20 @@ public sealed class ClientSupplement
     public string? Note { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// What an admin or content editor did (who, when, what, on what). Never personal health data in the details (Law 25):
+/// a role name, a plan name, a field name, not a weight or a journal entry.
+/// </summary>
+public sealed class AdminAuditEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+    public Guid ActorUserId { get; set; }
+    public string ActorEmail { get; set; } = "";
+    /// <summary>Short code, e.g. "role.add", "role.remove", "template.publish".</summary>
+    public string Action { get; set; } = "";
+    /// <summary>What it applied to (an email, a plan name).</summary>
+    public string Target { get; set; } = "";
+    public string? Details { get; set; }
+}

@@ -490,3 +490,24 @@ export const api = {
     request<void>("/account/password", { method: "POST", body: json({ currentPassword, newPassword }) }),
   deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: json({ password }) }),
 };
+
+// ---------- Administration (admin role; plan types also for the "content" role) ----------
+export type StaffRole = "admin" | "content" | "pro";
+export interface AdminDashboard {
+  users: { total: number; last7: number; last30: number };
+  profiles: number;
+  premium: { active: number; trialing: number; pastDue: number; canceling: number; canceled30: number; mrr: number; monthly: number; sixMonths: number; yearly: number; other: number };
+  active: { day: number; week: number; month: number };
+  ai: { photosToday: number; sentencesToday: number; recipesToday: number; photos30: number; sentences30: number; recipes30: number };
+  pros: number; pendingProRequests: number;
+  signups: { date: string; count: number }[];
+}
+export interface TeamMember { email: string; roles: StaffRole[]; emailConfirmed: boolean; createdAt: string; isMe: boolean }
+export interface AuditEntry { at: string; actorEmail: string; action: string; target: string; details: string | null }
+export const adminApi = {
+  dashboard: () => request<AdminDashboard>("/admin/dashboard"),
+  team: () => request<TeamMember[]>("/admin/team"),
+  setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
+  audit: (take = 200) => request<AuditEntry[]>(`/admin/audit?take=${take}`),
+};
+

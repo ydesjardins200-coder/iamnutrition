@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
@@ -11,6 +11,7 @@ import { TEMPLATE_GOAL_LABEL, TEMPLATE_GOALS } from "@/lib/labels";
 
 /** Admin (Dom): plan templates offered to Premium members. */
 export default function TemplatesPage() {
+  const base = usePathname().startsWith("/admin") ? "/admin/plans" : "/pro/modeles";
   const { me } = useMe();
   const router = useRouter();
   const [list, setList] = useState<AdminTemplate[] | null>(null);
@@ -33,7 +34,7 @@ export default function TemplatesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((t) => (
-            <Link key={t.id} href={`/pro/modeles/${t.id}`} className="block rounded-[24px] border border-white/80 bg-white/85 p-5 shadow-[0_18px_40px_-30px_rgba(18,55,42,.55)] transition hover:border-leaf/40">
+            <Link key={t.id} href={`${base}/${t.id}`} className="block rounded-[24px] border border-white/80 bg-white/85 p-5 shadow-[0_18px_40px_-30px_rgba(18,55,42,.55)] transition hover:border-leaf/40">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-[0.1em] text-leaf-dark">{TEMPLATE_GOAL_LABEL[t.goal]} · {t.kind === "Weekly" ? "Semaine" : "Journée"}</p>
@@ -50,7 +51,7 @@ export default function TemplatesPage() {
       )}
 
       <Sheet open={creating} onClose={() => setCreating(false)} title="Nouveau plan type">
-        <CreateForm onCreated={(t) => router.push(`/pro/modeles/${t.id}`)} />
+        <CreateForm onCreated={(t) => router.push(`${base}/${t.id}`)} />
       </Sheet>
     </>
   );

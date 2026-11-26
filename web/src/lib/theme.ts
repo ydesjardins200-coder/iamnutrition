@@ -27,4 +27,4 @@ export function saveTheme(choice: ThemeChoice) {
 }
 
 /** Inline script for <head>: applies the theme before the first paint on /app and /pro pages (no white flash). */
-export const THEME_BOOT = `(function(){try{var p=location.pathname;if(p.indexOf('/app')!==0&&p.indexOf('/pro')!==0)return;var c=localStorage.getItem('${THEME_KEY}');var d=c==='dark'||(c!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();`;
+export const THEME_BOOT = `(function(){try{var p=location.pathname;if(p.indexOf('/app')!==0&&p.indexOf('/pro')!==0&&p.indexOf('/admin')!==0)return;var c=localStorage.getItem('${THEME_KEY}');var d=c==='dark'||(c!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.theme='dark';}catch(e){}})();`;

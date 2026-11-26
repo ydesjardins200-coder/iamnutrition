@@ -36,12 +36,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
+    public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
 
         b.Entity<AppUser>(e => e.Property(x => x.ProDisplayName).HasMaxLength(100));
+        b.Entity<AdminAuditEntry>(e =>
+        {
+            e.HasIndex(x => x.At);
+            e.Property(x => x.ActorEmail).HasMaxLength(256);
+            e.Property(x => x.Action).HasMaxLength(60);
+            e.Property(x => x.Target).HasMaxLength(256);
+            e.Property(x => x.Details).HasMaxLength(1000);
+        });
 
         b.Entity<Profile>(e =>
         {

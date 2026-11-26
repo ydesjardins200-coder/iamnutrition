@@ -26,10 +26,24 @@ test("portail pro : client, plan et page d'impression", async ({ page, baseURL }
   await expect(page.getByText("Semaine de Léa").first()).toBeVisible();
 });
 
-test("admin : liste des plans types et demandes d'accès", async ({ page }) => {
+test("administration : tableau de bord, plans types, équipe, journal", async ({ page }) => {
   await loginAdmin(page.request);
-  await page.goto("/pro/modeles");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Revenus mensuels (MRR)" })).toBeVisible();
+  await page.goto("/admin/plans");
   await expect(page.getByRole("heading", { name: "Plans types" })).toBeVisible();
-  await page.goto("/pro/demandes");
+  await page.goto("/admin/demandes");
   await expect(page.getByRole("heading", { name: "Demandes d'accès" })).toBeVisible();
+
+  // Give the "Contenu" access to a new account, then find it in the log.
+  const email = uniqueEmail("contenu");
+  expect((await page.request.post("/api/auth/register", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  sql(`update "AspNetUsers" set "EmailConfirmed" = true where "Email" = '${email}'`);
+  await loginAdmin(page.request);
+  await page.goto("/admin/equipe");
+  await page.getByLabel("Courriel du compte").fill(email);
+  await page.getByRole("button", { name: "Donner l'accès" }).click();
+  await expect(page.getByRole("group", { name: `Accès de ${email}` }).getByRole("button", { name: "Contenu" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/admin/journal");
+  await expect(page.getByText(email).first()).toBeVisible();
 });

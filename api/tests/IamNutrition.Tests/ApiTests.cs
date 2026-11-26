@@ -677,6 +677,44 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_dashboard_team_roles_and_audit()
+    {
+        var member = await SignedInAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/admin/dashboard")).StatusCode);
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var dash = await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard");
+        Assert.True(dash.GetProperty("users").GetProperty("total").GetInt32() >= 2);
+        Assert.Equal(30, dash.GetProperty("signups").GetArrayLength());
+        Assert.True(dash.GetProperty("premium").GetProperty("mrr").GetDecimal() >= 0);
+
+        // Content editor: plan types yes, dashboard no; Premium included.
+        var email = $"dom{Guid.NewGuid():N}@test.local";
+        var dom = await SignedInAsync(email);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync("/api/admin/team/nobody@test.local", new { roles = new[] { "content" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/team/{email}", new { roles = new[] { "boss" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/team/{email}", new { roles = new[] { "content" } })).StatusCode);
+        dom = factory.NewClient(); // fresh cookie with the role
+        (await dom.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await dom.GetAsync("/api/admin/plan-templates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await dom.GetAsync("/api/admin/dashboard")).StatusCode);
+        Assert.True((await dom.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+
+        var team = await admin.GetFromJsonAsync<JsonElement>("/api/admin/team");
+        Assert.Contains(team.EnumerateArray(), m => m.GetProperty("email").GetString() == email && m.GetProperty("roles")[0].GetString() == "content");
+        Assert.Contains(team.EnumerateArray(), m => m.GetProperty("isMe").GetBoolean() && m.GetProperty("roles").EnumerateArray().Any(r => r.GetString() == "admin"));
+
+        // Guards: you cannot remove your own admin role.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync("/api/admin/team/admin@test.local", new { roles = Array.Empty<string>() })).StatusCode);
+
+        // Everything is in the log.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/team/{email}", new { roles = Array.Empty<string>() })).StatusCode);
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "role.add" && a.GetProperty("target").GetString() == email);
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "role.remove" && a.GetProperty("target").GetString() == email);
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();

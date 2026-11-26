@@ -41,6 +41,7 @@ builder.Services.AddDataProtection().SetApplicationName("iamnutrition").PersistK
 builder.Services.AddAuthorization(o =>
 {
     o.AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin));
+    o.AddPolicy(Policies.Content, p => p.RequireRole(Roles.Admin, Roles.Content));
     o.AddPolicy(Policies.Pro, p => p.RequireRole(Roles.Pro, Roles.Admin));
     o.AddPolicy(Policies.Premium, p => p.AddRequirements(new PremiumRequirement()));
 });
@@ -232,6 +233,7 @@ app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapMealPhoto();
 app.MapJournalAssist();
+app.MapAdmin();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();

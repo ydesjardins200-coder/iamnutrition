@@ -11,7 +11,9 @@ public static class Roles
     /// <summary>Health professional: manages clients.</summary>
     public const string Pro = "pro";
     public const string Admin = "admin";
-    public static readonly string[] All = [Pro, Admin];
+    /// <summary>Content editor (e.g. Dominic): plan types, recipes, foods. No members, no billing.</summary>
+    public const string Content = "content";
+    public static readonly string[] All = [Pro, Admin, Content];
 }
 
 public static class Policies
@@ -19,6 +21,8 @@ public static class Policies
     public const string Premium = "premium";
     public const string Pro = "pro";
     public const string Admin = "admin";
+    /// <summary>Admin or content editor.</summary>
+    public const string Content = "content";
 }
 
 public static class ClaimsExtensions
@@ -35,7 +39,7 @@ public sealed class PremiumHandler(AppDbContext db, TimeProvider clock) : Author
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PremiumRequirement requirement)
     {
         if (context.User.Identity?.IsAuthenticated != true) return;
-        if (context.User.IsInRole(Roles.Admin) || context.User.IsInRole(Roles.Pro)) { context.Succeed(requirement); return; }
+        if (context.User.IsInRole(Roles.Admin) || context.User.IsInRole(Roles.Pro) || context.User.IsInRole(Roles.Content)) { context.Succeed(requirement); return; }
         var userId = context.User.UserId();
         var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
         if (sub?.IsPremium(clock.GetUtcNow()) == true) context.Succeed(requirement);
