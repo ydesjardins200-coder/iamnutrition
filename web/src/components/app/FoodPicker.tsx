@@ -16,20 +16,22 @@ type Filter = "all" | "favorites" | "recent" | "mine" | "Protein" | "Carb" | "Fa
 const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], ["recent", "Récents"], ["mine", "Mes aliments"], ["Protein", "Protéines"], ["Carb", "Glucides"], ["Fat", "Lipides"]];
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
-export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
+export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
+  /** Open straight on the barcode scanner or the meal photo (quick-add menu). */
+  start?: "scan" | "photo";
   /** Several foods at once (meal photo). Without it, the photo button is hidden. */
   onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);
-  const [photoMode, setPhotoMode] = useState(false);
+  const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && me.premium);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Food[] | null>(null);
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
   const [meal, setMeal] = useState(initialMeal);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(start === "scan");
   const [filter, setFilter] = useState<Filter>("all");
   const [mine, setMine] = useState<Food[] | null>(null);
   const [favs, setFavs] = useState<Food[]>([]);

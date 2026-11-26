@@ -279,3 +279,15 @@ test("badges : progression, débloqués en premier", async ({ page }) => {
   await expect(page.getByText("1 / 7")).toBeVisible(); // une semaine
   await expectNoOverflow(page);
 });
+
+test("bouton + : menu d'ajout rapide, scanner en un geste", async ({ page }) => {
+  await member(page.request, "plus");
+  await page.goto("/app");
+  await page.getByRole("button", { name: /^Ajouter : aliment/ }).click();
+  const menu = page.getByRole("dialog", { name: "Ajouter" });
+  await expect(menu.getByRole("link", { name: /Aliment/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /Photo du repas/ })).toContainText("Premium");
+  await menu.getByRole("link", { name: /Scanner/ }).click();
+  await expect(page).toHaveURL(/\/app\/journal/);
+  await expect(page.getByText(/Place le code-barres dans le cadre|Numéro sous le code-barres|Aucune caméra|caméra/).first()).toBeVisible();
+});

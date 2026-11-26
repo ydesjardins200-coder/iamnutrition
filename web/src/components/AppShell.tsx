@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { ICONS, Ico } from "./app/ui";
+import { ICONS, Ico, Sheet } from "./app/ui";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
 
@@ -26,6 +26,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { me } = useMe();
   const isPro = me.roles.includes("pro") || me.roles.includes("admin");
+  const [quick, setQuick] = useState(false);
+  useEffect(() => setQuick(false), [path]);
   const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
 
   async function logout() {
@@ -90,17 +92,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
-            <Link key={i} href="/app/journal?ajouter=1" aria-label="Ajouter un aliment"
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, pesée" aria-haspopup="dialog"
               className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
-              <span className="-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce">
+              <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
                 <Ico d={ICONS.plus} size={26} />
               </span>
-              Aliment
-            </Link>
+              Ajouter
+            </button>
           ))}
         </div>
       </nav>
+
+      <Sheet open={quick} onClose={() => setQuick(false)} title="Ajouter">
+        <QuickAdd premium={me.premium} onPick={() => setQuick(false)} />
+      </Sheet>
     </div>
+  );
+}
+
+/** The "+" menu: everything you can add, one tap away (food first, the most frequent). */
+function QuickAdd({ premium, onPick }: { premium: boolean; onPick: () => void }) {
+  const items: { href: string; label: string; sub: string; icon: string; tint: string; lock?: boolean }[] = [
+    { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
+    { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
+    { href: premium ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !premium },
+    { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
+    { href: "/app/frigo", label: "Mon frigo", sub: "Ton inventaire", icon: ICONS.fridge, tint: "from-[#dff1ea] to-[#f4fbf8] text-[#1f5a47]" },
+    { href: "/app/aliments/recette", label: "Recette", sub: "Créer une recette", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
+  ];
+  return (
+    <ul className="grid grid-cols-2 gap-3 pb-2">
+      {items.map((x, i) => (
+        <li key={x.label} className="app-rise" style={{ animationDelay: `${i * 0.035}s` }}>
+          <Link href={x.href} onClick={onPick}
+            className={`app-press relative flex min-h-[124px] flex-col justify-between rounded-[24px] bg-gradient-to-br p-4 ring-1 ring-spruce/[0.05] ${x.tint}`}>
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/80 shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]"><Ico d={x.icon} size={22} /></span>
+            <span>
+              <span className="block font-display text-[1.05rem] font-bold leading-tight text-spruce">{x.label}</span>
+              <span className="block text-[12.5px] text-spruce/60">{x.sub}</span>
+            </span>
+            {x.lock && <span className="absolute right-3 top-3 rounded-full bg-citrus px-2 py-0.5 text-[10.5px] font-bold text-[#3a2204]">Premium</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

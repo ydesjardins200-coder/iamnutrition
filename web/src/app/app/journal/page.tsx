@@ -26,6 +26,7 @@ function Journal() {
   const [prev, setPrev] = useState<JournalDay | null>(null);
   const [copying, setCopying] = useState<MealType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [start, setStart] = useState<"scan" | "photo" | undefined>(undefined);
   const [used, setUsed] = useState<FridgeUse[]>([]);
   useEffect(() => { if (used.length === 0) return; const t = setTimeout(() => setUsed([]), 7000); return () => clearTimeout(t); }, [used]);
   const noteFridge = (entries: JournalEntry[]) => setUsed(entries.map((e) => e.fridge).filter((u): u is FridgeUse => !!u && u.before !== null));
@@ -46,6 +47,8 @@ function Journal() {
     if (params.get("ajouter") === "1") {
       const m = params.get("repas") as MealType | null;
       setAdding(m && MEALS.includes(m) ? m : defaultMeal());
+      const mode = params.get("mode");
+      setStart(mode === "scan" || mode === "photo" ? mode : undefined);
       router.replace("/app/journal", { scroll: false });
     }
   }, [params, router]);
@@ -155,9 +158,9 @@ function Journal() {
         </div>
       )}
 
-      <Sheet open={adding !== null} onClose={() => setAdding(null)} title="Ajouter un aliment">
+      <Sheet open={adding !== null} onClose={() => { setAdding(null); setStart(undefined); }} title="Ajouter un aliment">
         {adding && (
-          <FoodPicker meal={adding} onAdd={async (food, quantity, meal) => {
+          <FoodPicker meal={adding} start={start} onAdd={async (food, quantity, meal) => {
             const e = await api.addEntry({ date, meal, foodId: food.id, quantity });
             setAdding(null);
             noteFridge([e]);
