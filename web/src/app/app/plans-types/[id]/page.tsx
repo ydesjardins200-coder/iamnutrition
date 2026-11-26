@@ -34,9 +34,9 @@ export default function TemplateDetailPage() {
     if (!me.hasProfile) return;
     templateApi.get(id).then((d) => { setData(d); setPlan(d.plan); if (d.card.kind === "SingleDay") setDuration("Day"); })
       .catch((e) => setError(e instanceof ApiError && e.status === 403 ? "Les plans types font partie de Premium." : "Plan introuvable."));
-    templateApi.current().then((p) => setCurrent(p ?? null)).catch(() => {});
+    if (me.premium) templateApi.current().then((p) => setCurrent(p ?? null)).catch(() => {});
     api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {});
-  }, [id, me.hasProfile]);
+  }, [id, me.hasProfile, me.premium]);
 
   if (!me.hasProfile) return <Welcome />;
   if (error) return <><Back /><ErrorNote>{error}</ErrorNote></>;
@@ -52,6 +52,11 @@ export default function TemplateDetailPage() {
     setBusy(true); setStartError(null);
     try { await templateApi.start(id, duration); router.push("/app/plans"); }
     catch (e) { setStartError(e instanceof Error ? e.message : "Le démarrage n'a pas fonctionné."); setBusy(false); }
+  }
+  async function copy() {
+    setBusy(true); setStartError(null);
+    try { const r = await templateApi.copy(id); router.push(`/app/plans/${r.planId}`); }
+    catch (e) { setStartError(e instanceof Error ? e.message : "La copie n'a pas fonctionné."); setBusy(false); }
   }
 
   return (
@@ -108,24 +113,34 @@ export default function TemplateDetailPage() {
 
           <Card>
             {current && <p className="mb-3 text-sm text-spruce/70">Tu suis déjà <b className="text-spruce">{current.templateName}</b>. Commencer ce plan remplacera ce suivi.</p>}
-            <button type="button" onClick={start} disabled={busy || !personal} className="btn-primary min-h-12 w-full justify-center text-base">
-              {busy ? "…" : `Commencer ce plan · ${DURATION_LABEL[duration].toLowerCase()}`}
-            </button>
-            <p className="mt-2 text-xs text-spruce/60">Le plan est copié dans « Mes plans » avec tes portions. Tu peux ensuite le modifier et l&apos;ajouter à ton journal.</p>
+            {me.premium ? (
+              <>
+                <button type="button" onClick={start} disabled={busy || !personal} className="btn-primary min-h-12 w-full justify-center text-base">
+                  {busy ? "…" : `Commencer ce plan · ${DURATION_LABEL[duration].toLowerCase()}`}
+                </button>
+                <p className="mt-2 text-xs text-spruce/60">Ses repas apparaissent dans ton journal dès aujourd&apos;hui, avec tes portions.</p>
+                <button type="button" onClick={copy} disabled={busy || !personal} className="btn-ghost mt-3 min-h-11 w-full justify-center border-spruce/15 bg-white"><Ico d={ICONS.copy} size={17} />Le copier pour l&apos;adapter</button>
+              </>
+            ) : (
+              <>
+                <Link href="/app/abonnement" className="btn-primary min-h-12 w-full justify-center text-base"><Ico d={ICONS.lock} size={18} />Débloquer avec Premium</Link>
+                <p className="mt-2 text-xs text-spruce/60">Avec Premium, ce plan s&apos;ajuste à tes cibles et s&apos;affiche dans ton journal chaque jour.</p>
+              </>
+            )}
             {startError && <div className="mt-3"><ErrorNote>{startError}</ErrorNote></div>}
           </Card>
         </div>
       </div>
 
       <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Aperçu du plan</h2>
-      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} />
+      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} groceryTab={me.premium} />
       <p className="mt-5 max-w-2xl text-sm text-spruce/60">Les résultats sont des estimations et varient d&apos;une personne à l&apos;autre. Ce plan ne remplace pas un suivi pour une condition médicale.</p>
     </>
   );
 }
 
 function Back() {
-  return <Link href="/app/plans-types" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans types</Link>;
+  return <Link href="/app/plans" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans</Link>;
 }
 
 /** Expected range drawn as a widening band (shape only, the numbers are above). */

@@ -282,6 +282,8 @@ export const templateApi = {
   start: (id: string, duration: ProgramDuration, startDate?: string) =>
     request<{ planId: string; programId: string }>(`/plan-templates/${id}/start`, { method: "POST", body: json({ duration, startDate }) }),
   current: () => request<PlanProgram | undefined>("/plan-programs/current"),
+  /** "Partir d'un plan type": a scaled copy in "Mes plans", no program started. */
+  copy: (id: string) => request<{ planId: string }>(`/plan-templates/${id}/copy`, { method: "POST" }),
   end: () => request<void>("/plan-programs/current/end", { method: "POST" }),
 };
 

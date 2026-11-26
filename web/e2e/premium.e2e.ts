@@ -4,14 +4,19 @@ import { expectNoOverflow, loginAdmin, makePremium, member, sql } from "./helper
 test("non abonné : offre Premium sur les plans", async ({ page }) => {
   await member(page.request, "free");
   await page.goto("/app/plans");
-  await expect(page.getByRole("link", { name: "Voir les forfaits Premium" })).toBeVisible();
+  // The showcase is open to everyone; following and creating plans is Premium.
+  await expect(page.getByRole("heading", { name: "Choisis ton plan" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Suis un plan et crée les tiens/ })).toBeVisible();
 });
 
 test("plan de repas : créer et remplir une case", async ({ page }) => {
   const email = await member(page.request, "plan");
   makePremium(email);
   await page.goto("/app/plans");
-  await page.getByRole("button", { name: "Plan de la semaine" }).click();
+  await page.getByRole("button", { name: /Créer mon plan/ }).first().click();
+  await page.getByRole("button", { name: /Page blanche/ }).click();
+  await page.getByRole("button", { name: /Une semaine/ }).click();
+  await expect(page).toHaveURL(/\/app\/plans\/[0-9a-f-]+$/);
   await page.getByRole("button", { name: "Choisir un aliment" }).first().click();
   await page.getByPlaceholder(/Rechercher/).fill("poulet");
   await page.getByRole("button", { name: /Poulet/ }).first().click();
@@ -38,12 +43,14 @@ test("plan type : publié par l'admin, démarré par le membre, suivi dans Progr
 
   const email = await member(page.request, "template");
   makePremium(email);
-  await page.goto("/app/plans-types");
+  await page.goto("/app/plans");
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page.getByText("Ajusté pour toi")).toBeVisible();
   await expectNoOverflow(page);
   await page.getByRole("button", { name: /Commencer ce plan/ }).click();
   await expect(page).toHaveURL(/\/app\/plans$/);
+  // The plan you follow is on top of Plans.
+  await expect(page.getByRole("heading", { name }).first()).toBeVisible();
   await page.goto("/app/progres");
   await expect(page.getByText(`Ton plan · ${name}`, { exact: false })).toBeVisible();
 
@@ -125,8 +132,9 @@ test("plan suivi dans le journal : prévu, mangé, remplacer, il te reste", asyn
     await page.request.put(`/api/meal-plans/${plan.id}/slots`, { data: { dayIndex: d, meal: "Lunch", isSnack: false, slot: 0, foodId: chicken.id, quantity: 100 } });
     await page.request.put(`/api/meal-plans/${plan.id}/slots`, { data: { dayIndex: d, meal: "Lunch", isSnack: false, slot: 3, foodId: rice.id, quantity: 175 } });
   }
-  // The toggle on Plans puts the plan in the journal.
+  // The toggle on the plan's page puts it in the journal.
   await page.goto("/app/plans");
+  await page.getByRole("link", { name: /Semaine/ }).first().click();
   await page.getByRole("switch", { name: /Afficher ce plan dans mon journal/ }).click();
   await expect(page.getByRole("switch", { name: /Ce plan est dans ton journal/ })).toHaveAttribute("aria-checked", "true");
 

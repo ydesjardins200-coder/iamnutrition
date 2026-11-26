@@ -504,7 +504,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Members: Premium only; portions scaled to their macros.
         var email = $"tp{Guid.NewGuid():N}@test.local";
         var c = await SignedInAsync(email);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/plan-templates")).StatusCode);
+        // Every member can browse (the showcase); starting is Premium.
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/plan-templates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync($"/api/plan-templates/{id}/start", new { duration = "Week" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync($"/api/plan-templates/{id}/copy", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/plan-templates")).StatusCode);
         (await c.PutAsJsonAsync("/api/profile", new { firstName = "T", birthDate = "1988-05-05", sex = "M", heightCm = 180, weightKg = 85, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
         using (var scope = factory.Services.CreateScope())
@@ -527,6 +530,14 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.NotEqual(100, q);
         Assert.Equal(0, q % 5, 9);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/plan-templates/{id}/grocery")).StatusCode);
+
+        // "Partir d'un plan type": a copy to edit, no program.
+        var mine = await c.PostAsync($"/api/plan-templates/{id}/copy", null);
+        Assert.Equal(HttpStatusCode.Created, mine.StatusCode);
+        var mineId = (await mine.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("planId").GetString();
+        var mineCopy = await c.GetFromJsonAsync<JsonElement>($"/api/meal-plans/{mineId}");
+        Assert.EndsWith("(ma version)", mineCopy.GetProperty("name").GetString());
+        Assert.Equal(q, mineCopy.GetProperty("days")[3].GetProperty("meals")[1].GetProperty("slots")[0].GetProperty("quantity").GetDouble());
 
         // Start for a month: plan copied with scaled portions, program opened.
         Assert.Equal(HttpStatusCode.NoContent, (await c.GetAsync("/api/plan-programs/current")).StatusCode);

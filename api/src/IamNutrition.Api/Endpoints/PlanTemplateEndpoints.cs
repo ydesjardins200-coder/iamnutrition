@@ -40,6 +40,8 @@ public static class PlanTemplateEndpoints
     public static void MapPlanTemplates(this IEndpointRouteBuilder app)
     {
         MapAdmin(app.MapGroup("/api/admin/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Admin));
+        // Browsing is open to every member (the showcase sells Premium); grocery, start and copy are Premium.
+        MapBrowse(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization());
         MapMember(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Premium));
         MapPrograms(app.MapGroup("/api/plan-programs").WithTags("Plan templates").RequireAuthorization(Policies.Premium));
     }
@@ -145,7 +147,7 @@ public static class PlanTemplateEndpoints
 
     // ---------- Members: browse and start ----------
 
-    private static void MapMember(RouteGroupBuilder g)
+    private static void MapBrowse(RouteGroupBuilder g)
     {
         g.MapGet("/", async (HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
@@ -165,6 +167,10 @@ public static class PlanTemplateEndpoints
             return Results.Ok(new TemplateDetail(ToCard(t, personal), t.Description, ToDto(plan, null)));
         });
 
+    }
+
+    private static void MapMember(RouteGroupBuilder g)
+    {
         g.MapGet("/{id:guid}/grocery", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
             var t = await LoadTemplateAsync(db, id, publishedOnly: true);
@@ -172,6 +178,32 @@ public static class PlanTemplateEndpoints
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             Personal(t, p, engine, clock, out var tt);
             return Results.Ok(Grocery(tt is null ? t.Plan! : Scaled(t.Plan!, tt, engine)));
+        });
+
+        // "Partir d'un plan type": a scaled copy in "Mes plans" to adjust freely, without starting a program.
+        g.MapPost("/{id:guid}/copy", async (Guid id, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        {
+            var t = await LoadTemplateAsync(db, id, publishedOnly: true);
+            if (t is null) return Results.NotFound();
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null || Personal(t, p, engine, clock, out var tt) is null || tt is null)
+                return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+            if (await db.MealPlans.CountAsync(x => x.ProfileId == p.Id) >= MaxPlans)
+                return Results.Problem($"Tu as déjà {MaxPlans} plans. Supprimes-en un pour en créer un autre.", statusCode: 400);
+            var now = clock.GetUtcNow();
+            var scaled = Scaled(t.Plan!, tt, engine);
+            var copy = new MealPlan
+            {
+                ProfileId = p.Id, Name = $"{t.Plan!.Name} (ma version)", Kind = t.Plan!.Kind, CreatedAt = now, UpdatedAt = now,
+                TargetKcal = Math.Round(tt.TargetKcal), TargetProteinG = Math.Round(tt.ProteinG), TargetCarbG = Math.Round(tt.CarbG), TargetFatG = Math.Round(tt.FatG),
+            };
+            copy.Items = scaled.Items.Select(i => new MealPlanItem
+            {
+                MealPlanId = copy.Id, DayIndex = i.DayIndex, Meal = i.Meal, IsSnack = i.IsSnack, Slot = i.Slot, SlotGroup = i.SlotGroup, FoodId = i.FoodId, Quantity = i.Quantity,
+            }).ToList();
+            db.MealPlans.Add(copy);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/meal-plans/{copy.Id}", new { planId = copy.Id });
         });
 
         // Start: copy the scaled plan into "Mes plans" and open a program (ends the previous one).
