@@ -80,7 +80,7 @@ function TemplatesTeaser() {
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sprout text-leaf-dark"><Ico d={ICONS.plan} size={22} /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-lg font-bold">Ou commence avec un plan type</span>
-        <span className="block text-sm text-spruce/70">Perte de poids, musculation, cardio, maintien : des plans conçus par Dom, ajustés à tes cibles.</span>
+        <span className="block text-sm text-spruce/70">Perte de poids, musculation, cardio, maintien : des plans préparés par I AM NUTRITION, ajustés à tes cibles.</span>
       </span>
       <Ico d={ICONS.chevR} size={18} className="shrink-0 text-leaf" />
     </Link>

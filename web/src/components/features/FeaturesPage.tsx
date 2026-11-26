@@ -128,7 +128,7 @@ export function FeaturesPage() {
       {/* ---------------- Meal plans ---------------- */}
       <Feature id="plans" status="dispo" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas adaptés à tes objectifs."
         text="Un plan pour la journée ou la semaine qui respecte tes cibles, avec ta liste d'épicerie prête à cocher. Touche les jours et l'onglet Épicerie."
-        bullets={["Repas construits selon tes macros", "Plans types conçus par Dom, ajustés à tes cibles", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
+        bullets={["Repas construits selon tes macros", "Plans types préparés par I AM NUTRITION, ajustés à tes cibles", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
         cta={{ href: "/tarifs", label: "Voir Premium", ghost: true }}
         visual={
           <div className="relative mx-auto flex w-full max-w-[540px] justify-center">

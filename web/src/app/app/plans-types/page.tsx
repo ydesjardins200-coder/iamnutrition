@@ -40,7 +40,7 @@ export default function TemplatesPage() {
   return (
     <>
       <Link href="/app/plans" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Mes plans</Link>
-      <PageHead title="Plans types" sub="Des plans prêts à suivre, conçus par Dom. Les portions s'ajustent à tes calories et à tes macros." />
+      <PageHead title="Plans types" sub="Des plans prêts à suivre, préparés par I AM NUTRITION. Les portions s'ajustent à tes calories et à tes macros." />
       {locked ? <Locked /> : error ? <ErrorNote>{error}</ErrorNote> : !list ? <Spinner /> : list.length === 0 ? (
         <EmptyState icon={ICONS.plan} title="Bientôt ici">Dom prépare les premiers plans types. Ils apparaîtront ici dès qu&apos;ils seront publiés.</EmptyState>
       ) : (
@@ -71,7 +71,7 @@ function Locked() {
     <Card className="max-w-2xl">
       <span className="inline-flex rounded-full bg-[#fcefd6] px-3 py-1 text-sm font-semibold text-[#7a4c0c]">Premium</span>
       <h2 className="mt-3 font-display text-2xl font-bold">Des plans prêts à suivre, ajustés à tes cibles</h2>
-      <p className="mt-2 text-spruce/75">Perte de poids, musculation, cardio, maintien : choisis un plan conçu par Dom, et les portions s&apos;ajustent à tes calories et à tes macros.</p>
+      <p className="mt-2 text-spruce/75">Perte de poids, musculation, cardio, maintien : choisis un plan préparé par I AM NUTRITION, et les portions s&apos;ajustent à tes calories et à tes macros.</p>
       <Link href="/app/abonnement" className="btn-primary mt-5 min-h-12 !px-6">Voir les forfaits Premium</Link>
     </Card>
   );

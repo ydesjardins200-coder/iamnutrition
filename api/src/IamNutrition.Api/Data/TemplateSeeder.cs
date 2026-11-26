@@ -16,7 +16,7 @@ public static class TemplateSeeder
     private sealed record Day(S[] Breakfast, S[] Lunch, S[] Dinner, S[] Snack);
     private sealed record Spec(string Name, TemplateGoal Goal, MealPlanKind Kind, string Summary, Day[] Days);
 
-    private const string Note = "Plan exemple préparé par l'équipe I AM NUTRITION à partir de la liste d'aliments de Dominic, en attendant sa validation.";
+    private const string Note = "Plan préparé par l'équipe I AM NUTRITION. Les portions s'ajustent à tes calories et à tes macros.";
 
     private static readonly S[][] Breakfasts =
     [
