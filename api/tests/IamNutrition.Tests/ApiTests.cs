@@ -866,6 +866,31 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_uploads_a_photo_served_publicly_and_usable_on_a_food()
+    {
+        static ByteArrayContent Body(byte[] b, string type) { var c = new ByteArrayContent(b); c.Headers.ContentType = new(type); return c; }
+        var webp = "RIFF\0\0\0\0WEBPVP8 "u8.ToArray().Concat(new byte[64]).ToArray();
+        var member = await SignedInAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync("/api/admin/content/images", Body(webp, "image/webp"))).StatusCode);
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await admin.PostAsync("/api/admin/content/images", Body(webp, "image/png"))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await admin.PostAsync("/api/admin/content/images", Body(new byte[64], "image/webp"))).StatusCode);
+        var res = await admin.PostAsync("/api/admin/content/images", Body(webp, "image/webp"));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var url = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString()!;
+        Assert.StartsWith("/api/images/", url);
+
+        var get = await factory.CreateClient().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        Assert.Equal("image/webp", get.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(webp, await get.Content.ReadAsByteArrayAsync());
+
+        var food = new { name = $"Photo {Guid.NewGuid():N}"[..14], group = "Carb", unit = "Gram", portion = 100, kcal = 100, proteinG = 2, carbG = 22, fatG = 0, fibreG = (double?)null, sodiumMg = (double?)null, satFatG = (double?)null, sugarG = (double?)null, glycemicIndex = (int?)null, imageUrl = url, isActive = false };
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/admin/content/foods", food)).StatusCode);
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();

@@ -513,3 +513,12 @@ public sealed class CoachMessage
     public string Text { get; set; } = "";
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>Photo uploaded in the admin (recipe, food), already resized and compressed by the browser. Served by /api/images/{id}.</summary>
+public sealed class StoredImage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string ContentType { get; set; } = "image/webp";
+    public byte[] Data { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+}

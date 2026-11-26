@@ -240,6 +240,7 @@ app.MapJournalAssist();
 app.MapAdmin();
 app.MapContent();
 app.MapRecipes();
+app.MapImages();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();

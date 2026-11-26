@@ -3,11 +3,19 @@
 import { useEffect, useState } from "react";
 import { ICONS, Ico, Spinner } from "@/components/app/ui";
 import { contentApi } from "@/lib/api";
+import { compressImage } from "@/lib/compressImage";
 
 /** Photos already in the library: search by subject, tap to use. */
 export function PhotoPicker({ value, name, onPick, allowUrl = false }: { value: string | null; name: string; onPick: (url: string | null) => void; allowUrl?: boolean }) {
   const [q, setQ] = useState(name.split(/[ ,(]/)[0] ?? "");
   const [list, setList] = useState<{ url: string; foods: number }[] | null>(null);
+  const [upload, setUpload] = useState<"idle" | "busy" | string>("idle");
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setUpload("busy");
+    try { const { url } = await contentApi.uploadImage(await compressImage(file)); onPick(url); setUpload("idle"); }
+    catch (e) { setUpload(e instanceof Error ? e.message : "Le téléversement n'a pas fonctionné."); }
+  }
   useEffect(() => { const t = setTimeout(() => contentApi.photos(q).then(setList).catch(() => setList([])), 250); return () => clearTimeout(t); }, [q]);
   return (
     <section className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05]">
@@ -17,8 +25,15 @@ export function PhotoPicker({ value, name, onPick, allowUrl = false }: { value: 
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={value} alt="" className="h-24 w-24 rounded-2xl object-cover" />
           : <span className="grid h-24 w-24 place-items-center rounded-2xl bg-spruce/[0.05] text-[12px] text-spruce/50">Aucune</span>}
-        {value && <button type="button" onClick={() => onPick(null)} className="min-h-10 rounded-full px-3 text-sm font-semibold text-[#a3321f]">Retirer</button>}
+        <div className="flex flex-col items-start gap-1">
+          <label className={`btn-ghost min-h-10 cursor-pointer border-spruce/15 bg-white !px-4 text-sm ${upload === "busy" ? "pointer-events-none opacity-50" : ""}`}>
+            <Ico d={ICONS.camera} size={16} />{upload === "busy" ? "Envoi…" : "Téléverser une photo"}
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          {value && <button type="button" onClick={() => onPick(null)} className="min-h-10 rounded-full px-3 text-sm font-semibold text-[#a3321f]">Retirer</button>}
+        </div>
       </div>
+      {upload !== "idle" && upload !== "busy" && <p role="alert" className="mt-2 text-sm text-[#a3321f]">{upload}</p>}
       {allowUrl && (
         <label className="mt-4 block text-sm font-bold" htmlFor="photo-url">Chemin ou adresse de la photo
           <input id="photo-url" value={value ?? ""} onChange={(e) => onPick(e.target.value.trim() || null)} placeholder="/recettes/bol-poulet.webp"
