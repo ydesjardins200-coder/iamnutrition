@@ -19,6 +19,8 @@ const ACTION: Record<string, string> = {
   "feature.limit": "a changé la limite par jour de",
   "food.edit": "a modifié l'aliment",
   "food.create": "a ajouté l'aliment",
+  "recipe.create": "a créé la recette",
+  "recipe.edit": "a modifié la recette",
   "coach.edit": "a réécrit le conseil du coach",
 };
 const ROLE: Record<string, string> = { admin: "Admin", content: "Contenu", pro: "Pro" };

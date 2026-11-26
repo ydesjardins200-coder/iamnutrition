@@ -546,7 +546,26 @@ export interface ContentFoodEdit {
 }
 export interface SearchMiss { term: string; count: number; lastAt: string }
 export interface CoachTip { key: string; label: string; defaultText: string; text: string; custom: boolean }
+/** Recipes published by I AM NUTRITION (shared, everyone sees them). */
+export interface RecipeCard { food: Food; servings: number; prepMinutes: number | null; description: string | null; ingredients: number }
+export interface RecipePage { recipe: Recipe; prepMinutes: number | null; description: string | null; instructions: string | null }
+export interface RecipeEdit {
+  name: string; servings: number; ingredients: { foodId: number; quantity: number }[];
+  description: string | null; instructions: string | null; prepMinutes: number | null; imageUrl: string | null; isActive: boolean;
+}
+export interface AdminRecipeRow { card: RecipeCard; isActive: boolean; editedAt: string | null }
+
+export const recipesApi = {
+  list: () => request<RecipeCard[]>("/recipes"),
+  get: (id: number) => request<RecipePage>(`/recipes/${id}`),
+  copy: (id: number) => request<Recipe>(`/recipes/${id}/copy`, { method: "POST", body: json({}) }),
+};
+
 export const contentApi = {
+  recipes: () => request<AdminRecipeRow[]>("/admin/content/recipes"),
+  recipe: (id: number) => request<{ page: RecipePage; isActive: boolean }>(`/admin/content/recipes/${id}`),
+  createRecipe: (r: RecipeEdit) => request<{ id: number }>("/admin/content/recipes", { method: "POST", body: json(r) }),
+  saveRecipe: (id: number, r: RecipeEdit) => request<{ id: number }>(`/admin/content/recipes/${id}`, { method: "PUT", body: json(r) }),
   foods: (q: string, source: string, inactive: boolean, page = 1) =>
     request<{ items: ContentFood[]; total: number; page: number; pageSize: number }>(`/admin/content/foods?q=${encodeURIComponent(q)}&source=${source}&inactive=${inactive}&page=${page}`),
   food: (id: number) => request<ContentFoodFull>(`/admin/content/foods/${id}`),

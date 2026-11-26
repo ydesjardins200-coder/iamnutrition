@@ -78,4 +78,20 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await expect(row.getByText("Texte de l'équipe")).toBeVisible();
   await row.getByRole("button", { name: "Revenir au texte d'origine" }).click();
   await expect(row.getByText("Texte de l'équipe")).toHaveCount(0);
+
+  // Recipe: written, published, then seen in the member's Recettes.
+  const recipeName = `Bol e2e ${Date.now()}`;
+  await page.goto("/admin/recettes/nouveau");
+  await page.getByLabel("Nom de la recette").fill(recipeName);
+  await page.getByLabel("Portions").fill("2");
+  await page.getByLabel("Ajouter un ingrédient").fill("riz");
+  await page.getByRole("button", { name: /^Riz/ }).first().click();
+  await page.getByLabel(/^Étapes/).fill("Cuire le riz.\nServir chaud.");
+  await page.getByLabel("Publiée (visible par les membres)").check();
+  await page.getByRole("button", { name: "Créer la recette" }).click();
+  await expect(page.getByRole("heading", { name: recipeName })).toBeVisible();
+  await page.goto("/app/recettes");
+  await page.getByRole("link", { name: new RegExp(recipeName) }).click();
+  await expect(page.getByRole("heading", { name: "Préparation" })).toBeVisible();
+  await expect(page.getByText("Servir chaud.")).toBeVisible();
 });

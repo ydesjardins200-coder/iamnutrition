@@ -16,8 +16,8 @@ public static class MyFoodEndpoints
     public sealed record IngredientDto(FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients);
     public sealed record RecipeDto(FoodEndpoints.FoodDto Food, double Servings, List<IngredientDto> Ingredients, NutrientTotals Total);
 
-    private const int MaxOwnFoods = 300;
-    private const int MaxIngredients = 40;
+    internal const int MaxOwnFoods = 300;
+    internal const int MaxIngredients = 40;
 
     public static void MapMyFoods(this IEndpointRouteBuilder app)
     {
@@ -103,7 +103,7 @@ public static class MyFoodEndpoints
 
     private static IResult NoProfile() => Results.Problem("Complète ton profil d'abord.", statusCode: 409);
 
-    private static Task<int> CountAsync(AppDbContext db, Guid profileId) => db.Foods.CountAsync(f => f.OwnerProfileId == profileId && f.IsActive);
+    internal static Task<int> CountAsync(AppDbContext db, Guid profileId) => db.Foods.CountAsync(f => f.OwnerProfileId == profileId && f.IsActive);
 
     private static string? FoodError(FoodInput r)
     {
@@ -129,8 +129,8 @@ public static class MyFoodEndpoints
         Group = r.Group ?? GroupOf(r.ProteinG, r.CarbG, r.FatG),
     };
 
-    /// <summary>Recipe = 1 portion (unit) with the ingredients' totals divided by the number of portions.</summary>
-    private static async Task<(Food? Recipe, string? Error, Dictionary<int, Food>? Foods)> BuildRecipeAsync(AppDbContext db, Guid profileId, RecipeInput r)
+    /// <summary>Recipe (profileId null = shared recipe from the team) = 1 portion (unit) with the ingredients' totals divided by the number of portions.</summary>
+    internal static async Task<(Food? Recipe, string? Error, Dictionary<int, Food>? Foods)> BuildRecipeAsync(AppDbContext db, Guid? profileId, RecipeInput r)
     {
         if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 120) return (null, "Nom requis (120 caractères maximum).", null);
         if (r.Servings is < 1 or > 100) return (null, "Nombre de portions invalide (1 à 100).", null);
@@ -174,7 +174,7 @@ public static class MyFoodEndpoints
         return Math.Round(sum * per, digits);
     }
 
-    private static RecipeDto ToRecipe(Food f, Dictionary<int, Food>? foods = null)
+    internal static RecipeDto ToRecipe(Food f, Dictionary<int, Food>? foods = null)
     {
         Food FoodOf(RecipeIngredient i) => i.Food ?? foods![i.FoodId];
         var ings = f.Ingredients.OrderBy(i => i.Position).Select(i => new IngredientDto(FoodEndpoints.ToDto(FoodOf(i)), i.Quantity, NutritionEngine.ForQuantity(FoodOf(i).ToNutrients(), i.Quantity))).ToList();

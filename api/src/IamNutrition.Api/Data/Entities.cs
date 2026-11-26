@@ -108,6 +108,10 @@ public sealed class Food
     /// <summary>Recipe: number of portions the ingredients make (values are per portion).</summary>
     public double? Servings { get; set; }
     public List<RecipeIngredient> Ingredients { get; set; } = [];
+    /// <summary>Recipe published by I AM NUTRITION (shared recipe): short pitch, steps (one per line), preparation time.</summary>
+    public string? Description { get; set; }
+    public string? Instructions { get; set; }
+    public int? PrepMinutes { get; set; }
     public bool IsRecipe => Source == "recipe";
 
     public FoodNutrients ToNutrients() => new(Portion, Kcal, ProteinG, CarbG, FatG, FibreG);
