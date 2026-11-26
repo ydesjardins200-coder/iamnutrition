@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
+import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
-import { api, defaultQuantity, favoritesApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoStatus, type RecentFood } from "@/lib/api";
+import { api, defaultQuantity, favoritesApi, myFoodsApi, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
@@ -19,13 +20,15 @@ const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], 
 export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
   /** Open straight on the barcode scanner or the meal photo (quick-add menu). */
-  start?: "scan" | "photo";
+  start?: "scan" | "photo" | "phrase";
   /** Several foods at once (meal photo). Without it, the photo button is hidden. */
   onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);
   const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && me.premium);
+  const [text, setText] = useState<TextStatus | null>(null);
+  const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && me.premium);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Food[] | null>(null);
   const [recent, setRecent] = useState<RecentFood[]>([]);
@@ -45,7 +48,11 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
     catch { favoritesApi.list().then(setFavs).catch(() => {}); }
   }
   useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
-  useEffect(() => { if (onAddMany && me.premium) photoApi.status().then(setPhoto).catch(() => {}); }, [onAddMany, me.premium]);
+  useEffect(() => {
+    if (!onAddMany || !me.premium) return;
+    photoApi.status().then(setPhoto).catch(() => {});
+    textApi.status().then(setText).catch(() => {});
+  }, [onAddMany, me.premium]);
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return; }
     const t = setTimeout(() => api.searchFoods(q).then(setResults).catch(() => setResults([])), 220);
@@ -53,6 +60,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   }, [q]);
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
+  if (textMode && onAddMany) return <MealText meal={meal} onCancel={() => setTextMode(false)} onAddMany={onAddMany} />;
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: defaultQuantity(f) }); }} />;
 
@@ -83,6 +91,25 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
       )}
       </div>
+      {onAddMany && !q && (me.premium ? text?.enabled : true) && (
+        me.premium ? (
+          <button type="button" onClick={() => setTextMode(true)}
+            className="app-press group mt-3 flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_70%,#2f7a4f)] p-3 pr-4 text-left text-white shadow-[0_14px_30px_-20px_rgba(18,55,42,.8)]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-spruce"><Ico d={ICONS.mic} size={21} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">Dis-le en une phrase</span>
+              <span className="block truncate text-[13px] text-white/70">« 2 œufs, une rôtie et un café »</span>
+            </span>
+            <Ico d={ICONS.sparkle} size={18} className="shrink-0 text-[#a6dc8c] transition-transform group-hover:rotate-12" />
+          </button>
+        ) : (
+          <Link href="/app/abonnement" className="app-press mt-3 flex w-full items-center gap-3 rounded-[20px] border border-dashed border-spruce/20 bg-white/70 p-3 pr-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.mic} size={21} /></span>
+            <span className="min-w-0 flex-1"><span className="block font-bold">Dis-le en une phrase</span><span className="block text-[13px] text-spruce/60">Avec Premium : parle, on note tout.</span></span>
+            <Ico d={ICONS.lock} size={17} className="shrink-0 text-spruce/45" />
+          </Link>
+        )
+      )}
       <div role="group" aria-label="Filtrer" className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
         {FILTERS.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}

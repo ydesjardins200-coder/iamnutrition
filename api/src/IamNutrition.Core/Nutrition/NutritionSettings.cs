@@ -113,6 +113,46 @@ public sealed class NutritionSettings
     public double TemplateRoundStepUnit { get; set; } = 0.5;
 
     /// <summary>
+    /// "Remplacer" a food: the equivalent keeps the slot's key macro (protein, carbs or fat). Candidates whose calories
+    /// differ by more than this share from the original are left out (e.g. 0.35 = ±35 %).
+    /// </summary>
+    public double SwapMaxKcalGap { get; set; } = 0.35;
+
+    /// <summary>Largest equivalent portion, in reference portions of the candidate (avoids 600 g of lettuce for rice).</summary>
+    public double SwapMaxPortions { get; set; } = 4;
+
+    /// <summary>Largest count proposed for a food counted in units (no "11.5 egg whites" or "35 shrimps").</summary>
+    public double SuggestMaxUnits { get; set; } = 4;
+
+    /// <summary>
+    /// Everyday foods (start of the name, lowercase without accents): proposed first by "Remplacer", "Il te reste…" and
+    /// the matching of photos and sentences, so a member sees chicken or tuna before beaver or grouse. To validate with Dominic.
+    /// </summary>
+    public string[] EverydayFoods { get; set; } =
+    [
+        // Protein
+        "poulet a griller, poitrine, viande, rotie", "poulet a griller, haut de cuisse, viande,", "poulet hache", "dinde, viande blanche, rotie", "dinde hachee",
+        "boeuf hache, extra maigre", "boeuf hache, maigre", "porc longe, filet", "jambon, maigre, roti", "thon, chair pale, en conserve dans l'eau",
+        "saumon sockeye", "saumon de l'atlantique d'elevage", "truite arc-en-ciel", "morue de l'atlantique, au four", "aiglefin", "crevettes, bouillies",
+        "oeuf cuit dur", "oeufs brouilles", "oeuf poche", "blanc d'oeuf", "tofu, regulier", "viande froide, poitrine de dinde", "viande froide, poitrine de poulet",
+        "shake, whey", "shake, isolat", "sardines de l'atlantique",
+        // Carbs
+        "riz brun", "riz blanc", "quinoa", "couscous", "pain multigrain", "pain de ble entier", "tortilla de ble", "gruau", "spaghetti", "pates",
+        "patate douce", "pomme de terre", "banane", "pomme avec pelure", "orange", "bleuets", "fraises", "framboises", "kiwi", "brocoli", "carottes",
+        "epinards", "salade jardiniere", "courgette", "chou-fleur", "haricots verts", "poivron", "tomate", "lentilles", "pois chiches", "haricots noirs", "edamame",
+        // Fat / dairy
+        "huile olive", "beurre d'arachide naturel", "amandes", "noix de grenoble", "avocat", "yogourt grec", "fromage cottage", "fromage cheddar",
+        "fromage mozzarella", "graines de chia", "graines de citrouille",
+    ];
+
+    /// <summary>
+    /// "Il te reste…": protein proposed by one suggestion, at most this many grams (a usual portion), never more than
+    /// what is left; the suggestion must also fit in the calories left plus this margin.
+    /// </summary>
+    public double FillMaxProteinG { get; set; } = 35;
+    public double FillKcalMargin { get; set; } = 50;
+
+    /// <summary>
     /// Expected results (estimate, never a promise). Upper bound = theoretical change (kcal gap ÷ kcal per kg);
     /// lower bound = theoretical × low factor (adaptation, adherence). To validate with Dominic.
     /// </summary>

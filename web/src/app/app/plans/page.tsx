@@ -7,7 +7,8 @@ import { PlanEditor } from "@/components/app/PlanEditor";
 import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { ApiError, linkApi, planApi, sharedPlanApi, type MealPlan, type PlanKind, type PlanSummary, type SharedPlanSummary } from "@/lib/api";
+import { todayISO } from "@/lib/day";
+import { ApiError, assistApi, linkApi, planApi, sharedPlanApi, type MealPlan, type PlanKind, type PlanSummary, type SharedPlanSummary } from "@/lib/api";
 
 const P = planApi("/meal-plans");
 
@@ -68,9 +69,36 @@ function OwnPlans() {
           <button type="button" onClick={() => create("Weekly")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.plus} size={18} />Nouveau plan</button>
         </div>
       } />
+      {plan && <FollowToggle planId={plan.id} />}
       {!plan ? <Spinner /> : <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={async () => { const l = await P.list(); setPlans(l); setPlan(null); if (l[0]) open(l[0].id); }} />}
       <BottomAction><button type="button" onClick={() => create("Weekly")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Nouveau plan</button></BottomAction>
     </>
+  );
+}
+
+/** "Afficher dans mon journal": the plan's foods show as "prévu" rows in the journal, one tap to note them. */
+function FollowToggle({ planId }: { planId: string }) {
+  const [followed, setFollowed] = useState<string | null | undefined>(undefined);
+  useEffect(() => { assistApi.planned(todayISO()).then((d) => setFollowed(d.planId)).catch(() => setFollowed(null)); }, [planId]);
+  if (followed === undefined) return null;
+  const on = followed === planId;
+  async function toggle() {
+    const next = !on;
+    setFollowed(next ? planId : null);
+    try { await assistApi.follow(planId, next); } catch { setFollowed(on ? planId : followed ?? null); }
+  }
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={toggle}
+      className={`app-press mb-4 flex w-full items-center gap-3 rounded-[22px] p-3.5 pr-4 text-left ring-1 transition-colors ${on ? "bg-[linear-gradient(120deg,#123a2c,#1f5a47)] text-white ring-transparent" : "bg-white/90 ring-spruce/[0.06]"}`}>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${on ? "bg-white/15 text-[#a6dc8c]" : "bg-sprout text-leaf-dark"}`}><Ico d={ICONS.journal} size={20} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{on ? "Ce plan est dans ton journal" : "Afficher ce plan dans mon journal"}</span>
+        <span className={`block text-[13px] ${on ? "text-white/70" : "text-spruce/60"}`}>{on ? "Ses repas apparaissent comme « prévus » : un tap pour les noter." : "Chaque repas prévu, prêt à noter d'un tap."}</span>
+      </span>
+      <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? "bg-[#a6dc8c]" : "bg-spruce/15"}`}>
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left] ${on ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }
 

@@ -84,6 +84,7 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
     case "fake":
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.FakeMealTextParser>();
         break;
     case "anthropic":
         builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.AnthropicMealPhotoAnalyzer>(c =>
@@ -96,10 +97,16 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
             c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
             c.Timeout = TimeSpan.FromSeconds(60);
         });
+        builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.AnthropicMealTextParser>(c =>
+        {
+            c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(30);
+        });
         break;
     default:
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.DisabledRecipeIdeas>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.DisabledMealTextParser>();
         break;
 }
 // Notifications (Web Push, VAPID keys in Push__PublicKey / Push__PrivateKey) and the reminder loop.
@@ -224,6 +231,7 @@ app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapMealPhoto();
+app.MapJournalAssist();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();

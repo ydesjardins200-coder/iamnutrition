@@ -29,16 +29,11 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
   meal: MealType; consented: boolean; onCancel: () => void;
   onAddMany: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
-  const [inFridge, setInFridge] = useState<Set<number>>(new Set());
-  const [asRecipe, setAsRecipe] = useState(false);
-  const [recipeName, setRecipeName] = useState("Mon assiette");
   const [step, setStep] = useState<"consent" | "pick" | "busy" | "review">(consented ? "pick" : "consent");
   const [agree, setAgree] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [items, setItems] = useState<PhotoItem[]>([]);
   const [remaining, setRemaining] = useState<number | null>(null);
-  const [meal, setMeal] = useState(initialMeal);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
 
@@ -48,18 +43,10 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
     try {
       const r = await photoApi.analyze(await shrink(file));
       setRemaining(r.remainingToday);
-      setRows(r.items.map((it) => ({ item: it, include: it.foodId !== null, foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "", fromFridge: true })));
+      setItems(r.items);
       setStep("review");
     } catch (e) { setError(e instanceof Error ? e.message : "L'analyse n'a pas fonctionné."); setStep("pick"); }
   }
-
-  useEffect(() => {
-    if (step !== "review") return;
-    fridgeApi.get(todayISO()).then((f) => setInFridge(new Set(f.items.flatMap((i) => (i.foodId ? [i.foodId] : []))))).catch(() => {});
-  }, [step]);
-
-  const chosen = rows.filter((r) => r.include && r.foodId !== null && Number(r.qty.replace(",", ".")) > 0);
-  const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
   if (step === "consent") return (
     <div>
@@ -110,8 +97,44 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
   );
 
   return (
+    <FoodReview items={items} meal={initialMeal} remaining={remaining} source="photo" onAddMany={onAddMany}
+      retry={<><Ico d={ICONS.camera} size={16} />Reprendre une photo</>} onRetry={() => { setItems([]); setStep("pick"); }} />
+  );
+}
+
+/**
+ * Review of the foods found (photo or sentence): pick the matching food, fix each quantity, choose the meal,
+ * optionally save as a recipe. Nothing reaches the journal before "Ajouter".
+ */
+export function FoodReview({ items, meal: initialMeal, remaining, source, onAddMany, retry, onRetry }: {
+  items: PhotoItem[]; meal: MealType; remaining: number | null; source: "photo" | "text";
+  onAddMany: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
+  retry: React.ReactNode; onRetry: () => void;
+}) {
+  const [inFridge, setInFridge] = useState<Set<number>>(new Set());
+  const [asRecipe, setAsRecipe] = useState(false);
+  const [recipeName, setRecipeName] = useState(source === "photo" ? "Mon assiette" : "Mon repas");
+  const [rows, setRows] = useState<Row[]>(() => items.map((it) => ({ item: it, include: it.foodId !== null, foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "", fromFridge: true })));
+  const [meal, setMeal] = useState(initialMeal);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fridgeApi.get(todayISO()).then((f) => setInFridge(new Set(f.items.flatMap((i) => (i.foodId ? [i.foodId] : []))))).catch(() => {});
+  }, []);
+
+  const chosen = rows.filter((r) => r.include && r.foodId !== null && Number(r.qty.replace(",", ".")) > 0);
+  const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const total = chosen.reduce((a, r) => {
+    const f = r.item.candidates.find((c) => c.id === r.foodId);
+    return f && f.portion > 0 ? a + (f.kcal * Number(r.qty.replace(",", "."))) / f.portion : a;
+  }, 0);
+
+  return (
     <div>
-      <p className="rounded-xl bg-[#fdf3e3] px-4 py-3 text-sm text-[#6b4a10]">Quantités estimées d&apos;après la photo : vérifie-les, surtout les huiles, le beurre et les sauces.</p>
+      <p className="rounded-xl bg-[#fdf3e3] px-4 py-3 text-sm text-[#6b4a10]">{source === "photo"
+        ? <>Quantités estimées d&apos;après la photo : vérifie-les, surtout les huiles, le beurre et les sauces.</>
+        : <>Portions habituelles quand tu n&apos;as pas donné de quantité : ajuste-les au besoin.</>}</p>
       <ul className="mt-3 space-y-2">
         {rows.map((r, i) => {
           const food = r.item.candidates.find((c) => c.id === r.foodId) ?? null;
@@ -120,7 +143,7 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
               <label className="flex cursor-pointer items-start gap-3">
                 <input type="checkbox" checked={r.include} disabled={r.item.candidates.length === 0} onChange={(e) => update(i, { include: e.target.checked })} className="mt-1 h-5 w-5 accent-[#3e8e41]" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-spruce/50">Vu sur la photo · environ {nf0.format(r.item.grams)} g{r.item.confidence < 0.5 ? " · incertain" : ""}</span>
+                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-spruce/50">{source === "photo" ? "Vu sur la photo" : "Tu as dit"} · environ {nf0.format(r.item.grams)} g{r.item.confidence < 0.5 ? " · incertain" : ""}</span>
                   <span className="block font-semibold first-letter:uppercase">{r.item.label}</span>
                 </span>
               </label>
@@ -173,10 +196,11 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
           } catch (e) { setError(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); setSaving(false); }
         }}>
         {saving ? "Ajout…" : `Ajouter ${chosen.length} aliment${chosen.length > 1 ? "s" : ""} ${meal === "Snack" ? "aux collations" : `au ${MEAL_LABEL[meal].toLowerCase()}`}`}
+        {!saving && total > 0 && <span className="ml-1.5 rounded-full bg-white/20 px-2 py-0.5 text-[13px] tabular-nums">{nf0.format(total)} kcal</span>}
       </button>
       <div className="mt-3 flex items-center justify-between text-sm">
-        <button type="button" onClick={() => { setRows([]); setStep("pick"); }} className="inline-flex min-h-11 items-center gap-1 font-semibold text-leaf"><Ico d={ICONS.camera} size={16} />Reprendre une photo</button>
-        {remaining !== null && <span className="text-spruce/55">{remaining} analyse{remaining > 1 ? "s" : ""} restante{remaining > 1 ? "s" : ""} aujourd&apos;hui</span>}
+        <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center gap-1 font-semibold text-leaf">{retry}</button>
+        {remaining !== null && <span className="text-spruce/55">{remaining} {source === "photo" ? "analyse" : "phrase"}{remaining > 1 ? "s" : ""} restante{remaining > 1 ? "s" : ""} aujourd&apos;hui</span>}
       </div>
     </div>
   );

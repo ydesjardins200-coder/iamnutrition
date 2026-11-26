@@ -54,6 +54,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
+            s.RemoveAll<IamNutrition.Api.MealPhoto.IMealTextParser>();
+            s.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.FakeMealTextParser>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
             s.AddSingleton<IamNutrition.Api.Foods.IOpenFoodFacts>(OpenFoodFacts);
             s.AddSingleton<IEmailService>(Emails);
@@ -645,6 +647,126 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Withdrawing consent blocks new photos.
         (await c.PutAsJsonAsync("/api/journal/photo/consent", new { consent = false })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsync("/api/journal/photo", Photo())).StatusCode);
+    }
+
+    private async Task<HttpClient> PremiumMemberAsync(string sex = "F", double weightKg = 60)
+    {
+        var email = $"pm{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "P", birthDate = "1990-01-01", sex, heightCm = 165, weightKg, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Email == email);
+        db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}", Status = "active", CurrentPeriodEnd = DateTimeOffset.UtcNow.AddDays(30) });
+        await db.SaveChangesAsync();
+        return c;
+    }
+
+    [Fact]
+    public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
+    {
+        var free = await SignedInAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await free.PostAsJsonAsync("/api/journal/text", new { text = "2 oeufs" })).StatusCode);
+
+        var c = await PremiumMemberAsync();
+        var status = await c.GetFromJsonAsync<JsonElement>("/api/journal/text/status");
+        Assert.True(status.GetProperty("enabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/journal/text", new { text = "  " })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/journal/text", new { text = new string('a', 301) })).StatusCode);
+
+        // No photo consent needed: nothing but the sentence leaves the app.
+        var res = await c.PostAsJsonAsync("/api/journal/text", new { text = "J'ai mangé 150 g riz brun, 2 oeufs brouillés et une banane" });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var items = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.Equal(3, items.GetArrayLength());
+        Assert.Contains("riz", items[0].GetProperty("candidates")[0].GetProperty("name").GetString()!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(150, items[0].GetProperty("quantity").GetDouble());
+        var eggs = items[1];
+        Assert.Contains("uf", eggs.GetProperty("candidates")[0].GetProperty("name").GetString()!.ToLowerInvariant());
+        // Everyday foods first, not compound names or prepared dishes.
+        var pick = (await (await c.PostAsJsonAsync("/api/journal/text", new { text = "une pomme et du poulet" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items");
+        Assert.StartsWith("Pomme avec pelure", pick[0].GetProperty("candidates")[0].GetProperty("name").GetString());
+        Assert.DoesNotContain(" au ", pick[1].GetProperty("candidates")[0].GetProperty("name").GetString());
+        // Text usage is counted apart from photos.
+        var photo = await c.GetFromJsonAsync<JsonElement>("/api/journal/photo/status");
+        Assert.Equal(photo.GetProperty("dailyLimit").GetInt32(), photo.GetProperty("remainingToday").GetInt32());
+    }
+
+    [Fact]
+    public async Task Remaining_protein_suggestions_fit_what_is_left()
+    {
+        var c = await PremiumMemberAsync();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var fill = await c.GetFromJsonAsync<JsonElement>($"/api/journal/fill?date={today}");
+        var left = fill.GetProperty("proteinLeftG").GetDouble();
+        Assert.Equal(fill.GetProperty("proteinTargetG").GetDouble(), left);
+        var items = fill.GetProperty("items");
+        Assert.Equal(3, items.GetArrayLength());
+        foreach (var it in items.EnumerateArray())
+        {
+            var n = it.GetProperty("nutrients");
+            Assert.True(n.GetProperty("proteinG").GetDouble() <= 40);
+            Assert.True(n.GetProperty("proteinG").GetDouble() * 4 >= n.GetProperty("kcal").GetDouble() * 0.5);
+            Assert.Equal("Protein", it.GetProperty("food").GetProperty("group").GetString());
+        }
+        // Same day, same suggestions.
+        var again = await c.GetFromJsonAsync<JsonElement>($"/api/journal/fill?date={today}");
+        Assert.Equal(items[0].GetProperty("food").GetProperty("id").GetInt32(), again.GetProperty("items")[0].GetProperty("food").GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Followed_plan_shows_in_the_journal_and_equivalents_keep_the_key_macro()
+    {
+        var c = await PremiumMemberAsync();
+        int chicken, rice;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            chicken = (await db.Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Poulet à griller, poitrine, viande, rôtie")).Id;
+            rice = (await db.Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Riz brun à grains longs, cuit")).Id;
+        }
+        var plan = await (await c.PostAsJsonAsync("/api/meal-plans", new { kind = "Weekly" })).Content.ReadFromJsonAsync<JsonElement>();
+        var id = plan.GetProperty("id").GetString();
+        var date = new DateOnly(2026, 11, 25); // a Wednesday: day 2
+        (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 2, meal = "Lunch", isSnack = false, slot = 0, foodId = chicken, quantity = 100 })).EnsureSuccessStatusCode();
+        (await c.PutAsJsonAsync($"/api/meal-plans/{id}/slots", new { dayIndex = 2, meal = "Lunch", isSnack = false, slot = 3, foodId = rice, quantity = 175 })).EnsureSuccessStatusCode();
+
+        Assert.Equal(0, (await c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={date:yyyy-MM-dd}")).GetProperty("items").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync($"/api/meal-plans/{id}/follow", new { follow = true })).StatusCode);
+        var planned = await c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={date:yyyy-MM-dd}");
+        Assert.Equal(2, planned.GetProperty("dayIndex").GetInt32());
+        Assert.Equal(2, planned.GetProperty("items").GetArrayLength());
+        Assert.False(planned.GetProperty("items")[0].GetProperty("logged").GetBoolean());
+
+        // "Mangé": the journal entry marks the row as logged.
+        (await c.PostAsJsonAsync("/api/journal", new { date = date.ToString("yyyy-MM-dd"), meal = "Lunch", foodId = chicken, quantity = 100 })).EnsureSuccessStatusCode();
+        planned = await c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={date:yyyy-MM-dd}");
+        Assert.True(planned.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("food").GetProperty("id").GetInt32() == chicken).GetProperty("logged").GetBoolean());
+
+        // Another carb at lunch (e.g. after "Remplacer") covers the planned rice.
+        int quinoa;
+        using (var scope = factory.Services.CreateScope())
+            quinoa = (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Quinoa, cuit")).Id;
+        (await c.PostAsJsonAsync("/api/journal", new { date = date.ToString("yyyy-MM-dd"), meal = "Lunch", foodId = quinoa, quantity = 200 })).EnsureSuccessStatusCode();
+        planned = await c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={date:yyyy-MM-dd}");
+        Assert.All(planned.GetProperty("items").EnumerateArray(), i => Assert.True(i.GetProperty("logged").GetBoolean()));
+
+        // Equivalents of 100 g chicken: protein foods with about the same protein.
+        var eq = await c.GetFromJsonAsync<JsonElement>($"/api/foods/{chicken}/equivalents?quantity=100");
+        var key = eq.GetProperty("keyMacroG").GetDouble();
+        Assert.True(eq.GetProperty("items").GetArrayLength() >= 3);
+        foreach (var it in eq.GetProperty("items").EnumerateArray())
+        {
+            Assert.Equal("Protein", it.GetProperty("food").GetProperty("group").GetString());
+            Assert.Equal(key, it.GetProperty("nutrients").GetProperty("proteinG").GetDouble(), key * 0.25 + 3);
+        }
+        var carbs = await c.GetFromJsonAsync<JsonElement>($"/api/foods/{rice}/equivalents?quantity=175");
+        Assert.All(carbs.GetProperty("items").EnumerateArray(), it => Assert.Equal("Carb", it.GetProperty("food").GetProperty("group").GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.GetAsync($"/api/foods/{rice}/equivalents?quantity=0")).StatusCode);
+
+        // Stop following: nothing planned.
+        (await c.PutAsJsonAsync($"/api/meal-plans/{id}/follow", new { follow = false })).EnsureSuccessStatusCode();
+        Assert.Null((await c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={date:yyyy-MM-dd}")).GetProperty("planId").GetString());
     }
 
     [Fact]

@@ -33,3 +33,36 @@ public sealed class MealPhotoTests
         Assert.Equal(PhotoResult.Unavailable, Parse("""{"error":{"type":"overloaded_error"}}""").Item1);
     }
 }
+
+public sealed class MealTextTests
+{
+    [Fact]
+    public void Reads_the_tool_call_with_counts()
+    {
+        var items = AnthropicMealTextParser.Parse(JsonDocument.Parse("""
+        {"content":[{"type":"tool_use","name":"log_foods","input":{"items":[
+          {"name":"oeuf brouillé","grams":100,"count":2},
+          {"name":"café avec lait 2 %","grams":250},
+          {"name":"","grams":10},
+          {"name":"toast","grams":9000,"count":99}]}}]}
+        """).RootElement)!;
+        Assert.Equal(3, items.Count);
+        Assert.Equal(2, items[0].Count);
+        Assert.Null(items[1].Count);
+        Assert.Equal(2000, items[2].Grams);
+        Assert.Equal(20, items[2].Count);
+        Assert.Empty(AnthropicMealTextParser.Parse(JsonDocument.Parse("""{"content":[{"type":"tool_use","input":{"items":[]}}]}""").RootElement)!);
+        Assert.Null(AnthropicMealTextParser.Parse(JsonDocument.Parse("""{"error":{}}""").RootElement));
+    }
+
+    [Fact]
+    public async Task Fake_parser_splits_the_sentence()
+    {
+        var items = (await new FakeMealTextParser().ParseAsync("J'ai mangé 2 oeufs, 150 g de riz et une banane."))!;
+        Assert.Equal(["oeufs", "riz", "banane"], items.Select(i => i.Name));
+        Assert.Equal(2, items[0].Count);
+        Assert.Equal(150, items[1].Grams);
+        Assert.Null(items[1].Count);
+        Assert.Equal(1, items[2].Count);
+    }
+}

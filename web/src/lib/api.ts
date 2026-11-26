@@ -306,6 +306,30 @@ export const photoApi = {
   },
 };
 
+export interface TextStatus { enabled: boolean; remainingToday: number; dailyLimit: number }
+
+/** "Ajout en une phrase" (Premium): the sentence is read by the AI, matched to our foods, reviewed before anything is added. */
+export const textApi = {
+  status: () => request<TextStatus>("/journal/text/status"),
+  parse: (text: string) => request<PhotoAnalysis>("/journal/text", { method: "POST", body: json({ text }) }),
+};
+
+export interface FillItem { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
+export interface FillSuggestion { proteinLeftG: number; kcalLeft: number; proteinTargetG: number; items: FillItem[] }
+export interface PlannedItem { slot: number; isSnack: boolean; meal: MealType; slotGroup: FoodGroup; food: Food; quantity: number; nutrients: NutrientTotals; logged: boolean }
+export interface PlannedDay { planId: string | null; planName: string | null; dayIndex: number; items: PlannedItem[] }
+export interface Equivalent { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
+export interface Equivalents { group: FoodGroup; keyMacroG: number; original: NutrientTotals; items: Equivalent[] }
+
+/** Journal helpers: what is left for the day, the followed plan as "prévu" rows, equivalents of a food. */
+export const assistApi = {
+  fill: (date: string) => request<FillSuggestion>(`/journal/fill?date=${date}`),
+  planned: (date: string) => request<PlannedDay>(`/journal/planned?date=${date}`),
+  follow: (planId: string, follow: boolean) => request<void>(`/meal-plans/${planId}/follow`, { method: "PUT", body: json({ follow }) }),
+  equivalents: (foodId: number, quantity: number, group?: FoodGroup) =>
+    request<Equivalents>(`/foods/${foodId}/equivalents?quantity=${quantity}${group ? `&group=${group}` : ""}`),
+};
+
 export type WeekDay = "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
 export interface NotificationSettings {
   timeZone: string; mealsEnabled: boolean; breakfastAt: string; lunchAt: string; dinnerAt: string;

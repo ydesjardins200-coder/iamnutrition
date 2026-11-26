@@ -126,4 +126,48 @@ public sealed class PlanTemplateEngineTests
             Assert.Equal(expected, q);
         }
     }
+
+    private static readonly FoodNutrients Tuna = new(85, 99, 22, 0, 0.7, 0);
+    private static readonly FoodNutrients Quinoa = new(100, 120, 4.4, 21, 1.9, 2.8);
+    private static readonly FoodNutrients Lettuce = new(100, 15, 1.4, 2.9, 0.2, 1.3);
+    private static readonly FoodNutrients Bacon = new(100, 540, 37, 1.4, 42, 0);
+
+    [Fact]
+    public void Equivalent_keeps_the_key_macro_and_rounds()
+    {
+        var e = NewEngine();
+        // 100 g chicken = 31 g protein → tuna: 31 / 22 × 85 ≈ 119.8 → 120 g.
+        Assert.Equal(120, e.EquivalentQuantity(FoodGroup.Protein, Chicken, 100, Tuna, FoodUnit.Gram));
+        // 150 g rice = 42 g carbs → quinoa: 200 g.
+        Assert.Equal(200, e.EquivalentQuantity(FoodGroup.Carb, Rice, 150, Quinoa, FoodUnit.Gram));
+        // Units to the half: 2 eggs (12.6 g protein) → the same food stays 2.
+        Assert.Equal(2, e.EquivalentQuantity(FoodGroup.Protein, Egg, 2, Egg, FoodUnit.Unit));
+    }
+
+    [Fact]
+    public void Equivalent_rejects_far_off_foods()
+    {
+        var e = NewEngine();
+        Assert.Null(e.EquivalentQuantity(FoodGroup.Carb, Rice, 150, Lettuce, FoodUnit.Gram)); // too many portions
+        Assert.Null(e.EquivalentQuantity(FoodGroup.Protein, Chicken, 100, Bacon, FoodUnit.Gram)); // far more calories
+        Assert.Null(e.EquivalentQuantity(FoodGroup.Protein, Chicken, 100, Egg, FoodUnit.Unit)); // 5 eggs: twice the calories
+        Assert.Null(e.EquivalentQuantity(FoodGroup.Carb, Chicken, 100, Rice, FoodUnit.Gram));
+    }
+
+    [Fact]
+    public void Fill_covers_what_is_left_within_the_calories()
+    {
+        var e = NewEngine();
+        // 20 g left → 65 g chicken (20.2 g protein).
+        Assert.Equal(65, e.FillQuantity(20, 800, Chicken, FoodUnit.Gram));
+        // 80 g left: capped at 35 g → 115 g.
+        Assert.Equal(115, e.FillQuantity(80, 800, Chicken, FoodUnit.Gram));
+        // Not enough calories left.
+        Assert.Null(e.FillQuantity(30, 50, Chicken, FoodUnit.Gram));
+        // Nothing left.
+        Assert.Null(e.FillQuantity(0.5, 800, Chicken, FoodUnit.Gram));
+        // Units: at most 4 (35 g of protein from eggs would be 5.5 eggs).
+        Assert.Null(e.FillQuantity(35, 2000, Egg, FoodUnit.Unit));
+        Assert.Equal(2, e.FillQuantity(12, 800, Egg, FoodUnit.Unit));
+    }
 }

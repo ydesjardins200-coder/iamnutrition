@@ -219,6 +219,8 @@ public static class PlanTemplateEndpoints
             db.MealPlans.Add(copy);
             db.PlanPrograms.Add(program);
             await db.SaveChangesAsync();
+            // The new plan shows up in the journal right away.
+            await db.Profiles.Where(x => x.Id == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.FollowedPlanId, copy.Id));
             return Results.Created("/api/plan-programs/current", new { planId = copy.Id, programId = program.Id });
         });
     }
