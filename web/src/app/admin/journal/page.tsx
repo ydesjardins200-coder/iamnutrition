@@ -17,6 +17,9 @@ const ACTION: Record<string, string> = {
   "feature.free": "a rendu gratuit",
   "feature.premium": "a réservé à Premium",
   "feature.limit": "a changé la limite par jour de",
+  "food.edit": "a modifié l'aliment",
+  "food.create": "a ajouté l'aliment",
+  "coach.edit": "a réécrit le conseil du coach",
 };
 const ROLE: Record<string, string> = { admin: "Admin", content: "Contenu", pro: "Pro" };
 

@@ -505,7 +505,7 @@ export interface AdminDashboard {
   profiles: number;
   premium: { active: number; trialing: number; pastDue: number; canceling: number; canceled30: number; mrr: number; monthly: number; sixMonths: number; yearly: number; other: number };
   active: { day: number; week: number; month: number };
-  ai: { photosToday: number; sentencesToday: number; recipesToday: number; photos30: number; sentences30: number; recipes30: number };
+  ai: { photosToday: number; sentencesToday: number; recipesToday: number; photos30: number; sentences30: number; recipes30: number; cost30Usd: number };
   pros: number; pendingProRequests: number;
   signups: { date: string; count: number }[];
 }
@@ -535,5 +535,27 @@ export const adminApi = {
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
   audit: (take = 200) => request<AuditEntry[]>(`/admin/audit?take=${take}`),
+};
+
+// ---------- Admin › Contenu (admin + content roles) ----------
+export interface ContentFood { id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number; kcal: number; proteinG: number; carbG: number; fatG: number; source: string; imageUrl: string | null; isActive: boolean; editedAt: string | null }
+export interface ContentFoodFull { row: ContentFood; fibreG: number | null; sodiumMg: number | null; satFatG: number | null; sugarG: number | null; glycemicIndex: number | null; usedBy: number }
+export interface ContentFoodEdit {
+  name: string; group: FoodGroup; unit: FoodUnit; portion: number; kcal: number; proteinG: number; carbG: number; fatG: number;
+  fibreG: number | null; sodiumMg: number | null; satFatG: number | null; sugarG: number | null; glycemicIndex: number | null; imageUrl: string | null; isActive: boolean;
+}
+export interface SearchMiss { term: string; count: number; lastAt: string }
+export interface CoachTip { key: string; label: string; defaultText: string; text: string; custom: boolean }
+export const contentApi = {
+  foods: (q: string, source: string, inactive: boolean, page = 1) =>
+    request<{ items: ContentFood[]; total: number; page: number; pageSize: number }>(`/admin/content/foods?q=${encodeURIComponent(q)}&source=${source}&inactive=${inactive}&page=${page}`),
+  food: (id: number) => request<ContentFoodFull>(`/admin/content/foods/${id}`),
+  save: (id: number, f: ContentFoodEdit) => request<ContentFood>(`/admin/content/foods/${id}`, { method: "PUT", body: json(f) }),
+  create: (f: ContentFoodEdit) => request<ContentFood>("/admin/content/foods", { method: "POST", body: json(f) }),
+  photos: (q: string) => request<{ url: string; foods: number }[]>(`/admin/content/photos?q=${encodeURIComponent(q)}`),
+  misses: () => request<SearchMiss[]>("/admin/content/search-misses"),
+  dismissMiss: (term: string) => request<void>(`/admin/content/search-misses/${encodeURIComponent(term)}`, { method: "DELETE" }),
+  coach: () => request<CoachTip[]>("/admin/content/coach"),
+  saveCoach: (key: string, text: string) => request<void>(`/admin/content/coach/${key}`, { method: "PUT", body: json({ text }) }),
 };
 

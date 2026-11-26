@@ -54,6 +54,17 @@ public static partial class FoodEndpoints
                 .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe",
                     f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null, f.SodiumMg, f.SatFatG, f.SugarG, f.GlycemicIndex, f.ImageUrl))
                 .ToListAsync();
+            // Nothing found: count the term (no user) so the team knows what to add (Admin › Aliments).
+            if (list.Count == 0 && group is null && norm.Length is >= 3 and <= 80 && pid is not null)
+            {
+                var n2 = await db.FoodSearchMisses.Where(x => x.Term == norm)
+                    .ExecuteUpdateAsync(x => x.SetProperty(m => m.Count, m => m.Count + 1).SetProperty(m => m.LastAt, DateTimeOffset.UtcNow));
+                if (n2 == 0)
+                {
+                    db.FoodSearchMisses.Add(new FoodSearchMiss { Term = norm, Count = 1 });
+                    try { await db.SaveChangesAsync(); } catch (DbUpdateException) { /* same term saved at the same time */ }
+                }
+            }
             return Results.Ok(list);
         });
 

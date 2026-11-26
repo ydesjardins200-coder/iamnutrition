@@ -38,6 +38,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
+    public DbSet<FoodSearchMiss> FoodSearchMisses => Set<FoodSearchMiss>();
+    public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -45,6 +47,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         b.Entity<AppUser>(e => { e.Property(x => x.ProDisplayName).HasMaxLength(100); e.Property(x => x.OfferedPremiumNote).HasMaxLength(200); });
         b.Entity<FeatureSetting>(e => { e.HasKey(x => x.Code); e.Property(x => x.Code).HasMaxLength(40); });
+        b.Entity<FoodSearchMiss>(e => { e.HasKey(x => x.Term); e.Property(x => x.Term).HasMaxLength(80); e.HasIndex(x => x.Count); });
+        b.Entity<CoachMessage>(e => { e.HasKey(x => x.Key); e.Property(x => x.Key).HasMaxLength(40); e.Property(x => x.Text).HasMaxLength(300); });
         b.Entity<AdminAuditEntry>(e =>
         {
             e.HasIndex(x => x.At);

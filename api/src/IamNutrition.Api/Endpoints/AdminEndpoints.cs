@@ -16,7 +16,7 @@ public static class AdminEndpoints
     public sealed record CountWindow(int Total, int Last7, int Last30);
     public sealed record PremiumStats(int Active, int Trialing, int PastDue, int Canceling, int Canceled30, decimal Mrr, int Monthly, int SixMonths, int Yearly, int Other);
     public sealed record ActiveStats(int Day, int Week, int Month);
-    public sealed record AiStats(int PhotosToday, int SentencesToday, int RecipesToday, int Photos30, int Sentences30, int Recipes30);
+    public sealed record AiStats(int PhotosToday, int SentencesToday, int RecipesToday, int Photos30, int Sentences30, int Recipes30, decimal Cost30Usd = 0);
     public sealed record DayCount(DateOnly Date, int Count);
     public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups);
 
@@ -38,7 +38,7 @@ public static class AdminEndpoints
     {
         var g = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
 
-        g.MapGet("/dashboard", async (AppDbContext db, IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/dashboard", async (AppDbContext db, IOptions<StripeOptions> stripe, IOptions<IamNutrition.Api.MealPhoto.MealPhotoOptions> ai, TimeProvider clock, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow();
             var d7 = now.AddDays(-7); var d30 = now.AddDays(-30); var d1 = now.AddDays(-1);
@@ -71,13 +71,14 @@ public static class AdminEndpoints
                 await db.FoodLog.Where(e => e.CreatedAt >= since).Select(e => e.ProfileId).Distinct().CountAsync(ct);
             var active = new ActiveStats(await ActiveSince(d1), await ActiveSince(d7), await ActiveSince(d30));
 
-            var ai = new AiStats(
+            var ai30 = new AiStats(
                 await db.MealPhotoUsages.CountAsync(x => !x.FromText && x.CreatedAt >= d1, ct),
                 await db.MealPhotoUsages.CountAsync(x => x.FromText && x.CreatedAt >= d1, ct),
                 await db.RecipeIdeaUsages.CountAsync(x => x.CreatedAt >= d1, ct),
                 await db.MealPhotoUsages.CountAsync(x => !x.FromText && x.CreatedAt >= d30, ct),
                 await db.MealPhotoUsages.CountAsync(x => x.FromText && x.CreatedAt >= d30, ct),
                 await db.RecipeIdeaUsages.CountAsync(x => x.CreatedAt >= d30, ct));
+            ai30 = ai30 with { Cost30Usd = Math.Round(ai30.Photos30 * ai.Value.CostPhotoUsd + ai30.Sentences30 * ai.Value.CostTextUsd + ai30.Recipes30 * ai.Value.CostRecipeUsd, 2) };
 
             var proRole = await db.Roles.Where(r => r.Name == Roles.Pro).Select(r => r.Id).FirstOrDefaultAsync(ct);
             var pros = await db.UserRoles.CountAsync(ur => ur.RoleId == proRole, ct);
@@ -88,7 +89,7 @@ public static class AdminEndpoints
             var byDay = created.GroupBy(c => DateOnly.FromDateTime(c.UtcDateTime)).ToDictionary(x => x.Key, x => x.Count());
             var signups = Enumerable.Range(0, 30).Select(i => start.AddDays(i)).Select(day => new DayCount(day, byDay.GetValueOrDefault(day))).ToList();
 
-            return Results.Ok(new Dashboard(users, profiles, premium, active, ai, pros, pending, signups));
+            return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups));
         });
 
         // ---------- Team: who has a role ----------

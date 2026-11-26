@@ -162,7 +162,8 @@ public static partial class RecapEndpoints
         var micros = await MicrosAsync(db, entries, days.Count, p.Sex, p.AgeOn(to));
         var glycemic = Glycemic(entries);
         return new WeekRecap(from, to, days.Count, avgKcal, avgProt, t is null ? null : Math.Round(t.TargetKcal), t is null ? null : Math.Round(t.ProteinRefG),
-            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t), sodium, micros, glycemic);
+            onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t,
+                await db.CoachMessages.AsNoTracking().ToDictionaryAsync(x => x.Key, x => x.Text)), sodium, micros, glycemic);
     }
 
     internal static WeekGlycemic? Glycemic(List<FoodLogEntry> entries)
@@ -237,14 +238,26 @@ public static partial class RecapEndpoints
             kcal > 0 ? Math.Round(known / kcal, 2) : 0, top);
     }
 
-    /// <summary>One simple, positive suggestion (never a medical statement).</summary>
-    internal static string Tip(int daysLogged, double? avgKcal, double? avgProt, double avgWater, double waterTarget, NutritionTargets? t)
+    /// <summary>Coach tip situations and their default text (the team can rewrite them in Admin › Contenu).</summary>
+    public static readonly (string Key, string Label, string Text)[] TipKeys =
+    [
+        ("few-days", "Moins de 4 jours notés", "Note tes repas au moins 5 jours cette semaine : le bilan sera beaucoup plus juste."),
+        ("low-protein", "Protéines sous la cible", "Tes protéines sont sous ta cible : ajoute une source de protéines au déjeuner (œufs, yogourt grec, tofu)."),
+        ("high-kcal", "Calories au-dessus de la cible", "Tes calories dépassent ta cible : regarde tes collations et tes boissons, c'est souvent là que ça s'accumule."),
+        ("low-kcal", "Calories bien sous la cible", "Tu manges nettement moins que ta cible : assure-toi de bien noter tous tes repas, et de manger à ta faim."),
+        ("low-water", "Pas assez d'eau", "Pense à l'eau : un verre à chaque repas et un entre les repas t'approchent de ton objectif."),
+        ("good", "Belle semaine", "Belle constance cette semaine! Garde le même rythme."),
+    ];
+
+    /// <summary>One simple, positive suggestion (never a medical statement). Texts: the team's version, else the default.</summary>
+    internal static string Tip(int daysLogged, double? avgKcal, double? avgProt, double avgWater, double waterTarget, NutritionTargets? t, IReadOnlyDictionary<string, string>? texts = null)
     {
-        if (daysLogged < 4) return "Note tes repas au moins 5 jours cette semaine : le bilan sera beaucoup plus juste.";
-        if (t is not null && avgProt < t.ProteinG.Min * 0.9) return "Tes protéines sont sous ta cible : ajoute une source de protéines au déjeuner (œufs, yogourt grec, tofu).";
-        if (t is not null && avgKcal > t.TargetKcal * 1.10) return "Tes calories dépassent ta cible : regarde tes collations et tes boissons, c'est souvent là que ça s'accumule.";
-        if (t is not null && avgKcal < t.TargetKcal * 0.80) return "Tu manges nettement moins que ta cible : assure-toi de bien noter tous tes repas, et de manger à ta faim.";
-        if (avgWater < waterTarget * 0.75) return "Pense à l'eau : un verre à chaque repas et un entre les repas t'approchent de ton objectif.";
-        return "Belle constance cette semaine! Garde le même rythme.";
+        var key = daysLogged < 4 ? "few-days"
+            : t is not null && avgProt < t.ProteinG.Min * 0.9 ? "low-protein"
+            : t is not null && avgKcal > t.TargetKcal * 1.10 ? "high-kcal"
+            : t is not null && avgKcal < t.TargetKcal * 0.80 ? "low-kcal"
+            : avgWater < waterTarget * 0.75 ? "low-water"
+            : "good";
+        return texts?.GetValueOrDefault(key) is { Length: > 0 } custom ? custom : TipKeys.First(k => k.Key == key).Text;
     }
 }

@@ -70,7 +70,7 @@ export default function AdminHome() {
                 <Row k="Repas en une phrase" v={d.ai.sentencesToday} extra={`${nf0.format(d.ai.sentences30)} / 30 j`} />
                 <Row k="Idées de recettes" v={d.ai.recipesToday} extra={`${nf0.format(d.ai.recipes30)} / 30 j`} />
               </dl>
-              <p className="mt-3 text-[13px] text-spruce/55">Aujourd&apos;hui (24 h), puis sur 30 jours.</p>
+              <p className="mt-3 text-[13px] text-spruce/55">Aujourd&apos;hui (24 h), puis sur 30 jours. Coût estimé sur 30 jours : <b className="text-spruce">{d.ai.cost30Usd.toLocaleString("fr-CA", { style: "currency", currency: "USD" })} US</b>.</p>
             </section>
           </div>
 

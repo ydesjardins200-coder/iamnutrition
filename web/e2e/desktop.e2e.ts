@@ -58,4 +58,24 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.getByRole("button", { name: "Offrir Premium" }).click();
   await expect(page.getByText("Premium offert.", { exact: true })).toBeVisible();
   await expect(page.getByText("Testeur e2e").first()).toBeVisible();
+
+  // Content: add a food, find it in the list, rewrite a coach tip.
+  const foodName = `Galette e2e ${Date.now()}`;
+  await page.goto(`/admin/aliments/nouveau?nom=${encodeURIComponent(foodName)}`);
+  await expect(page.getByLabel("Nom")).toHaveValue(foodName);
+  await page.getByLabel("Calories").fill("120");
+  await page.getByLabel("Glucides").fill("25");
+  await page.getByRole("button", { name: "Ajouter l'aliment" }).click();
+  await expect(page.getByRole("heading", { name: foodName })).toBeVisible();
+  await page.goto("/admin/aliments");
+  await page.getByLabel("Rechercher un aliment").fill(foodName);
+  await expect(page.getByRole("link", { name: new RegExp(foodName) })).toBeVisible();
+  await page.goto("/admin/coach");
+  const tip = page.getByLabel("Conseil : Belle semaine");
+  await tip.fill("Super semaine, continue comme ça !");
+  const row = page.getByRole("listitem").filter({ has: tip });
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row.getByText("Texte de l'équipe")).toBeVisible();
+  await row.getByRole("button", { name: "Revenir au texte d'origine" }).click();
+  await expect(row.getByText("Texte de l'équipe")).toHaveCount(0);
 });

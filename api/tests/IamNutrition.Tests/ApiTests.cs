@@ -789,6 +789,45 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Content_team_edits_foods_sees_search_misses_and_writes_coach_tips()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "F", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/content/foods")).StatusCode);
+        var term = $"zorglub{Guid.NewGuid():N}"[..14];
+        Assert.Empty((await c.GetFromJsonAsync<JsonElement>($"/api/foods?q={term}")).EnumerateArray());
+        await c.GetAsync($"/api/foods?q={term}");
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var misses = await admin.GetFromJsonAsync<JsonElement>("/api/admin/content/search-misses");
+        Assert.Equal(2, misses.EnumerateArray().Single(m => m.GetProperty("term").GetString() == term).GetProperty("count").GetInt32());
+
+        // Create the missing food: the miss disappears, members find it.
+        var create = new { name = $"Galette {term}", group = "Carb", unit = "Gram", portion = 100, kcal = 380, proteinG = 8, carbG = 70, fatG = 7, fibreG = 4, sodiumMg = (double?)null, satFatG = (double?)null, sugarG = (double?)null, glycemicIndex = (int?)null, imageUrl = "/aliments/riz-brun.webp", isActive = true };
+        var created = await (await admin.PostAsJsonAsync("/api/admin/content/foods", create)).Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetInt32();
+        Assert.DoesNotContain((await admin.GetFromJsonAsync<JsonElement>("/api/admin/content/search-misses")).EnumerateArray(), m => m.GetProperty("term").GetString() == term);
+        Assert.Single((await c.GetFromJsonAsync<JsonElement>($"/api/foods?q={term}")).EnumerateArray());
+
+        // Edit then deactivate: logged, hidden from members.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/content/foods/{id}", create with { portion = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/admin/content/foods/{id}", create with { kcal = 360, isActive = false })).StatusCode);
+        Assert.Empty((await c.GetFromJsonAsync<JsonElement>($"/api/foods?q={term}")).EnumerateArray());
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "food.edit" && a.GetProperty("details").GetString()!.Contains("calories"));
+
+        // Coach tip rewritten for "few days logged": the member's recap uses it; empty text = back to default.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/admin/content/coach/few-days", new { text = "Note au moins 5 jours, Dom compte sur toi!" })).StatusCode);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        try
+        {
+            Assert.Equal("Note au moins 5 jours, Dom compte sur toi!", (await c.GetFromJsonAsync<JsonElement>($"/api/recap/week?end={today}")).GetProperty("tip").GetString());
+        }
+        finally { (await admin.PutAsJsonAsync("/api/admin/content/coach/few-days", new { text = "" })).EnsureSuccessStatusCode(); }
+        Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/admin/content/coach")).EnumerateArray().Single(x => x.GetProperty("key").GetString() == "few-days").GetProperty("custom").GetBoolean());
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();

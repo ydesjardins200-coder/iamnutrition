@@ -98,6 +98,8 @@ public sealed class Food
     public string? ImageUrl { get; set; }
     /// <summary>Package size in the food's unit (g or ml) from Open Food Facts; 0 = unknown, null = not looked up yet.</summary>
     public double? PackageQuantity { get; set; }
+    /// <summary>Last change by the team (Admin › Aliments). Seeders never overwrite an edited food.</summary>
+    public DateTimeOffset? EditedAt { get; set; }
     /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
     public string Source { get; set; } = "dom-excel";
     public bool IsActive { get; set; } = true;
@@ -489,5 +491,21 @@ public sealed class FeatureSetting
     public string Code { get; set; } = "";
     public bool Premium { get; set; }
     public int? DailyLimit { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>A search in the food list that found nothing (term only, never who searched): what to add next.</summary>
+public sealed class FoodSearchMiss
+{
+    public string Term { get; set; } = "";
+    public int Count { get; set; }
+    public DateTimeOffset LastAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Coach tip text written by the team for one situation (see RecapEndpoints.TipKeys). No row = default text.</summary>
+public sealed class CoachMessage
+{
+    public string Key { get; set; } = "";
+    public string Text { get; set; } = "";
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
