@@ -131,7 +131,7 @@ function Journal() {
                           return (
                             <li key={e.id} className="border-b border-spruce/[0.05] last:border-0">
                               <button type="button" onClick={() => { setEditing(e); setEditMeal(e.meal); }} aria-label={`${e.food.name}, ${nf1.format(e.quantity)} ${unitOf(e.food)}, ${nf0.format(e.nutrients.kcal)} kcal`} className="flex min-h-[64px] w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-sprout/25">
-                                <FoodTile group={e.food.group} />
+                                <FoodTile group={e.food.group} image={e.food.imageUrl} />
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate font-bold">{n.title}</div>
                                   <div className="truncate text-[13px] text-spruce/60">{nf1.format(e.quantity)} {unitOf(e.food)}{n.detail && ` · ${n.detail}`}</div>
@@ -256,7 +256,7 @@ function PlannedRows({ items, busy, k, onEat, onSwap }: {
           const id = k(i);
           return (
             <li key={id} className="flex min-h-[60px] items-center gap-3 py-2 pl-5 pr-2.5">
-              <span className="opacity-55 grayscale-[35%]"><FoodTile group={i.food.group} size={38} /></span>
+              <span className="opacity-55 grayscale-[35%]"><FoodTile group={i.food.group} image={i.food.imageUrl} size={38} /></span>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-spruce/70">{n.title}</div>
                 <div className="truncate text-[12.5px] text-spruce/50">{nf1.format(i.quantity)} {unitOf(i.food)} · {nf0.format(i.nutrients.kcal)} kcal</div>
@@ -325,7 +325,7 @@ function Remainder({ fill, eaten, busy, onAdd }: { fill: FillSuggestion; eaten: 
           return (
             <li key={it.food.id} className="w-[min(240px,72vw)] shrink-0 snap-start sm:w-auto">
               <div className="flex h-full items-center gap-3 rounded-[20px] bg-white/90 p-2.5 pr-2 shadow-[0_1px_2px_rgba(18,55,42,.05),0_10px_24px_-18px_rgba(18,55,42,.45)]">
-                <FoodTile group={it.food.group} size={40} />
+                <FoodTile group={it.food.group} image={it.food.imageUrl} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-bold">{n.title}</div>
                   <div className="truncate text-[12px] text-spruce/55">{nf1.format(it.quantity)} {unitOf(it.food)} · <b className="font-semibold text-leaf-dark">{nf0.format(it.nutrients.proteinG)} g prot.</b></div>

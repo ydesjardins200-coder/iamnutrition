@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { Food, FoodGroup } from "@/lib/api";
 
 /** Group colors = macro colors used everywhere (protein leaf, carbs citrus, fat plum). */
@@ -25,9 +28,18 @@ export function GroupIcon({ group, size = 20, color }: { group: FoodGroup; size?
   );
 }
 
-/** Colored tile with the group icon, shown before every food. */
-export function FoodTile({ group, size = 42, className = "" }: { group: FoodGroup; size?: number; className?: string }) {
+/** Small version of a generated food photo ("/aliments/x.webp" → "/aliments/s/x.webp"); other URLs as they are. */
+export const thumbOf = (url: string) => (url.startsWith("/aliments/") ? url.replace("/aliments/", "/aliments/s/") : url);
+
+/** Food photo when there is one, else a colored tile with the group icon. Shown before every food. */
+export function FoodTile({ group, image, size = 42, className = "" }: { group: FoodGroup; image?: string | null; size?: number; className?: string }) {
   const s = GROUP_STYLE[group];
+  const [broken, setBroken] = useState(false);
+  if (image && !broken) return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={size > 96 ? image : thumbOf(image)} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setBroken(true)}
+      className={`shrink-0 object-cover ${className}`} style={{ width: size, height: size, borderRadius: Math.round(size / 3), background: s.bg }} />
+  );
   return (
     <span className={`grid shrink-0 place-items-center ${className}`} title={s.label}
       style={{ width: size, height: size, borderRadius: Math.round(size / 3), background: s.bg }}>
@@ -37,12 +49,12 @@ export function FoodTile({ group, size = 42, className = "" }: { group: FoodGrou
 }
 
 /** Overlapping tiles for a meal preview (max 4, then "+n"). */
-export function FoodStack({ foods, size = 30 }: { foods: Pick<Food, "group">[]; size?: number }) {
+export function FoodStack({ foods, size = 30 }: { foods: (Pick<Food, "group"> & { imageUrl?: string | null })[]; size?: number }) {
   const shown = foods.slice(0, 4);
   return (
     <span className="flex items-center" aria-hidden>
       {shown.map((f, i) => (
-        <span key={i} className="rounded-[11px] border-2 border-white" style={{ marginLeft: i ? -7 : 0 }}><FoodTile group={f.group} size={size} /></span>
+        <span key={i} className="rounded-[11px] border-2 border-white" style={{ marginLeft: i ? -7 : 0 }}><FoodTile group={f.group} image={f.imageUrl} size={size} /></span>
       ))}
       {foods.length > 4 && <span className="-ml-1.5 grid place-items-center rounded-[11px] border-2 border-white bg-spruce/[0.07] text-xs font-bold text-spruce/70" style={{ width: size + 4, height: size + 4 }}>+{foods.length - 4}</span>}
     </span>

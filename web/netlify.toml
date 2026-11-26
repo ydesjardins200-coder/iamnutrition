@@ -11,3 +11,9 @@
 # Netlify Next.js runtime (SSR, middleware, rewrites /api → Railway).
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Food photos never change under the same name (a new photo gets a new file name): cached for a year.
+[[headers]]
+  for = "/aliments/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
