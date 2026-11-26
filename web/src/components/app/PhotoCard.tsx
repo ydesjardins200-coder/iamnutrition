@@ -16,10 +16,12 @@ const TONES: Record<Tone, { bg: string; band: string; glow: string }> = {
  * Big card with a cover photo (or a colored placeholder with the icon until the photo exists), tags on top
  * and a tinted band at the bottom with the title and a few facts. Used for plan templates and recipes.
  */
-export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, compact = false, heading = "h2" }: {
+export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, compact = false, heading = "h2", eager = false }: {
   /** Without a link: a cover (e.g. at the top of a plan's page). */
   href?: string; image?: string | null; tone: Tone; icon: string; tags: string[]; title: string; badge?: string;
   meta: { icon: string; text: string }[]; compact?: boolean; heading?: "h1" | "h2";
+  /** First card on screen (the page's largest image): load at once, high priority. */
+  eager?: boolean;
 }) {
   const t = TONES[tone];
   const H = heading;
@@ -28,7 +30,7 @@ export function PhotoCard({ href, image, tone, icon, tags, title, badge, meta, c
     <>
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <img src={image} alt="" loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
       ) : (
         <span aria-hidden>
           <span className={`absolute -right-10 -top-10 h-48 w-48 rounded-full opacity-60 ${t.glow}`} />

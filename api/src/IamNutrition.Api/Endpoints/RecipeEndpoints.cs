@@ -127,7 +127,8 @@ public static class RecipeEndpoints
         if (r.Description?.Trim().Length > 300) return "Description : 300 caractères au plus.";
         if (r.Instructions?.Trim().Length > 6000) return "Étapes : 6 000 caractères au plus.";
         if (r.PrepMinutes is < 0 or > 1440) return "Temps de préparation invalide.";
-        if (Clean(r.ImageUrl) is { } u && !u.StartsWith('/') && !u.StartsWith("https://")) return "Photo : un chemin (/recettes/…) ou une adresse https://.";
+        // Only our own files: the site's Content-Security-Policy blocks images from other domains.
+        if (Clean(r.ImageUrl) is { } u && (!u.StartsWith('/') || u.StartsWith("//"))) return "Photo : téléverse-la, ou un chemin du site (/recettes/…).";
         return null;
     }
 }

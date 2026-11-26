@@ -451,3 +451,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 :root[data-theme="dark"] [class*="shadow-[0_"] { --tw-shadow-color: rgb(0 0 0 / .55); }
 :root[data-theme="dark"] img { color-scheme: normal; }
 :root[data-theme="dark"] .ring-track { stroke: rgb(255 255 255 / .09); }
+
+/* Accessibility (WCAG AA, 4.5:1 for normal text): muted text stays at least 70 % spruce, links use the darker green.
+   Measured with Lighthouse: /60 gave 3.8:1 on white, text-leaf 4.1:1. Icons using these classes just get a bit darker. */
+:is(.text-spruce\/45, .text-spruce\/50, .text-spruce\/55, .text-spruce\/60, .text-spruce\/65) { color: color-mix(in oklab, var(--spruce) 70%, transparent); }
+:root:not([data-theme="dark"]) .text-leaf { color: var(--leaf-dark); }

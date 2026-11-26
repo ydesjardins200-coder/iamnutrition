@@ -151,6 +151,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins((config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/'))
     .AllowCredentials().AllowAnyHeader().AllowAnyMethod()));
+// A removed role (or a changed password elsewhere) reaches open sessions within a minute, not the default 30.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;

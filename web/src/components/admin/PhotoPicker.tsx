@@ -35,7 +35,7 @@ export function PhotoPicker({ value, name, onPick, allowUrl = false }: { value: 
       </div>
       {upload !== "idle" && upload !== "busy" && <p role="alert" className="mt-2 text-sm text-[#a3321f]">{upload}</p>}
       {allowUrl && (
-        <label className="mt-4 block text-sm font-bold" htmlFor="photo-url">Chemin ou adresse de la photo
+        <label className="mt-4 block text-sm font-bold" htmlFor="photo-url">Chemin de la photo sur le site
           <input id="photo-url" value={value ?? ""} onChange={(e) => onPick(e.target.value.trim() || null)} placeholder="/recettes/bol-poulet.webp"
             className="mt-1.5 block h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-sm outline-none focus:border-leaf" />
           <span className="mt-1 block text-[12px] font-normal text-spruce/55">Ou choisis une photo d&apos;aliment ci-dessous.</span>
