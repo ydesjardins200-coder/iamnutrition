@@ -123,6 +123,8 @@ export interface Dashboard {
   date: string; firstName: string; unitSystem: UnitSystem; targets: NutritionTargets | null;
   consumed: NutrientTotals; meals: MealDay[]; habits: Habits;
   latestWeightKg: number | null; weightChange30dKg: number | null; streak: number;
+  /** Weekly streak freeze: yesterday was missed and forgiven (log today to keep the streak); this week's freeze is spent. */
+  streakFrozenYesterday?: boolean; streakFreezeUsed?: boolean;
 }
 
 export type PlanKind = "Weekly" | "SingleDay";
