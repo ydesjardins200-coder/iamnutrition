@@ -18,7 +18,7 @@ const STATUS: Record<string, [string, string]> = {
 };
 
 const INCLUDED: [string, boolean][] = PREMIUM_LIST.map((p) => [p.label, !p.soon]);
-const MINE: [string, string, string][] = [["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types conçus par Dom", ICONS.plan]];
+const MINE: [string, string, string][] = [["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types préparés par I AM NUTRITION", ICONS.plan]];
 
 function Subscription() {
   const params = useSearchParams();

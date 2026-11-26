@@ -10,7 +10,7 @@ export const FREE_FEATURES = [
 /** Premium benefits with their real status: `soon` = not delivered yet, always shown as such. */
 export const PREMIUM_LIST: { label: string; soon?: boolean }[] = [
   { label: "Plan de repas hebdomadaire personnalisé, avec liste d'épicerie" },
-  { label: "Plans types conçus par Dom, ajustés à tes cibles" },
+  { label: "Plans types préparés par I AM NUTRITION, ajustés à tes cibles" },
   { label: "Analyses avancées de tes progrès", soon: true },
   { label: "Recettes exclusives", soon: true },
   { label: "Coaching personnalisé par IA", soon: true },
@@ -21,7 +21,7 @@ export const PREMIUM_FEATURES = PREMIUM_LIST.map((p) => p.label);
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Est-ce que c'est gratuit?",
-    a: "Le calcul de tes besoins, le journal alimentaire (avec le scan du code-barres et tes recettes), le suivi de ton poids et ton bilan de la semaine sont gratuits. Premium ajoute le plan de repas hebdomadaire avec liste d'épicerie et les plans types conçus par Dom, à partir de 6,67 $ par mois. Les analyses avancées, les recettes exclusives, le coaching et les défis arrivent ensuite.",
+    a: "Le calcul de tes besoins, le journal alimentaire (avec le scan du code-barres et tes recettes), le suivi de ton poids et ton bilan de la semaine sont gratuits. Premium ajoute le plan de repas hebdomadaire avec liste d'épicerie et les plans types préparés par I AM NUTRITION, à partir de 6,67 $ par mois. Les analyses avancées, les recettes exclusives, le coaching et les défis arrivent ensuite.",
   },
   {
     q: "Sur quoi reposent les calculs?",
