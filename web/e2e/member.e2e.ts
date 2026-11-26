@@ -170,8 +170,8 @@ test("compte : exporter mes données", async ({ page }) => {
 
 test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
   await member(page.request, "copy");
-  const d = new Date(); d.setDate(d.getDate() - 1);
-  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // The browser runs in America/Toronto: "yesterday" must be its yesterday, not the runner's (UTC).
+  const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];
   expect((await page.request.post("/api/journal", { data: { date: yesterday, meal: "Breakfast", foodId: food.id, quantity: 1 } })).ok()).toBeTruthy();
 
@@ -185,4 +185,31 @@ test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
   await page.goto("/app/progres");
   await expect(page.getByRole("heading", { name: "Bilan des 7 derniers jours" })).toBeVisible();
   await expect(page.getByText("2 / 7")).toBeVisible();
+});
+
+test("épicerie scannée dans le frigo, puis le journal en retire (avec annulation)", async ({ page }) => {
+  const code = String(2_100_000_000_000 + Math.floor(Math.random() * 1e9)).slice(0, 13);
+  sql(`insert into "Foods" ("Name","NormalizedName","Group","Unit","Portion","Kcal","ProteinG","CarbG","FatG","Barcode","Source","IsActive","ServingQuantity","PackageQuantity")
+       values ('Lait e2e ${code}','lait e2e ${code}','Protein','Milliliter',100,50,3.4,4.8,2,'${code}','off',true,250,1000)`);
+  await member(page.request, "epicerie");
+  await page.goto("/app/frigo");
+  await page.getByRole("button", { name: "Scanner l'épicerie" }).first().click();
+  await manualCode(page, code);
+  await page.getByRole("button", { name: "Chercher le produit" }).click();
+  await expect(page.getByText(`Lait e2e ${code}`)).toBeVisible();
+  await expect(page.getByText("1 l", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ajouté", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Terminer" }).last().click();
+
+  await page.goto("/app/journal?repas=Breakfast&ajouter=1");
+  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill(`lait e2e ${code}`);
+  await page.getByRole("button", { name: new RegExp(`Lait e2e ${code}`) }).first().click();
+  await page.getByLabel(/Quantité/).fill("250");
+  await page.getByRole("button", { name: "Ajouter au déjeuner" }).click();
+  await expect(page.getByText(`Frigo : reste 0,75 l de Lait e2e ${code}`)).toBeVisible();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(async () => {
+    const f = await (await page.request.get("/api/fridge")).json();
+    return f.items.find((i: { name: string }) => i.name === `Lait e2e ${code}`)?.quantity;
+  }).toBe(1);
 });

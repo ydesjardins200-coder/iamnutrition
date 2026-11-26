@@ -65,8 +65,12 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
   });
   await expect(page.getByText("Vu sur la photo").first()).toBeVisible();
+  await page.getByRole("checkbox", { name: "Enregistrer aussi dans Mes recettes" }).check();
+  await page.getByLabel("Nom du repas").fill("Assiette e2e");
   await page.getByRole("button", { name: /Ajouter \d+ aliments? au souper/ }).click();
   await expect(page.getByRole("heading", { name: "Souper" })).toBeVisible();
+  const recipes = await (await page.request.get("/api/my-foods")).json();
+  expect(JSON.stringify(recipes)).toContain("Assiette e2e");
 });
 
 test("que cuisiner : idées du frigo, à racheter, enregistrer la recette (fournisseur Fake)", async ({ page }) => {

@@ -8,7 +8,7 @@ namespace IamNutrition.Api.Foods;
 
 /// <summary>Product found on Open Food Facts, values per 100 g (or 100 ml).</summary>
 public sealed record OffProduct(string Code, string Name, bool Liquid, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG,
-    double? ServingQuantity = null, string? ServingLabel = null, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null);
+    double? ServingQuantity = null, string? ServingLabel = null, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null, double? PackageQuantity = null);
 
 public enum OffResult { Found, NotFound, Incomplete, Unavailable }
 
@@ -65,7 +65,25 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
             // Open Food Facts gives sodium in g per 100 g.
             Per100("sodium_100g", 40) is { } na ? Math.Round(na * 1000) : null,
             Per100("saturated-fat_100g", 100) is { } sf ? Math.Round(sf, 1) : null,
-            Per100("sugars_100g", 100) is { } su ? Math.Round(su, 1) : null));
+            Per100("sugars_100g", 100) is { } su ? Math.Round(su, 1) : null,
+            Package(Str(p, "quantity"))));
+    }
+
+    /// <summary>
+    /// Package size in g or ml (1 ml ≈ 1 g): "4 L" → 4000, "500 g" → 500, "6 x 100 g" → 600, "1,5 kg" → 1500.
+    /// 0 when it cannot be read.
+    /// </summary>
+    public static double Package(string? quantity)
+    {
+        if (quantity is null || PackageRx().Match(quantity) is not { Success: true } m) return 0;
+        static double N(string s) => double.Parse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+        var count = m.Groups[1].Success ? N(m.Groups[1].Value) : 1;
+        var v = N(m.Groups[2].Value) * m.Groups[3].Value.ToLowerInvariant() switch
+        {
+            "kg" => 1000, "l" or "litre" or "litres" => 1000, "cl" => 10, "dl" => 100, "mg" => 0.001, _ => 1,
+        };
+        var total = count * v;
+        return total is > 0 and <= 50000 ? Math.Round(total) : 0;
     }
 
     /// <summary>
@@ -101,7 +119,7 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
             Portion = 100, Kcal = o.Kcal, ProteinG = o.ProteinG, CarbG = o.CarbG, FatG = o.FatG, FibreG = o.FibreG,
             Barcode = o.Code, Source = "off", IsActive = true,
             ServingQuantity = o.ServingQuantity ?? 0, ServingLabel = o.ServingLabel,
-            SodiumMg = o.SodiumMg, SatFatG = o.SatFatG, SugarG = o.SugarG,
+            SodiumMg = o.SodiumMg, SatFatG = o.SatFatG, SugarG = o.SugarG, PackageQuantity = o.PackageQuantity ?? 0,
         };
     }
 
@@ -121,6 +139,9 @@ public sealed partial class OpenFoodFactsClient(HttpClient http, ILogger<OpenFoo
 
     [GeneratedRegex(@"(\d+(?:[.,]\d+)?)\s*(g|ml)\b", RegexOptions.IgnoreCase)]
     private static partial Regex AmountRx();
+
+    [GeneratedRegex(@"(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|cl|dl|litres?|l)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PackageRx();
 
     [GeneratedRegex(@"\([^)]*\)")]
     private static partial Regex ParenRx();

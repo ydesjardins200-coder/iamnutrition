@@ -12,9 +12,10 @@ namespace IamNutrition.Api.Endpoints;
 /// </summary>
 public static class TrackingEndpoints
 {
-    public sealed record AddEntryRequest(DateOnly Date, MealType Meal, int FoodId, double Quantity);
+    /// <param name="UseFridge">Take the quantity off "Mon frigo" (false: only mark it used, e.g. a photo the member did not confirm).</param>
+    public sealed record AddEntryRequest(DateOnly Date, MealType Meal, int FoodId, double Quantity, bool UseFridge = true);
     public sealed record UpdateEntryRequest(double? Quantity, MealType? Meal);
-    public sealed record EntryDto(Guid Id, MealType Meal, FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients);
+    public sealed record EntryDto(Guid Id, MealType Meal, FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients, FridgeEndpoints.FridgeUse? Fridge = null);
     public sealed record MealDto(MealType Meal, NutrientTotals Totals, List<EntryDto> Entries);
     public sealed record DayDto(DateOnly Date, NutrientTotals Totals, List<MealDto> Meals);
     public sealed record RecentFoodDto(FoodEndpoints.FoodDto Food, double LastQuantity, MealType LastMeal);
@@ -72,11 +73,10 @@ public static class TrackingEndpoints
             var e = new FoodLogEntry { ProfileId = p.Id, Date = r.Date, Meal = r.Meal, FoodId = food.Id, Quantity = r.Quantity };
             db.FoodLog.Add(e);
             await db.SaveChangesAsync();
-            // Logging a food that is in "Mon frigo" counts as using it.
-            await db.FridgeItems.Where(x => x.ProfileId == p.Id && x.FoodId == food.Id && !x.Out && (x.LastUsedOn == null || x.LastUsedOn < r.Date))
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastUsedOn, r.Date));
+            // Logging a food that is in "Mon frigo" counts as using it (and takes the quantity off).
+            var use = await FridgeEndpoints.UseAsync(db, p.Id, food, r.Quantity, r.Date, r.UseFridge);
             e.Food = food;
-            return Results.Created($"/api/journal/entries/{e.Id}", ToEntry(e));
+            return Results.Created($"/api/journal/entries/{e.Id}", ToEntry(e) with { Fridge = use });
         }).WithTags("Journal");
 
         g.MapPatch("/journal/entries/{id:guid}", async (Guid id, UpdateEntryRequest r, HttpContext http, AppDbContext db) =>

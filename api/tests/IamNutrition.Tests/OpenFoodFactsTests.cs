@@ -99,4 +99,25 @@ public sealed class OpenFoodFactsTests
         Assert.Equal("poitrine de poulet", Assert.Single(r.Ingredients).Name);
         Assert.Equal(["Cuire."], r.Steps);
     }
+
+    [Theory]
+    [InlineData("4 L", 4000)]
+    [InlineData("500 g", 500)]
+    [InlineData("6 x 100 g", 600)]
+    [InlineData("1,5 kg", 1500)]
+    [InlineData("355 ml", 355)]
+    [InlineData("75 cl", 750)]
+    [InlineData("12 gommes", 0)]
+    [InlineData(null, 0)]
+    public void Package_size_is_read_in_grams_or_ml(string? quantity, double expected) =>
+        Assert.Equal(expected, IamNutrition.Api.Foods.OpenFoodFactsClient.Package(quantity));
+
+    [Theory]
+    [InlineData("Petits pois surgelés (Green Giant)", "Freezer")]
+    [InlineData("Lait 2 % (Natrel)", "Fridge")]
+    [InlineData("Yogourt grec nature", "Fridge")]
+    [InlineData("Beurre d'arachide crémeux", "Pantry")]
+    [InlineData("Spaghetti (Catelli)", "Pantry")]
+    public void Scanned_products_get_a_likely_location(string name, string expected) =>
+        Assert.Equal(expected, IamNutrition.Api.Endpoints.FridgeEndpoints.GuessLocation(name).ToString());
 }

@@ -10,7 +10,15 @@ type Controls = { stop: () => void };
  * Reads an EAN/UPC barcode with the camera (or typed by hand), then looks the product up:
  * our database first, then Open Food Facts. Nothing is recorded or sent except the barcode number.
  */
-export function BarcodeScanner({ onFood, onCancel }: { onFood: (f: Food) => void; onCancel: () => void }) {
+export function BarcodeScanner({ onFood, onCode, continuous = false, onCancel, cancelLabel = "Recherche par nom" }: {
+  onFood?: (f: Food) => void;
+  /** Handles the code itself (instead of the food lookup); throws to show an error. */
+  onCode?: (code: string) => Promise<void>;
+  /** Keep scanning after each product (e.g. unpacking groceries). */
+  continuous?: boolean;
+  onCancel: () => void;
+  cancelLabel?: string;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const controls = useRef<Controls | null>(null);
   const [mode, setMode] = useState<"camera" | "manual">("camera");
@@ -19,14 +27,20 @@ export function BarcodeScanner({ onFood, onCancel }: { onFood: (f: Food) => void
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const last = useRef<{ code: string; at: number } | null>(null);
 
   const lookup = useCallback(async (raw: string) => {
     const c = raw.replace(/\D/g, "");
     if (!/^(\d{8}|\d{12,14})$/.test(c)) { setError("Le code doit contenir 8, 12, 13 ou 14 chiffres."); return; }
+    // The same package still in front of the camera: ignore it for a few seconds.
+    if (continuous && last.current?.code === c && Date.now() - last.current.at < 4000) { setTimeout(() => setAttempt((n) => n + 1), 800); return; }
     setBusy(true); setError(null);
-    try { onFood(await api.barcode(c)); }
+    try {
+      if (onCode) await onCode(c); else onFood?.(await api.barcode(c));
+      if (continuous) { last.current = { code: c, at: Date.now() }; setBusy(false); setCode(""); setTimeout(() => setAttempt((n) => n + 1), 1200); }
+    }
     catch (e) { setError(e instanceof Error ? e.message : "La recherche n'a pas fonctionné."); setBusy(false); }
-  }, [onFood]);
+  }, [onFood, onCode, continuous]);
 
   useEffect(() => {
     if (mode !== "camera") return;
@@ -83,7 +97,7 @@ export function BarcodeScanner({ onFood, onCancel }: { onFood: (f: Food) => void
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Recherche par nom</button>
+        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />{cancelLabel}</button>
         <button type="button" onClick={() => { setError(null); setBusy(false); setMode(mode === "camera" ? "manual" : "camera"); setAttempt((n) => n + 1); }}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-spruce/70 hover:text-spruce">
           <Ico d={mode === "camera" ? ICONS.form : ICONS.camera} size={16} />{mode === "camera" ? "Entrer le code à la main" : "Utiliser la caméra"}
