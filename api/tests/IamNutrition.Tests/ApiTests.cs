@@ -1173,6 +1173,32 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Starter_recipes_are_created_once_as_drafts_with_values_from_the_food_list()
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IamNutrition.Api.Data.AppDbContext>();
+            var log = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            await IamNutrition.Api.Data.RecipeSeeder.SeedAsync(db, log);
+            Assert.Equal(0, await IamNutrition.Api.Data.RecipeSeeder.SeedAsync(db, log)); // once only
+        }
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var rows = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/content/recipes")).EnumerateArray().ToList();
+        string[] names = ["Gruau aux bleuets et yogourt grec", "Omelette épinards et cheddar", "Bol poulet, riz brun et brocoli", "Salade de thon et pois chiches", "Chili de dinde aux lentilles",
+            "Saumon, patate douce et asperges", "Pâté chinois allégé", "Sauté de tofu et légumes sur quinoa", "Spaghetti de blé entier, sauce à la dinde", "Smoothie banane et beurre d'arachide"];
+        foreach (var n in names) Assert.Contains(rows, r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == n);
+        var pate = rows.First(r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
+        Assert.False(pate.GetProperty("isActive").GetBoolean());
+        Assert.Equal(4, pate.GetProperty("card").GetProperty("servings").GetDouble());
+        Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("kcal").GetDouble(), 480, 560);
+        Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("proteinG").GetDouble(), 36, 44);
+
+        // Drafts: members do not see them, neither in Recettes nor in the food search.
+        var c = await SignedInAsync();
+        Assert.DoesNotContain((await c.GetFromJsonAsync<JsonElement>("/api/recipes")).EnumerateArray(), r => r.GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
+    }
+
+    [Fact]
     public void Streak_freeze_forgives_one_missed_day_per_week()
     {
         // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.

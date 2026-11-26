@@ -19,6 +19,7 @@ const ACTION: Record<string, string> = {
   "feature.limit": "a changé la limite par jour de",
   "food.edit": "a modifié l'aliment",
   "food.create": "a ajouté l'aliment",
+  "seed.recipes": "a ajouté",
   "recipe.create": "a créé la recette",
   "recipe.edit": "a modifié la recette",
   "coach.edit": "a réécrit le conseil du coach",
