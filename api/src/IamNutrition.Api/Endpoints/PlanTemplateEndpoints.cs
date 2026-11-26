@@ -39,7 +39,7 @@ public static class PlanTemplateEndpoints
 
     public static void MapPlanTemplates(this IEndpointRouteBuilder app)
     {
-        MapAdmin(app.MapGroup("/api/admin/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Admin));
+        MapAdmin(app.MapGroup("/api/admin/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Content));
         // Browsing is open to every member (the showcase sells Premium); grocery, start and copy are Premium.
         MapBrowse(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization());
         MapMember(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Premium));
@@ -79,7 +79,7 @@ public static class PlanTemplateEndpoints
         g.MapGet("/{id:guid}/meta", async (Guid id, AppDbContext db) =>
             await LoadTemplateAsync(db, id) is { } t ? Results.Ok(ToAdmin(t)) : Results.NotFound());
 
-        g.MapPut("/{id:guid}/meta", async (Guid id, UpdateTemplateRequest r, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        g.MapPut("/{id:guid}/meta", async (Guid id, UpdateTemplateRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
             var t = await db.MealPlanTemplates.Include(x => x.Plan).ThenInclude(p => p!.Items).FirstOrDefaultAsync(x => x.Id == id);
             if (t is null) return Results.NotFound();
@@ -128,6 +128,7 @@ public static class PlanTemplateEndpoints
                         return Results.Problem(days == 1 ? "Remplis la journée avant de publier." : "Remplis chaque jour avant de publier.", statusCode: 400);
                     if (string.IsNullOrWhiteSpace(t.Summary)) return Results.Problem("Ajoute un résumé avant de publier.", statusCode: 400);
                 }
+                if (t.IsPublished != pub) await AdminEndpoints.AuditAsync(db, http, pub ? "template.publish" : "template.unpublish", t.Plan!.Name);
                 t.IsPublished = pub;
             }
             t.Plan!.UpdatedAt = clock.GetUtcNow();
@@ -135,10 +136,13 @@ public static class PlanTemplateEndpoints
             return Results.Ok(ToAdmin(t));
         });
 
-        g.MapDelete("/{id:guid}", async (Guid id, AppDbContext db) =>
+        g.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db) =>
         {
-            var n = await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null).ExecuteDeleteAsync();
-            return n == 0 ? Results.NotFound() : Results.NoContent();
+            var name = await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null).Select(p => p.Name).FirstOrDefaultAsync();
+            if (name is null) return Results.NotFound();
+            await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null).ExecuteDeleteAsync();
+            await AdminEndpoints.AuditAsync(db, http, "template.delete", name);
+            return Results.NoContent();
         });
 
         // Content (read, slots, copy a day, grocery): same routes as a member's plan, owner = none.

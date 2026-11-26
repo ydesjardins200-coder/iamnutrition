@@ -25,7 +25,7 @@ public static class AccountEndpoints
             if (user is null) return Results.Unauthorized();
             var roles = (await users.GetRolesAsync(user)).ToArray();
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
-            var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || sub?.IsPremium(clock.GetUtcNow()) == true;
+            var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || roles.Contains(Roles.Content) || sub?.IsPremium(clock.GetUtcNow()) == true;
             var firstName = await db.Profiles.Where(p => p.UserId == user.Id).Select(p => p.FirstName).FirstOrDefaultAsync();
             return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName));
         }).WithTags("Account").RequireAuthorization();
@@ -167,14 +167,18 @@ public static class AccountEndpoints
 
         var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
 
-        admin.MapPost("/users/{email}/roles", async (string email, RoleRequest req, UserManager<AppUser> users) =>
+        admin.MapPost("/users/{email}/roles", async (string email, RoleRequest req, HttpContext http, AppDbContext db, UserManager<AppUser> users) =>
         {
             if (!Roles.All.Contains(req.Role)) return Results.Problem("Rôle inconnu.", statusCode: 400);
             var user = await users.FindByEmailAsync(email);
             if (user is null) return Results.NotFound();
             // Anyone can sign up with someone else's email: roles only go to confirmed emails.
             if (!user.EmailConfirmed) return Results.Problem("Le courriel de ce compte n'est pas encore confirmé.", statusCode: 409);
-            if (!await users.IsInRoleAsync(user, req.Role)) await users.AddToRoleAsync(user, req.Role);
+            if (!await users.IsInRoleAsync(user, req.Role))
+            {
+                await users.AddToRoleAsync(user, req.Role);
+                await AdminEndpoints.AuditAsync(db, http, "role.add", user.Email ?? email, req.Role);
+            }
             return Results.NoContent();
         });
 

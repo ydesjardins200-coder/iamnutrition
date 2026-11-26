@@ -185,6 +185,7 @@ function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
     ["/app/profil", "Profil", ICONS.profile], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
     ...(isPro ? [["/pro", "Portail pro", ICONS.pro] as [string, string, string]] : []),
+    ...(me.roles.includes("admin") || me.roles.includes("content") ? [["/admin", "Administration", ICONS.shield] as [string, string, string]] : []),
   ];
   return (
     <div ref={box} className="relative">

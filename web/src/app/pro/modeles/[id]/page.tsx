@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PlanEditor } from "@/components/app/PlanEditor";
 import { Card, ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
@@ -14,6 +14,7 @@ const P = templateAdminApi.content;
 
 /** Admin (Dom): one plan template, its settings and its content. */
 export default function TemplateEditorPage() {
+  const base = usePathname().startsWith("/admin") ? "/admin/plans" : "/pro/modeles";
   const { id } = useParams<{ id: string }>();
   const { me } = useMe();
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function TemplateEditorPage() {
 
   return (
     <>
-      <Link href="/pro/modeles" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans types</Link>
+      <Link href={base} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans types</Link>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-leaf-dark">{TEMPLATE_GOAL_LABEL[meta.goal]} · {meta.kind === "Weekly" ? "Semaine" : "Journée"}</p>
@@ -43,7 +44,7 @@ export default function TemplateEditorPage() {
       </div>
 
       <MetaForm meta={meta} onSaved={(m) => { setMeta(m); setPlan((p) => (p ? { ...p, name: m.name } : p)); }}
-        onDeleted={() => router.replace("/pro/modeles")} />
+        onDeleted={() => router.replace(base)} />
 
       <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Contenu</h2>
       <p className="mb-4 max-w-2xl text-sm text-spruce/70">Les quantités saisies ici sont un point de départ : pour chaque membre, les portions sont ajustées à ses calories et à ses macros. Vise une répartition proche de la cible.</p>

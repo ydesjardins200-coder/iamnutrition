@@ -19,6 +19,10 @@ public sealed class StripePrices
     public string SixMonths { get; set; } = "";
     /// <summary>12 months: $79.99</summary>
     public string Yearly { get; set; } = "";
+    /// <summary>Prices in dollars, for the admin dashboard's monthly recurring revenue (the source of truth stays Stripe).</summary>
+    public decimal MonthlyAmount { get; set; } = 9.99m;
+    public decimal SixMonthsAmount { get; set; } = 49.99m;
+    public decimal YearlyAmount { get; set; } = 79.99m;
 
     public string? ForPlan(string plan) => plan switch
     {
