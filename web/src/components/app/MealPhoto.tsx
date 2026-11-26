@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { photoApi, type Food, type MealType, type PhotoItem } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { fridgeApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoItem } from "@/lib/api";
+import { todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 import { MealChips } from "./FoodPicker";
 import { ICONS, Ico, MEAL_LABEL, nf0 } from "./ui";
 
-type Row = { item: PhotoItem; include: boolean; foodId: number | null; qty: string };
+type Row = { item: PhotoItem; include: boolean; foodId: number | null; qty: string; fromFridge: boolean };
 
 /** Downscales the photo in the browser (max 1024 px, JPEG): faster upload, cheaper analysis. */
 async function shrink(file: File): Promise<Blob> {
@@ -26,8 +27,11 @@ async function shrink(file: File): Promise<Blob> {
  */
 export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }: {
   meal: MealType; consented: boolean; onCancel: () => void;
-  onAddMany: (items: { food: Food; quantity: number }[], meal: MealType) => Promise<void>;
+  onAddMany: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
+  const [inFridge, setInFridge] = useState<Set<number>>(new Set());
+  const [asRecipe, setAsRecipe] = useState(false);
+  const [recipeName, setRecipeName] = useState("Mon assiette");
   const [step, setStep] = useState<"consent" | "pick" | "busy" | "review">(consented ? "pick" : "consent");
   const [agree, setAgree] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -44,10 +48,15 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
     try {
       const r = await photoApi.analyze(await shrink(file));
       setRemaining(r.remainingToday);
-      setRows(r.items.map((it) => ({ item: it, include: it.foodId !== null, foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "" })));
+      setRows(r.items.map((it) => ({ item: it, include: it.foodId !== null, foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "", fromFridge: true })));
       setStep("review");
     } catch (e) { setError(e instanceof Error ? e.message : "L'analyse n'a pas fonctionné."); setStep("pick"); }
   }
+
+  useEffect(() => {
+    if (step !== "review") return;
+    fridgeApi.get(todayISO()).then((f) => setInFridge(new Set(f.items.flatMap((i) => (i.foodId ? [i.foodId] : []))))).catch(() => {});
+  }, [step]);
 
   const chosen = rows.filter((r) => r.include && r.foodId !== null && Number(r.qty.replace(",", ".")) > 0);
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -129,17 +138,38 @@ export function MealPhoto({ meal: initialMeal, consented, onCancel, onAddMany }:
                   </label>
                 </div>
               )}
+              {r.include && r.foodId !== null && inFridge.has(r.foodId) && (
+                <label className="mt-2 flex cursor-pointer items-center gap-2 pl-8 text-sm text-spruce/75">
+                  <input type="checkbox" checked={r.fromFridge} onChange={(e) => update(i, { fromFridge: e.target.checked })} className="h-4 w-4 accent-[#3e8e41]" />
+                  Retirer de mon frigo
+                </label>
+              )}
             </li>
           );
         })}
       </ul>
       <MealChips value={meal} onChange={setMeal} />
+      <div className="mt-3 rounded-2xl border border-spruce/10 bg-white p-3">
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" checked={asRecipe} onChange={(e) => setAsRecipe(e.target.checked)} className="h-5 w-5 accent-[#3e8e41]" />
+          Enregistrer aussi dans Mes recettes
+        </label>
+        {asRecipe && (
+          <label className="mt-2 block pl-8 text-xs font-semibold text-spruce/60">Nom du repas
+            <input value={recipeName} maxLength={80} onChange={(e) => setRecipeName(e.target.value)}
+              className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-base text-spruce" />
+          </label>
+        )}
+        <p className="mt-1 pl-8 text-xs text-spruce/55">Pour le remettre au journal d&apos;un tap la prochaine fois.</p>
+      </div>
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
       <button type="button" disabled={saving || chosen.length === 0} className="btn-primary mt-4 min-h-12 w-full justify-center"
         onClick={async () => {
           setSaving(true); setError(null);
           try {
-            await onAddMany(chosen.map((r) => ({ food: r.item.candidates.find((c) => c.id === r.foodId)!, quantity: Number(r.qty.replace(",", ".")) })), meal);
+            const items = chosen.map((r) => ({ food: r.item.candidates.find((c) => c.id === r.foodId)!, quantity: Number(r.qty.replace(",", ".")), useFridge: r.fromFridge }));
+            if (asRecipe) { await myFoodsApi.createRecipe({ name: recipeName.trim() || "Mon assiette", servings: 1, ingredients: items.map((x) => ({ foodId: x.food.id, quantity: x.quantity })) }); setAsRecipe(false); }
+            await onAddMany(items, meal);
           } catch (e) { setError(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); setSaving(false); }
         }}>
         {saving ? "Ajout…" : `Ajouter ${chosen.length} aliment${chosen.length > 1 ? "s" : ""} ${meal === "Snack" ? "aux collations" : `au ${MEAL_LABEL[meal].toLowerCase()}`}`}

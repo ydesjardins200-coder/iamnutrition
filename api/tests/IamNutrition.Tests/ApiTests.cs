@@ -107,6 +107,7 @@ public sealed class FakeOpenFoodFacts : IamNutrition.Api.Foods.IOpenFoodFacts
             "0055000000017" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Poitrine de poulet grillée (Test)", false, 165, 31, 0, 3.6, null))!,
             "06038300000016" => (IamNutrition.Api.Foods.OffResult.Incomplete, (IamNutrition.Api.Foods.OffProduct?)null),
             "08714300000017" or "08714300000024" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Gomme Pure Fresh (Mentos)", false, 375, 0, 95, 1, null, 1.5, "1 gomme"))!,
+            "0068700000014" => (IamNutrition.Api.Foods.OffResult.Found, new IamNutrition.Api.Foods.OffProduct(code, "Lait 2 % (Natrel)", true, 50, 3.4, 4.8, 2, null, 250, null, PackageQuantity: 4000))!,
             _ => (IamNutrition.Api.Foods.OffResult.NotFound, (IamNutrition.Api.Foods.OffProduct?)null),
         });
     }
@@ -760,6 +761,53 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
         Assert.Contains(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt : Yogourt") && m.Contains("Épinards"));
         Assert.Equal(4, (await (await c.GetAsync("/api/account/export")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fridge").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Grocery_scan_fills_the_fridge_and_the_journal_takes_from_it()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "S", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        async Task<JsonElement> Scan(string code) { var r = await c.PostAsJsonAsync("/api/fridge/scan", new { today, code }); r.EnsureSuccessStatusCode(); return await r.Content.ReadFromJsonAsync<JsonElement>(); }
+
+        var milk = await Scan("0068700000014");
+        Assert.Equal("added", milk.GetProperty("status").GetString());
+        Assert.Equal(4, milk.GetProperty("item").GetProperty("quantity").GetDouble());
+        Assert.Equal("l", milk.GetProperty("item").GetProperty("unit").GetString());
+        Assert.Equal("Fridge", milk.GetProperty("item").GetProperty("location").GetString());
+        milk = await Scan("0068700000014");
+        Assert.Equal("more", milk.GetProperty("status").GetString());
+        Assert.Equal(8, milk.GetProperty("item").GetProperty("quantity").GetDouble());
+
+        var gum = await Scan("08714300000017"); // no package size: counted in units, pantry
+        Assert.Equal("Pantry", gum.GetProperty("item").GetProperty("location").GetString());
+        Assert.Equal("unité(s)", gum.GetProperty("item").GetProperty("unit").GetString());
+        Assert.Equal(2, (await Scan("08714300000017")).GetProperty("item").GetProperty("quantity").GetDouble());
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/fridge/scan", new { today, code = "0000000000000" })).StatusCode);
+
+        // 250 ml in the journal: 8 l → 7.75 l; the undo puts it back; a photo not confirmed only marks it used.
+        var foodId = milk.GetProperty("item").GetProperty("foodId").GetInt32();
+        var id = milk.GetProperty("item").GetProperty("id").GetString();
+        var entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Breakfast", foodId, quantity = 250 })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(8, entry.GetProperty("fridge").GetProperty("before").GetDouble());
+        Assert.Equal(7.75, entry.GetProperty("fridge").GetProperty("after").GetDouble());
+        (await c.PostAsJsonAsync($"/api/fridge/{id}/quantity", new { today, quantity = 8 })).EnsureSuccessStatusCode();
+        entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Breakfast", foodId, quantity = 250, useFridge = false })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("fridge").GetProperty("after").ValueKind);
+        var f = await c.GetFromJsonAsync<JsonElement>($"/api/fridge?today={today}");
+        var item = f.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
+        Assert.Equal(8, item.GetProperty("quantity").GetDouble());
+        Assert.Equal(today, item.GetProperty("lastUsedOn").GetString());
+
+        // Never below 0.
+        (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Snack", foodId, quantity = 5000 })).EnsureSuccessStatusCode();
+        entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Snack", foodId, quantity = 5000 })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, entry.GetProperty("fridge").GetProperty("after").GetDouble());
+        // A food not in the fridge: nothing.
+        var apple = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0].GetProperty("id").GetInt32();
+        entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Snack", foodId = apple, quantity = 100 })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("fridge").ValueKind);
     }
 
     [Fact]

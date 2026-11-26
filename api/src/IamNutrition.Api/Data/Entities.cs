@@ -88,6 +88,8 @@ public sealed class Food
     public double? ServingQuantity { get; set; }
     /// <summary>How the package names that serving ("1 gomme"); null = "1 portion".</summary>
     public string? ServingLabel { get; set; }
+    /// <summary>Package size in the food's unit (g or ml) from Open Food Facts; 0 = unknown, null = not looked up yet.</summary>
+    public double? PackageQuantity { get; set; }
     /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
     public string Source { get; set; } = "dom-excel";
     public bool IsActive { get; set; } = true;

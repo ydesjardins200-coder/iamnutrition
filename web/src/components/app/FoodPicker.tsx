@@ -19,7 +19,7 @@ const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], 
 export function FoodPicker({ meal: initialMeal, onAdd, onAddMany }: {
   meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
   /** Several foods at once (meal photo). Without it, the photo button is hidden. */
-  onAddMany?: (items: { food: Food; quantity: number }[], meal: MealType) => Promise<void>;
+  onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);

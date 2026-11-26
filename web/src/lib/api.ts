@@ -67,7 +67,9 @@ export const defaultQuantity = (f: Food) => f.servingQuantity ?? f.portion;
 
 export interface NutrientTotals { kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number }
 
-export interface JournalEntry { id: string; meal: MealType; food: Food; quantity: number; nutrients: NutrientTotals }
+/** What logging a food did to "Mon frigo": before/after in the item's unit (null = only marked used). */
+export interface FridgeUse { id: string; name: string; before: number | null; after: number | null; unit: string | null }
+export interface JournalEntry { id: string; meal: MealType; food: Food; quantity: number; nutrients: NutrientTotals; fridge?: FridgeUse | null }
 export interface MealDay { meal: MealType; totals: NutrientTotals; entries: JournalEntry[] }
 export interface JournalDay { date: string; totals: NutrientTotals; meals: MealDay[] }
 export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealType }
@@ -336,6 +338,9 @@ export const fridgeApi = {
   out: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/out`, { method: "POST", body: json({ today }) }),
   restock: (today: string, id: string, expiresOn?: string | null) => request<FridgeItem>(`/fridge/${id}/restock`, { method: "POST", body: json({ today, expiresOn }) }),
   remove: (id: string) => request<void>(`/fridge/${id}`, { method: "DELETE" }),
+  /** One barcode into the fridge: added, restocked (was in "À racheter") or more (quantity added). */
+  scan: (today: string, code: string) => request<{ item: FridgeItem; status: "added" | "restocked" | "more" }>("/fridge/scan", { method: "POST", body: json({ today, code }) }),
+  setQuantity: (today: string, id: string, quantity: number) => request<FridgeItem>(`/fridge/${id}/quantity`, { method: "POST", body: json({ today, quantity }) }),
   ideasStatus: () => request<{ enabled: boolean; remainingToday: number; dailyLimit: number; fridgeItems: number }>("/fridge/ideas/status"),
   ideas: (today: string) => request<{ ideas: RecipeIdea[]; remainingToday: number }>(`/fridge/ideas?today=${today}`, { method: "POST" }),
   bulk: (today: string, items: FridgeInput[]) => request<{ added: number }>("/fridge/bulk", { method: "POST", body: json({ today, items }) }),
@@ -416,7 +421,8 @@ export const api = {
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
   copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),
-  addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number }) =>
+  /** useFridge = false: only marks the fridge item used (no quantity taken off). */
+  addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }) =>
     request<JournalEntry>("/journal", { method: "POST", body: json(e) }),
   updateEntry: (id: string, e: { quantity?: number; meal?: MealType }) =>
     request<JournalEntry>(`/journal/entries/${id}`, { method: "PATCH", body: json(e) }),

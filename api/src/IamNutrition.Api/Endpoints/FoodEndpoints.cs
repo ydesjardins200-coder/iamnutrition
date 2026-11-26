@@ -99,43 +99,8 @@ public static partial class FoodEndpoints
         // Barcode: our database first, then Open Food Facts (the product is saved, so the next scan is local).
         g.MapGet("/barcode/{code}", async (string code, AppDbContext db, IOpenFoodFacts off, CancellationToken ct) =>
         {
-            if (!BarcodeRx().IsMatch(code)) return Results.Problem("Code-barres invalide.", statusCode: 400);
-            // UPC-A (12 digits) is the same product as EAN-13 with a leading 0.
-            var codes = code.Length == 12 ? new[] { code, "0" + code } : code.Length == 13 && code[0] == '0' ? new[] { code, code[1..] } : new[] { code };
-            var local = await db.Foods.Where(f => f.IsActive && f.OwnerProfileId == null && f.Barcode != null && codes.Contains(f.Barcode)).OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
-            if (local is not null)
-            {
-                // Scanned before the package serving was kept: look it up once (best effort, the food is returned either way).
-                if (local.Source == "off" && local.ServingQuantity is null)
-                {
-                    var (r, prod) = await off.GetAsync(local.Barcode!, ct);
-                    if (r is OffResult.Found or OffResult.Incomplete or OffResult.NotFound)
-                    {
-                        local.ServingQuantity = prod?.ServingQuantity ?? 0;
-                        local.ServingLabel = prod?.ServingLabel;
-                        await db.SaveChangesAsync(ct);
-                    }
-                }
-                return Results.Ok(ToDto(local));
-            }
-
-            foreach (var c in codes)
-            {
-                var (result, product) = await off.GetAsync(c, ct);
-                switch (result)
-                {
-                    case OffResult.Found:
-                        var food = OpenFoodFactsClient.ToFood(product!);
-                        db.Foods.Add(food);
-                        await db.SaveChangesAsync(ct);
-                        return Results.Ok(ToDto(food));
-                    case OffResult.Incomplete:
-                        return Results.Problem("Produit trouvé, mais ses valeurs nutritives sont incomplètes. Cherche-le par son nom.", statusCode: 422);
-                    case OffResult.Unavailable:
-                        return Results.Problem("La recherche par code-barres est indisponible pour le moment. Cherche l'aliment par son nom.", statusCode: 503);
-                }
-            }
-            return Results.Problem("Produit introuvable. Cherche-le par son nom.", statusCode: 404);
+            var (food, error) = await BarcodeAsync(code, db, off, ct);
+            return food is null ? error! : Results.Ok(ToDto(food));
         }).RequireRateLimiting("public");
 
         // Totals for a list of foods/quantities (meal, day).
@@ -149,6 +114,49 @@ public static partial class FoodEndpoints
             if (missing.Count > 0) return Results.Problem($"Aliment(s) introuvable(s) : {string.Join(", ", missing)}", statusCode: 400);
             return Results.Ok(NutritionEngine.Sum(items.Select(i => (foods[i.FoodId].ToNutrients(), i.Quantity))));
         });
+    }
+
+    /// <summary>Barcode: our database first, then Open Food Facts (the product is saved, so the next scan is local).</summary>
+    internal static async Task<(Food? Food, IResult? Error)> BarcodeAsync(string code, AppDbContext db, IOpenFoodFacts off, CancellationToken ct)
+    {
+        if (!BarcodeRx().IsMatch(code)) return (null, Results.Problem("Code-barres invalide.", statusCode: 400));
+        // UPC-A (12 digits) is the same product as EAN-13 with a leading 0.
+        var codes = code.Length == 12 ? new[] { code, "0" + code } : code.Length == 13 && code[0] == '0' ? new[] { code, code[1..] } : new[] { code };
+        var local = await db.Foods.Where(f => f.IsActive && f.OwnerProfileId == null && f.Barcode != null && codes.Contains(f.Barcode)).OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
+        if (local is not null)
+        {
+            // Scanned before the package serving was kept: look it up once (best effort, the food is returned either way).
+            if (local.Source == "off" && (local.ServingQuantity is null || local.PackageQuantity is null))
+            {
+                var (r, prod) = await off.GetAsync(local.Barcode!, ct);
+                if (r is OffResult.Found or OffResult.Incomplete or OffResult.NotFound)
+                {
+                    local.ServingQuantity = prod?.ServingQuantity ?? 0;
+                    local.ServingLabel = prod?.ServingLabel;
+                    local.PackageQuantity = prod?.PackageQuantity ?? 0;
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+            return (local, null);
+        }
+
+        foreach (var c in codes)
+        {
+            var (result, product) = await off.GetAsync(c, ct);
+            switch (result)
+            {
+                case OffResult.Found:
+                    var food = OpenFoodFactsClient.ToFood(product!);
+                    db.Foods.Add(food);
+                    await db.SaveChangesAsync(ct);
+                    return (food, null);
+                case OffResult.Incomplete:
+                    return (null, Results.Problem("Produit trouvé, mais ses valeurs nutritives sont incomplètes. Cherche-le par son nom.", statusCode: 422));
+                case OffResult.Unavailable:
+                    return (null, Results.Problem("La recherche par code-barres est indisponible pour le moment. Cherche l'aliment par son nom.", statusCode: 503));
+            }
+        }
+        return (null, Results.Problem("Produit introuvable. Cherche-le par son nom.", statusCode: 404));
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^\d{8}$|^\d{12,14}$")]

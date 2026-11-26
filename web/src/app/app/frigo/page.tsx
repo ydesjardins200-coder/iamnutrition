@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf1 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
+import { BarcodeScanner } from "@/components/app/BarcodeScanner";
 import { useMe } from "@/components/MeProvider";
 import Link from "next/link";
 import { api, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type RecipeIdea } from "@/lib/api";
@@ -36,6 +37,7 @@ export default function FridgePage() {
   const [copied, setCopied] = useState(false);
   const [ideasOn, setIdeasOn] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
   useEffect(() => { if (me.hasProfile && me.premium) fridgeApi.ideasStatus().then((s) => setIdeasOn(s.enabled)).catch(() => {}); }, [me.hasProfile, me.premium]);
   const load = useCallback(() => fridgeApi.get(todayISO()).then(setF).catch(() => setError("Impossible de charger ton frigo.")), []);
   useEffect(() => { if (me.hasProfile) load(); }, [me.hasProfile, load]);
@@ -57,7 +59,12 @@ export default function FridgePage() {
   return (
     <>
       <PageHead title="Mon frigo" sub="Ce que tu as à la maison, ce qu'il faut utiliser bientôt et ce qu'il faut racheter."
-        action={<button type="button" onClick={() => setEditing("new")} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter</button>} />
+        action={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEditing("new")} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter</button>
+            <button type="button" onClick={() => setScanning(true)} className="btn-ghost min-h-11 !px-5"><Ico d={ICONS.barcode} size={18} />Scanner l&apos;épicerie</button>
+          </div>
+        } />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
 
       {urgent.length > 0 && (
@@ -131,6 +138,10 @@ export default function FridgePage() {
 
       <BottomAction><button type="button" onClick={() => setEditing("new")} className="app-press btn-primary min-h-12"><Ico d={ICONS.plus} size={18} />Ajouter un aliment</button></BottomAction>
 
+      <Sheet open={scanning} onClose={() => { setScanning(false); load(); }} title="Scanner l'épicerie">
+        {scanning && <GroceryScan onDone={() => { setScanning(false); load(); }} />}
+      </Sheet>
+
       <Sheet open={ideasOpen} onClose={() => setIdeasOpen(false)} title="Que cuisiner ?">
         {ideasOpen && <Ideas onToBuy={load} />}
       </Sheet>
@@ -146,6 +157,53 @@ export default function FridgePage() {
         )}
       </Sheet>
     </>
+  );
+}
+
+const SCAN_STATUS = { added: "Ajouté", restocked: "Remis en stock", more: "Quantité ajoutée" };
+
+/**
+ * "Rentrer l'épicerie": scan the products one after the other while unpacking. Each one goes into the fridge with
+ * its package size; the place is guessed (frozen → freezer, dry goods → pantry) and can be changed right here.
+ */
+function GroceryScan({ onDone }: { onDone: () => void }) {
+  const [done, setDone] = useState<{ item: FridgeItem; status: keyof typeof SCAN_STATUS }[]>([]);
+  const onCode = useCallback(async (code: string) => {
+    const r = await fridgeApi.scan(todayISO(), code);
+    navigator.vibrate?.([30, 60, 30]);
+    setDone((d) => [r, ...d.filter((x) => x.item.id !== r.item.id)]);
+  }, []);
+  async function move(item: FridgeItem, location: FridgeLocation) {
+    const updated = await fridgeApi.update(todayISO(), item.id, { name: item.name, foodId: item.foodId, quantity: item.quantity, unit: item.unit, location, expiresOn: item.expiresOn });
+    setDone((d) => d.map((x) => (x.item.id === item.id ? { ...x, item: updated } : x)));
+  }
+  return (
+    <div>
+      <BarcodeScanner continuous onCode={onCode} onCancel={onDone} cancelLabel="Terminer" />
+      {done.length > 0 && (
+        <div className="mt-5">
+          <p className="text-sm font-bold">{done.length} produit{done.length > 1 ? "s" : ""} rentré{done.length > 1 ? "s" : ""}</p>
+          <ul className="mt-2 divide-y divide-spruce/[0.07] rounded-2xl bg-white ring-1 ring-spruce/[0.07]">
+            {done.map(({ item, status }) => (
+              <li key={item.id} className="px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 font-semibold">{item.name}</span>
+                  <span className="shrink-0 text-sm tabular-nums text-spruce/60">{item.quantity !== null ? `${nf1.format(item.quantity)} ${item.unit ?? ""}` : ""}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-semibold text-leaf">{SCAN_STATUS[status]}</span>
+                  {PLACES.filter(([p]) => p !== "toBuy").map(([p, label]) => (
+                    <button key={p} type="button" aria-pressed={item.location === p} onClick={() => move(item, p as FridgeLocation)}
+                      className={`min-h-8 rounded-full px-3 text-xs font-semibold ${item.location === p ? "bg-spruce text-white" : "bg-spruce/[0.05] text-spruce/70"}`}>{label}</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={onDone} className="btn-primary mt-4 min-h-12 w-full justify-center">Terminer</button>
+        </div>
+      )}
+    </div>
   );
 }
 

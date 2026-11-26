@@ -8,7 +8,7 @@ import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Sk
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
+import { api, fridgeApi, type FridgeUse, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
 import { addDays, dayLabel, fromISO, todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 
@@ -26,6 +26,9 @@ function Journal() {
   const [prev, setPrev] = useState<JournalDay | null>(null);
   const [copying, setCopying] = useState<MealType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [used, setUsed] = useState<FridgeUse[]>([]);
+  useEffect(() => { if (used.length === 0) return; const t = setTimeout(() => setUsed([]), 7000); return () => clearTimeout(t); }, [used]);
+  const noteFridge = (entries: JournalEntry[]) => setUsed(entries.map((e) => e.fridge).filter((u): u is FridgeUse => !!u && u.before !== null));
 
   const load = useCallback((d: string) => {
     api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
@@ -58,6 +61,7 @@ function Journal() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
       {toast && <Toast>{toast}</Toast>}
+      {!toast && used.length > 0 && <FridgeToast uses={used} onClose={() => setUsed([])} />}
       {day && prev && day.meals.every((m) => m.entries.length === 0) && prev.meals.some((m) => m.entries.length > 0) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-leaf/30 bg-white/90 px-4 py-3">
           <span className="text-sm text-spruce/80">Journée vide. Tu as mangé pareil qu&apos;hier?</span>
@@ -153,12 +157,15 @@ function Journal() {
       <Sheet open={adding !== null} onClose={() => setAdding(null)} title="Ajouter un aliment">
         {adding && (
           <FoodPicker meal={adding} onAdd={async (food, quantity, meal) => {
-            await api.addEntry({ date, meal, foodId: food.id, quantity });
+            const e = await api.addEntry({ date, meal, foodId: food.id, quantity });
             setAdding(null);
+            noteFridge([e]);
             await load(date);
           }} onAddMany={async (items, meal) => {
-            for (const it of items) await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity });
+            const added: JournalEntry[] = [];
+            for (const it of items) added.push(await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity, useFridge: it.useFridge ?? true }));
             setAdding(null);
+            noteFridge(added);
             await load(date);
           }} />
         )}
@@ -176,6 +183,26 @@ function Journal() {
         )}
       </Sheet>
     </>
+  );
+}
+
+const nf2 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 });
+
+/** What was taken off "Mon frigo", with an undo; at 0, offers to move it to "À racheter". */
+function FridgeToast({ uses, onClose }: { uses: FridgeUse[]; onClose: () => void }) {
+  const one = uses.length === 1 ? uses[0] : null;
+  const finished = one && one.after === 0;
+  const undo = async () => { onClose(); for (const u of uses) await fridgeApi.setQuantity(todayISO(), u.id, u.before!).catch(() => {}); };
+  const out = async () => { onClose(); await fridgeApi.out(todayISO(), one!.id).catch(() => {}); };
+  const btn = "rounded-full px-2.5 py-1 font-bold text-[#a6dc8c] hover:bg-white/10";
+  return (
+    <Toast>
+      <span>
+        {!one ? `Mon frigo mis à jour (${uses.length})` : finished ? `${one.name} : c'est terminé ?` : `Frigo : reste ${nf2.format(one.after!)} ${one.unit ?? ""} de ${one.name}`}
+      </span>
+      {finished && <button type="button" onClick={out} className={btn}>À racheter</button>}
+      <button type="button" onClick={undo} className={btn}>Annuler</button>
+    </Toast>
   );
 }
 

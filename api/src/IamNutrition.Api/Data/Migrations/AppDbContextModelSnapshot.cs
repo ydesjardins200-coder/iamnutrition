@@ -194,6 +194,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid?>("OwnerProfileId")
                         .HasColumnType("uuid");
 
+                    b.Property<double?>("PackageQuantity")
+                        .HasColumnType("double precision");
+
                     b.Property<double>("Portion")
                         .HasColumnType("double precision");
 
