@@ -351,6 +351,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -374,6 +377,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FoodId");
+
+                    b.HasIndex("ProfileId", "ClientId")
+                        .IsUnique();
 
                     b.HasIndex("ProfileId", "Date");
 

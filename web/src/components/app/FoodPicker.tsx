@@ -6,6 +6,7 @@ import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
+import { useOffline } from "./Offline";
 import { api, defaultQuantity, favoritesApi, myFoodsApi, can, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
@@ -31,6 +32,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const [text, setText] = useState<TextStatus | null>(null);
   const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && canText);
   const [q, setQ] = useState("");
+  const { down } = useOffline();
   const [results, setResults] = useState<Food[] | null>(null);
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
@@ -119,6 +121,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           </button>
         ))}
       </div>
+      {down && <p role="status" className="mt-3 rounded-xl bg-[#fdf1dc] px-3 py-2 text-[13px] text-[#5c3a0a]">Hors ligne : la recherche se fait dans les aliments que tu as déjà vus sur cet appareil.</p>}
       <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-spruce/55">{heading}</p>
       {results && results.length === 0 && (
         <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot (ex. « poulet » plutôt que « poitrine de poulet grillée »), ou{" "}

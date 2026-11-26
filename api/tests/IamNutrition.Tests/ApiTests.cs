@@ -1156,6 +1156,23 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Journal_add_sent_twice_with_the_same_client_id_creates_one_entry()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "Off", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz")).EnumerateArray().First().GetProperty("id").GetInt32();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var add = new { date = today, meal = "Lunch", foodId = food, quantity = 100, clientId = Guid.NewGuid() };
+        var first = await c.PostAsJsonAsync("/api/journal", add);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var again = await c.PostAsJsonAsync("/api/journal", add);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal((await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid(), (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+        var day = await c.GetFromJsonAsync<JsonElement>($"/api/journal/{today}");
+        Assert.Equal(1, day.GetProperty("meals").EnumerateArray().Sum(m => m.GetProperty("entries").GetArrayLength()));
+    }
+
+    [Fact]
     public void Streak_freeze_forgives_one_missed_day_per_week()
     {
         // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.

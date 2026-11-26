@@ -189,6 +189,8 @@ public sealed class FoodLogEntry
     public Food? Food { get; set; }
     public double Quantity { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Id chosen by the app for this add (offline queue): sending the same add twice creates one entry.</summary>
+    public Guid? ClientId { get; set; }
 }
 
 public enum FridgeLocation { Fridge, Freezer, Pantry }

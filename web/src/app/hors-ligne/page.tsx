@@ -10,8 +10,11 @@ export default function OfflinePage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" width={64} height={64} className="mx-auto rounded-2xl" />
         <h1 className="mt-5 font-display text-3xl font-extrabold">Pas de connexion</h1>
-        <p className="mt-2 text-spruce/70">Ton journal et tes plans sont gardés en sécurité sur nos serveurs : reconnecte-toi à Internet pour les voir.</p>
-        <a href="/app" className="btn-primary mt-6 inline-flex min-h-12 !px-6">Réessayer</a>
+        <p className="mt-2 text-spruce/70">Cette page a besoin d&apos;Internet. Sans réseau, tu peux quand même voir ta journée et noter tes repas : ils seront envoyés au retour du réseau.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a href="/app/journal" className="btn-primary inline-flex min-h-12 !px-6">Noter un repas</a>
+          <a href="/app" className="btn-ghost inline-flex min-h-12 !px-6">Ma journée</a>
+        </div>
       </div>
     </main>
   );

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
 import { FoodStack } from "@/components/app/FoodVisual";
+import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, can, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
@@ -24,6 +25,8 @@ export default function TodayPage() {
   const date = todayISO();
 
   const load = useCallback(() => api.dashboard(date).then(setD).catch(() => setError("Impossible de charger ta journée. Réessaie dans un instant.")), [date]);
+  const resync = useCallback(() => { load(); }, [load]);
+  useSynced(resync);
   useEffect(() => {
     if (!me.hasProfile) return;
     load();
