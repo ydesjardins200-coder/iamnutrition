@@ -1169,6 +1169,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("Protéine", (await client.GetFromJsonAsync<JsonElement>("/api/shared/supplements"))[0].GetProperty("productName").GetString());
         var pros = await client.GetFromJsonAsync<JsonElement>("/api/account/pros");
         Assert.Single(pros.EnumerateArray());
+        // The client list shows the link and the last day logged in the app.
+        var row = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray().Single(c => c.GetProperty("id").GetString() == fid);
+        Assert.True(row.GetProperty("linked").GetBoolean());
+        Assert.Equal(today, row.GetProperty("lastLoggedOn").GetString());
 
         // A stranger cannot read the shared plan.
         Assert.Equal(HttpStatusCode.NotFound, (await (await SignedInAsync()).GetAsync($"/api/shared/plans/{pid}")).StatusCode);
@@ -1178,6 +1182,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await pro.GetAsync($"/api/pro/clients/{fid}/app")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/shared/plans/{pid}")).StatusCode);
         Assert.Equal("none", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/clients/{fid}/link")).GetProperty("status").GetString());
+        Assert.False((await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray().Single(c => c.GetProperty("id").GetString() == fid).GetProperty("linked").GetBoolean());
     }
 
     [Fact]

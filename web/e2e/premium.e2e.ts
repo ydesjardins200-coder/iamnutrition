@@ -69,8 +69,8 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
   await page.getByLabel("Nom du repas").fill("Assiette e2e");
   await page.getByRole("button", { name: /Ajouter \d+ aliments? au souper/ }).click();
   await expect(page.getByRole("heading", { name: "Souper" })).toBeVisible();
-  const recipes = await (await page.request.get("/api/my-foods")).json();
-  expect(JSON.stringify(recipes)).toContain("Assiette e2e");
+  // The sheet closes once the entries are saved; the recipe is saved first.
+  await expect.poll(async () => JSON.stringify(await (await page.request.get("/api/my-foods")).json())).toContain("Assiette e2e");
 });
 
 test("que cuisiner : idées du frigo, à racheter, enregistrer la recette (fournisseur Fake)", async ({ page }) => {

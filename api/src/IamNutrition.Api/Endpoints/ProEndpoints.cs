@@ -19,7 +19,10 @@ public static class ProEndpoints
         string FirstName, string? LastName, string? ContactEmail, DateOnly BirthDate, Sex Sex,
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal,
         List<NutritionEndpoints.ExerciseDto>? Exercises, UnitSystem? UnitSystem);
-    public sealed record ClientSummary(Guid Id, string FirstName, string? LastName, int Age, Goal Goal, double WeightKg, DateTimeOffset UpdatedAt, DateTimeOffset? LastReview);
+    /// <param name="Linked">The client linked their app account (consent given, not revoked).</param>
+    /// <param name="LastLoggedOn">Last day with food in the linked member's journal.</param>
+    public sealed record ClientSummary(Guid Id, string FirstName, string? LastName, int Age, Goal Goal, double WeightKg, DateTimeOffset UpdatedAt, DateTimeOffset? LastReview,
+        bool Linked = false, DateOnly? LastLoggedOn = null);
     public sealed record ClientDto(
         Guid Id, string FirstName, string? LastName, string? ContactEmail, DateOnly BirthDate, int Age, Sex Sex,
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal, List<NutritionEndpoints.ExerciseDto> Exercises,
@@ -90,7 +93,23 @@ public static class ProEndpoints
                 .Select(p => new { p, LastReview = db.Questionnaires.Where(x => x.ProfileId == p.Id && x.Kind == QuestionnaireKind.Review).Max(x => (DateTimeOffset?)x.CreatedAt) })
                 .ToListAsync();
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-            return Results.Ok(list.Select(x => new ClientSummary(x.p.Id, x.p.FirstName, x.p.LastName, x.p.AgeOn(today), x.p.Goal, x.p.WeightKg, x.p.UpdatedAt, x.LastReview)));
+            // Linked members: their own profile and the last day they logged food.
+            var ids = list.Select(x => x.p.Id).ToList();
+            var links = await db.ProClientLinks.AsNoTracking().Where(l => ids.Contains(l.ClientProfileId) && l.ProUserId == pro && l.RevokedAt == null)
+                .Select(l => new { l.ClientProfileId, l.UserId }).ToListAsync();
+            var users = links.Select(l => l.UserId).ToList();
+            var members = await db.Profiles.AsNoTracking().Where(p => p.UserId != null && users.Contains(p.UserId.Value)).Select(p => new { p.Id, UserId = p.UserId!.Value }).ToListAsync();
+            var memberIds = members.Select(m => m.Id).ToList();
+            var lastLog = await db.FoodLog.AsNoTracking().Where(e => memberIds.Contains(e.ProfileId)).GroupBy(e => e.ProfileId)
+                .Select(g => new { ProfileId = g.Key, Last = g.Max(e => e.Date) }).ToDictionaryAsync(x => x.ProfileId, x => x.Last);
+            DateOnly? Last(Guid clientId)
+            {
+                var link = links.FirstOrDefault(l => l.ClientProfileId == clientId);
+                var member = link is null ? null : members.FirstOrDefault(m => m.UserId == link.UserId);
+                return member is not null && lastLog.TryGetValue(member.Id, out var d) ? d : null;
+            }
+            return Results.Ok(list.Select(x => new ClientSummary(x.p.Id, x.p.FirstName, x.p.LastName, x.p.AgeOn(today), x.p.Goal, x.p.WeightKg, x.p.UpdatedAt, x.LastReview,
+                links.Any(l => l.ClientProfileId == x.p.Id), Last(x.p.Id))));
         });
 
         g.MapPost("/clients", async (ClientRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
