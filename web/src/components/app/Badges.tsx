@@ -30,7 +30,7 @@ export function BadgeMedal({ b, size = 72 }: { b: Badge; size?: number }) {
       ) : (
         <>
           <svg width={size} height={size} className="absolute inset-0 -rotate-90">
-            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e3e9df" strokeWidth="4" />
+            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e3e9df" className="ring-track" strokeWidth="4" />
             {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#3e8e41" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} />}
           </svg>
           <span className="grid place-items-center rounded-full bg-spruce/[0.04] text-spruce/35" style={{ width: size - 14, height: size - 14 }}>

@@ -5,9 +5,9 @@ import type { Food, FoodGroup } from "@/lib/api";
 
 /** Group colors = macro colors used everywhere (protein leaf, carbs citrus, fat plum). */
 export const GROUP_STYLE: Record<FoodGroup, { bg: string; fg: string; label: string }> = {
-  Protein: { bg: "#e3f1dc", fg: "#2f7232", label: "Protéines" },
-  Carb: { bg: "#fbecd2", fg: "#9a5f0e", label: "Glucides" },
-  Fat: { bg: "#efe6f1", fg: "#6a4a73", label: "Lipides" },
+  Protein: { bg: "var(--tile-protein, #e3f1dc)", fg: "var(--tile-protein-fg, #2f7232)", label: "Protéines" },
+  Carb: { bg: "var(--tile-carb, #fbecd2)", fg: "var(--tile-carb-fg, #9a5f0e)", label: "Glucides" },
+  Fat: { bg: "var(--tile-fat, #efe6f1)", fg: "var(--tile-fat-fg, #6a4a73)", label: "Lipides" },
 };
 
 const PATHS: Record<FoodGroup, string[]> = {

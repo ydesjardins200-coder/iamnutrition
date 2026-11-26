@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { ICONS, Ico, Sheet } from "./app/ui";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
+import { ThemeSync } from "./ThemeSync";
 
 const NAV = [
   { href: "/app", label: "Aujourd'hui", icon: ICONS.today },
@@ -38,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-bg min-h-dvh text-spruce lg:grid lg:grid-cols-[256px_1fr]">
+      <ThemeSync />
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">Aller au contenu</a>
 
       {/* Desktop sidebar */}

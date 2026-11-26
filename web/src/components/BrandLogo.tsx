@@ -16,7 +16,7 @@ export function BrandLogo({
   const vb = compact ? "214 50 1214 760" : "214 50 1214 676";
   const [, , w, h] = vb.split(" ").map(Number);
   return (
-    <svg viewBox={vb} height={height} width={(height * w) / h} role="img" aria-label={title} className={className}>
+    <svg viewBox={vb} height={height} width={(height * w) / h} role="img" aria-label={title} className={`${light ? "" : "brand-ink "}${className}`}>
       <title>{title}</title>
       {/* Leaf */}
       <path d="M226 228C224 128 292 84 378 60 371 170 318 214 226 228Z" fill={LEAF} />
