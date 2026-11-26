@@ -66,17 +66,21 @@ export function Onboarding() {
   if (targets) return <Reveal firstName={firstName} t={targets} onGo={async () => { await reload(); router.push("/app"); }} />;
 
   return (
-    <form onSubmit={next} className="mx-auto flex max-w-xl flex-col gap-6">
-      <div className="flex gap-1.5" aria-label={`Étape ${step + 1} sur ${STEPS.length}`}>
-        {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-leaf" : "bg-line"}`} />)}
+    <form onSubmit={next} className="mx-auto flex min-h-[calc(100dvh-140px)] max-w-xl flex-col gap-6 lg:min-h-0">
+      <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1} aria-label={`Étape ${step + 1} sur ${STEPS.length}`}>
+        {STEPS.map((_, i) => (
+          <span key={i} className="h-2 flex-1 overflow-hidden rounded-full bg-spruce/[0.08]">
+            <span className={`block h-full rounded-full bg-leaf transition-[width] duration-500 ease-out ${i <= step ? "w-full" : "w-0"}`} />
+          </span>
+        ))}
       </div>
-      <div>
-        <p className="text-sm text-muted">Étape {step + 1} sur {STEPS.length}</p>
-        <h1 className="mt-1 text-4xl font-extrabold">{s.title}</h1>
-        <p className="mt-2 text-muted">{s.lead}</p>
+      <div key={step} className="app-rise">
+        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">Étape {step + 1} sur {STEPS.length}</p>
+        <h1 className="mt-1.5 font-display text-[2.2rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{s.title}</h1>
+        <p className="mt-2 text-[15px] text-spruce/70 sm:text-base">{s.lead}</p>
       </div>
 
-      <div className="card flex flex-col gap-5 !p-6">
+      <div key={`f${step}`} className="glass-card app-rise flex flex-col gap-5 !rounded-[28px] p-5 [animation-delay:.06s] sm:p-6">
         {step === 0 ? (
           <>
             <label className="field"><span>Prénom</span>
@@ -109,11 +113,11 @@ export function Onboarding() {
       </div>
 
       {error && <div className="error" role="alert">{error}</div>}
-      <div className="flex items-center justify-between gap-3">
+      <div className="mt-auto flex flex-col-reverse items-stretch gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
         {step > 0
-          ? <button type="button" className="btn-ghost" onClick={() => setStep(step - 1)}>Retour</button>
-          : <span />}
-        <button className="btn-primary !px-7" disabled={busy || (step === 0 && special)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
+          ? <button type="button" className="min-h-12 rounded-full px-5 font-semibold text-spruce/70 hover:text-spruce" onClick={() => setStep(step - 1)}>Retour</button>
+          : <span className="hidden sm:block" />}
+        <button className="btn-primary min-h-[54px] justify-center !px-8 text-[17px]" disabled={busy || (step === 0 && special)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
       </div>
     </form>
   );
