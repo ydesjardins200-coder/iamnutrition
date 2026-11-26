@@ -74,9 +74,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <UserMenu me={me} isPro={isPro} onLogout={logout} placement="down" compact />
         </header>
 
-        <main id="contenu" className="relative isolate mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10">
-          {/* Soft mint band behind every page title (Today has its own, by time of day). */}
-          {path !== "/app" && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[340px] bg-gradient-to-b from-[#e2efdb] via-[#edf4e9]/70 to-transparent lg:rounded-b-[48px]" />}
+        {/* Soft mint band behind every page title (Today has its own, by time of day). A background, not a layer:
+            no stacking context here, so full-screen pages (the story) can cover the header and the tab bar. */}
+        <main id="contenu" className={`mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10 ${path !== "/app" ? "bg-[linear-gradient(180deg,#e2efdb_0px,rgb(237_244_233/.7)_150px,transparent_340px)] bg-no-repeat" : ""}`}>
           {children}
         </main>
       </div>
