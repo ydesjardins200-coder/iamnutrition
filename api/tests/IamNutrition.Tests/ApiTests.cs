@@ -715,6 +715,50 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_members_search_offer_premium_and_delete()
+    {
+        var email = $"mbr{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "Mireille", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/admin/members")).StatusCode);
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var found = await admin.GetFromJsonAsync<JsonElement>("/api/admin/members?q=mireille");
+        var row = found.GetProperty("items").EnumerateArray().Single(m => m.GetProperty("email").GetString() == email);
+        Assert.Equal("free", row.GetProperty("access").GetString());
+        var id = row.GetProperty("id").GetString();
+
+        // Premium offered until a date: the member gets Premium right away.
+        var until = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30).ToString("yyyy-MM-dd");
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/members/{id}/offer", new { until = "2020-01-01" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/admin/members/{id}/offer", new { until, note = "Testeuse" })).StatusCode);
+        Assert.True((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await c.GetAsync("/api/plan-programs/current")).StatusCode);
+        var offered = await admin.GetFromJsonAsync<JsonElement>("/api/admin/members?access=offered");
+        Assert.Contains(offered.GetProperty("items").EnumerateArray(), m => m.GetProperty("email").GetString() == email);
+
+        // Detail: counts only, and the history of admin actions on this member.
+        var detail = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/members/{id}");
+        Assert.Equal("offered", detail.GetProperty("member").GetProperty("access").GetString());
+        Assert.Equal("Testeuse", detail.GetProperty("offeredPremiumNote").GetString());
+        Assert.True(detail.GetProperty("activity").GetProperty("hasProfile").GetBoolean());
+        Assert.Contains(detail.GetProperty("history").EnumerateArray(), a => a.GetProperty("action").GetString() == "premium.offer");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/members/{id}/offer")).StatusCode);
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/admin/members/{id}/password-reset", null)).StatusCode);
+
+        // Deletion: not an admin, not yourself.
+        var adminId = (await admin.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/admin/members/{adminId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/members/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/admin/members/{id}")).StatusCode);
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "member.delete" && a.GetProperty("target").GetString() == email);
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();

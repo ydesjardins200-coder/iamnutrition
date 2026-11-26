@@ -46,4 +46,14 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await expect(page.getByRole("group", { name: `Accès de ${email}` }).getByRole("button", { name: "Contenu" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/admin/journal");
   await expect(page.getByText(email).first()).toBeVisible();
+
+  // Members: find the account, offer Premium for a month.
+  await page.goto("/admin/membres");
+  await page.getByLabel("Rechercher un membre").fill(email);
+  await page.getByRole("link", { name: new RegExp(email) }).click();
+  await expect(page.getByRole("heading", { name: "Premium offert" })).toBeVisible();
+  await page.getByLabel("Raison (facultatif)").fill("Testeur e2e");
+  await page.getByRole("button", { name: "Offrir Premium" }).click();
+  await expect(page.getByText("Premium offert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Testeur e2e").first()).toBeVisible();
 });

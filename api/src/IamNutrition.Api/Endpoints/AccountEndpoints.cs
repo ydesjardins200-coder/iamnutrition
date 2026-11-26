@@ -25,7 +25,7 @@ public static class AccountEndpoints
             if (user is null) return Results.Unauthorized();
             var roles = (await users.GetRolesAsync(user)).ToArray();
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
-            var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || roles.Contains(Roles.Content) || sub?.IsPremium(clock.GetUtcNow()) == true;
+            var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || roles.Contains(Roles.Content) || sub?.IsPremium(clock.GetUtcNow()) == true || user.OfferedPremiumUntil > clock.GetUtcNow();
             var firstName = await db.Profiles.Where(p => p.UserId == user.Id).Select(p => p.FirstName).FirstOrDefaultAsync();
             return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName));
         }).WithTags("Account").RequireAuthorization();
@@ -156,16 +156,12 @@ public static class AccountEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
             if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
                 return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
-            // Clients created by a pro (no account of their own) go with the pro's account.
-            await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
-            if (user.Email is { } email)
-                await db.ProAccessRequests.Where(x => x.Email == email.ToLower()).ExecuteDeleteAsync();
             await signIn.SignOutAsync();
-            var res = await users.DeleteAsync(user);
-            return res.Succeeded ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+            return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
         });
 
         var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
+
 
         admin.MapPost("/users/{email}/roles", async (string email, RoleRequest req, HttpContext http, AppDbContext db, UserManager<AppUser> users) =>
         {
@@ -189,5 +185,15 @@ public static class AccountEndpoints
             await users.RemoveFromRoleAsync(user, role);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
+    internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
+    {
+        // Clients created by a pro (no account of their own) go with the pro's account.
+        await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
+        if (user.Email is { } email)
+            await db.ProAccessRequests.Where(x => x.Email == email.ToLower()).ExecuteDeleteAsync();
+        return (await users.DeleteAsync(user)).Succeeded;
     }
 }

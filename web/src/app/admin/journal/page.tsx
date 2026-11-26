@@ -10,6 +10,10 @@ const ACTION: Record<string, string> = {
   "template.publish": "a publié le plan type",
   "template.unpublish": "a retiré de la vitrine le plan type",
   "template.delete": "a supprimé le plan type",
+  "premium.offer": "a offert Premium à",
+  "premium.revoke": "a retiré le Premium offert à",
+  "member.password-reset": "a envoyé un lien de mot de passe à",
+  "member.delete": "a supprimé le compte",
 };
 const ROLE: Record<string, string> = { admin: "Admin", content: "Contenu", pro: "Pro" };
 
