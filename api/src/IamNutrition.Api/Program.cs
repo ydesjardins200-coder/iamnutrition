@@ -227,6 +227,7 @@ app.MapMealPhoto();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();
+app.MapBadges();
 app.MapFridge();
 app.MapRecipeIdeas();
 app.MapPro();

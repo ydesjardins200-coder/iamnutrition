@@ -25,6 +25,18 @@ function statusOf(i: FridgeItem): { text: string; tone: "bad" | "warn" | "muted"
   return null;
 }
 
+const PLACE_ICON: Record<FridgeLocation | "toBuy", string> = {
+  Fridge: ICONS.fridge,
+  Freezer: "M12 2v20M4.9 6l14.2 12M4.9 18 19.1 6M9 4l3 2 3-2M9 20l3-2 3 2",
+  Pantry: "M8 3h8M7 6h10v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6ZM7 10h10",
+  toBuy: ICONS.cart,
+};
+/** Leading tile: the place's icon, colored by how urgent the item is. */
+function ItemTile({ place, tone }: { place: FridgeLocation | "toBuy"; tone: "bad" | "warn" | "unused" | "ok" }) {
+  const c = { bad: "bg-[#fbeceb] text-[#a3321f]", warn: "bg-[#fcefd6] text-[#8a5410]", unused: "bg-[#efe6f1] text-[#6d4a77]", ok: "bg-sprout-2 text-leaf-dark" }[tone];
+  return <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] ${c}`}><Ico d={PLACE_ICON[place]} size={19} /></span>;
+}
+
 const TONE = { bad: "bg-[#fbeceb] text-[#8a2a20]", warn: "bg-[#fcefd6] text-[#6b410c]", muted: "text-spruce/55" };
 
 /** "Mon frigo": what is at home, what to use soon, what has been sleeping, and what to buy again. */
@@ -106,6 +118,7 @@ export default function FridgePage() {
               const st = place === "toBuy" ? null : statusOf(i);
               return (
                 <li key={i.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                  <ItemTile place={place === "toBuy" ? "toBuy" : i.location} tone={place === "toBuy" ? "ok" : i.status === "expired" || i.daysLeft === 0 ? "bad" : i.status === "soon" ? "warn" : i.status === "unused" ? "unused" : "ok"} />
                   <button type="button" onClick={() => setEditing(i)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate font-semibold">{i.name}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-spruce/60">
