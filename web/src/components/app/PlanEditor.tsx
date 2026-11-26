@@ -15,15 +15,26 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan" }: {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan", groceryTab = true }: {
   plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean;
   /** Replaces the name/notes card (e.g. template editor), receives the day shown. */
   aside?: (day: PlanDay) => React.ReactNode;
   /** "grocery" opens the grocery list directly (deep link /app/plans?vue=epicerie). */
   initialTab?: "plan" | "grocery";
+  /** Show the "Épicerie" tab (hidden for a plan type shown to a non-Premium member). */
+  groceryTab?: boolean;
 }) {
-  const [tab, setTab] = useState<"plan" | "grocery">(initialTab);
+  const [tab, setTab] = useState<"plan" | "grocery">(groceryTab ? initialTab : "plan");
   const [day, setDay] = useState(0);
+  // Phones: swipe left / right on the meals to change day.
+  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+  const swipe = (e: React.TouchEvent) => {
+    if (!touch || plan.kind !== "Weekly") return;
+    const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+    setTouch(null);
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    setDay((d) => Math.min(plan.days.length - 1, Math.max(0, d + (dx < 0 ? 1 : -1))));
+  };
   const [target, setTarget] = useState<Target | null>(null);
   const [copying, setCopying] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -41,8 +52,8 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Vue" className="grid grid-cols-2 gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
-          {([["plan", weekly ? "Semaine" : "Journée"], ["grocery", "Épicerie"]] as const).map(([k, l]) => (
+        <div role="tablist" aria-label="Vue" className={`grid gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)] ${groceryTab ? "grid-cols-2" : "grid-cols-1"}`}>
+          {([["plan", weekly ? "Semaine" : "Journée"], ...(groceryTab ? [["grocery", "Épicerie"]] : [])] as [("plan" | "grocery"), string][]).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               className={`min-h-10 rounded-xl px-5 text-sm font-semibold ${tab === k ? "bg-spruce text-white" : "text-spruce/65"}`}>{l}</button>
           ))}
@@ -66,7 +77,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
           )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-            <div className="min-w-0 space-y-4">
+            <div className="min-w-0 space-y-4" onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })} onTouchEnd={swipe}>
               {d.meals.map((m) => (
                 <Card key={m.meal} className="!p-0">
                   <div className="flex items-center justify-between px-5 pb-2 pt-4">
@@ -102,6 +113,30 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
                 {toast && <p role="status" className="mt-3 rounded-xl bg-sprout px-3 py-2 text-sm font-semibold text-[#235c26]">{toast}</p>}
               </Card>
               {aside ? aside(d) : readOnly ? (plan.notes && <Card><h2 className="font-display text-lg font-bold">Notes de ton professionnel</h2><p className="mt-2 whitespace-pre-wrap text-spruce/80">{plan.notes}</p></Card>) : <NotesCard plan={plan} onDeleted={onDeleted} p={p} />}
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab === "plan" && (
+        <>
+          <div className="h-20 lg:hidden" aria-hidden />
+          <div className="fixed inset-x-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md lg:hidden" aria-live="polite">
+            <div className="flex items-center gap-3 rounded-[22px] bg-white/95 px-4 py-2.5 shadow-[0_16px_36px_-18px_rgba(18,55,42,.55)] ring-1 ring-spruce/[0.06] backdrop-blur">
+              <div className="shrink-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-spruce/50">{weekly ? DAYS[d.dayIndex] : "Journée"}</p>
+                <p className="font-display text-[1.15rem] font-bold leading-tight tabular-nums">{nf0.format(d.totals.kcal)}<span className="font-sans text-[12px] font-semibold text-spruce/55">{t ? ` / ${nf0.format(t.targetKcal)}` : ""} kcal</span></p>
+              </div>
+              {t && (
+                <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
+                  {([["P", d.totals.proteinG, t.proteinRefG, "#3e8e41"], ["G", d.totals.carbG, t.carbG.mid, "#e9a23b"], ["L", d.totals.fatG, t.fatG.mid, "#9b74a6"]] as const).map(([l, v, g, c]) => (
+                    <div key={l} className="min-w-0">
+                      <div className="flex justify-between text-[11px]"><span className="font-bold text-spruce/55">{l}</span><span className="tabular-nums text-spruce/70">{nf0.format(v)}</span></div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-spruce/[0.08]"><div className="h-full rounded-full" style={{ width: `${Math.min(100, g > 0 ? (v / g) * 100 : 0)}%`, background: c }} /></div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </>

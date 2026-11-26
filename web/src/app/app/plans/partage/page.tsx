@@ -1,0 +1,43 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { PlanEditor } from "@/components/app/PlanEditor";
+import { ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
+import { linkApi, sharedPlanApi, type MealPlan, type SharedPlanSummary } from "@/lib/api";
+
+/** Plans shared by a linked professional (read only, no Premium needed). */
+function Shared() {
+  const [list, setList] = useState<SharedPlanSummary[] | null>(null);
+  useEffect(() => { linkApi.sharedPlans().then(setList).catch(() => setList([])); }, []);
+  if (!list) return <Spinner />;
+  if (list.length === 0) return <><Back /><p className="text-spruce/70">Aucun plan partagé pour l&apos;instant.</p></>;
+  return <><Back /><SharedPlans list={list} /></>;
+}
+
+function Back() {
+  return <Link href="/app/plans" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Plans</Link>;
+}
+
+function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
+  const [id, setId] = useState(list[0].id);
+  const [plan, setPlan] = useState<MealPlan | null>(null);
+  const grocery = useSearchParams().get("vue") === "epicerie";
+  useEffect(() => { setPlan(null); sharedPlanApi.get(id).then(setPlan).catch(() => {}); }, [id]);
+  const current = list.find((x) => x.id === id)!;
+  return (
+    <>
+      <PageHead title="Plans de repas" sub={<>Préparé par <b className="text-spruce">{current.proName}</b></>}
+        action={list.length > 1 ? (
+          <select aria-label="Choisir un plan" value={id} onChange={(e) => setId(e.target.value)} className="h-11 rounded-xl border border-spruce/15 bg-white px-3 font-semibold">
+            {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>) : undefined} />
+      {!plan ? <Spinner /> : <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={sharedPlanApi} plan={plan} setPlan={setPlan} onDeleted={() => {}} readOnly />}
+    </>
+  );
+}
+
+export default function Page() {
+  return <Suspense fallback={<Spinner />}><Shared /></Suspense>;
+}
