@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bmr, compute, exerciseCatalog, feetInchesToCm, lbToKg, projection, roundPortion, scaleDay, type TemplateSlot } from "./engine";
+import { bmr, compute, exerciseCatalog, feetInchesToCm, lbToKg, projection, roundPortion, scaleDay, equivalentQuantity, fillQuantity, type TemplateSlot } from "./engine";
 
 // Same fixture as the C# tests (ExcelParityTests): 8 profiles recalculated in Dom's Excel.
 const cases = JSON.parse(
@@ -79,5 +79,32 @@ describe("backup engine: plan templates, parity with NutritionEngine.Templates.c
     expect(p.weeklyMinKg).toBeCloseTo((-330 * 7) / 7700, 9);
     expect(p.weeklyMaxKg).toBeCloseTo((-330 * 7) / 7700 / 2, 9);
     expect(projection(2200, 2200)).toBeNull();
+  });
+});
+
+describe("backup engine: swaps and protein fill, parity with NutritionEngine.Swap.cs", () => {
+  const chicken = { portion: 100, kcal: 165, protein: 31, carb: 0, fat: 3.6 };
+  const rice = { portion: 100, kcal: 130, protein: 2.7, carb: 28, fat: 0.3 };
+  const tuna = { portion: 85, kcal: 99, protein: 22, carb: 0, fat: 0.7 };
+  const quinoa = { portion: 100, kcal: 120, protein: 4.4, carb: 21, fat: 1.9 };
+  const lettuce = { portion: 100, kcal: 15, protein: 1.4, carb: 2.9, fat: 0.2 };
+  const egg = { portion: 1, kcal: 72, protein: 6.3, carb: 0.4, fat: 4.8 };
+  it("keeps the key macro and rounds", () => {
+    expect(equivalentQuantity("Protein", chicken, 100, tuna, "Gram")).toBe(120);
+    expect(equivalentQuantity("Carb", rice, 150, quinoa, "Gram")).toBe(200);
+    expect(equivalentQuantity("Protein", egg, 2, egg, "Unit")).toBe(2);
+  });
+  it("rejects far-off foods", () => {
+    expect(equivalentQuantity("Carb", rice, 150, lettuce, "Gram")).toBeNull();
+    expect(equivalentQuantity("Protein", chicken, 100, egg, "Unit")).toBeNull();
+    expect(equivalentQuantity("Carb", chicken, 100, rice, "Gram")).toBeNull();
+  });
+  it("fills what is left within the calories", () => {
+    expect(fillQuantity(20, 800, chicken, "Gram")).toBe(65);
+    expect(fillQuantity(80, 800, chicken, "Gram")).toBe(115);
+    expect(fillQuantity(30, 50, chicken, "Gram")).toBeNull();
+    expect(fillQuantity(0.5, 800, chicken, "Gram")).toBeNull();
+    expect(fillQuantity(35, 2000, egg, "Unit")).toBeNull();
+    expect(fillQuantity(12, 800, egg, "Unit")).toBe(2);
   });
 });

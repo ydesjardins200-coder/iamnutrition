@@ -35,6 +35,8 @@ public sealed class Profile
     public string? ContactEmail { get; set; }
     /// <summary>Consent to send meal photos for analysis (Law 25). Null = not given or withdrawn.</summary>
     public DateTimeOffset? PhotoConsentAt { get; set; }
+    /// <summary>Plan shown in the journal as "prévu" rows (set when a template is started, or by "Suivre ce plan"). Null = none.</summary>
+    public Guid? FollowedPlanId { get; set; }
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -279,6 +281,8 @@ public sealed class MealPhotoUsage
     public Guid ProfileId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public int Items { get; set; }
+    /// <summary>"Ajout en une phrase" (text or voice), counted apart from photos.</summary>
+    public bool FromText { get; set; }
 }
 
 /// <summary>A browser/phone that accepted notifications (Web Push subscription). Deleted when the push service says it is gone.</summary>

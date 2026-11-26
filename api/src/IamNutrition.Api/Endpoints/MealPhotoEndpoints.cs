@@ -67,7 +67,7 @@ public static class MealPhotoEndpoints
             var list = new List<PhotoItem>();
             foreach (var it in items)
             {
-                var candidates = await MatchAsync(db, it.Name, 4, p.Id, ct);
+                var candidates = await MatchAsync(db, it.Name, 4, p.Id, ct, engine);
                 var best = candidates.FirstOrDefault();
                 list.Add(new PhotoItem(it.Name, it.Grams, Math.Round(it.Confidence, 2), candidates.Select(FoodEndpoints.ToDto).ToList(),
                     best?.Id, best is null ? null : Quantity(best, it.Grams, engine)));
@@ -79,29 +79,57 @@ public static class MealPhotoEndpoints
     private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, MealPhotoOptions o, TimeProvider clock)
     {
         var since = clock.GetUtcNow().AddDays(-1);
-        var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && x.CreatedAt >= since);
+        var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && !x.FromText && x.CreatedAt >= since);
         return Math.Max(0, o.DailyLimit - used);
     }
 
-    /// <summary>Foods whose name holds the most words of the label; ties: names starting with the label, then shorter names.</summary>
-    internal static async Task<List<Food>> MatchAsync(AppDbContext db, string label, int take, Guid? profileId = null, CancellationToken ct = default)
+    private static readonly string[] DishWords = [" au ", " aux ", " a la ", " avec ", "sandwich", "sauce", "pane", "frit", "frites"];
+
+    /// <summary>
+    /// Foods whose name holds the most words of the label. Whole words count more than parts ("pomme" ≠ "pommes de terre"),
+    /// everyday foods and the member's own usual foods come first, prepared dishes ("poulet au beurre") last unless asked for.
+    /// </summary>
+    internal static async Task<List<Food>> MatchAsync(AppDbContext db, string label, int take, Guid? profileId = null, CancellationToken ct = default, NutritionEngine? engine = null)
     {
         var norm = TextNormalizer.Normalize(label.Replace("'", " ").Replace("’", " "));
         var words = norm.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1 && !StopWords.Contains(w)).Distinct().ToList();
         if (words.Count == 0) return [];
         var pool = new Dictionary<int, Food>();
         foreach (var w in words)
-            foreach (var f in await db.Foods.AsNoTracking().Visible(profileId).Where(f => f.NormalizedName.Contains(w)).Take(150).ToListAsync(ct))
+            foreach (var f in await db.Foods.AsNoTracking().Visible(profileId).Where(f => f.NormalizedName.Contains(w)).Take(200).ToListAsync(ct))
                 pool.TryAdd(f.Id, f);
+        HashSet<int> usual = [];
+        if (profileId is { } pid && pool.Count > 0)
+        {
+            var ids = pool.Keys.ToList();
+            usual = (await db.FoodLog.AsNoTracking().Where(e => e.ProfileId == pid && ids.Contains(e.FoodId)).Select(e => e.FoodId).Distinct().ToListAsync(ct)).ToHashSet();
+        }
+        var asked = " " + norm + " ";
+        double Score(Food f)
+        {
+            var name = " " + f.NormalizedName.Replace(",", " ").Replace("'", " ").Replace("’", " ").Replace("(", " ").Replace(")", " ") + " ";
+            var tokens = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            double s = 0;
+            foreach (var w in words)
+                s += tokens.Contains(w) ? 1 : tokens.Any(t => t.StartsWith(w) && t.Length <= w.Length + 1) ? 0.8 : f.NormalizedName.Contains(w) ? 0.4 : 0;
+            if (tokens.Length > 0 && (tokens[0] == words[0] || tokens[0] == words[0] + "s")) s += 0.5;
+            if (engine?.IsEveryday(f.NormalizedName) == true) s += 0.6;
+            if (usual.Contains(f.Id)) s += 0.8;
+            if (DishWords.Any(d => name.Contains(d) && !asked.Contains(d))) s -= 0.6;
+            // Compound names: "pomme de terre" is not a "pomme", "beurre d'arachide" is not "beurre".
+            foreach (var w in words)
+                if ((name.Contains($" {w} de ") || name.Contains($" {w} d ")) && !asked.Contains($" {w} de ") && !asked.Contains($" {w} d ")) s -= 0.7;
+            return s;
+        }
         return pool.Values
-            .Select(f => (f, score: words.Count(w => f.NormalizedName.Contains(w)) - (f.NormalizedName.StartsWith(words[0]) ? 0 : 0.5)))
-            .Where(x => x.score >= Math.Max(1, words.Count / 2.0) - 0.5)
+            .Select(f => (f, score: Score(f)))
+            .Where(x => x.score >= Math.Max(0.8, words.Count / 2.0))
             .OrderByDescending(x => x.score).ThenBy(x => x.f.Name.Length)
             .Take(take).Select(x => x.f).ToList();
     }
 
     /// <summary>Quantity in the food's unit from the estimated grams (ml ≈ g; a "unit" food gets the number of portions).</summary>
-    private static double Quantity(Food f, double grams, NutritionEngine engine) => f.Unit switch
+    internal static double Quantity(Food f, double grams, NutritionEngine engine) => f.Unit switch
     {
         FoodUnit.Unit => engine.RoundPortion(1, FoodUnit.Unit),
         _ => engine.RoundPortion(grams, f.Unit),

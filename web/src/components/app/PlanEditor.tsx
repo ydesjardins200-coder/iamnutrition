@@ -6,6 +6,8 @@ import { api, fridgeApi, type Food, type FoodGroup, type GroceryGroup, type Meal
 import { todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 import { GROUP, QuantityStep } from "./FoodPicker";
+import { FoodTile, splitFoodName } from "./FoodVisual";
+import { SwapList } from "./SwapList";
 import { Card, ICONS, Ico, MacroBar, MEAL_LABEL, Sheet, Spinner, nf0, nf1 } from "./ui";
 
 /** Meal plan editor (member or pro's client): days, typed slots, totals vs targets, copy, grocery list. */
@@ -145,7 +147,11 @@ function SlotList({ slots, onPick, readOnly = false }: { slots: PlanSlot[]; onPi
 function SlotPicker({ target, onSave, onClear }: { target: Target; onSave: (f: Food, q: number) => Promise<void>; onClear: () => Promise<void> }) {
   const [q, setQ] = useState("");
   const [list, setList] = useState<Food[] | null>(null);
-  const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(target.current.food ? { food: target.current.food, quantity: target.current.quantity ?? target.current.food.portion } : null);
+  const cur = target.current.food ? { food: target.current.food, quantity: target.current.quantity ?? target.current.food.portion } : null;
+  const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
+  // A filled slot opens on its food: change the quantity, swap for an equivalent, or search another one.
+  const [view, setView] = useState<"menu" | "search">(cur ? "menu" : "search");
+  const [saving, setSaving] = useState(false);
   const [, setMeal] = useState<MealType>(target.meal);
 
   useEffect(() => {
@@ -160,6 +166,31 @@ function SlotPicker({ target, onSave, onClear }: { target: Target; onSave: (f: F
       onAdd={async (f, qty) => onSave(f, qty)}
       onDelete={target.current.food ? onClear : undefined} deleteLabel="Vider la case" />
   );
+
+  if (view === "menu" && cur) {
+    const n = splitFoodName(cur.food.name);
+    return (
+      <div>
+        <div className="flex items-center gap-3 rounded-[22px] bg-white p-3.5 ring-1 ring-spruce/[0.06]">
+          <FoodTile group={cur.food.group} size={46} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-bold">{n.title}</div>
+            <div className="truncate text-[13px] text-spruce/60">{nf1.format(cur.quantity)} {unitOf(cur.food)} · {nf0.format(target.current.nutrients?.kcal ?? 0)} kcal</div>
+          </div>
+          <button type="button" onClick={() => setPicked(cur)} className="app-press min-h-10 shrink-0 rounded-full bg-sprout px-3.5 text-[13px] font-bold text-leaf-dark">Quantité</button>
+        </div>
+        <h3 className="mt-5 flex items-center gap-1.5 font-display text-[1.05rem] font-bold"><Ico d={ICONS.swap} size={17} className="text-leaf" />Remplacer par un équivalent</h3>
+        <div className="mt-2">
+          <SwapList food={cur.food} quantity={cur.quantity} group={target.group} busy={saving}
+            onPick={async (e) => { setSaving(true); try { await onSave(e.food, e.quantity); } finally { setSaving(false); } }} />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={() => setView("search")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-leaf"><Ico d={ICONS.search} size={16} />Chercher un autre aliment</button>
+          <button type="button" onClick={onClear} className="min-h-11 rounded-full px-3 text-sm font-semibold text-[#a3321f]">Vider la case</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

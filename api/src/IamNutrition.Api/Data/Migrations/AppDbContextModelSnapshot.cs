@@ -373,6 +373,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("FromText")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Items")
                         .HasColumnType("integer");
 
@@ -843,6 +846,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("FollowedPlanId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Goal")
                         .IsRequired()

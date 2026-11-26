@@ -93,3 +93,56 @@ test("que cuisiner : idées du frigo, à racheter, enregistrer la recette (fourn
   await expect(page.getByRole("link", { name: "Enregistrée dans Mes recettes" })).toBeVisible();
   await expectNoOverflow(page);
 });
+
+test("en une phrase : texte, révision, ajout (fournisseur Fake)", async ({ page }) => {
+  const email = await member(page.request, "phrase");
+  makePremium(email);
+  const cfg = await (await page.request.get("/api/journal/text/status")).json();
+  test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
+  await page.goto("/app/journal?repas=Lunch&ajouter=1&mode=phrase");
+  await page.getByLabel("Décris ton repas").fill("150 g riz brun et 2 oeufs");
+  await page.getByRole("button", { name: "Trouver mes aliments" }).click();
+  await expect(page.getByText("Tu as dit").first()).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: /Ajouter 2 aliments au dîner/ }).click();
+  await expect.poll(async () => {
+    const day = await (await page.request.get(`/api/journal/${new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}`)).json();
+    return day.meals.find((m: { meal: string }) => m.meal === "Lunch").entries.length;
+  }).toBe(2);
+});
+
+test("plan suivi dans le journal : prévu, mangé, remplacer, il te reste", async ({ page }) => {
+  const email = await member(page.request, "suivi");
+  makePremium(email);
+  const find = async (q: string) => {
+    const l: { id: number; name: string }[] = await (await page.request.get(`/api/foods?q=${encodeURIComponent(q)}&take=50`)).json();
+    return l.find((f) => f.name === q) ?? l[0];
+  };
+  const chicken = await find("Poulet à griller, poitrine, viande, rôtie");
+  const rice = await find("Riz brun à grains longs, cuit");
+  const plan = await (await page.request.post("/api/meal-plans", { data: { kind: "Weekly" } })).json();
+  for (let d = 0; d < 7; d++) {
+    await page.request.put(`/api/meal-plans/${plan.id}/slots`, { data: { dayIndex: d, meal: "Lunch", isSnack: false, slot: 0, foodId: chicken.id, quantity: 100 } });
+    await page.request.put(`/api/meal-plans/${plan.id}/slots`, { data: { dayIndex: d, meal: "Lunch", isSnack: false, slot: 3, foodId: rice.id, quantity: 175 } });
+  }
+  // The toggle on Plans puts the plan in the journal.
+  await page.goto("/app/plans");
+  await page.getByRole("switch", { name: /Afficher ce plan dans mon journal/ }).click();
+  await expect(page.getByRole("switch", { name: /Ce plan est dans ton journal/ })).toHaveAttribute("aria-checked", "true");
+
+  await page.goto("/app/journal");
+  await expect(page.getByText("Prévu par ton plan")).toBeVisible();
+  await expect(page.getByText(/0 sur 2 aliments prévus notés/)).toBeVisible();
+  await page.getByRole("button", { name: /Mangé : Poulet/ }).click();
+  await expect(page.getByText(/1 sur 2 aliments prévus notés/)).toBeVisible();
+
+  // "Il te reste": shown once something is noted, one tap adds a suggestion.
+  await expect(page.getByRole("heading", { name: /Il te reste \d+ g de protéines/ })).toBeVisible();
+  await expectNoOverflow(page);
+
+  // Swap the rice for an equivalent: the planned row is covered.
+  await page.getByRole("button", { name: /Remplacer Riz brun/ }).click();
+  await expect(page.getByText(/Même apport en glucides/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("listitem").first().getByRole("button").click();
+  await expect(page.getByText(/Journée du plan complétée/)).toBeVisible();
+});

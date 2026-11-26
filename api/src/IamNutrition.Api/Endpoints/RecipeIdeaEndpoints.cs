@@ -98,7 +98,7 @@ public static class RecipeIdeaEndpoints
             }
             if (food is null)
             {
-                var candidates = await MealPhotoEndpoints.MatchAsync(db, i.Name, 4, profileId, ct);
+                var candidates = await MealPhotoEndpoints.MatchAsync(db, i.Name, 4, profileId, ct, engine);
                 food = candidates.FirstOrDefault(f => f.Unit != FoodUnit.Unit) ?? candidates.FirstOrDefault();
             }
             double? qty = null;

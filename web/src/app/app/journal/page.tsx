@@ -8,7 +8,8 @@ import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Sk
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, fridgeApi, type FridgeUse, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
+import { SwapList } from "@/components/app/SwapList";
+import { api, assistApi, fridgeApi, type FillSuggestion, type PlannedDay, type PlannedItem, type FridgeUse, type JournalDay, type JournalEntry, type MealType, type NutritionTargets } from "@/lib/api";
 import { addDays, dayLabel, fromISO, todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 
@@ -26,13 +27,19 @@ function Journal() {
   const [prev, setPrev] = useState<JournalDay | null>(null);
   const [copying, setCopying] = useState<MealType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [start, setStart] = useState<"scan" | "photo" | undefined>(undefined);
+  const [start, setStart] = useState<"scan" | "photo" | "phrase" | undefined>(undefined);
   const [used, setUsed] = useState<FridgeUse[]>([]);
+  const [planned, setPlanned] = useState<PlannedDay | null>(null);
+  const [fill, setFill] = useState<FillSuggestion | null>(null);
+  const [swapping, setSwapping] = useState<PlannedItem | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   useEffect(() => { if (used.length === 0) return; const t = setTimeout(() => setUsed([]), 7000); return () => clearTimeout(t); }, [used]);
   const noteFridge = (entries: JournalEntry[]) => setUsed(entries.map((e) => e.fridge).filter((u): u is FridgeUse => !!u && u.before !== null));
 
   const load = useCallback((d: string) => {
     api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
+    assistApi.planned(d).then(setPlanned).catch(() => setPlanned(null));
+    assistApi.fill(d).then(setFill).catch(() => setFill(null));
     return api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal."));
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
@@ -40,6 +47,20 @@ function Journal() {
     try { const r = await api.copyJournal(c); setToast(`${message} (${r.added} aliment${r.added > 1 ? "s" : ""})`); await load(date); }
     catch (e) { setToast(e instanceof Error ? e.message : "La copie n'a pas fonctionné."); }
   }
+  const key = (i: PlannedItem) => `${i.meal}-${i.isSnack}-${i.slot}`;
+  /** Logs planned foods (or their replacement) as eaten. */
+  async function eat(list: { meal: MealType; foodId: number; quantity: number }[], message: string, k: string) {
+    setBusyKey(k);
+    try {
+      const added: JournalEntry[] = [];
+      for (const x of list) added.push(await api.addEntry({ date, ...x }));
+      noteFridge(added);
+      if (!added.some((e) => e.fridge)) setToast(message);
+      await load(date);
+    } catch (e) { setToast(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); }
+    finally { setBusyKey(null); }
+  }
+  const plannedFor = (m: MealType) => (planned?.items ?? []).filter((i) => i.meal === m && !i.logged);
   useEffect(() => { if (me.hasProfile) { load(date); api.targets().then(setTargets).catch(() => {}); } }, [me.hasProfile, date, load]);
 
   // Deep links: ?ajouter=1&repas=Lunch opens the add sheet.
@@ -48,7 +69,7 @@ function Journal() {
       const m = params.get("repas") as MealType | null;
       setAdding(m && MEALS.includes(m) ? m : defaultMeal());
       const mode = params.get("mode");
-      setStart(mode === "scan" || mode === "photo" ? mode : undefined);
+      setStart(mode === "scan" || mode === "photo" || mode === "phrase" ? mode : undefined);
       router.replace("/app/journal", { scroll: false });
     }
   }, [params, router]);
@@ -75,6 +96,11 @@ function Journal() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="space-y-4">
             {targets && <DayStrip kcal={day.totals.kcal} target={targets.targetKcal} p={[day.totals.proteinG, targets.proteinRefG]} c={[day.totals.carbG, targets.carbG.mid]} f={[day.totals.fatG, targets.fatG.mid]} />}
+            {planned && planned.items.length > 0 && <PlanBanner planned={planned} />}
+            {fill && fill.items.length > 0 && day.meals.some((m) => m.entries.length > 0) && date <= todayISO() && (
+              <Remainder fill={fill} eaten={day.totals.proteinG} busy={busyKey}
+                onAdd={(it) => { const meal = date === todayISO() ? defaultMeal() : "Snack"; eat([{ meal, foodId: it.food.id, quantity: it.quantity }], `${splitFoodName(it.food.name).title} ajouté ${meal === "Snack" ? "aux collations" : `au ${MEAL_LABEL[meal].toLowerCase()}`}`, `fill-${it.food.id}`); }} />
+            )}
             {day.meals.map((m, i) => {
               const fromYesterday = m.entries.length === 0 && (prev?.meals.find((x) => x.meal === m.meal)?.entries.length ?? 0) > 0;
               const k = m.totals, kcalP = k.proteinG * 4, kcalC = k.carbG * 4, kcalF = k.fatG * 9, sum = kcalP + kcalC + kcalF || 1;
@@ -116,8 +142,16 @@ function Journal() {
                           );
                         })}
                       </ul>
+                      {plannedFor(m.meal).length > 0 && <PlannedRows items={plannedFor(m.meal)} busy={busyKey} k={key} onEat={(list, msg, k) => eat(list, msg, k)} onSwap={setSwapping} />}
                       <button type="button" onClick={() => setAdding(m.meal)} className="flex min-h-[52px] w-full items-center gap-2 border-t border-spruce/[0.06] px-5 text-[15px] font-bold text-leaf-dark hover:bg-sprout/25">
                         <Ico d={ICONS.plus} size={18} />Ajouter un aliment
+                      </button>
+                    </>
+                  ) : plannedFor(m.meal).length > 0 ? (
+                    <>
+                      <PlannedRows items={plannedFor(m.meal)} busy={busyKey} k={key} onEat={(list, msg, k) => eat(list, msg, k)} onSwap={setSwapping} />
+                      <button type="button" onClick={() => setAdding(m.meal)} className="flex min-h-[52px] w-full items-center gap-2 border-t border-spruce/[0.06] px-5 text-[15px] font-bold text-leaf-dark hover:bg-sprout/25">
+                        <Ico d={ICONS.plus} size={18} />Autre chose
                       </button>
                     </>
                   ) : (
@@ -175,6 +209,11 @@ function Journal() {
         )}
       </Sheet>
 
+      <Sheet open={swapping !== null} onClose={() => setSwapping(null)} title={swapping ? `Remplacer ${splitFoodName(swapping.food.name).title.toLowerCase()}` : ""}>
+        {swapping && <SwapList food={swapping.food} quantity={swapping.quantity} group={swapping.slotGroup} busy={busyKey !== null}
+          onPick={async (e) => { const s0 = swapping; setSwapping(null); await eat([{ meal: s0.meal, foodId: e.food.id, quantity: e.quantity }], `Remplacé par ${splitFoodName(e.food.name).title.toLowerCase()}`, key(s0)); }} />}
+      </Sheet>
+
       <Sheet open={copying !== null} onClose={() => setCopying(null)} title={copying ? `Copier le ${MEAL_LABEL[copying].toLowerCase()}` : ""}>
         {copying && <CopySheet date={date} meal={copying} onCopy={async (toDate, toMeal) => { const from = copying; setCopying(null); await copy({ fromDate: date, fromMeal: from, toDate, toMeal }, "Repas copié"); }} />}
       </Sheet>
@@ -191,6 +230,118 @@ function Journal() {
 }
 
 const nf2 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 });
+
+/** The followed plan's foods for one meal, not eaten yet: pale "prévu" rows, "Mangé" in one tap, or "Remplacer". */
+function PlannedRows({ items, busy, k, onEat, onSwap }: {
+  items: PlannedItem[]; busy: string | null; k: (i: PlannedItem) => string;
+  onEat: (list: { meal: MealType; foodId: number; quantity: number }[], message: string, key: string) => void;
+  onSwap: (i: PlannedItem) => void;
+}) {
+  const meal = items[0].meal;
+  const all = `all-${meal}`;
+  return (
+    <div className="border-t border-dashed border-[#c5d9b9] bg-[linear-gradient(180deg,#f7fbf3,#fbfdf9)]">
+      <div className="flex items-center justify-between gap-2 py-2 pl-5 pr-2.5">
+        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-leaf-dark/80"><Ico d={ICONS.planMeal} size={14} />Prévu par ton plan</span>
+        {items.length > 1 && (
+          <button type="button" disabled={busy !== null} onClick={() => onEat(items.map((i) => ({ meal: i.meal, foodId: i.food.id, quantity: i.quantity })), `${items.length} aliments notés`, all)}
+            className="app-press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[13px] font-bold text-leaf-dark hover:bg-sprout/60 disabled:opacity-50">
+            {busy === all ? "…" : <><Ico d={ICONS.check} size={15} />Tout mangé</>}
+          </button>
+        )}
+      </div>
+      <ul>
+        {items.map((i) => {
+          const n = splitFoodName(i.food.name);
+          const id = k(i);
+          return (
+            <li key={id} className="flex min-h-[60px] items-center gap-3 py-2 pl-5 pr-2.5">
+              <span className="opacity-55 grayscale-[35%]"><FoodTile group={i.food.group} size={38} /></span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-spruce/70">{n.title}</div>
+                <div className="truncate text-[12.5px] text-spruce/50">{nf1.format(i.quantity)} {unitOf(i.food)} · {nf0.format(i.nutrients.kcal)} kcal</div>
+              </div>
+              <button type="button" onClick={() => onSwap(i)} disabled={busy !== null} aria-label={`Remplacer ${i.food.name}`} title="Remplacer"
+                className="app-press grid h-10 w-10 shrink-0 place-items-center rounded-full text-spruce/50 hover:bg-white hover:text-leaf disabled:opacity-40"><Ico d={ICONS.swap} size={18} /></button>
+              <button type="button" disabled={busy !== null} onClick={() => onEat([{ meal: i.meal, foodId: i.food.id, quantity: i.quantity }], `${n.title} noté`, id)}
+                aria-label={`Mangé : ${i.food.name}`}
+                className="app-press inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[13px] font-bold text-leaf-dark shadow-[0_1px_2px_rgba(18,55,42,.08),0_6px_14px_-10px_rgba(18,55,42,.5)] ring-1 ring-leaf/25 hover:bg-sprout disabled:opacity-50">
+                {busy === id ? "…" : <><Ico d={ICONS.check} size={15} />Mangé</>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Which plan feeds the journal, and how much of today's plan is noted. */
+function PlanBanner({ planned }: { planned: PlannedDay }) {
+  const total = planned.items.length, done = planned.items.filter((i) => i.logged).length;
+  const pct = total ? done / total : 0;
+  const r = 15, c = 2 * Math.PI * r;
+  return (
+    <Link href="/app/plans" className="app-rise flex items-center gap-3 rounded-[22px] bg-white/90 p-3 pr-4 ring-1 ring-spruce/[0.05] transition hover:ring-leaf/30">
+      <span className="relative grid h-11 w-11 shrink-0 place-items-center">
+        <svg width="44" height="44" viewBox="0 0 40 40" className="-rotate-90" aria-hidden>
+          <circle cx="20" cy="20" r={r} fill="none" stroke="#e4efdd" strokeWidth="4" />
+          <circle cx="20" cy="20" r={r} fill="none" stroke="#3e8e41" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700" />
+        </svg>
+        <Ico d={ICONS.planMeal} size={16} className="absolute text-leaf-dark" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] text-spruce/60">Ton plan · {planned.planName}</span>
+        <span className="block font-bold">{done === total ? "Journée du plan complétée" : `${done} sur ${total} aliments prévus notés`}</span>
+      </span>
+      <Ico d={ICONS.chevR} size={17} className="shrink-0 text-spruce/35" />
+    </Link>
+  );
+}
+
+/** "Il te reste X g de protéines": three foods from Dominic's list (and the member's usual ones) that fit what is left. */
+function Remainder({ fill, eaten, busy, onAdd }: { fill: FillSuggestion; eaten: number; busy: string | null; onAdd: (i: FillSuggestion["items"][number]) => void }) {
+  const pct = fill.proteinTargetG > 0 ? Math.min(1, eaten / fill.proteinTargetG) : 0;
+  const r = 26, c = 2 * Math.PI * r;
+  return (
+    <section aria-labelledby="remainder" className="app-rise relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#fffaf0,#f4f9ee_55%,#eaf4e1)] p-4 ring-1 ring-[#e8dcc0]/60 sm:p-5">
+      <span aria-hidden className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#a6dc8c]/25 blur-2xl" />
+      <div className="relative flex items-center gap-4">
+        <span className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
+          <svg width="68" height="68" viewBox="0 0 64 64" className="-rotate-90" aria-hidden>
+            <circle cx="32" cy="32" r={r} fill="none" stroke="#dcebd3" strokeWidth="6" />
+            <circle cx="32" cy="32" r={r} fill="none" stroke="#3e8e41" strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700" />
+          </svg>
+          <span className="absolute text-center leading-none"><b className="block font-display text-[1.15rem] tabular-nums">{nf0.format(fill.proteinLeftG)}</b><span className="text-[10.5px] font-semibold text-spruce/55">g prot.</span></span>
+        </span>
+        <div className="min-w-0">
+          <h2 id="remainder" className="font-display text-[1.15rem] font-bold leading-snug">Il te reste {nf0.format(fill.proteinLeftG)} g de protéines</h2>
+          <p className="text-[13.5px] text-spruce/65">et {nf0.format(fill.kcalLeft)} kcal. Une idée pour compléter :</p>
+        </div>
+      </div>
+      <ul className="relative -mx-4 mt-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
+        {fill.items.map((it) => {
+          const n = splitFoodName(it.food.name);
+          return (
+            <li key={it.food.id} className="w-[min(240px,72vw)] shrink-0 snap-start sm:w-auto">
+              <div className="flex h-full items-center gap-3 rounded-[20px] bg-white/90 p-2.5 pr-2 shadow-[0_1px_2px_rgba(18,55,42,.05),0_10px_24px_-18px_rgba(18,55,42,.45)]">
+                <FoodTile group={it.food.group} size={40} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-bold">{n.title}</div>
+                  <div className="truncate text-[12px] text-spruce/55">{nf1.format(it.quantity)} {unitOf(it.food)} · <b className="font-semibold text-leaf-dark">{nf0.format(it.nutrients.proteinG)} g prot.</b></div>
+                </div>
+                <button type="button" disabled={busy !== null} onClick={() => onAdd(it)} aria-label={`Ajouter ${it.food.name}, ${nf1.format(it.quantity)} ${unitOf(it.food)}`}
+                  className="app-press grid h-10 w-10 shrink-0 place-items-center rounded-full bg-spruce text-white disabled:opacity-50">
+                  {busy === `fill-${it.food.id}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden /> : <Ico d={ICONS.plus} size={18} />}
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /** What was taken off "Mon frigo", with an undo; at 0, offers to move it to "À racheter". */
 function FridgeToast({ uses, onClose }: { uses: FridgeUse[]; onClose: () => void }) {

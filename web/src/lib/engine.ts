@@ -44,6 +44,12 @@ export const SETTINGS = {
   templateRoundStepUnit: 0.5,
   projectionKcalPerKg: 7700,
   projectionLowFactor: 0.5,
+  // "Remplacer" and "Il te reste…" (NutritionSettings.Swap* / Fill*).
+  swapMaxKcalGap: 0.35,
+  swapMaxPortions: 4,
+  suggestMaxUnits: 4,
+  fillMaxProteinG: 35,
+  fillKcalMargin: 50,
 };
 
 export interface EngineProfile {
@@ -179,4 +185,34 @@ export function projection(maintenanceKcal: number, targetKcal: number) {
   const full = (gap * 7) / SETTINGS.projectionKcalPerKg;
   const low = full * SETTINGS.projectionLowFactor;
   return { weeklyMinKg: Math.min(low, full), weeklyMaxKg: Math.max(low, full) };
+}
+
+/** Food values for its reference portion (same shape as a template slot, without group/quantity). */
+export type FoodValues = Pick<TemplateSlot, "portion" | "kcal" | "protein" | "carb" | "fat">;
+const valuesFor = (f: FoodValues, q: number) => forQuantity({ ...f, group: "Protein", unit: "Gram", quantity: q }, q);
+const keyMacro = (g: FoodGroup, f: FoodValues, q: number) => { const n = valuesFor(f, q); return g === "Protein" ? n.protein : g === "Carb" ? n.carb : n.fat; };
+
+/** Mirror of NutritionEngine.EquivalentQuantity: same key macro, rounded; null when not a real equivalent. */
+export function equivalentQuantity(group: FoodGroup, from: FoodValues, fromQuantity: number, to: FoodValues, toUnit: FoodUnit): number | null {
+  const need = keyMacro(group, from, fromQuantity), per = keyMacro(group, to, to.portion);
+  if (need <= 0 || per <= 0 || to.portion <= 0) return null;
+  const raw = (need / per) * to.portion;
+  if (raw > to.portion * SETTINGS.swapMaxPortions) return null;
+  const q = roundPortion(raw, toUnit);
+  if (toUnit === "Unit" && q > SETTINGS.suggestMaxUnits) return null;
+  const kFrom = valuesFor(from, fromQuantity).kcal, kTo = valuesFor(to, q).kcal;
+  if (kFrom > 0 && Math.abs(kTo - kFrom) / kFrom > SETTINGS.swapMaxKcalGap) return null;
+  return q;
+}
+
+/** Mirror of NutritionEngine.FillQuantity: protein left (capped), within the calories left + margin. */
+export function fillQuantity(proteinLeftG: number, kcalLeft: number, food: FoodValues, unit: FoodUnit): number | null {
+  if (proteinLeftG < 1 || food.portion <= 0 || food.protein <= 0) return null;
+  const want = Math.min(proteinLeftG, SETTINGS.fillMaxProteinG);
+  let q = roundPortion((want / food.protein) * food.portion, unit);
+  const step = unit === "Unit" ? SETTINGS.templateRoundStepUnit : SETTINGS.templateRoundStepG;
+  while (q - step >= step && valuesFor(food, q).protein > proteinLeftG + 5) q -= step;
+  if (unit === "Unit" && q > SETTINGS.suggestMaxUnits) return null;
+  if (valuesFor(food, q).kcal > kcalLeft + SETTINGS.fillKcalMargin) return null;
+  return q;
 }

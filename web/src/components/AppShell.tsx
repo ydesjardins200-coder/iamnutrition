@@ -123,8 +123,20 @@ function QuickAdd({ premium, onPick }: { premium: boolean; onPick: () => void })
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 pb-2">
+      <li className="app-rise col-span-2">
+        <Link href={premium ? "/app/journal?ajouter=1&mode=phrase" : "/app/abonnement"} onClick={onPick}
+          className="app-press relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_65%,#2f7a4f)] p-4 text-white shadow-[0_18px_36px_-24px_rgba(18,55,42,.9)]">
+          <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-[#a6dc8c]/25 blur-2xl" />
+          <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-spruce"><Ico d={ICONS.mic} size={26} /></span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block font-display text-[1.15rem] font-bold leading-tight">Dis-le en une phrase</span>
+            <span className="block text-[13px] text-white/70">Parle ou écris, on trouve tes aliments.</span>
+          </span>
+          {premium ? <Ico d={ICONS.sparkle} size={20} className="relative shrink-0 text-[#a6dc8c]" /> : <span className="relative shrink-0 rounded-full bg-citrus px-2 py-0.5 text-[10.5px] font-bold text-[#3a2204]">Premium</span>}
+        </Link>
+      </li>
       {items.map((x, i) => (
-        <li key={x.label} className="app-rise" style={{ animationDelay: `${i * 0.035}s` }}>
+        <li key={x.label} className="app-rise" style={{ animationDelay: `${(i + 1) * 0.035}s` }}>
           <Link href={x.href} onClick={onPick}
             className={`app-press relative flex min-h-[124px] flex-col justify-between rounded-[24px] bg-gradient-to-br p-4 ring-1 ring-spruce/[0.05] ${x.tint}`}>
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/80 shadow-[0_6px_14px_-10px_rgba(18,55,42,.5)]"><Ico d={x.icon} size={22} /></span>

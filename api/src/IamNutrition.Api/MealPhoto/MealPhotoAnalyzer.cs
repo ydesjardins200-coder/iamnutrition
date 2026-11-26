@@ -19,6 +19,8 @@ public sealed class MealPhotoOptions
     public int DailyLimit { get; set; } = 20;
     /// <summary>"Que cuisiner ?" requests per member per day (same key and model).</summary>
     public int RecipeDailyLimit { get; set; } = 10;
+    /// <summary>"Ajout en une phrase" (text or voice) per member per day: text only, much cheaper than a photo.</summary>
+    public int TextDailyLimit { get; set; } = 40;
     /// <summary>Largest accepted upload (the web app resizes to ~1024 px before sending).</summary>
     public int MaxBytes { get; set; } = 5_000_000;
 }
