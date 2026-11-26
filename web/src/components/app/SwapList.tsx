@@ -43,7 +43,7 @@ export function SwapList({ food, quantity, group, onPick, busy = false }: {
                 <button type="button" disabled={busy} onClick={() => onPick(e)}
                   aria-label={`${e.food.name}, ${nf1.format(e.quantity)} ${unitOf(e.food)}, ${nf0.format(e.nutrients.kcal)} kcal`}
                   className="flex min-h-[64px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-sprout/30 disabled:opacity-60">
-                  <FoodTile group={e.food.group} size={40} />
+                  <FoodTile group={e.food.group} image={e.food.imageUrl} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate font-bold">{n.title}</span>

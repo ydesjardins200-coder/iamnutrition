@@ -164,6 +164,9 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(await db.Foods.CountAsync(f => f.Source == "dom-excel" && f.Micros != null) > 800);
         Assert.True(await db.Foods.CountAsync(f => f.GlycemicIndex != null) > 350);
         Assert.Equal(30, (await db.Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Carottes naine crues")).GlycemicIndex);
+        // Generated photos (one per visual subject, shared by similar foods), served by the web app.
+        Assert.Equal("/aliments/riz-brun.webp", (await db.Foods.FirstAsync(f => f.Source == "dom-excel" && f.Name == "Riz brun à grains longs, cuit")).ImageUrl);
+        Assert.True(await db.Foods.CountAsync(f => f.ImageUrl != null && f.ImageUrl.StartsWith("/aliments/")) > 400);
 
         // A database seeded before those columns existed is completed at startup, by name, once.
         var apple = await db.Foods.AsNoTracking().OrderBy(f => f.Id).FirstAsync(f => f.Source == "dom-excel" && f.CnfFoodId != null && f.SodiumMg != null);

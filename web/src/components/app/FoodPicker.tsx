@@ -138,7 +138,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
                 </button>
                 <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? defaultQuantity(f) })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${shownAmount(f)}, ${nf0.format(shownKcal(f))} kcal`}
                   className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
-                  <FoodTile group={f.group} />
+                  <FoodTile group={f.group} image={f.imageUrl} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="line-clamp-2 font-bold leading-snug">{n.title}</span>
@@ -226,7 +226,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
     <form onSubmit={submit}>
       {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Retour à la recherche</button>}
       <div className="flex items-center gap-3">
-        <FoodTile group={food.group} size={52} />
+        <FoodTile group={food.group} image={food.imageUrl} size={52} />
         <div className="min-w-0">
           <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
           <p className="text-sm text-spruce/60">{serving

@@ -260,6 +260,8 @@ using (var scope = app.Services.CreateScope())
     if (micros > 0) log.LogInformation("{Count} aliments complétés (vitamines et minéraux)", micros);
     var gi = await MicroSeeder.SeedGlycemicAsync(db, app.Environment.ContentRootPath);
     if (gi > 0) log.LogInformation("{Count} aliments complétés (indice glycémique)", gi);
+    var photos = await FoodImageSeeder.SeedAsync(db, app.Environment.ContentRootPath);
+    if (photos > 0) log.LogInformation("{Count} aliments avec photo", photos);
     if (config.GetValue("Templates:SeedExamples", false))
     {
         var templates = await TemplateSeeder.SeedAsync(db, sp.GetRequiredService<NutritionEngine>().Settings, log);

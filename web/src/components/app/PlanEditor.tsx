@@ -172,7 +172,7 @@ function SlotPicker({ target, onSave, onClear }: { target: Target; onSave: (f: F
     return (
       <div>
         <div className="flex items-center gap-3 rounded-[22px] bg-white p-3.5 ring-1 ring-spruce/[0.06]">
-          <FoodTile group={cur.food.group} size={46} />
+          <FoodTile group={cur.food.group} image={cur.food.imageUrl} size={46} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-bold">{n.title}</div>
             <div className="truncate text-[13px] text-spruce/60">{nf1.format(cur.quantity)} {unitOf(cur.food)} · {nf0.format(target.current.nutrients?.kcal ?? 0)} kcal</div>
