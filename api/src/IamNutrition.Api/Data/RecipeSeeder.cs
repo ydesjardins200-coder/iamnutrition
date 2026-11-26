@@ -70,9 +70,37 @@ public static class RecipeSeeder
             ["Mettre tous les ingrédients dans le mélangeur, avec quelques glaçons.", "Mélanger 30 secondes, jusqu'à ce que ce soit lisse.", "Boire tout de suite. Banane congelée = smoothie plus épais."]),
     ];
 
+    /// <summary>Photos in web/public/recettes, by recipe name.</summary>
+    private static readonly Dictionary<string, string> Photos = new()
+    {
+        ["Gruau aux bleuets et yogourt grec"] = "/recettes/gruau-bleuets-yogourt.webp",
+        ["Omelette épinards et cheddar"] = "/recettes/omelette-epinards-cheddar.webp",
+        ["Bol poulet, riz brun et brocoli"] = "/recettes/bol-poulet-riz-brocoli.webp",
+        ["Salade de thon et pois chiches"] = "/recettes/salade-thon-pois-chiches.webp",
+        ["Chili de dinde aux lentilles"] = "/recettes/chili-dinde-lentilles.webp",
+        ["Saumon, patate douce et asperges"] = "/recettes/saumon-patate-douce-asperges.webp",
+        ["Pâté chinois allégé"] = "/recettes/pate-chinois-allege.webp",
+        ["Sauté de tofu et légumes sur quinoa"] = "/recettes/saute-tofu-quinoa.webp",
+        ["Spaghetti de blé entier, sauce à la dinde"] = "/recettes/spaghetti-sauce-dinde.webp",
+        ["Smoothie banane et beurre d'arachide"] = "/recettes/smoothie-banane-arachide.webp",
+    };
+
+    /// <summary>Gives its photo to a starter recipe that has none (same name). A photo chosen in the admin is never replaced.</summary>
+    public static async Task<int> PhotosAsync(AppDbContext db)
+    {
+        var n = 0;
+        foreach (var (name, url) in Photos)
+        {
+            var norm = TextNormalizer.Normalize(name);
+            n += await db.Foods.Where(f => f.OwnerProfileId == null && f.Source == "recipe" && f.NormalizedName == norm && f.ImageUrl == null)
+                .ExecuteUpdateAsync(x => x.SetProperty(f => f.ImageUrl, url));
+        }
+        return n;
+    }
+
     public static async Task<int> SeedAsync(AppDbContext db, ILogger log)
     {
-        if (await db.AdminAudit.AnyAsync(a => a.Action == Marker)) return 0;
+        if (await db.AdminAudit.AnyAsync(a => a.Action == Marker)) { await PhotosAsync(db); return 0; }
         var names = Specs.SelectMany(s => s.Ingredients).Select(i => TextNormalizer.Normalize(i.Food)).ToHashSet();
         var foods = (await db.Foods.AsNoTracking().Where(f => f.Source == "dom-excel" && f.IsActive && f.OwnerProfileId == null && names.Contains(f.NormalizedName)).ToListAsync())
             .GroupBy(f => f.NormalizedName).ToDictionary(g => g.Key, g => g.First());
@@ -91,6 +119,7 @@ public static class RecipeSeeder
             recipe.Description = s.Pitch;
             recipe.Instructions = string.Join("\n", s.Steps);
             recipe.PrepMinutes = s.Minutes;
+            recipe.ImageUrl = Photos.GetValueOrDefault(s.Name);
             recipe.EditedAt = now;
             db.Foods.Add(recipe);
             created++;
