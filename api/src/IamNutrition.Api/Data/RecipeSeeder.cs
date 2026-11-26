@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace IamNutrition.Api.Data;
 
 /// <summary>
-/// Ten starter recipes built from Dominic's food list (values computed from it), created once as drafts:
-/// members see nothing until someone checks and publishes them in Admin › Recettes.
+/// Ten starter recipes built from Dominic's food list (values computed from it), created once as drafts,
+/// then published once by <see cref="PublishAsync"/>. Each one can still be edited or unpublished in Admin › Recettes.
 /// "Created once" is remembered by a line in the action log, so renaming or editing one never brings it back.
 /// Seasonings and sauces are in the steps only, not in the values.
 /// </summary>
@@ -95,6 +95,24 @@ public static class RecipeSeeder
             n += await db.Foods.Where(f => f.OwnerProfileId == null && f.Source == "recipe" && f.NormalizedName == norm && f.ImageUrl == null)
                 .ExecuteUpdateAsync(x => x.SetProperty(f => f.ImageUrl, url));
         }
+        return n;
+    }
+
+    public const string PublishMarker = "seed.recipes.publish";
+
+    /// <summary>
+    /// Publishes the starter recipes, once (asked by Yan on 2026-11-26 for the demo). Remembered in the action log:
+    /// a recipe put back to draft in the admin afterwards stays a draft.
+    /// </summary>
+    public static async Task<int> PublishAsync(AppDbContext db)
+    {
+        if (await db.AdminAudit.AnyAsync(a => a.Action == PublishMarker)) return 0;
+        var names = Specs.Select(s => TextNormalizer.Normalize(s.Name)).ToList();
+        var n = await db.Foods.Where(f => f.OwnerProfileId == null && f.Source == "recipe" && !f.IsActive && names.Contains(f.NormalizedName))
+            .ExecuteUpdateAsync(x => x.SetProperty(f => f.IsActive, true));
+        if (n == 0) return 0; // nothing to publish yet: try again at the next start
+        db.AdminAudit.Add(new AdminAuditEntry { ActorEmail = "I AM NUTRITION", Action = PublishMarker, Target = $"{n} recettes de départ" });
+        await db.SaveChangesAsync();
         return n;
     }
 

@@ -20,6 +20,7 @@ const ACTION: Record<string, string> = {
   "food.edit": "a modifié l'aliment",
   "food.create": "a ajouté l'aliment",
   "seed.recipes": "a ajouté",
+  "seed.recipes.publish": "a publié",
   "recipe.create": "a créé la recette",
   "recipe.edit": "a modifié la recette",
   "coach.edit": "a réécrit le conseil du coach",

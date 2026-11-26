@@ -279,6 +279,8 @@ using (var scope = app.Services.CreateScope())
         if (templates > 0) log.LogInformation("{Count} plans types exemples créés", templates);
         var recipes = await RecipeSeeder.SeedAsync(db, log);
         if (recipes > 0) log.LogInformation("{Count} recettes de départ créées (brouillons)", recipes);
+        var published = await RecipeSeeder.PublishAsync(db);
+        if (published > 0) log.LogInformation("{Count} recettes de départ publiées", published);
     }
     await IdentitySeeder.SeedAsync(sp, config, log);
 }

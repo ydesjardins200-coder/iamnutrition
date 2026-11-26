@@ -1173,7 +1173,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Starter_recipes_are_created_once_as_drafts_with_values_from_the_food_list()
+    public async Task Starter_recipes_are_created_once_then_published_once_with_values_from_the_food_list()
     {
         using (var scope = factory.Services.CreateScope())
         {
@@ -1182,21 +1182,32 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             await IamNutrition.Api.Data.RecipeSeeder.SeedAsync(db, log);
             Assert.Equal(0, await IamNutrition.Api.Data.RecipeSeeder.SeedAsync(db, log)); // once only
         }
+        var admin0 = await SignedInAsync("admin@test.local", "AdminPass123");
+        JsonElement Pate(JsonElement list) => list.EnumerateArray().First(r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
+        var member0 = await SignedInAsync();
+        bool Visible(JsonElement list) => list.EnumerateArray().Any(r => r.GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
+        if (!Pate(await admin0.GetFromJsonAsync<JsonElement>("/api/admin/content/recipes")).GetProperty("isActive").GetBoolean())
+            Assert.False(Visible(await member0.GetFromJsonAsync<JsonElement>("/api/recipes"))); // a draft is not shown to members
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IamNutrition.Api.Data.AppDbContext>();
+            await IamNutrition.Api.Data.RecipeSeeder.PublishAsync(db);
+            Assert.Equal(0, await IamNutrition.Api.Data.RecipeSeeder.PublishAsync(db)); // once only
+        }
         var admin = await SignedInAsync("admin@test.local", "AdminPass123");
         var rows = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/content/recipes")).EnumerateArray().ToList();
         string[] names = ["Gruau aux bleuets et yogourt grec", "Omelette épinards et cheddar", "Bol poulet, riz brun et brocoli", "Salade de thon et pois chiches", "Chili de dinde aux lentilles",
             "Saumon, patate douce et asperges", "Pâté chinois allégé", "Sauté de tofu et légumes sur quinoa", "Spaghetti de blé entier, sauce à la dinde", "Smoothie banane et beurre d'arachide"];
         foreach (var n in names) Assert.Contains(rows, r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == n);
         var pate = rows.First(r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
-        Assert.False(pate.GetProperty("isActive").GetBoolean());
+        Assert.True(pate.GetProperty("isActive").GetBoolean());
         Assert.Equal(4, pate.GetProperty("card").GetProperty("servings").GetDouble());
         Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("kcal").GetDouble(), 480, 560);
         Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("proteinG").GetDouble(), 36, 44);
         Assert.Equal("/recettes/chili-dinde-lentilles.webp", rows.First(r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == "Chili de dinde aux lentilles").GetProperty("card").GetProperty("food").GetProperty("imageUrl").GetString());
 
-        // Drafts: members do not see them, neither in Recettes nor in the food search.
-        var c = await SignedInAsync();
-        Assert.DoesNotContain((await c.GetFromJsonAsync<JsonElement>("/api/recipes")).EnumerateArray(), r => r.GetProperty("food").GetProperty("name").GetString() == "Pâté chinois allégé");
+        // Published: every member sees them in Recettes.
+        Assert.True(Visible(await member0.GetFromJsonAsync<JsonElement>("/api/recipes")));
     }
 
     [Fact]
