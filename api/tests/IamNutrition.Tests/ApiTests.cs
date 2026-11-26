@@ -1192,6 +1192,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(4, pate.GetProperty("card").GetProperty("servings").GetDouble());
         Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("kcal").GetDouble(), 480, 560);
         Assert.InRange(pate.GetProperty("card").GetProperty("food").GetProperty("proteinG").GetDouble(), 36, 44);
+        Assert.Equal("/recettes/chili-dinde-lentilles.webp", rows.First(r => r.GetProperty("card").GetProperty("food").GetProperty("name").GetString() == "Chili de dinde aux lentilles").GetProperty("card").GetProperty("food").GetProperty("imageUrl").GetString());
 
         // Drafts: members do not see them, neither in Recettes nor in the food search.
         var c = await SignedInAsync();
