@@ -1,0 +1,75 @@
+using IamNutrition.Api.Data;
+using IamNutrition.Api.MealPhoto;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+
+namespace IamNutrition.Api.Auth;
+
+/// <summary>A feature the admin can move between Free and Premium, with an optional daily limit.</summary>
+public sealed record FeatureDef(string Code, string Label, string Description, bool DefaultPremium, Func<MealPhotoOptions, int?> DefaultLimit);
+
+/// <summary>Free / Premium per feature (Admin › Forfaits). Defaults below; changes are stored in FeatureSettings.</summary>
+public static class Features
+{
+    public const string MealPhoto = "meal-photo";
+    public const string Sentence = "sentence";
+    public const string RecipeIdeas = "recipe-ideas";
+    public const string MealPlans = "meal-plans";
+    public const string PlanTemplates = "plan-templates";
+
+    public static readonly FeatureDef[] All =
+    [
+        new(MealPhoto, "Photo du repas", "L'IA reconnaît les aliments sur une photo.", true, o => o.DailyLimit),
+        new(Sentence, "Repas en une phrase", "On dicte ou on écrit son repas, l'IA trouve les aliments.", true, o => o.TextDailyLimit),
+        new(RecipeIdeas, "Que cuisiner ?", "Idées de recettes avec ce qu'il y a dans le frigo.", true, o => o.RecipeDailyLimit),
+        new(PlanTemplates, "Suivre un plan type", "Commencer ou copier un plan type, avec l'épicerie et le suivi.", true, _ => null),
+        new(MealPlans, "Mes plans de repas", "Créer et modifier ses propres plans, liste d'épicerie.", true, _ => null),
+    ];
+
+    public static string Policy(string code) => $"feature:{code}";
+}
+
+public sealed record FeatureState(string Code, bool Premium, int? DailyLimit);
+
+/// <summary>Current settings (defaults + admin changes), cached one minute.</summary>
+public sealed class FeatureStore(AppDbContext db, IMemoryCache cache, IOptions<MealPhotoOptions> options)
+{
+    private const string Key = "feature-settings";
+
+    public async Task<Dictionary<string, FeatureState>> AllAsync()
+    {
+        if (cache.TryGetValue(Key, out Dictionary<string, FeatureState>? hit) && hit is not null) return hit;
+        var rows = await db.FeatureSettings.AsNoTracking().ToDictionaryAsync(x => x.Code);
+        var o = options.Value;
+        var map = Features.All.ToDictionary(f => f.Code, f =>
+        {
+            var row = rows.GetValueOrDefault(f.Code);
+            var def = f.DefaultLimit(o);
+            return new FeatureState(f.Code, row?.Premium ?? f.DefaultPremium, def is null ? null : row?.DailyLimit ?? def);
+        });
+        cache.Set(Key, map, TimeSpan.FromMinutes(1));
+        return map;
+    }
+
+    public async Task<int> LimitAsync(string code, int fallback) => (await AllAsync()).GetValueOrDefault(code)?.DailyLimit ?? fallback;
+
+    public void Invalidate() => cache.Remove(Key);
+}
+
+/// <summary>Access to a feature: everyone signed in when it is Free, Premium members otherwise.</summary>
+public sealed class FeatureRequirement(string code) : IAuthorizationRequirement
+{
+    public string Code { get; } = code;
+}
+
+public sealed class FeatureHandler(FeatureStore store, AppDbContext db, TimeProvider clock) : AuthorizationHandler<FeatureRequirement>
+{
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, FeatureRequirement requirement)
+    {
+        if (context.User.Identity?.IsAuthenticated != true) return;
+        var state = (await store.AllAsync()).GetValueOrDefault(requirement.Code);
+        if (state is { Premium: false } || await PremiumHandler.IsPremiumAsync(context.User, db, clock)) context.Succeed(requirement);
+    }
+}

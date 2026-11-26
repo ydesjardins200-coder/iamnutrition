@@ -10,7 +10,7 @@ import { useMe } from "@/components/MeProvider";
 import { SplitBar } from "@/components/plans/SplitBar";
 import { DURATION_LABEL, DURATION_WEEKS, GOAL_ICON, TONE, rangeText, stableText } from "@/components/plans/templates";
 import { PhotoCard } from "@/components/app/PhotoCard";
-import { ApiError, api, planApi, templateApi, type MealPlan, type PlanProgram, type ProgramDuration, type TemplateDetail, type UnitSystem } from "@/lib/api";
+import { ApiError, api, can, planApi, templateApi, type MealPlan, type PlanProgram, type ProgramDuration, type TemplateDetail, type UnitSystem } from "@/lib/api";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
 
 /** Grocery list of the scaled template: GET /api/plan-templates/{id}/grocery (other routes unused, read only). */
@@ -34,9 +34,9 @@ export default function TemplateDetailPage() {
     if (!me.hasProfile) return;
     templateApi.get(id).then((d) => { setData(d); setPlan(d.plan); if (d.card.kind === "SingleDay") setDuration("Day"); })
       .catch((e) => setError(e instanceof ApiError && e.status === 403 ? "Les plans types font partie de Premium." : "Plan introuvable."));
-    if (me.premium) templateApi.current().then((p) => setCurrent(p ?? null)).catch(() => {});
+    if (can(me, "plan-templates")) templateApi.current().then((p) => setCurrent(p ?? null)).catch(() => {});
     api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {});
-  }, [id, me.hasProfile, me.premium]);
+  }, [id, me]);
 
   if (!me.hasProfile) return <Welcome />;
   if (error) return <><Back /><ErrorNote>{error}</ErrorNote></>;
@@ -113,7 +113,7 @@ export default function TemplateDetailPage() {
 
           <Card>
             {current && <p className="mb-3 text-sm text-spruce/70">Tu suis déjà <b className="text-spruce">{current.templateName}</b>. Commencer ce plan remplacera ce suivi.</p>}
-            {me.premium ? (
+            {can(me, "plan-templates") ? (
               <>
                 <button type="button" onClick={start} disabled={busy || !personal} className="btn-primary min-h-12 w-full justify-center text-base">
                   {busy ? "…" : `Commencer ce plan · ${DURATION_LABEL[duration].toLowerCase()}`}
@@ -133,7 +133,7 @@ export default function TemplateDetailPage() {
       </div>
 
       <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Aperçu du plan</h2>
-      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} groceryTab={me.premium} />
+      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} groceryTab={can(me, "plan-templates")} />
       <p className="mt-5 max-w-2xl text-sm text-spruce/60">Les résultats sont des estimations et varient d&apos;une personne à l&apos;autre. Ce plan ne remplace pas un suivi pour une condition médicale.</p>
     </>
   );

@@ -11,7 +11,7 @@ import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeight
 import { FoodStack } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
+import { api, can, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { storyReady } from "@/lib/storyImage";
 import { BadgeMedal, CHEER } from "@/components/app/Badges";
@@ -88,7 +88,7 @@ export default function TodayPage() {
         <WeightCard d={d} />
       </div>
 
-      {me.premium && <ProgramCard unit={d.unitSystem} compact />}
+      {can(me, "plan-templates") && <ProgramCard unit={d.unitSystem} compact />}
       {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
       <FridgeNudge />
       <ProRecommendations />

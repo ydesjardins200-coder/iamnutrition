@@ -39,11 +39,17 @@ public sealed class PremiumHandler(AppDbContext db, TimeProvider clock) : Author
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PremiumRequirement requirement)
     {
         if (context.User.Identity?.IsAuthenticated != true) return;
-        if (context.User.IsInRole(Roles.Admin) || context.User.IsInRole(Roles.Pro) || context.User.IsInRole(Roles.Content)) { context.Succeed(requirement); return; }
-        var userId = context.User.UserId();
+        if (await IsPremiumAsync(context.User, db, clock)) context.Succeed(requirement);
+    }
+
+    /// <summary>Staff (admin, pro, content), an active Stripe subscription, or Premium offered by an admin.</summary>
+    public static async Task<bool> IsPremiumAsync(ClaimsPrincipal user, AppDbContext db, TimeProvider clock)
+    {
+        if (user.IsInRole(Roles.Admin) || user.IsInRole(Roles.Pro) || user.IsInRole(Roles.Content)) return true;
+        var userId = user.UserId();
         var now = clock.GetUtcNow();
         var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
-        if (sub?.IsPremium(now) == true || await db.Users.AnyAsync(u => u.Id == userId && u.OfferedPremiumUntil > now)) context.Succeed(requirement);
+        return sub?.IsPremium(now) == true || await db.Users.AnyAsync(u => u.Id == userId && u.OfferedPremiumUntil > now);
     }
 }
 

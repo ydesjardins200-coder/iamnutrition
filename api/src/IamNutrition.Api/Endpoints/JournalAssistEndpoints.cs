@@ -31,26 +31,28 @@ public static class JournalAssistEndpoints
     public static void MapJournalAssist(this IEndpointRouteBuilder app)
     {
         // ---------- Ajout en une phrase (Premium) ----------
-        var text = app.MapGroup("/api/journal/text").WithTags("Journal").RequireAuthorization(Policies.Premium);
+        var text = app.MapGroup("/api/journal/text").WithTags("Journal").RequireAuthorization(Features.Policy(Features.Sentence));
 
-        text.MapGet("/status", async (HttpContext http, AppDbContext db, IMealTextParser parser, IOptions<MealPhotoOptions> o, TimeProvider clock) =>
+        text.MapGet("/status", async (HttpContext http, AppDbContext db, IMealTextParser parser, IOptions<MealPhotoOptions> o, FeatureStore features, TimeProvider clock) =>
         {
+            var limit = await features.LimitAsync(Features.Sentence, o.Value.TextDailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return Results.Ok(new TextStatus(false, 0, o.Value.TextDailyLimit));
-            return Results.Ok(new TextStatus(parser.Enabled, await TextRemainingAsync(db, p.Id, o.Value, clock), o.Value.TextDailyLimit));
+            if (p is null) return Results.Ok(new TextStatus(false, 0, limit));
+            return Results.Ok(new TextStatus(parser.Enabled, await TextRemainingAsync(db, p.Id, limit, clock), limit));
         });
 
-        text.MapPost("/", async (TextRequest r, HttpContext http, AppDbContext db, IMealTextParser parser, IOptions<MealPhotoOptions> opt, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
+        text.MapPost("/", async (TextRequest r, HttpContext http, AppDbContext db, IMealTextParser parser, IOptions<MealPhotoOptions> opt, FeatureStore features, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
         {
             var o = opt.Value;
+            var limit = await features.LimitAsync(Features.Sentence, o.TextDailyLimit);
             if (!parser.Enabled) return Results.Problem("L'ajout en une phrase n'est pas encore offert.", statusCode: 404);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
             var sentence = (r.Text ?? "").Trim();
             if (sentence.Length == 0) return Results.Problem("Dis-nous ce que tu as mangé.", statusCode: 400);
             if (sentence.Length > MaxText) return Results.Problem($"Garde ça court : {MaxText} caractères au plus.", statusCode: 400);
-            var remaining = await TextRemainingAsync(db, p.Id, o, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {o.TextDailyLimit} phrases aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
+            var remaining = await TextRemainingAsync(db, p.Id, limit, clock);
+            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} phrases aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
 
             var foods = await parser.ParseAsync(sentence, ct);
             if (foods is null) return Results.Problem("L'analyse ne répond pas pour le moment. Ajoute tes aliments par la recherche.", statusCode: 503);
@@ -192,10 +194,10 @@ public static class JournalAssistEndpoints
         return ids.ToHashSet();
     }
 
-    private static async Task<int> TextRemainingAsync(AppDbContext db, Guid profileId, MealPhotoOptions o, TimeProvider clock)
+    private static async Task<int> TextRemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
     {
         var since = clock.GetUtcNow().AddDays(-1);
         var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && x.FromText && x.CreatedAt >= since);
-        return Math.Max(0, o.TextDailyLimit - used);
+        return Math.Max(0, limit - used);
     }
 }

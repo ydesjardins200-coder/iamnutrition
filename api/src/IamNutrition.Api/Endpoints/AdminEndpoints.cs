@@ -31,6 +31,8 @@ public static class AdminEndpoints
     public sealed record MemberActivity(int DaysLogged30, int Entries30, int WeighIns, bool HasProfile, bool FollowsPlan, DateTimeOffset? LastActiveAt);
     public sealed record MemberDetail(MemberRow Member, MemberSubscription? Subscription, DateTimeOffset? OfferedPremiumUntil, string? OfferedPremiumNote, MemberActivity Activity, List<AuditDto> History);
     public sealed record OfferRequest(DateOnly Until, string? Note);
+    public sealed record FeatureDto(string Code, string Label, string Description, bool Premium, bool DefaultPremium, int? DailyLimit, int? DefaultLimit);
+    public sealed record FeatureUpdate(bool Premium, int? DailyLimit);
 
     public static void MapAdmin(this IEndpointRouteBuilder app)
     {
@@ -128,6 +130,31 @@ public static class AdminEndpoints
         });
 
         MapMembers(g);
+
+        // ---------- Forfaits: Free or Premium per feature, daily limits ----------
+        g.MapGet("/features", async (FeatureStore store, IOptions<IamNutrition.Api.MealPhoto.MealPhotoOptions> o) =>
+        {
+            var now = await store.AllAsync();
+            return Results.Ok(Features.All.Select(f => new FeatureDto(f.Code, f.Label, f.Description, now[f.Code].Premium, f.DefaultPremium, now[f.Code].DailyLimit, f.DefaultLimit(o.Value))));
+        });
+
+        g.MapPut("/features/{code}", async (string code, FeatureUpdate r, HttpContext http, AppDbContext db, FeatureStore store, TimeProvider clock) =>
+        {
+            var def = Features.All.FirstOrDefault(f => f.Code == code);
+            if (def is null) return Results.NotFound();
+            if (r.DailyLimit is { } l && (l < 1 || l > 500)) return Results.Problem("La limite doit être entre 1 et 500 par jour.", statusCode: 400);
+            var before = (await store.AllAsync())[code];
+            var row = await db.FeatureSettings.FirstOrDefaultAsync(x => x.Code == code);
+            if (row is null) db.FeatureSettings.Add(row = new FeatureSetting { Code = code });
+            row.Premium = r.Premium;
+            row.DailyLimit = before.DailyLimit is null ? null : r.DailyLimit ?? before.DailyLimit;
+            row.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            store.Invalidate();
+            if (before.Premium != r.Premium) await AuditAsync(db, http, r.Premium ? "feature.premium" : "feature.free", def.Label);
+            if (before.DailyLimit != row.DailyLimit) await AuditAsync(db, http, "feature.limit", def.Label, $"{before.DailyLimit} → {row.DailyLimit} par jour");
+            return Results.NoContent();
+        });
 
         g.MapGet("/audit", async (int? take, AppDbContext db, CancellationToken ct) =>
         {

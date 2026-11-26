@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, can } from "@/lib/api";
 import { ICONS, Ico, Sheet } from "./app/ui";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
@@ -107,18 +107,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <Sheet open={quick} onClose={() => setQuick(false)} title="Ajouter">
-        <QuickAdd premium={me.premium} onPick={() => setQuick(false)} />
+        <QuickAdd photo={can(me, "meal-photo")} sentence={can(me, "sentence")} onPick={() => setQuick(false)} />
       </Sheet>
     </div>
   );
 }
 
 /** The "+" menu: everything you can add, one tap away (food first, the most frequent). */
-function QuickAdd({ premium, onPick }: { premium: boolean; onPick: () => void }) {
+function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boolean; onPick: () => void }) {
   const items: { href: string; label: string; sub: string; icon: string; tint: string; lock?: boolean }[] = [
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
-    { href: premium ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !premium },
+    { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/frigo", label: "Mon frigo", sub: "Ton inventaire", icon: ICONS.fridge, tint: "from-[#dff1ea] to-[#f4fbf8] text-[#1f5a47]" },
     { href: "/app/aliments/recette", label: "Recette", sub: "Créer une recette", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
@@ -126,7 +126,7 @@ function QuickAdd({ premium, onPick }: { premium: boolean; onPick: () => void })
   return (
     <ul className="grid grid-cols-2 gap-3 pb-2">
       <li className="app-rise col-span-2">
-        <Link href={premium ? "/app/journal?ajouter=1&mode=phrase" : "/app/abonnement"} onClick={onPick}
+        <Link href={sentence ? "/app/journal?ajouter=1&mode=phrase" : "/app/abonnement"} onClick={onPick}
           className="app-press relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_65%,#2f7a4f)] p-4 text-white shadow-[0_18px_36px_-24px_rgba(18,55,42,.9)]">
           <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-[#a6dc8c]/25 blur-2xl" />
           <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-spruce"><Ico d={ICONS.mic} size={26} /></span>
@@ -134,7 +134,7 @@ function QuickAdd({ premium, onPick }: { premium: boolean; onPick: () => void })
             <span className="block font-display text-[1.15rem] font-bold leading-tight">Dis-le en une phrase</span>
             <span className="block text-[13px] text-white/70">Parle ou écris, on trouve tes aliments.</span>
           </span>
-          {premium ? <Ico d={ICONS.sparkle} size={20} className="relative shrink-0 text-[#a6dc8c]" /> : <span className="relative shrink-0 rounded-full bg-citrus px-2 py-0.5 text-[10.5px] font-bold text-[#3a2204]">Premium</span>}
+          {sentence ? <Ico d={ICONS.sparkle} size={20} className="relative shrink-0 text-[#a6dc8c]" /> : <span className="relative shrink-0 rounded-full bg-citrus px-2 py-0.5 text-[10.5px] font-bold text-[#3a2204]">Premium</span>}
         </Link>
       </li>
       {items.map((x, i) => (

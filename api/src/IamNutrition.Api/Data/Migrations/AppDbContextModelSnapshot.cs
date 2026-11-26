@@ -185,6 +185,26 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("FavoriteFoods");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.FeatureSetting", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("DailyLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Premium")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("FeatureSettings");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Food", b =>
                 {
                     b.Property<int>("Id")

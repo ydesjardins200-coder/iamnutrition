@@ -6,7 +6,7 @@ import { BarcodeScanner } from "./BarcodeScanner";
 import { MealPhoto } from "./MealPhoto";
 import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
-import { api, defaultQuantity, favoritesApi, myFoodsApi, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
+import { api, defaultQuantity, favoritesApi, myFoodsApi, can, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
@@ -26,9 +26,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
 }) {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);
-  const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && me.premium);
+  const canPhoto = can(me, "meal-photo"), canText = can(me, "sentence");
+  const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && canPhoto);
   const [text, setText] = useState<TextStatus | null>(null);
-  const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && me.premium);
+  const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && canText);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Food[] | null>(null);
   const [recent, setRecent] = useState<RecentFood[]>([]);
@@ -49,10 +50,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   }
   useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
   useEffect(() => {
-    if (!onAddMany || !me.premium) return;
-    photoApi.status().then(setPhoto).catch(() => {});
-    textApi.status().then(setText).catch(() => {});
-  }, [onAddMany, me.premium]);
+    if (!onAddMany) return;
+    if (canPhoto) photoApi.status().then(setPhoto).catch(() => {});
+    if (canText) textApi.status().then(setText).catch(() => {});
+  }, [onAddMany, canPhoto, canText]);
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return; }
     const t = setTimeout(() => api.searchFoods(q).then(setResults).catch(() => setResults([])), 220);
@@ -91,8 +92,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
       )}
       </div>
-      {onAddMany && !q && (me.premium ? text?.enabled : true) && (
-        me.premium ? (
+      {onAddMany && !q && (canText ? text?.enabled : true) && (
+        canText ? (
           <button type="button" onClick={() => setTextMode(true)}
             className="app-press group mt-3 flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_70%,#2f7a4f)] p-3 pr-4 text-left text-white shadow-[0_14px_30px_-20px_rgba(18,55,42,.8)]">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-spruce"><Ico d={ICONS.mic} size={21} /></span>

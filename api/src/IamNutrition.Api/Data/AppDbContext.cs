@@ -37,12 +37,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
+    public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
 
         b.Entity<AppUser>(e => { e.Property(x => x.ProDisplayName).HasMaxLength(100); e.Property(x => x.OfferedPremiumNote).HasMaxLength(200); });
+        b.Entity<FeatureSetting>(e => { e.HasKey(x => x.Code); e.Property(x => x.Code).HasMaxLength(40); });
         b.Entity<AdminAuditEntry>(e =>
         {
             e.HasIndex(x => x.At);

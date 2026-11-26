@@ -44,8 +44,12 @@ builder.Services.AddAuthorization(o =>
     o.AddPolicy(Policies.Content, p => p.RequireRole(Roles.Admin, Roles.Content));
     o.AddPolicy(Policies.Pro, p => p.RequireRole(Roles.Pro, Roles.Admin));
     o.AddPolicy(Policies.Premium, p => p.AddRequirements(new PremiumRequirement()));
+    foreach (var f in Features.All) o.AddPolicy(Features.Policy(f.Code), p => p.AddRequirements(new FeatureRequirement(f.Code)));
 });
 builder.Services.AddScoped<IAuthorizationHandler, PremiumHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, FeatureHandler>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<FeatureStore>();
 
 builder.Services.AddIdentityApiEndpoints<AppUser>(o =>
     {

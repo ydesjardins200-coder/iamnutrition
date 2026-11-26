@@ -759,6 +759,36 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_moves_a_feature_between_free_and_premium()
+    {
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/features");
+        var recipes = list.EnumerateArray().Single(f => f.GetProperty("code").GetString() == "recipe-ideas");
+        Assert.True(recipes.GetProperty("premium").GetBoolean());
+        Assert.Equal(10, recipes.GetProperty("dailyLimit").GetInt32());
+
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "F", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/fridge/ideas/status")).StatusCode);
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("features").GetProperty("recipe-ideas").GetBoolean());
+        try
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/features/recipe-ideas", new { premium = false, dailyLimit = 0 })).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/admin/features/recipe-ideas", new { premium = false, dailyLimit = 3 })).StatusCode);
+            var status = await c.GetFromJsonAsync<JsonElement>("/api/fridge/ideas/status");
+            Assert.Equal(3, status.GetProperty("dailyLimit").GetInt32());
+            Assert.True((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("features").GetProperty("recipe-ideas").GetBoolean());
+            var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+            Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "feature.free");
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/admin/features/recipe-ideas", new { premium = true, dailyLimit = 10 })).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/fridge/ideas/status")).StatusCode);
+    }
+
+    [Fact]
     public async Task One_sentence_log_needs_premium_and_returns_matched_foods_with_counts()
     {
         var free = await SignedInAsync();

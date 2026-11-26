@@ -9,7 +9,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { GOAL_ICON, TONE, expectedText } from "@/components/plans/templates";
 import {
-  ApiError, api, assistApi, linkApi, planApi, templateApi,
+  ApiError, api, assistApi, can, linkApi, planApi, templateApi,
   type PlanKind, type PlanProgram, type PlanSummary, type PlannedDay, type SharedPlanSummary, type TemplateCard, type TemplateGoal, type UnitSystem,
 } from "@/lib/api";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
@@ -51,9 +51,9 @@ function Plans() {
     assistApi.planned(new Date().toLocaleDateString("en-CA")).then(setPlanned).catch(() => {});
     linkApi.sharedPlans().then(setShared).catch(() => {});
     api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {});
-    if (me.premium) templateApi.current().then((p) => setProgram(p ?? null)).catch(() => {});
+    if (can(me, "plan-templates")) templateApi.current().then((p) => setProgram(p ?? null)).catch(() => {});
     P.list().then(setMine).catch((e) => { if (e instanceof ApiError && e.status === 403) setLocked(true); setMine([]); });
-  }, [me.hasProfile, me.premium]);
+  }, [me]);
 
   // Old deep link (menu "Liste d'épicerie"): the grocery list of the plan you follow, else your latest plan.
   useEffect(() => {
@@ -85,7 +85,7 @@ function Plans() {
         <Current program={program} planned={planned} templates={templates ?? []} />
       )}
 
-      <Gallery templates={templates} unit={unit} premium={me.premium} following={!!(program?.mealPlanId || followedId)} />
+      <Gallery templates={templates} unit={unit} premium={can(me, "plan-templates")} following={!!(program?.mealPlanId || followedId)} />
 
       <MyPlans mine={mine} locked={locked} followedId={followedId} onCreate={() => setCreating(true)} />
 

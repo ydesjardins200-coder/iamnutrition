@@ -47,7 +47,14 @@ export interface Profile {
 export type UnitSystem = "Imperial" | "Metric";
 export type MealType = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
-export interface Me { id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean; firstName?: string | null }
+export interface Me {
+  id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean; firstName?: string | null;
+  /** What this member can use (Admin › Forfaits): Free features, or everything with Premium. */
+  features?: Record<string, boolean>;
+}
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans";
+/** Can this member use the feature? Falls back to Premium when the API did not say. */
+export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 
 export interface Food {
   id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;
@@ -513,7 +520,10 @@ export interface MemberDetail {
   activity: { daysLogged30: number; entries30: number; weighIns: number; hasProfile: boolean; followsPlan: boolean; lastActiveAt: string | null };
   history: AuditEntry[];
 }
+export interface FeatureSettingDto { code: FeatureCode; label: string; description: string; premium: boolean; defaultPremium: boolean; dailyLimit: number | null; defaultLimit: number | null }
 export const adminApi = {
+  features: () => request<FeatureSettingDto[]>("/admin/features"),
+  setFeature: (code: string, premium: boolean, dailyLimit: number | null) => request<void>(`/admin/features/${code}`, { method: "PUT", body: json({ premium, dailyLimit }) }),
   members: (q: string, access: string, page = 1) => request<{ items: MemberRow[]; total: number; page: number; pageSize: number }>(`/admin/members?q=${encodeURIComponent(q)}&access=${access}&page=${page}`),
   member: (id: string) => request<MemberDetail>(`/admin/members/${id}`),
   offer: (id: string, until: string, note: string) => request<void>(`/admin/members/${id}/offer`, { method: "PUT", body: json({ until, note }) }),

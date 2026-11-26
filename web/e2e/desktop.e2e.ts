@@ -34,6 +34,8 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await expect(page.getByRole("heading", { name: "Plans types" })).toBeVisible();
   await page.goto("/admin/demandes");
   await expect(page.getByRole("heading", { name: "Demandes d'accès" })).toBeVisible();
+  await page.goto("/admin/forfaits");
+  await expect(page.getByRole("radiogroup", { name: "Accès : Photo du repas" }).getByRole("radio", { name: "Premium" })).toHaveAttribute("aria-checked", "true");
 
   // Give the "Contenu" access to a new account, then find it in the log.
   const email = uniqueEmail("contenu");
