@@ -77,18 +77,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main id="contenu" className="mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10">{children}</main>
       </div>
 
-      {/* Mobile / tablet tab bar */}
-      <nav aria-label="Mon espace" className="fixed inset-x-0 bottom-0 z-30 border-t border-spruce/[0.07] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-5 items-end">
+      {/* Mobile / tablet tab bar: a floating pill */}
+      <nav aria-label="Mon espace" className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-30 lg:hidden">
+        <div className="mx-auto grid h-[66px] max-w-md grid-cols-5 items-center rounded-full bg-spruce/95 px-1.5 shadow-[0_20px_40px_-18px_rgba(18,55,42,.85)] ring-1 ring-white/10 backdrop-blur">
           {TABS.map((n, i) => n ? (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
-              className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active(n.href) ? "text-leaf-dark" : "text-spruce/60"}`}>
-              <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active(n.href) ? "bg-sprout-2" : ""}`}><Ico d={n.icon} size={22} /></span>{n.label}
+              className={`app-press mx-auto flex h-[54px] w-full max-w-[72px] flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold transition-colors ${active(n.href) ? "bg-white/[0.12] text-white" : "text-[#a9bdb2] hover:text-white"}`}>
+              <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
             <Link key={i} href="/app/journal?ajouter=1" aria-label="Ajouter un aliment"
-              className="app-press flex flex-col items-center gap-0.5 pb-1.5 text-[11px] font-semibold text-leaf-dark">
-              <span className="-mt-5 grid h-[54px] w-[54px] place-items-center rounded-full bg-leaf-dark text-white shadow-[0_12px_24px_-8px_rgba(47,114,50,.75)] ring-[5px] ring-paper">
+              className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
+              <span className="-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce">
                 <Ico d={ICONS.plus} size={26} />
               </span>
               Aliment

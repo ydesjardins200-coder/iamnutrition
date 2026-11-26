@@ -349,6 +349,25 @@ p { text-wrap: pretty; }
 @keyframes app-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 .app-rise { animation: app-rise .45s cubic-bezier(.2,.8,.2,1) both; }
 .app-pop { animation: app-pop .32s cubic-bezier(.2,.8,.2,1); }
+
+/* UI-1: frosted hero card, time-of-day glow, celebration. */
+.glass-card {
+  border-radius: 32px;
+  background: rgb(255 255 255 / .86);
+  border: 1px solid rgb(255 255 255 / .9);
+  box-shadow: 0 30px 60px -36px rgb(18 55 42 / .45), 0 1px 2px rgb(18 55 42 / .05);
+  backdrop-filter: blur(12px);
+}
+@keyframes sky-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08) translate(-8px, 6px); } }
+.sky-glow { animation: sky-breathe 9s ease-in-out infinite; }
+@keyframes confetti-fall { 0% { transform: translateY(-10vh) rotate(0); opacity: 1; } 100% { transform: translateY(105vh) rotate(540deg); opacity: .9; } }
+.confetti { position: absolute; top: 0; animation: confetti-fall 3s cubic-bezier(.25,.6,.45,1) both; }
+@keyframes medal-in { 0% { transform: scale(.3) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.08) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+.celebrate-medal { animation: medal-in .7s cubic-bezier(.2,.8,.2,1) .15s both; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-glow, .confetti, .celebrate-medal { animation: none; }
+  .confetti { display: none; }
+}
 .app-press { transition: transform .12s ease; }
 .app-press:active { transform: scale(.96); }
 .skeleton { border-radius: 14px; background: linear-gradient(90deg, rgba(18,55,42,.06) 25%, rgba(18,55,42,.11) 50%, rgba(18,55,42,.06) 75%); background-size: 200% 100%; animation: app-shimmer 1.3s linear infinite; }

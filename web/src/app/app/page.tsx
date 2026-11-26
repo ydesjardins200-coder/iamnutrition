@@ -6,11 +6,12 @@ import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
 import { useCallback, useEffect, useState } from "react";
-import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, MiniRing, Ring, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp } from "@/components/app/ui";
-import { FoodStack, mealSummary } from "@/components/app/FoodVisual";
+import { createPortal } from "react-dom";
+import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
+import { FoodStack } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeightHistory } from "@/lib/api";
+import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 
 export default function TodayPage() {
@@ -37,67 +38,50 @@ export default function TodayPage() {
     await load();
   };
 
+  const m = moment(new Date().getHours());
+  const main = d.meals.filter((x) => x.meal !== "Snack");
+  const left = main.filter((x) => x.entries.length === 0);
+  const sub = main.every((x) => x.entries.length === 0) ? "Commence par ton déjeuner, on s'occupe du reste."
+    : left.length === 0 ? "Tes trois repas sont notés. Belle journée!"
+    : left.length === 1 ? `Plus que le ${MEAL_LABEL[left[0].meal].toLowerCase()} pour boucler ta journée.`
+    : `Prochain repas : le ${MEAL_LABEL[left[0].meal].toLowerCase()}.`;
+
   return (
-    <>
-      <div className="app-rise mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
-        <div>
-          <p className="text-sm font-medium text-spruce/65 first-letter:uppercase sm:text-[15px]">{longDate(d.date)}</p>
-          <h1 className="mt-0.5 font-display text-[2rem] font-extrabold leading-tight sm:text-[2.5rem]">Bonjour {d.firstName}</h1>
+    <div className="relative isolate">
+      <Sky m={m} />
+      <div className="app-rise mb-5 sm:mb-7">
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{longDate(d.date)}</p>
+          {d.streak > 0 && (
+            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-spruce/[0.08] bg-white/75 px-3 text-sm font-bold text-[#8a5410] backdrop-blur">
+              <FlameIcon />{d.streak} jour{d.streak > 1 ? "s" : ""}<span className="sr-only"> de suite</span>
+            </span>
+          )}
         </div>
-        {d.streak > 0 && (
-          <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-spruce/10 bg-white px-3 text-sm font-bold text-[#8a5410]">
-            <FlameIcon />{d.streak} jour{d.streak > 1 ? "s" : ""}<span className="sr-only"> de suite</span>
-          </span>
-        )}
+        <div>
+          <h1 className="mt-1 font-display text-[2.1rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{GREETING[m]}, {d.firstName}.</h1>
+          <p className="mt-1.5 text-[15px] text-spruce/70 sm:text-base">{sub}</p>
+        </div>
       </div>
 
       {t?.lowKcalAlert && (
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
 
+      {/* Phone: rings, meals, coach. Desktop: rings and coach side by side, meals below. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <CaloriesCard d={d} />
+        <DayHero d={d} />
+        <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
+          <CoachCard date={date} />
+        </div>
+        <div className="order-2 lg:order-3 lg:col-span-2">
+          <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} />
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
+        <HabitsCard date={date} initial={d.habits} onChange={(habits) => setD({ ...d, habits })} />
         <WeightCard d={d} />
-
-        <Card className="app-rise [animation-delay:.08s]">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold">Repas</h2>
-            <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
-          </div>
-          <ul className="mt-2 divide-y divide-spruce/[0.07]">
-            {d.meals.map((m) => {
-              const prevMeal = yesterday?.meals.find((x) => x.meal === m.meal);
-              return (
-                <li key={m.meal} className="flex items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-bold">{MEAL_LABEL[m.meal]}</span>
-                      {m.entries.length > 0 && <span className="text-sm tabular-nums text-spruce/65">{nf0.format(m.totals.kcal)} kcal</span>}
-                    </div>
-                    {m.entries.length > 0 ? (
-                      <div className="mt-1.5 flex min-w-0 items-center gap-3">
-                        <FoodStack foods={m.entries.map((e) => e.food)} />
-                        <span className="truncate text-sm text-spruce/65">{mealSummary(m.entries.map((e) => e.food))}</span>
-                      </div>
-                    ) : prevMeal && prevMeal.entries.length > 0 ? (
-                      <div className="mt-1.5 flex min-w-0 items-center gap-2">
-                        <button type="button" onClick={() => sameAsYesterday(m.meal)}
-                          className="app-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[#9fc28f] bg-[#f4f9f0] px-3 text-sm font-bold text-leaf-dark">
-                          <Ico d={ICONS.redo} size={15} />Comme hier
-                        </button>
-                        <span className="truncate text-sm text-spruce/60">{mealSummary(prevMeal.entries.map((e) => e.food))}</span>
-                      </div>
-                    ) : <div className="text-sm text-spruce/55">Rien encore</div>}
-                  </div>
-                  <Link href={`/app/journal?repas=${m.meal}&ajouter=1`} aria-label={`Ajouter au ${MEAL_LABEL[m.meal].toLowerCase()}`}
-                    className="app-press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark transition hover:bg-leaf hover:text-white"><Ico d={ICONS.plus} size={19} /></Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-
-        <HabitsCard date={date} initial={d.habits} />
       </div>
 
       {me.premium && <ProgramCard unit={d.unitSystem} compact />}
@@ -106,11 +90,31 @@ export default function TodayPage() {
       <ProRecommendations />
       <InstallCard dismissible />
       <NotificationsPrompt />
+      <Celebrate d={d} />
 
       {!me.premium && (
         <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>
       )}
-    </>
+    </div>
+  );
+}
+
+type Moment = "matin" | "midi" | "soir";
+const moment = (h: number): Moment => (h >= 5 && h < 12 ? "matin" : h >= 12 && h < 17 ? "midi" : "soir");
+const GREETING: Record<Moment, string> = { matin: "Bon matin", midi: "Bon après-midi", soir: "Bonsoir" };
+const SKY: Record<Moment, { band: string; glow: string }> = {
+  matin: { band: "from-[#fbe9d2] via-[#f7f1e6]", glow: "bg-[#ffd59a]" },
+  midi: { band: "from-[#d9eee3] via-[#edf5ee]", glow: "bg-[#bfe6c8]" },
+  soir: { band: "from-[#e7dcec] via-[#f1edf2]", glow: "bg-[#f3b9a0]" },
+};
+
+/** Soft tint at the top of the page that follows the time of day (morning peach, afternoon mint, evening lilac). */
+function Sky({ m }: { m: Moment }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute -inset-x-4 -top-6 -z-10 h-[520px] overflow-hidden sm:-inset-x-6 lg:-inset-x-10 lg:-top-10 lg:rounded-b-[48px]">
+      <div className={`absolute inset-0 bg-gradient-to-b ${SKY[m].band} to-transparent`} />
+      <div className={`sky-glow absolute -right-16 -top-16 h-72 w-72 rounded-full opacity-50 blur-3xl ${SKY[m].glow}`} />
+    </div>
   );
 }
 
@@ -120,36 +124,228 @@ const FlameIcon = () => (
   </svg>
 );
 
-/** Calories left (ring + count-up), eaten vs goal, and the three macro rings. */
-function CaloriesCard({ d }: { d: Dashboard }) {
+const MACRO = { protein: "#3e8e41", carb: "#e9a23b", fat: "#9b74a6" };
+
+/** Four concentric rings (calories outside, then protein, carbs, fat) that fill from empty. */
+function DayRings({ rings, className = "" }: { rings: { pct: number; color: string; width: number }[]; className?: string }) {
+  const mounted = useMounted();
+  let r = 80;
+  return (
+    <svg viewBox="0 0 176 176" className={`-rotate-90 ${className}`} aria-hidden>
+      {rings.map((x, i) => {
+        const rad = r - x.width / 2;
+        r -= x.width + 4;
+        const c = 2 * Math.PI * rad;
+        return (
+          <g key={i}>
+            <circle cx="88" cy="88" r={rad} fill="none" stroke="#edf1ea" strokeWidth={x.width} />
+            <circle cx="88" cy="88" r={rad} fill="none" stroke={x.color} strokeWidth={x.width} strokeLinecap="round"
+              strokeDasharray={c} strokeDashoffset={mounted ? c * (1 - Math.min(Math.max(x.pct, 0), 1)) : c}
+              style={{ transitionDelay: `${i * 90}ms` }}
+              className="transition-[stroke-dashoffset] duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** The day at a glance: calories left (count-up) and the macros, around one set of rings. */
+function DayHero({ d }: { d: Dashboard }) {
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
   const shown = useCountUp(Math.abs(left));
+  if (!t) return <section className="glass-card app-rise p-6"><p>Tes cibles ne peuvent pas être calculées avec ton profil actuel.</p></section>;
+  const over = left < 0;
+  const rows = [
+    { label: "Protéines", v: d.consumed.proteinG, target: t.proteinRefG, color: MACRO.protein },
+    { label: "Glucides", v: d.consumed.carbG, target: t.carbG.mid, color: MACRO.carb },
+    { label: "Lipides", v: d.consumed.fatG, target: t.fatG.mid, color: MACRO.fat },
+  ];
   return (
-    <section aria-label="Calories et macronutriments" className="app-rise rounded-[28px] bg-spruce p-5 text-white shadow-[0_18px_40px_-18px_rgba(18,55,42,.55)] sm:p-7">
-      {t ? (
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
-          <Ring value={d.consumed.kcal} target={t.targetKcal} size={200} stroke={16}>
-            <div>
-              <div className="font-display text-[3rem] font-extrabold leading-none tracking-tight tabular-nums">{nf0.format(Math.round(shown))}</div>
-              <div className="mt-1 text-sm text-[#c9e3b8]">{left >= 0 ? "kcal restantes" : "kcal de plus"}</div>
-              <span className="sr-only" aria-live="polite">{nf0.format(Math.abs(left))} {left >= 0 ? "kcal restantes" : "kcal de plus"}</span>
-            </div>
-          </Ring>
-          <div className="w-full min-w-0 flex-1">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-white/[0.07] px-4 py-3"><div className="text-[13px] text-[#c9e3b8]">Mangé</div><div className="font-display text-2xl font-extrabold tabular-nums">{nf0.format(d.consumed.kcal)}</div></div>
-              <div className="rounded-2xl bg-white/[0.07] px-4 py-3"><div className="text-[13px] text-[#c9e3b8]">Objectif</div><div className="font-display text-2xl font-extrabold tabular-nums">{nf0.format(t.targetKcal)}</div></div>
-            </div>
-            <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/10 pt-5">
-              <MiniRing label="Protéines" value={d.consumed.proteinG} target={t.proteinRefG} color="#9ad48f" />
-              <MiniRing label="Glucides" value={d.consumed.carbG} target={t.carbG.mid} color="#f2b75a" />
-              <MiniRing label="Lipides" value={d.consumed.fatG} target={t.fatG.mid} color="#cfa8da" />
-            </div>
+    <section aria-label="Calories et macronutriments" className="glass-card app-rise flex items-center gap-5 p-5 sm:gap-8 sm:p-7">
+      <DayRings className="h-[150px] w-[150px] shrink-0 sm:h-[210px] sm:w-[210px]" rings={[
+        { pct: d.consumed.kcal / t.targetKcal, color: over ? "#d9822b" : "#12372a", width: 11 },
+        ...rows.map((x) => ({ pct: x.v / x.target, color: x.color, width: 8 })),
+      ]} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">{over ? "Au-dessus de ta cible" : "Restant"}</p>
+        <p className="mt-0.5 font-display text-[2.6rem] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[3.4rem]">
+          {nf0.format(Math.round(shown))}<span className="ml-1 font-sans text-[15px] font-semibold tracking-normal text-spruce/60">kcal</span>
+        </p>
+        <span className="sr-only" aria-live="polite">{nf0.format(Math.abs(left))} {over ? "kcal de plus" : "kcal restantes"}</span>
+        <p className="mt-1 text-[13px] text-spruce/60 tabular-nums">{nf0.format(d.consumed.kcal)} sur {nf0.format(t.targetKcal)} kcal</p>
+        <ul className="mt-3.5 space-y-1.5 text-[13px] sm:text-sm">
+          {rows.map((x) => (
+            <li key={x.label} className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.label}</span>
+              <b className="tabular-nums">{nf0.format(x.v)}<span className="font-medium text-spruce/60"> / {nf0.format(x.target)} g</span></b>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
+function CoachCard({ date }: { date: string }) {
+  const [w, setW] = useState<WeekRecap | null>(null);
+  useEffect(() => { api.weekRecap(date).then(setW).catch(() => {}); }, [date]);
+  if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
+  const goal = 5, done = Math.min(w.daysProteinOk, goal);
+  return (
+    <>
+      <section className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.bulb} size={19} /></span>
+          <div className="min-w-0">
+            <p className="text-[13px]"><b>Ton coach</b> <span className="text-spruce/60">· conseil de la semaine</span></p>
+            <p className="mt-1 text-[15px] italic leading-snug">« {w.tip} »</p>
           </div>
         </div>
-      ) : <p className="text-white/80">Tes cibles ne peuvent pas être calculées avec ton profil actuel.</p>}
+      </section>
+      <section aria-label="Défi protéines" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.1s]">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#8a5410]">Défi de la semaine</p>
+          <b className="text-sm tabular-nums text-leaf-dark">{done}/{goal}</b>
+        </div>
+        <p className="mt-1 font-semibold">{goal} jours à ta cible de protéines</p>
+        <div className="mt-3 flex gap-1.5" aria-hidden>
+          {Array.from({ length: goal }, (_, i) => (
+            <span key={i} className={`h-2 flex-1 rounded-full ${i < done ? "bg-leaf" : "bg-spruce/[0.08]"}`} />
+          ))}
+        </div>
+        <p className="mt-2 text-[13px] text-spruce/60">{done >= goal ? "Défi réussi! Badge « Costaud » en route." : `Sur les 7 derniers jours. Encore ${goal - done} jour${goal - done > 1 ? "s" : ""}.`}</p>
+      </section>
+    </>
+  );
+}
+
+/** Meals as cards in a row (scrolls on a phone). The next empty meal is highlighted with the protein to aim for. */
+function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void }) {
+  const main = d.meals.filter((x) => x.meal !== "Snack");
+  const next = main.find((x) => x.entries.length === 0)?.meal;
+  const t = d.targets;
+  const emptyMain = main.filter((x) => x.entries.length === 0).length;
+  const aim = t && emptyMain > 0 ? Math.max(0, Math.round((t.proteinRefG - d.consumed.proteinG) / emptyMain)) : 0;
+  return (
+    <section aria-label="Repas" className="mt-2 lg:mt-1">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Ta journée</h2>
+        <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
+      </div>
+      <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+        {d.meals.map((m, i) => {
+          const prev = yesterday?.meals.find((x) => x.meal === m.meal);
+          const label = MEAL_LABEL[m.meal];
+          const add = `/app/journal?repas=${m.meal}&ajouter=1`;
+          const isNext = m.meal === next;
+          const cls = "app-rise flex min-h-[156px] w-[150px] shrink-0 snap-start flex-col rounded-[24px] p-4 lg:w-auto";
+          return (
+            <li key={m.meal} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
+              <p className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isNext ? "text-[#b6e59e]" : "text-spruce/60"}`}>{label}</p>
+              {isNext && <p className="mt-0.5 text-[12px] font-semibold text-white/70">À venir</p>}
+              {m.entries.length > 0 ? (
+                <>
+                  <p className="mt-2 font-display text-[1.6rem] font-bold leading-none tabular-nums">{nf0.format(m.totals.kcal)}</p>
+                  <p className="text-[12px] text-spruce/60">kcal · {m.entries.length} aliment{m.entries.length > 1 ? "s" : ""}</p>
+                  <div className="mt-auto flex items-center justify-between pt-3">
+                    <FoodStack foods={m.entries.map((e) => e.food)} />
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className="app-press grid h-9 w-9 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.plus} size={16} /></Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className={`mt-2 text-[14px] leading-snug ${isNext ? "" : "text-spruce/65"}`}>
+                    {isNext && aim > 0 ? <>Vise <b>{aim} g</b> de protéines</> : m.meal === "Snack" ? "Une petite faim?" : "Rien encore"}
+                  </p>
+                  <div className="mt-auto flex flex-col items-start gap-1.5 pt-3">
+                    {prev && prev.entries.length > 0 && (
+                      <button type="button" onClick={() => onSame(m.meal)} className={`app-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold ${isNext ? "bg-white/10 text-white" : "bg-sprout-2 text-leaf-dark"}`}>
+                        <Ico d={ICONS.redo} size={14} />Comme hier
+                      </button>
+                    )}
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className={`app-press inline-flex h-9 items-center gap-1 text-sm font-bold ${isNext ? "text-[#b6e59e]" : "text-leaf-dark"}`}>
+                      <Ico d={ICONS.plus} size={16} />Ajouter
+                    </Link>
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
+  );
+}
+
+const CELEBRATIONS = {
+  protein: { badge: "Costaud", title: "Protéines : cible atteinte!", text: (d: Dashboard) => `${nf0.format(d.consumed.proteinG)} g aujourd'hui. C'est ce qui nourrit tes muscles et tient la faim loin plus longtemps.` },
+  habits: { badge: "Constance", title: "Toutes tes habitudes!", text: () => "Eau, sommeil, mouvement : tout est coché. C'est comme ça que les résultats arrivent." },
+} as const;
+
+/** Full-screen moment the first time a goal is reached in a day (remembered on this device). */
+function Celebrate({ d }: { d: Dashboard }) {
+  const [kind, setKind] = useState<keyof typeof CELEBRATIONS | null>(null);
+  useEffect(() => {
+    const check = (k: keyof typeof CELEBRATIONS, reached: boolean) => {
+      if (!reached) return false;
+      const key = `iam:celebrated:${d.date}:${k}`;
+      try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, "1"); } catch { return false; }
+      setKind(k); navigator.vibrate?.([40, 60, 40]);
+      return true;
+    };
+    const t = d.targets;
+    if (!check("protein", !!t && d.consumed.proteinG >= t.proteinRefG)) check("habits", d.habits.total > 0 && d.habits.done >= d.habits.total);
+  }, [d]);
+  useEffect(() => {
+    if (!kind) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setKind(null); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [kind]);
+  if (!kind) return null;
+  const c = CELEBRATIONS[kind];
+  const close = () => setKind(null);
+  async function share() {
+    const text = `${c.title} ${d.streak > 1 ? `${d.streak} jours de suite ` : ""}avec I AM NUTRITION.`;
+    try { if (navigator.share) await navigator.share({ text, url: location.origin }); else await navigator.clipboard.writeText(text); } catch { /* cancelled */ }
+  }
+  // Portal: the page wrapper is its own stacking context, the dialog must cover the header and the tab bar.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-labelledby="celebrate-title" className="fixed inset-0 z-50 grid place-items-center bg-spruce px-6 text-white sheet-fade">
+      <Confetti />
+      <div className="relative flex w-full max-w-sm flex-col items-center text-center">
+        <span className="celebrate-medal grid h-40 w-40 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffe1a6,#e9a23b_70%)] shadow-[0_0_0_12px_rgba(242,183,90,.18),0_0_0_28px_rgba(242,183,90,.08)]">
+          <Ico d={ICONS.check} size={64} className="text-[#5a3404]" />
+        </span>
+        <p className="mt-9 text-[13px] font-bold uppercase tracking-[0.14em] text-citrus">Badge débloqué · {c.badge}</p>
+        <h2 id="celebrate-title" className="mt-2 font-display text-[2.3rem] font-bold leading-[1.02] tracking-[-0.02em]">{c.title}</h2>
+        <p className="mt-3 text-[17px] leading-relaxed text-[#c9e3b8]">{c.text(d)}</p>
+        {d.streak > 1 && <p className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-bold"><FlameIcon />{d.streak} jours de suite</p>}
+        <button type="button" onClick={share} className="app-press mt-10 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-citrus text-[17px] font-extrabold text-[#3a2204]">
+          <Ico d={ICONS.download} size={19} className="rotate-180" />Partager ma victoire
+        </button>
+        <button type="button" autoFocus onClick={close} className="app-press mt-3 min-h-[54px] w-full rounded-full border border-white/25 text-base font-bold">Continuer</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const CONFETTI = ["#f2b75a", "#d3a8df", "#5fbf63", "#e98b6d", "#b6e59e", "#ffffff"];
+function Confetti() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {Array.from({ length: 36 }, (_, i) => (
+        <span key={i} className="confetti" style={{
+          left: `${(i * 37) % 100}%`, background: CONFETTI[i % CONFETTI.length],
+          width: i % 3 ? 8 : 11, height: i % 3 ? 16 : 11, borderRadius: i % 3 ? 3 : 99,
+          animationDelay: `${(i % 12) * 0.12}s`, animationDuration: `${2.6 + (i % 5) * 0.35}s`,
+        }} />
+      ))}
+    </div>
   );
 }
 
@@ -208,15 +404,17 @@ function TodaySkeleton() {
 }
 
 /** Water (one tap per glass) and the habit checklist. Optimistic updates, saved right away. */
-function HabitsCard({ date, initial }: { date: string; initial: Habits }) {
+function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits; onChange: (h: Habits) => void }) {
   const [h, setH] = useState(initial);
   const [error, setError] = useState(false);
 
   async function save(next: Habits) {
     const prev = h;
     setH(next); setError(false);
+    navigator.vibrate?.(12);
     try {
-      setH(await api.putHabits(date, next.waterCups, next.habits.filter((x) => x.done && x.code !== "water").map((x) => x.code)));
+      const saved = await api.putHabits(date, next.waterCups, next.habits.filter((x) => x.done && x.code !== "water").map((x) => x.code));
+      setH(saved); onChange(saved);
     } catch { setH(prev); setError(true); }
   }
   const withWater = (cups: number): Habits => {
