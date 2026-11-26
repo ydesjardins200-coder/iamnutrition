@@ -277,6 +277,8 @@ using (var scope = app.Services.CreateScope())
     {
         var templates = await TemplateSeeder.SeedAsync(db, sp.GetRequiredService<NutritionEngine>().Settings, log);
         if (templates > 0) log.LogInformation("{Count} plans types exemples créés", templates);
+        var recipes = await RecipeSeeder.SeedAsync(db, log);
+        if (recipes > 0) log.LogInformation("{Count} recettes de départ créées (brouillons)", recipes);
     }
     await IdentitySeeder.SeedAsync(sp, config, log);
 }
