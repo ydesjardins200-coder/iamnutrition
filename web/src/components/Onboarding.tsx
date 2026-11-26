@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { createPortal } from "react-dom";
+import { ICONS, Ico, Ring, nf0, useCountUp } from "./app/ui";
 import { BodyForm, emptyBody, type BodyPart, type BodyValues } from "./BodyForm";
 import { useMe } from "./MeProvider";
-import { api } from "@/lib/api";
+import { api, type NutritionTargets } from "@/lib/api";
 
 const STEPS: { title: string; lead: string; parts?: BodyPart[] }[] = [
   { title: "Parle-nous de toi", lead: "On commence par ton prénom et ta date de naissance." },
@@ -33,6 +35,7 @@ export function Onboarding() {
   const [body, setBody] = useState<BodyValues>(emptyBody);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [targets, setTargets] = useState<NutritionTargets | null>(null);
   const last = step === STEPS.length - 1;
   const s = STEPS[step];
 
@@ -49,6 +52,9 @@ export function Onboarding() {
     try {
       const { goalAdjustmentPct: _pace, ...profileBody } = body; void _pace;
       await api.saveProfile({ firstName, lastName: null, birthDate, ...profileBody });
+      // The reveal: the member's numbers, then the dashboard.
+      const t = await api.targets().catch(() => null);
+      if (t) { setTargets(t); setBusy(false); return; }
       await reload();
       router.push("/app");
     } catch (err) {
@@ -56,6 +62,8 @@ export function Onboarding() {
       setBusy(false);
     }
   }
+
+  if (targets) return <Reveal firstName={firstName} t={targets} onGo={async () => { await reload(); router.push("/app"); }} />;
 
   return (
     <form onSubmit={next} className="mx-auto flex max-w-xl flex-col gap-6">
@@ -108,5 +116,82 @@ export function Onboarding() {
         <button className="btn-primary !px-7" disabled={busy || (step === 0 && special)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
       </div>
     </form>
+  );
+}
+
+/**
+ * End of onboarding: the member's daily target counts up, the three macros fill their rings, then the first
+ * three things to do. The moment people decide to stay.
+ */
+function Reveal({ firstName, t, onGo }: { firstName: string; t: NutritionTargets; onGo: () => void }) {
+  const kcal = useCountUp(t.targetKcal, 1400);
+  const gap = Math.round(t.maintenanceKcal - t.targetKcal);
+  const [going, setGoing] = useState(false);
+  const pace = gap > 20 ? `Soit ${nf0.format(gap)} kcal de moins que ton maintien (${nf0.format(t.maintenanceKcal)}) : une perte graduelle.`
+    : gap < -20 ? `Soit ${nf0.format(-gap)} kcal de plus que ton maintien (${nf0.format(t.maintenanceKcal)}) : de quoi bâtir du muscle.`
+    : "Pour garder ton poids, avec de l'énergie pour ta journée.";
+  const macros = [
+    { label: "Protéines", g: t.proteinRefG, color: "#9ad48f" },
+    { label: "Glucides", g: t.carbG.mid, color: "#f2b75a" },
+    { label: "Lipides", g: t.fatG.mid, color: "#cfa8da" },
+  ];
+  const steps = [
+    { icon: ICONS.barcode, text: "Note ton prochain repas : cherche-le ou scanne le code-barres." },
+    { icon: ICONS.check, text: "Coche tes habitudes : eau, sommeil, légumes." },
+    { icon: ICONS.flame, text: "Dimanche soir, ta semaine t'attend en story." },
+  ];
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-labelledby="reveal-title" className="fixed inset-0 z-50 overflow-y-auto bg-spruce text-white">
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#2f7232] opacity-60 blur-3xl" />
+      <div className="relative mx-auto flex min-h-full max-w-md flex-col px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(40px+env(safe-area-inset-top))]">
+        <p className="app-rise text-[13px] font-bold uppercase tracking-[0.14em] text-[#b6e59e]">Tes besoins sont prêts</p>
+        <h1 id="reveal-title" className="app-rise mt-2 font-display text-[2.4rem] font-bold leading-[1.02] tracking-[-0.02em] [animation-delay:.08s]">{firstName}, voici ton plan.</h1>
+
+        <div className="app-rise mt-8 [animation-delay:.2s]">
+          <p className="font-display text-[4.2rem] font-bold leading-none tracking-[-0.04em] tabular-nums">{nf0.format(Math.round(kcal))}</p>
+          <p className="mt-1 text-lg font-semibold text-[#c9e3b8]">kcal par jour</p>
+          <p className="mt-3 text-[15px] leading-snug text-white/80">{pace}</p>
+        </div>
+
+        <div className="app-rise mt-8 grid grid-cols-3 gap-3 [animation-delay:.45s]">
+          {macros.map((m) => (
+            <div key={m.label} className="flex flex-col items-center gap-2 text-center">
+              <Ring value={m.g} target={m.g} size={88} stroke={8} color={m.color}>
+                <span className="font-display text-xl font-bold tabular-nums">{nf0.format(m.g)}<span className="text-xs font-semibold text-[#c9e3b8]"> g</span></span>
+              </Ring>
+              <span className="text-[13px] text-[#c9e3b8]">{m.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="app-rise mt-6 grid grid-cols-3 gap-2 text-center [animation-delay:.6s]">
+          <div className="rounded-2xl bg-white/[0.07] px-2 py-3"><b className="block text-lg tabular-nums">{Math.round(t.waterCups)}</b><span className="text-[12px] text-[#c9e3b8]">verres d&apos;eau</span></div>
+          <div className="rounded-2xl bg-white/[0.07] px-2 py-3"><b className="block text-lg tabular-nums">{nf0.format(t.fibreG)} g</b><span className="text-[12px] text-[#c9e3b8]">de fibres</span></div>
+          <div className="rounded-2xl bg-white/[0.07] px-2 py-3"><b className="block text-lg tabular-nums">{t.sleepHours.min}–{t.sleepHours.max} h</b><span className="text-[12px] text-[#c9e3b8]">de sommeil</span></div>
+        </div>
+
+        {t.lowKcalAlert && <p className="app-rise mt-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>}
+
+        <div className="app-rise mt-8 [animation-delay:.75s]">
+          <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-[#b6e59e]">Tes trois premiers pas</p>
+          <ol className="mt-3 space-y-2.5">
+            {steps.map((x, i) => (
+              <li key={i} className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/10"><Ico d={x.icon} size={19} /></span>
+                <span className="text-[15px] leading-snug">{x.text}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="mt-auto pt-10" />
+        <button type="button" autoFocus disabled={going} onClick={() => { setGoing(true); onGo(); }}
+          className="app-rise app-press inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#b6e59e] text-[17px] font-extrabold text-spruce [animation-delay:.9s]">
+          {going ? "Un instant…" : <>C&apos;est parti<Ico d={ICONS.chevR} size={20} /></>}
+        </button>
+        <p className="mt-3 text-center text-[12px] text-white/50">Tes cibles se mettent à jour quand ton poids ou ton activité changent.</p>
+      </div>
+    </div>,
+    document.body,
   );
 }
