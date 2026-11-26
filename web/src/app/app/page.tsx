@@ -13,6 +13,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
+import { storyReady } from "@/lib/storyImage";
 
 export default function TodayPage() {
   const { me } = useMe();
@@ -78,6 +79,8 @@ export default function TodayPage() {
           <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} />
         </div>
       </div>
+
+      {storyReady() && <StoryCard />}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
         <HabitsCard date={date} initial={d.habits} onChange={(habits) => setD({ ...d, habits })} />
@@ -277,6 +280,25 @@ function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalD
         })}
       </ul>
     </section>
+  );
+}
+
+/** Sunday evening to Tuesday: the week as a story to watch and share. */
+function StoryCard() {
+  return (
+    <Link href="/app/semaine" className="app-rise app-press relative mt-4 flex items-center gap-4 overflow-hidden rounded-[28px] bg-[#5e3f68] p-5 text-white lg:mt-5">
+      <span aria-hidden className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#7d5a86]" />
+      <span aria-hidden className="absolute right-16 top-10 h-12 w-12 rounded-full bg-[#f2b75a]" />
+      <span className="relative flex shrink-0 gap-1" aria-hidden>
+        <span className="h-14 w-2.5 rounded-full bg-[#b6e59e]" /><span className="h-14 w-2.5 rounded-full bg-[#f2b75a]" /><span className="h-14 w-2.5 rounded-full bg-white/40" />
+      </span>
+      <span className="relative min-w-0 flex-1">
+        <span className="block text-[12px] font-bold uppercase tracking-[0.14em] text-[#e7cdef]">Nouveau</span>
+        <span className="block font-display text-[1.35rem] font-bold leading-tight">Ta semaine est prête</span>
+        <span className="block text-sm text-[#e7cdef]">Ton résumé en 5 écrans, à partager en story.</span>
+      </span>
+      <Ico d={ICONS.chevR} size={20} className="relative shrink-0" />
+    </Link>
   );
 }
 

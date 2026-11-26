@@ -234,3 +234,30 @@ test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de 
   await expect(dialog).toHaveCount(0);
   await expectNoOverflow(page);
 });
+
+test("ta semaine : story en écrans et image à partager", async ({ page }) => {
+  await member(page.request, "semaine");
+  await page.goto("/app/semaine");
+  await expect(page.getByText("Ta semaine commence ici.")).toBeVisible();
+
+  // Last Sunday as seen by the browser (America/Toronto).
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Toronto" }));
+  const sunday = new Date(now); sunday.setDate(now.getDate() - now.getDay());
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const food = (await (await page.request.get("/api/foods?q=yogourt%20grec&take=1")).json())[0];
+  for (const back of [0, 1, 2]) {
+    const d = new Date(sunday); d.setDate(sunday.getDate() - back);
+    expect((await page.request.post("/api/journal", { data: { date: iso(d), meal: "Breakfast", foodId: food.id, quantity: 175 } })).ok()).toBeTruthy();
+  }
+  await page.reload();
+  await expect(page.getByText(/jours notés au journal/)).toBeVisible();
+  await expect(page.getByText("3/7")).toBeVisible();
+  await page.getByRole("button", { name: "Écran suivant" }).click();
+  await expect(page.getByText("de protéines.")).toBeVisible();
+  for (let k = 0; k < 4 && await page.getByRole("button", { name: "Écran suivant" }).count(); k++) await page.getByRole("button", { name: "Écran suivant" }).click();
+  await expect(page.getByRole("button", { name: "Partager en story" })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Partager en story" }).click()]);
+  expect(download.suggestedFilename()).toBe("ma-semaine-iam-nutrition.png");
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+});
