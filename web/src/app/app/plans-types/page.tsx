@@ -5,9 +5,22 @@ import { useEffect, useState } from "react";
 import { Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { SplitBar } from "@/components/plans/SplitBar";
+import { PhotoCard, type Tone } from "@/components/app/PhotoCard";
+import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
 import { GOAL_ICON, expectedText } from "@/components/plans/templates";
-import { ApiError, api, templateApi, type TemplateCard, type UnitSystem } from "@/lib/api";
+import { ApiError, api, templateApi, type TemplateCard, type TemplateGoal, type UnitSystem } from "@/lib/api";
+
+const TONE: Record<TemplateGoal, Tone> = { WeightLoss: "coral", Muscle: "plum", Cardio: "amber", Maintain: "leaf", Energy: "teal" };
+
+/** Goal, then what stands out in the macros (at most 3 tags). */
+function templateTags(t: TemplateCard) {
+  const tags = [TEMPLATE_GOAL_LABEL[t.goal]];
+  if (t.proteinPct >= 30) tags.push("Protéines+");
+  if (t.carbPct <= 30) tags.push("Faible en glucides");
+  else if (t.carbPct >= 50) tags.push("Riche en glucides");
+  if (t.fatPct >= 35) tags.push("Bons gras");
+  return tags.slice(0, 3);
+}
 
 /** Plan templates written by Dom, with portions scaled to the member's targets (Premium). */
 export default function TemplatesPage() {
@@ -34,22 +47,16 @@ export default function TemplatesPage() {
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {list.map((t, i) => (
-              <Link key={t.id} href={`/app/plans-types/${t.id}`}
-                className={`group block rounded-[24px] border bg-white/90 p-5 shadow-[0_18px_40px_-30px_rgba(18,55,42,.55)] transition hover:border-leaf/50 ${i === 0 ? "border-leaf/40" : "border-white/80"}`}>
-                <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sprout-2 text-leaf-dark"><Ico d={GOAL_ICON[t.goal]} size={22} /></span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate font-display text-xl font-bold">{t.name}</h2>
-                    <p className="truncate text-sm text-spruce/65">{t.summary}</p>
-                  </div>
-                  <Ico d={ICONS.chevR} size={18} className="shrink-0 text-spruce/35 transition group-hover:translate-x-0.5 group-hover:text-leaf" />
-                </div>
-                <SplitBar className="mt-4" protein={t.proteinPct} carb={t.carbPct} fat={t.fatPct} />
-                <div className="mt-4 border-t border-spruce/[0.07] pt-3 text-sm">
-                  <span className="text-spruce/60">À quoi t&apos;attendre : </span><b>{expectedText(t.goal, t.personal, unit)}</b>
-                  {t.personal && <p className="mt-0.5 text-xs text-spruce/55">Pour toi : {nf0.format(t.personal.targetKcal)} kcal par jour</p>}
-                </div>
-              </Link>
+              <div key={t.id} className="app-rise" style={{ animationDelay: `${i * 0.05}s` }}>
+                <PhotoCard href={`/app/plans-types/${t.id}`} image={t.imageUrl} tone={TONE[t.goal]} icon={GOAL_ICON[t.goal]}
+                  tags={templateTags(t)} title={t.name}
+                  meta={[
+                    { icon: ICONS.planMeal, text: t.kind === "Weekly" ? "7 jours" : "1 journée" },
+                    { icon: GOAL_ICON[t.goal], text: expectedText(t.goal, t.personal, unit) },
+                    ...(t.personal ? [{ icon: ICONS.flame, text: `${nf0.format(t.personal.targetKcal)} kcal/jour` }] : []),
+                  ]} />
+                <p className="mt-2 px-1 text-sm text-spruce/65">{t.summary}</p>
+              </div>
             ))}
           </div>
           <p className="mt-5 max-w-2xl text-sm text-spruce/60">Les résultats sont des estimations et varient d&apos;une personne à l&apos;autre. Ces plans ne remplacent pas un suivi pour une condition médicale.</p>
