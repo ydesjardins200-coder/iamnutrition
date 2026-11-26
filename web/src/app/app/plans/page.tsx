@@ -63,6 +63,8 @@ function Plans() {
     const id = planned.planId ?? mine[0]?.id;
     if (id) router.replace(`/app/plans/${id}?vue=epicerie`);
   }, [params, mine, planned, router]);
+  // Came for the grocery list but has no plan yet: say why this page shows instead (the list is built from a plan).
+  const noGroceryYet = params.get("vue") === "epicerie" && mine !== null && planned !== null && !(planned.planId ?? mine[0]?.id);
 
   if (!me.hasProfile) return <Welcome />;
 
@@ -71,6 +73,12 @@ function Plans() {
     <>
       <PageHead title="Plans" sub="Des plans prêts à suivre, ajustés à tes calories et à tes macros." />
       {error && <ErrorNote>{error}</ErrorNote>}
+      {noGroceryYet && (
+        <p role="status" className="app-rise mb-4 flex items-start gap-3 rounded-2xl bg-[#e3f0fa] px-4 py-3 text-sm text-[#143a5c]">
+          <Ico d={ICONS.cart} size={18} className="mt-0.5 shrink-0" />
+          <span><strong>Pas encore de liste d&apos;épicerie.</strong> Elle se construit à partir d&apos;un plan de repas : choisis un plan ci-dessous, et ta liste se remplira toute seule.</span>
+        </p>
+      )}
 
       {shared.length > 0 && (
         <Link href="/app/plans/partage" className="app-rise mb-4 flex items-center gap-3 rounded-[22px] bg-white/90 p-3.5 pr-4 ring-1 ring-spruce/[0.05] hover:ring-leaf/30">
