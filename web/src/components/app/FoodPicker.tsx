@@ -223,16 +223,25 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
         ))}
       </div>
 
-      <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl bg-spruce p-3 text-center text-white" aria-live="polite">
-        {[["kcal", nut.kcal], ["Prot.", nut.p], ["Gluc.", nut.c], ["Lip.", nut.f]].map(([l, v]) => (
-          <div key={l as string}><div className="font-display text-lg font-bold tabular-nums">{nf0.format(v as number)}</div><div className="text-[11px] text-white/70">{l === "kcal" ? "kcal" : `${l} (g)`}</div></div>
-        ))}
+      <div className="mt-5 flex items-center gap-4 rounded-[22px] bg-spruce px-4 py-3.5 text-white" aria-live="polite">
+        <div className="shrink-0 pr-4 [border-right:1px_solid_rgb(255_255_255/.12)]">
+          <div className="font-display text-[1.9rem] font-bold leading-none tabular-nums">{nf0.format(nut.kcal)}</div>
+          <div className="mt-1 text-[12px] text-white/70">kcal</div>
+        </div>
+        <div className="grid flex-1 grid-cols-3 gap-2 text-center">
+          {([["Prot.", nut.p, "#9ad48f"], ["Gluc.", nut.c, "#f2b75a"], ["Lip.", nut.f, "#cfa8da"]] as const).map(([l, v, c]) => (
+            <div key={l}>
+              <div className="font-display text-lg font-bold tabular-nums">{nf0.format(v)}<span className="text-[12px] font-semibold text-white/60"> g</span></div>
+              <div className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-white/70"><span className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />{l}</div>
+            </div>
+          ))}
+        </div>
       </div>
       <Extras food={food} quantity={valid ? n : 0} />
 
       {showMeal && <MealChips value={meal} onChange={onMeal} />}
       {error && <p role="alert" className="mt-4 text-sm text-[#8a2a20]">{error}</p>}
-      <button type="submit" disabled={!valid || busy} className="btn-primary mt-5 min-h-12 w-full justify-center disabled:opacity-50">
+      <button type="submit" disabled={!valid || busy} className="btn-primary mt-5 min-h-[54px] w-full justify-center text-[17px] disabled:opacity-50">
         {busy ? "Enregistrement…" : submitLabel ?? (meal === "Snack" ? "Ajouter aux collations" : `Ajouter au ${MEAL_LABEL[meal].toLowerCase()}`)}
       </button>
       {onDelete && (

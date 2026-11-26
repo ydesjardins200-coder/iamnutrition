@@ -70,8 +70,13 @@ public static class TemplateSeeder
             [new Day(Breakfasts[2], Lunches[3], Dinners[0], Snacks[1])]),
     ];
 
+    /// <summary>First wording of the examples' description (changed to "préparé par I AM NUTRITION").</summary>
+    private const string OldNote = "Plan exemple préparé par l'équipe I AM NUTRITION à partir de la liste d'aliments de Dominic, en attendant sa validation.";
+
     public static async Task<int> SeedAsync(AppDbContext db, NutritionSettings settings, ILogger log)
     {
+        // Examples created with the first wording: same text as the new ones.
+        await db.MealPlanTemplates.Where(t => t.Description == OldNote).ExecuteUpdateAsync(s => s.SetProperty(t => t.Description, Note));
         if (await db.MealPlanTemplates.AnyAsync()) return 0;
         var names = Specs.SelectMany(s => s.Days).SelectMany(d => d.Breakfast.Concat(d.Lunch).Concat(d.Dinner).Concat(d.Snack)).Select(x => TextNormalizer.Normalize(x.Food)).ToHashSet();
         var foods = await db.Foods.AsNoTracking().Where(f => f.Source == "dom-excel" && f.IsActive && f.OwnerProfileId == null && names.Contains(f.NormalizedName))

@@ -84,7 +84,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile / tablet tab bar: a floating pill */}
-      <nav aria-label="Mon espace" className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-30 lg:hidden">
+      {/* Hidden during the first profile: nothing to navigate to yet. */}
+      <nav aria-label="Mon espace" className={`fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-30 lg:hidden ${me.hasProfile ? "" : "hidden"}`}>
         <div className="mx-auto grid h-[66px] max-w-md grid-cols-5 items-center rounded-full bg-spruce/95 px-1.5 shadow-[0_20px_40px_-18px_rgba(18,55,42,.85)] ring-1 ring-white/10 backdrop-blur">
           {TABS.map((n, i) => n ? (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}

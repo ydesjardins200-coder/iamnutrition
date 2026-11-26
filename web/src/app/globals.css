@@ -75,6 +75,8 @@ h1, h2, h3, .font-display {
 p { text-wrap: pretty; }
 
 :focus-visible { outline: 3px solid var(--citrus); outline-offset: 2px; border-radius: 6px; }
+/* Fields already show a green ring on focus: same family for the outline. */
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--leaf); outline-width: 2px; }
 
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
