@@ -11,9 +11,10 @@ import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeight
 import { FoodStack } from "@/components/app/FoodVisual";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
+import { api, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { storyReady } from "@/lib/storyImage";
+import { BadgeMedal, CHEER } from "@/components/app/Badges";
 
 export default function TodayPage() {
   const { me } = useMe();
@@ -302,36 +303,48 @@ function StoryCard() {
   );
 }
 
-const CELEBRATIONS = {
-  protein: { badge: "Costaud", title: "Protéines : cible atteinte!", text: (d: Dashboard) => `${nf0.format(d.consumed.proteinG)} g aujourd'hui. C'est ce qui nourrit tes muscles et tient la faim loin plus longtemps.` },
-  habits: { badge: "Constance", title: "Toutes tes habitudes!", text: () => "Eau, sommeil, mouvement : tout est coché. C'est comme ça que les résultats arrivent." },
-} as const;
+type Moment2 = { kicker: string; title: string; text: string; badge?: Badge };
 
-/** Full-screen moment the first time a goal is reached in a day (remembered on this device). */
+/**
+ * Full-screen moment: a badge just unlocked (compared with the badges already seen on this device), else the
+ * first time today the protein target or all habits are reached. One per visit.
+ */
 function Celebrate({ d }: { d: Dashboard }) {
-  const [kind, setKind] = useState<keyof typeof CELEBRATIONS | null>(null);
+  const [m, setM] = useState<Moment2 | null>(null);
   useEffect(() => {
-    const check = (k: keyof typeof CELEBRATIONS, reached: boolean) => {
-      if (!reached) return false;
-      const key = `iam:celebrated:${d.date}:${k}`;
-      try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, "1"); } catch { return false; }
-      setKind(k); navigator.vibrate?.([40, 60, 40]);
-      return true;
+    let cancelled = false;
+    const store = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* private mode */ } return null; };
+    const once = (k: string) => { const key = `iam:celebrated:${d.date}:${k}`; if (store(key)) return false; store(key, "1"); return true; };
+    const show = (x: Moment2) => { if (cancelled) return; setM(x); navigator.vibrate?.([40, 60, 40]); };
+    const daily = () => {
+      const t = d.targets;
+      if (t && d.consumed.proteinG >= t.proteinRefG && once("protein"))
+        show({ kicker: "Cible atteinte", title: "Protéines : cible atteinte!", text: `${nf0.format(d.consumed.proteinG)} g aujourd'hui. C'est ce qui nourrit tes muscles et tient la faim loin plus longtemps.` });
+      else if (d.habits.total > 0 && d.habits.done >= d.habits.total && once("habits"))
+        show({ kicker: "Journée parfaite", title: "Toutes tes habitudes!", text: "Eau, sommeil, mouvement : tout est coché. C'est comme ça que les résultats arrivent." });
     };
-    const t = d.targets;
-    if (!check("protein", !!t && d.consumed.proteinG >= t.proteinRefG)) check("habits", d.habits.total > 0 && d.habits.done >= d.habits.total);
+    api.badges().then((list) => {
+      const earned = list.filter((b) => b.earned).map((b) => b.code);
+      const raw = store("iam:badges:seen");
+      store("iam:badges:seen", JSON.stringify(earned));
+      // First visit on this device: remember what is already earned, without a parade of old badges.
+      const seen: string[] = raw ? JSON.parse(raw) : earned;
+      const fresh = list.find((b) => b.earned && !seen.includes(b.code));
+      if (fresh) show({ kicker: `Badge débloqué · ${fresh.name}`, title: fresh.name + "!", text: CHEER[fresh.code] ?? fresh.description, badge: fresh });
+      else daily();
+    }).catch(daily);
+    return () => { cancelled = true; };
   }, [d]);
   useEffect(() => {
-    if (!kind) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setKind(null); };
+    if (!m) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setM(null); };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [kind]);
-  if (!kind) return null;
-  const c = CELEBRATIONS[kind];
-  const close = () => setKind(null);
+  }, [m]);
+  if (!m) return null;
+  const close = () => setM(null);
   async function share() {
-    const text = `${c.title} ${d.streak > 1 ? `${d.streak} jours de suite ` : ""}avec I AM NUTRITION.`;
+    const text = `${m!.title} ${d.streak > 1 ? `${d.streak} jours de suite ` : ""}avec I AM NUTRITION.`;
     try { if (navigator.share) await navigator.share({ text, url: location.origin }); else await navigator.clipboard.writeText(text); } catch { /* cancelled */ }
   }
   // Portal: the page wrapper is its own stacking context, the dialog must cover the header and the tab bar.
@@ -339,12 +352,17 @@ function Celebrate({ d }: { d: Dashboard }) {
     <div role="dialog" aria-modal="true" aria-labelledby="celebrate-title" className="fixed inset-0 z-50 grid place-items-center bg-spruce px-6 text-white sheet-fade">
       <Confetti />
       <div className="relative flex w-full max-w-sm flex-col items-center text-center">
-        <span className="celebrate-medal grid h-40 w-40 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffe1a6,#e9a23b_70%)] shadow-[0_0_0_12px_rgba(242,183,90,.18),0_0_0_28px_rgba(242,183,90,.08)]">
-          <Ico d={ICONS.check} size={64} className="text-[#5a3404]" />
-        </span>
-        <p className="mt-9 text-[13px] font-bold uppercase tracking-[0.14em] text-citrus">Badge débloqué · {c.badge}</p>
-        <h2 id="celebrate-title" className="mt-2 font-display text-[2.3rem] font-bold leading-[1.02] tracking-[-0.02em]">{c.title}</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-[#c9e3b8]">{c.text(d)}</p>
+        {m.badge ? (
+          <span className="celebrate-medal rounded-full shadow-[0_0_0_12px_rgba(242,183,90,.18),0_0_0_28px_rgba(242,183,90,.08)]"><BadgeMedal b={m.badge} size={160} /></span>
+        ) : (
+          <span className="celebrate-medal grid h-40 w-40 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffe1a6,#e9a23b_70%)] shadow-[0_0_0_12px_rgba(242,183,90,.18),0_0_0_28px_rgba(242,183,90,.08)]">
+            <Ico d={ICONS.check} size={64} className="text-[#5a3404]" />
+          </span>
+        )}
+        <p className="mt-9 text-[13px] font-bold uppercase tracking-[0.14em] text-citrus">{m.kicker}</p>
+        <h2 id="celebrate-title" className="mt-2 font-display text-[2.3rem] font-bold leading-[1.02] tracking-[-0.02em]">{m.title}</h2>
+        <p className="mt-3 text-[17px] leading-relaxed text-[#c9e3b8]">{m.text}</p>
+        {m.badge && <Link href="/app/badges" onClick={close} className="mt-3 text-sm font-bold text-[#b6e59e] underline">Voir mes badges</Link>}
         {d.streak > 1 && <p className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-bold"><FlameIcon />{d.streak} jours de suite</p>}
         <button type="button" onClick={share} className="app-press mt-10 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-citrus text-[17px] font-extrabold text-[#3a2204]">
           <Ico d={ICONS.download} size={19} className="rotate-180" />Partager ma victoire

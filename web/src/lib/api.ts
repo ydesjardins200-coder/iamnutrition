@@ -76,6 +76,9 @@ export interface RecentFood { food: Food; lastQuantity: number; lastMeal: MealTy
 export interface HabitItem { code: string; label: string; done: boolean }
 export interface Habits { date: string; waterCups: number; waterTargetCups: number; habits: HabitItem[]; done: number; total: number; fastingEnabled?: boolean }
 export interface WeightPoint { date: string; weightKg: number }
+/** A badge: progress toward its goal (computed from what the member did). */
+export interface Badge { code: string; name: string; description: string; progress: number; goal: number; earned: boolean }
+
 /** "Ta semaine" (Monday to Sunday): counts and food names only, made to be shared. */
 export interface WeekStory {
   from: string; to: string; firstName: string; daysLogged: number; daysOnTarget: number;
@@ -428,6 +431,7 @@ export const api = {
   copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),
   weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
+  badges: () => request<Badge[]>("/badges"),
   /** useFridge = false: only marks the fridge item used (no quantity taken off). */
   addEntry: (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }) =>
     request<JournalEntry>("/journal", { method: "POST", body: json(e) }),

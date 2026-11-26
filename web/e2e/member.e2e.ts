@@ -225,6 +225,11 @@ test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de 
   const food = (await (await page.request.get("/api/foods?q=poitrine%20poulet&take=1")).json())[0];
   expect((await page.request.post("/api/journal", { data: { date: today, meal: "Dinner", foodId: food.id, quantity: 2000 } })).ok()).toBeTruthy();
   await page.reload();
+  // The first entry unlocks a badge: it comes first, the protein moment on the next visit.
+  const badge = page.getByRole("dialog", { name: "Premier pas!" });
+  await expect(badge).toBeVisible();
+  await badge.getByRole("button", { name: "Continuer" }).click();
+  await page.reload();
   const dialog = page.getByRole("dialog", { name: "Protéines : cible atteinte!" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Continuer" }).click();
@@ -260,4 +265,17 @@ test("ta semaine : story en écrans et image à partager", async ({ page }) => {
   expect(download.suggestedFilename()).toBe("ma-semaine-iam-nutrition.png");
   await page.getByRole("button", { name: "Fermer" }).click();
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("badges : progression, débloqués en premier", async ({ page }) => {
+  await member(page.request, "badges");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];
+  expect((await page.request.post("/api/journal", { data: { date: today, meal: "Snack", foodId: food.id, quantity: 1 } })).ok()).toBeTruthy();
+  await page.goto("/app/badges");
+  await expect(page.getByText(/1 sur \d+ débloqués/)).toBeVisible();
+  await expect(page.getByRole("listitem").first()).toContainText("Premier pas");
+  await expect(page.getByRole("listitem").first()).toContainText("Débloqué");
+  await expect(page.getByText("1 / 7")).toBeVisible(); // une semaine
+  await expectNoOverflow(page);
 });

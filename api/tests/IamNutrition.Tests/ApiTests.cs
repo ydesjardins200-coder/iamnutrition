@@ -764,6 +764,26 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Badges_show_progress_and_unlock_from_what_the_member_did()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "B", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var badges = await c.GetFromJsonAsync<JsonElement>("/api/badges");
+        Assert.All(badges.EnumerateArray(), b => Assert.False(b.GetProperty("earned").GetBoolean()));
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0].GetProperty("id").GetInt32();
+        for (var k = 0; k < 3; k++)
+            (await c.PostAsJsonAsync("/api/journal", new { date = today.AddDays(-k).ToString("yyyy-MM-dd"), meal = "Snack", foodId = food, quantity = 1 })).EnsureSuccessStatusCode();
+        badges = await c.GetFromJsonAsync<JsonElement>("/api/badges");
+        JsonElement Get(string code) => badges.EnumerateArray().Single(b => b.GetProperty("code").GetString() == code);
+        Assert.True(Get("first").GetProperty("earned").GetBoolean());
+        Assert.Equal(3, Get("streak7").GetProperty("progress").GetInt32());
+        Assert.False(Get("streak7").GetProperty("earned").GetBoolean());
+        Assert.Equal(4, IamNutrition.Api.Endpoints.BadgeEndpoints.LongestRun([new(2026, 1, 1), new(2026, 1, 3), new(2026, 1, 4), new(2026, 1, 5), new(2026, 1, 6), new(2026, 1, 6)]));
+    }
+
+    [Fact]
     public async Task Week_story_counts_days_protein_and_the_food_of_the_week()
     {
         var c = await SignedInAsync();

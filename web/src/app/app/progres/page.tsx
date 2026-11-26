@@ -9,7 +9,8 @@ import { Welcome } from "@/components/app/Welcome";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { useMe } from "@/components/MeProvider";
-import { api, type UnitSystem, type WeightHistory } from "@/lib/api";
+import { api, type Badge, type UnitSystem, type WeightHistory } from "@/lib/api";
+import { BadgeMedal } from "@/components/app/Badges";
 import { shortDate, todayISO } from "@/lib/day";
 import { kgToLb, lbToKg } from "@/lib/format";
 
@@ -52,6 +53,7 @@ function Progress() {
             <span className="min-w-0 flex-1"><span className="block font-display text-lg font-bold leading-tight">Ta semaine en story</span><span className="block text-sm text-[#e7cdef]">Ton résumé en 5 écrans, à partager.</span></span>
             <Ico d={ICONS.chevR} size={18} className="shrink-0" />
           </Link>
+          <BadgesPreview />
           <WeekRecapCard unit={unit} />
         </>
       ) : !h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
@@ -104,6 +106,26 @@ function Progress() {
         <WeighInForm unit={unit} last={h?.latest ?? null} onSaved={() => { setAdding(false); setTab("poids"); load(days); }} />
       </Sheet>
     </>
+  );
+}
+
+/** Earned badges at a glance (up to 5) and the count, linking to all badges. */
+function BadgesPreview() {
+  const [list, setList] = useState<Badge[] | null>(null);
+  useEffect(() => { api.badges().then(setList).catch(() => {}); }, []);
+  if (!list) return null;
+  const earned = list.filter((b) => b.earned);
+  return (
+    <Link href="/app/badges" className="app-rise app-press mb-4 flex items-center gap-4 rounded-[24px] border border-spruce/[0.05] bg-white px-5 py-4 shadow-[0_24px_48px_-32px_rgba(18,55,42,.32)]">
+      <span className="flex -space-x-3">
+        {(earned.length ? earned.slice(-5) : list.slice(0, 3)).map((b) => <BadgeMedal key={b.code} b={b} size={44} />)}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-lg font-bold leading-tight">Mes badges</span>
+        <span className="block text-sm text-spruce/60">{earned.length} sur {list.length} débloqués</span>
+      </span>
+      <Ico d={ICONS.chevR} size={18} className="shrink-0 text-spruce/50" />
+    </Link>
   );
 }
 
