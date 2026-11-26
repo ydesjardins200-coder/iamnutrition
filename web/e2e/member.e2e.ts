@@ -20,6 +20,9 @@ test("inscription puis profil en 4 étapes", async ({ page }) => {
   await page.getByRole("button", { name: "Continuer" }).click();
   await page.getByRole("button", { name: "Continuer" }).click();
   await page.getByRole("button", { name: "Voir mes besoins" }).click();
+  await expect(page.getByRole("dialog", { name: "Camille, voici ton plan." })).toBeVisible();
+  await expect(page.getByText("kcal par jour")).toBeVisible();
+  await page.getByRole("button", { name: /C'est parti/ }).click();
 
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText(/kcal/).first()).toBeVisible();
