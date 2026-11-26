@@ -54,6 +54,8 @@ export interface Food {
   kcal: number; proteinG: number; carbG: number; fatG: number; fibreG: number | null;
   /** The member's own food or recipe. */
   mine?: boolean; recipe?: boolean;
+  /** Photo; null = icon tile. */
+  imageUrl?: string | null;
   /** Serving printed on the package (scanned products), in `unit`; label like "1 gomme" (null = "1 portion"). */
   servingQuantity?: number | null; servingLabel?: string | null;
   /** For `portion`; null = unknown for this food. */
@@ -137,6 +139,8 @@ export interface PersonalTargets {
 }
 export interface TemplateCard {
   id: string; name: string; goal: TemplateGoal; summary: string; kind: PlanKind; proteinPct: number; carbPct: number; fatPct: number; personal: PersonalTargets | null;
+  /** Cover photo; null = colored card. */
+  imageUrl?: string | null;
 }
 export interface TemplateDetail { card: TemplateCard; description: string | null; plan: MealPlan }
 export type ProgramStatus = "NoData" | "OnTrack" | "Ahead" | "Behind" | "Drifting";

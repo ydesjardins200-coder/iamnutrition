@@ -24,7 +24,7 @@ public static class PlanTemplateEndpoints
         double MaintenanceKcal, double TargetKcal, double ProteinG, double CarbG, double FatG, bool LowKcalAlert,
         double? WeeklyMinKg, double? WeeklyMaxKg);
     public sealed record TemplateCard(
-        Guid Id, string Name, TemplateGoal Goal, string Summary, MealPlanKind Kind, int ProteinPct, int CarbPct, int FatPct, PersonalTargets? Personal);
+        Guid Id, string Name, TemplateGoal Goal, string Summary, MealPlanKind Kind, int ProteinPct, int CarbPct, int FatPct, PersonalTargets? Personal, string? ImageUrl = null);
     public sealed record TemplateDetail(TemplateCard Card, string? Description, PlanDto Plan);
     public sealed record StartRequest(ProgramDuration Duration, DateOnly? StartDate);
 
@@ -292,7 +292,7 @@ public static class PlanTemplateEndpoints
         t.IsPublished, t.SortOrder, t.Plan.Items.Count, t.Plan.UpdatedAt);
 
     private static TemplateCard ToCard(MealPlanTemplate t, PersonalTargets? personal) =>
-        new(t.Id, t.Plan!.Name, t.Goal, t.Summary, t.Plan.Kind, t.ProteinPct, t.CarbPct, t.FatPct, personal);
+        new(t.Id, t.Plan!.Name, t.Goal, t.Summary, t.Plan.Kind, t.ProteinPct, t.CarbPct, t.FatPct, personal, t.ImageUrl);
 
     internal static ProgramDto ToProgram(PlanProgram x, List<TrackingEndpoints.WeightPoint> weights, DateOnly today, NutritionSettings s)
     {

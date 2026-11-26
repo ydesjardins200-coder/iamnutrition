@@ -88,6 +88,8 @@ public sealed class Food
     public double? ServingQuantity { get; set; }
     /// <summary>How the package names that serving ("1 gomme"); null = "1 portion".</summary>
     public string? ServingLabel { get; set; }
+    /// <summary>Photo (web path or URL), e.g. generated for the food's visual subject; null = icon tile.</summary>
+    public string? ImageUrl { get; set; }
     /// <summary>Package size in the food's unit (g or ml) from Open Food Facts; 0 = unknown, null = not looked up yet.</summary>
     public double? PackageQuantity { get; set; }
     /// <summary>Source of the values (e.g. "dom-excel", "cnf", "off").</summary>
@@ -258,6 +260,8 @@ public sealed class MealPlanTemplate
     public bool IsPublished { get; set; }
     public int SortOrder { get; set; }
     public Guid? CreatedByUserId { get; set; }
+    /// <summary>Cover photo (web path or URL); null = colored card.</summary>
+    public string? ImageUrl { get; set; }
 }
 
 /// <summary>One meal photo analysis (for the daily limit). The photo itself is never stored.</summary>

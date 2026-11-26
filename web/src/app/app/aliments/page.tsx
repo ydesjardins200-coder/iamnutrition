@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotoCard } from "@/components/app/PhotoCard";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -56,6 +57,22 @@ function MyFoods() {
             ? "Un produit absent de la recherche? Entre les valeurs de son étiquette une fois, il sera toujours là."
             : "Ta lasagne, ton smoothie du matin : ajoute les ingrédients, l'app calcule les valeurs par portion."}
         </EmptyState>
+      ) : tab === "recipes" ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((f, i) => (
+            <li key={f.id} className="app-rise" style={{ animationDelay: `${i * 0.04}s` }}>
+              <PhotoCard compact href={`/app/aliments/recette?id=${f.id}`} image={f.imageUrl} tone={(["coral", "amber", "plum", "teal", "leaf"] as const)[f.id % 5]}
+                icon={ICONS.book} title={f.name}
+                tags={["Recette", ...(f.proteinG >= 25 ? ["Protéines+"] : []), ...(f.kcal <= 400 ? ["Léger"] : [])]}
+                meta={[{ icon: ICONS.flame, text: `${nf0.format(f.kcal)} kcal` }, { icon: ICONS.check, text: `${nf0.format(f.proteinG)} g de protéines` }]} />
+              <div className="mt-1.5 flex items-center justify-between px-1 text-sm">
+                <span className="text-spruce/60">Par portion ({nf1.format(f.portion)} {unitOf(f)})</span>
+                <button type="button" aria-label={`Supprimer ${f.name}`} onClick={async () => { if (armed !== f.id) { setArmed(f.id); return; } await myFoodsApi.remove(f.id).catch(() => {}); load(); }}
+                  className={`min-h-10 rounded-full px-3 font-semibold ${armed === f.id ? "bg-[#a3321f] text-white" : "text-[#a3321f]"}`}>{armed === f.id ? "Confirmer" : "Supprimer"}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <Card className="!p-0">
           <ul className="divide-y divide-spruce/[0.07]">
