@@ -170,8 +170,8 @@ test("compte : exporter mes données", async ({ page }) => {
 
 test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
   await member(page.request, "copy");
-  const d = new Date(); d.setDate(d.getDate() - 1);
-  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // The browser runs in America/Toronto: "yesterday" must be its yesterday, not the runner's (UTC).
+  const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];
   expect((await page.request.post("/api/journal", { data: { date: yesterday, meal: "Breakfast", foodId: food.id, quantity: 1 } })).ok()).toBeTruthy();
 

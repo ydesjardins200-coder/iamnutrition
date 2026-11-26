@@ -131,9 +131,9 @@ public static partial class FoodEndpoints
                 var (r, prod) = await off.GetAsync(local.Barcode!, ct);
                 if (r is OffResult.Found or OffResult.Incomplete or OffResult.NotFound)
                 {
-                    local.ServingQuantity = prod?.ServingQuantity ?? 0;
-                    local.ServingLabel = prod?.ServingLabel;
-                    local.PackageQuantity = prod?.PackageQuantity ?? 0;
+                    // Only fill what was never looked up: never overwrite a known serving.
+                    if (local.ServingQuantity is null) (local.ServingQuantity, local.ServingLabel) = (prod?.ServingQuantity ?? 0, prod?.ServingLabel);
+                    local.PackageQuantity ??= prod?.PackageQuantity ?? 0;
                     await db.SaveChangesAsync(ct);
                 }
             }
