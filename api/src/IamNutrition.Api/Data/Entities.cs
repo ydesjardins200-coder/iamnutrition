@@ -482,3 +482,12 @@ public sealed class AdminAuditEntry
     public string Target { get; set; } = "";
     public string? Details { get; set; }
 }
+
+/// <summary>Admin › Forfaits: a feature moved to Free or Premium, or its daily limit changed. No row = default.</summary>
+public sealed class FeatureSetting
+{
+    public string Code { get; set; } = "";
+    public bool Premium { get; set; }
+    public int? DailyLimit { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

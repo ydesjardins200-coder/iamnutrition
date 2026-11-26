@@ -9,7 +9,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { useMe } from "@/components/MeProvider";
-import { api, type Badge, type UnitSystem, type WeightHistory } from "@/lib/api";
+import { api, can, type Badge, type UnitSystem, type WeightHistory } from "@/lib/api";
 import { BadgeMedal } from "@/components/app/Badges";
 import { shortDate, todayISO } from "@/lib/day";
 import { kgToLb, lbToKg } from "@/lib/format";
@@ -39,7 +39,7 @@ function Progress() {
     <>
       <PageHead title="Progrès" action={<button type="button" onClick={() => setAdding(true)} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>} />
       {error && <ErrorNote>{error}</ErrorNote>}
-      {me.premium && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
+      {can(me, "plan-templates") && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
       <div role="tablist" aria-label="Vue" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-spruce/[0.06] bg-white/80 p-1 backdrop-blur sm:inline-grid sm:w-[360px]">
         {([["semaine", "Ma semaine"], ["poids", "Mon poids"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}

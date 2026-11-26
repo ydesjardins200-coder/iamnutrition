@@ -6,7 +6,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { BarcodeScanner } from "@/components/app/BarcodeScanner";
 import { useMe } from "@/components/MeProvider";
 import Link from "next/link";
-import { api, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type RecipeIdea } from "@/lib/api";
+import { api, can, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type RecipeIdea } from "@/lib/api";
 import { unitLabel } from "@/lib/format";
 import { addDays, todayISO } from "@/lib/day";
 
@@ -50,7 +50,7 @@ export default function FridgePage() {
   const [ideasOn, setIdeasOn] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
-  useEffect(() => { if (me.hasProfile && me.premium) fridgeApi.ideasStatus().then((s) => setIdeasOn(s.enabled)).catch(() => {}); }, [me.hasProfile, me.premium]);
+  useEffect(() => { if (me.hasProfile && can(me, "recipe-ideas")) fridgeApi.ideasStatus().then((s) => setIdeasOn(s.enabled)).catch(() => {}); }, [me]);
   const load = useCallback(() => fridgeApi.get(todayISO()).then(setF).catch(() => setError("Impossible de charger ton frigo.")), []);
   useEffect(() => { if (me.hasProfile) load(); }, [me.hasProfile, load]);
   if (!me.hasProfile) return <Welcome />;

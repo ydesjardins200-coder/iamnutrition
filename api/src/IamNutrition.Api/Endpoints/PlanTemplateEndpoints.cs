@@ -42,8 +42,8 @@ public static class PlanTemplateEndpoints
         MapAdmin(app.MapGroup("/api/admin/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Content));
         // Browsing is open to every member (the showcase sells Premium); grocery, start and copy are Premium.
         MapBrowse(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization());
-        MapMember(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization(Policies.Premium));
-        MapPrograms(app.MapGroup("/api/plan-programs").WithTags("Plan templates").RequireAuthorization(Policies.Premium));
+        MapMember(app.MapGroup("/api/plan-templates").WithTags("Plan templates").RequireAuthorization(Features.Policy(Features.PlanTemplates)));
+        MapPrograms(app.MapGroup("/api/plan-programs").WithTags("Plan templates").RequireAuthorization(Features.Policy(Features.PlanTemplates)));
     }
 
     // ---------- Admin (Dom): write templates ----------

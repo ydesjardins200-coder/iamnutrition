@@ -23,13 +23,14 @@ public static class MealPhotoEndpoints
 
     public static void MapMealPhoto(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/journal/photo").WithTags("Meal photo").RequireAuthorization(Policies.Premium);
+        var g = app.MapGroup("/api/journal/photo").WithTags("Meal photo").RequireAuthorization(Features.Policy(Features.MealPhoto));
 
-        g.MapGet("/status", async (HttpContext http, AppDbContext db, IMealPhotoAnalyzer analyzer, IOptions<MealPhotoOptions> o, TimeProvider clock) =>
+        g.MapGet("/status", async (HttpContext http, AppDbContext db, IMealPhotoAnalyzer analyzer, IOptions<MealPhotoOptions> o, FeatureStore features, TimeProvider clock) =>
         {
+            var limit = await features.LimitAsync(Features.MealPhoto, o.Value.DailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return Results.Ok(new PhotoStatus(false, false, 0, o.Value.DailyLimit));
-            return Results.Ok(new PhotoStatus(analyzer.Enabled, p.PhotoConsentAt is not null, await RemainingAsync(db, p.Id, o.Value, clock), o.Value.DailyLimit));
+            if (p is null) return Results.Ok(new PhotoStatus(false, false, 0, limit));
+            return Results.Ok(new PhotoStatus(analyzer.Enabled, p.PhotoConsentAt is not null, await RemainingAsync(db, p.Id, limit, clock), limit));
         });
 
         g.MapPut("/consent", async (ConsentRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
@@ -41,9 +42,10 @@ public static class MealPhotoEndpoints
             return Results.NoContent();
         });
 
-        g.MapPost("/", async (IFormFile? photo, HttpContext http, AppDbContext db, IMealPhotoAnalyzer analyzer, IOptions<MealPhotoOptions> opt, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/", async (IFormFile? photo, HttpContext http, AppDbContext db, IMealPhotoAnalyzer analyzer, IOptions<MealPhotoOptions> opt, FeatureStore features, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
         {
             var o = opt.Value;
+            var limit = await features.LimitAsync(Features.MealPhoto, o.DailyLimit);
             if (!analyzer.Enabled) return Results.Problem("L'analyse de photo n'est pas encore offerte.", statusCode: 404);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
@@ -51,8 +53,8 @@ public static class MealPhotoEndpoints
             if (photo is null || photo.Length == 0) return Results.Problem("Aucune photo reçue.", statusCode: 400);
             if (photo.Length > o.MaxBytes) return Results.Problem("Photo trop lourde.", statusCode: 400);
             if (!MediaTypes.Contains(photo.ContentType)) return Results.Problem("Format accepté : JPEG, PNG ou WebP.", statusCode: 400);
-            var remaining = await RemainingAsync(db, p.Id, o, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {o.DailyLimit} photos aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
+            var remaining = await RemainingAsync(db, p.Id, limit, clock);
+            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
 
             byte[] bytes;
             using (var ms = new MemoryStream()) { await photo.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
@@ -76,11 +78,11 @@ public static class MealPhotoEndpoints
         }).DisableAntiforgery().RequireRateLimiting("public");
     }
 
-    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, MealPhotoOptions o, TimeProvider clock)
+    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
     {
         var since = clock.GetUtcNow().AddDays(-1);
         var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && !x.FromText && x.CreatedAt >= since);
-        return Math.Max(0, o.DailyLimit - used);
+        return Math.Max(0, limit - used);
     }
 
     private static readonly string[] DishWords = [" au ", " aux ", " a la ", " avec ", "sandwich", "sauce", "pane", "frit", "frites"];

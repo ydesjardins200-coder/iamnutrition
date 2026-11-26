@@ -10,7 +10,7 @@ namespace IamNutrition.Api.Endpoints;
 
 public static class AccountEndpoints
 {
-    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed, string? FirstName = null);
+    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed, string? FirstName = null, Dictionary<string, bool>? Features = null);
     public sealed record RoleRequest(string Role);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record DeleteAccountRequest(string Password);
@@ -19,7 +19,7 @@ public static class AccountEndpoints
 
     public static void MapAccount(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/me", async (HttpContext http, UserManager<AppUser> users, AppDbContext db, TimeProvider clock) =>
+        app.MapGet("/api/me", async (HttpContext http, UserManager<AppUser> users, AppDbContext db, FeatureStore features, TimeProvider clock) =>
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
@@ -27,7 +27,9 @@ public static class AccountEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
             var premium = roles.Contains(Roles.Admin) || roles.Contains(Roles.Pro) || roles.Contains(Roles.Content) || sub?.IsPremium(clock.GetUtcNow()) == true || user.OfferedPremiumUntil > clock.GetUtcNow();
             var firstName = await db.Profiles.Where(p => p.UserId == user.Id).Select(p => p.FirstName).FirstOrDefaultAsync();
-            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName));
+            // What this member can use right now (Free features, or everything with Premium).
+            var can = (await features.AllAsync()).ToDictionary(x => x.Key, x => premium || !x.Value.Premium);
+            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName, can));
         }).WithTags("Account").RequireAuthorization();
 
         // Sends the confirmation email again (signed-in user, for their own address only).

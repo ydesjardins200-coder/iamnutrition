@@ -8,7 +8,7 @@ import { useMe } from "@/components/MeProvider";
 import { readTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
-import { api, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
+import { api, can, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
 
 const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
 
@@ -40,7 +40,7 @@ export default function AccountPage() {
       </Group>
       <Group title="Confidentialité">
         <ProsCard />
-        {me.premium && <PhotoConsentCard />}
+        {can(me, "meal-photo") && <PhotoConsentCard />}
         <ExportCard />
         <DeleteCard />
       </Group>

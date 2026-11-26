@@ -25,23 +25,25 @@ public static class RecipeIdeaEndpoints
 
     public static void MapRecipeIdeas(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/fridge/ideas").WithTags("Fridge").RequireAuthorization(Policies.Premium);
+        var g = app.MapGroup("/api/fridge/ideas").WithTags("Fridge").RequireAuthorization(Features.Policy(Features.RecipeIdeas));
 
-        g.MapGet("/status", async (HttpContext http, AppDbContext db, IRecipeIdeas ideas, IOptions<MealPhotoOptions> o, TimeProvider clock) =>
+        g.MapGet("/status", async (HttpContext http, AppDbContext db, IRecipeIdeas ideas, IOptions<MealPhotoOptions> o, FeatureStore features, TimeProvider clock) =>
         {
+            var limit = await features.LimitAsync(Features.RecipeIdeas, o.Value.RecipeDailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
-            if (p is null) return Results.Ok(new IdeasStatus(false, 0, o.Value.RecipeDailyLimit, 0));
-            return Results.Ok(new IdeasStatus(ideas.Enabled, await RemainingAsync(db, p.Id, o.Value, clock), o.Value.RecipeDailyLimit,
+            if (p is null) return Results.Ok(new IdeasStatus(false, 0, limit, 0));
+            return Results.Ok(new IdeasStatus(ideas.Enabled, await RemainingAsync(db, p.Id, limit, clock), limit,
                 await db.FridgeItems.CountAsync(x => x.ProfileId == p.Id && !x.Out)));
         });
 
-        g.MapPost("/", async (DateOnly? today, HttpContext http, AppDbContext db, IRecipeIdeas ideas, IOptions<MealPhotoOptions> opt, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/", async (DateOnly? today, HttpContext http, AppDbContext db, IRecipeIdeas ideas, IOptions<MealPhotoOptions> opt, FeatureStore features, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
         {
+            var limit = await features.LimitAsync(Features.RecipeIdeas, opt.Value.RecipeDailyLimit);
             if (!ideas.Enabled) return Results.Problem("Les idées de recettes ne sont pas encore offertes.", statusCode: 404);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
-            var remaining = await RemainingAsync(db, p.Id, opt.Value, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {opt.Value.RecipeDailyLimit} demandes aujourd'hui.", statusCode: 429);
+            var remaining = await RemainingAsync(db, p.Id, limit, clock);
+            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} demandes aujourd'hui.", statusCode: 429);
 
             var day = today is { } d && Math.Abs(d.DayNumber - DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).DayNumber) <= 1 ? d : DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var fridge = await db.FridgeItems.AsNoTracking().Include(x => x.Food).Where(x => x.ProfileId == p.Id && !x.Out).ToListAsync(ct);
@@ -63,11 +65,11 @@ public static class RecipeIdeaEndpoints
         }).RequireRateLimiting("public");
     }
 
-    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, MealPhotoOptions o, TimeProvider clock)
+    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
     {
         var since = clock.GetUtcNow().AddDays(-1);
         var used = await db.RecipeIdeaUsages.CountAsync(x => x.ProfileId == profileId && x.CreatedAt >= since);
-        return Math.Max(0, o.RecipeDailyLimit - used);
+        return Math.Max(0, limit - used);
     }
 
     public static bool IsBasic(string name)

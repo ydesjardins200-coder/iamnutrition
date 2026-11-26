@@ -35,7 +35,7 @@ public static class MealPlanEndpoints
     public static void MapMealPlans(this IEndpointRouteBuilder app)
     {
         // Member's own plans (Premium).
-        var own = app.MapGroup("/api/meal-plans").WithTags("Meal plans").RequireAuthorization(Policies.Premium);
+        var own = app.MapGroup("/api/meal-plans").WithTags("Meal plans").RequireAuthorization(Features.Policy(Features.MealPlans));
         MapPlanRoutes(own, (http, db) => TrackingEndpoints.ProfileAsync(db, http), NoProfile, journal: true);
 
         // Plans of a pro's client (same routes under /api/pro/clients/{clientId}).
