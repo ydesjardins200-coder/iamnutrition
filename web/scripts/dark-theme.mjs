@@ -1,0 +1,97 @@
+// Generates src/app/dark.generated.css: dark versions of the hand-picked colors used in the app (Tailwind
+// arbitrary classes like bg-[#fcefd6], gradients, from/via/to). Named colors (spruce, leaf, paper…) switch through
+// the CSS variables in globals.css; this file covers the rest. Run by "npm run dark" and before every build.
+//
+// Rules: light backgrounds and borders become dark tints of the same hue; dark texts become light; bright accents
+// (buttons, rings, macro colors) stay as they are. Only applies under :root[data-theme="dark"] (the member's app).
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOTS = ["src/app/app", "src/app/pro", "src/components"];
+const OUT = "src/app/dark.generated.css";
+const SCOPE = ':root[data-theme="dark"]';
+
+function files(dir) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p) : /\.(tsx|ts)$/.test(f) ? [p] : [];
+  });
+}
+
+// ---------- colors ----------
+const hex = (h) => {
+  h = h.replace("#", "");
+  if (h.length === 3) h = [...h].map((c) => c + c).join("");
+  const n = parseInt(h.slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1];
+};
+const toHsl = ([r, g, b]) => {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+};
+const css = ([h, s, l], a = 1) => `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%${a < 1 ? ` / ${a.toFixed(2)}` : ""})`;
+const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+
+/** Surface role (background, border, gradient stop). Null = keep as is. */
+function darkSurface(c, border = false) {
+  const rgb = hex(c), [h, s, l] = toHsl(rgb);
+  if (l >= 0.8) return css([h, Math.min(s, 0.32), border ? 0.24 : 0.12 + (1 - l) * 0.45], rgb[3]); // pale tint → deep tint
+  if (l <= 0.3 && s < 0.6) return null; // already dark (panels, overlays): keep
+  return null; // accents
+}
+/** Text role. */
+function darkText(c) {
+  const rgb = hex(c), [h, s, l] = toHsl(rgb);
+  if (l <= 0.42) return css([h, Math.min(s, 0.6), 0.8], rgb[3]); // dark ink on a pale chip → light ink
+  return null;
+}
+/** rgb()/rgba() inside gradients: very light → dark surface, keep the alpha. */
+function darkRgb(m) {
+  const p = m.match(/[\d.]+/g).map(Number);
+  const [r, g, b] = p, a = p.length > 3 ? p[3] : 1;
+  const [h, s, l] = toHsl([r, g, b]);
+  if (l < 0.8) return m;
+  return css([h, Math.min(s, 0.32), 0.12 + (1 - l) * 0.45], a);
+}
+
+const esc = (s) => s.replace(/[^a-zA-Z0-9_-]/g, (c) => `\\${c}`);
+
+// ---------- scan ----------
+const CLASS = /(?<![\w-])((?:hover|focus|group-hover):)?(bg|text|border|ring|from|via|to|divide|outline|fill|stroke)-\[([^\]\s"'`]+)\](?:\/(\[?[\d.]+\]?))?/g;
+const found = new Map();
+for (const f of ROOTS.flatMap(files)) {
+  const src = readFileSync(f, "utf8");
+  for (const m of src.matchAll(CLASS)) found.set(m[0], m);
+}
+
+const rules = [];
+const pct = (o) => (o ? Number(o.replace(/[[\]]/g, "")) * (o.includes(".") ? 100 : 1) : 100);
+for (const [name, m] of [...found].sort()) {
+  const [, variant = "", prop, raw, op] = m;
+  const sel = `${SCOPE} .${esc(name)}${variant === "hover:" ? ":hover" : variant === "focus:" ? ":focus" : ""}`;
+  const value = raw.replace(/_/g, " ");
+  if (/^#[0-9a-fA-F]{3,8}$/.test(value)) {
+    const out = prop === "text" ? darkText(value) : darkSurface(value, prop === "border" || prop === "ring" || prop === "divide" || prop === "outline");
+    if (!out) continue;
+    const col = op ? `color-mix(in oklab, ${out} ${pct(op)}%, transparent)` : out;
+    const decl = {
+      bg: `background-color: ${col}`, text: `color: ${col}`, border: `border-color: ${col}`, divide: `border-color: ${col}`,
+      ring: `--tw-ring-color: ${col}`, outline: `outline-color: ${col}`, fill: `fill: ${col}`, stroke: `stroke: ${col}`,
+      from: `--tw-gradient-from: ${col}`, via: `--tw-gradient-via: ${col}`, to: `--tw-gradient-to: ${col}`,
+    }[prop];
+    rules.push(`${prop === "divide" ? `${sel} > :not(:last-child)` : sel} { ${decl}; }`);
+  } else if (prop === "bg" && /gradient\(/.test(value)) {
+    const out = value
+      .replace(/#[0-9a-fA-F]{3,8}\b/g, (c) => darkSurface(c) ?? c)
+      .replace(/rgba?\([^)]*\)/g, (c) => (c.includes("/") ? c : darkRgb(c)))
+      .replace(/rgb\((\d+) (\d+) (\d+)\/([\d.]+)\)/g, (c, r, g, b, a) => darkRgb(`rgba(${r},${g},${b},${a})`));
+    if (out !== value) rules.push(`${sel} { background-image: ${out}; }`);
+  }
+}
+
+writeFileSync(OUT, `/* Generated by scripts/dark-theme.mjs: do not edit by hand (npm run dark). */\n${rules.join("\n")}\n`);
+console.log(`${OUT}: ${rules.length} rules from ${found.size} classes`);

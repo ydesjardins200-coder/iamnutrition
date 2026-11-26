@@ -294,3 +294,18 @@ test("bouton + : menu d'ajout rapide, scanner en un geste", async ({ page }) => 
   await expect(page).toHaveURL(/\/app\/journal/);
   await expect(page.getByText(/Place le code-barres dans le cadre|Numéro sous le code-barres|Aucune caméra|caméra/).first()).toBeVisible();
 });
+
+test("mode sombre : choisi dans Compte, gardé au rechargement, pas sur le site public", async ({ page }) => {
+  await member(page.request, "sombre");
+  await page.goto("/app/compte");
+  await page.getByRole("radio", { name: /Sombre/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/app/journal");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expectNoOverflow(page);
+  await page.goto("/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+  await page.goto("/app/compte");
+  await page.getByRole("radio", { name: /Clair/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

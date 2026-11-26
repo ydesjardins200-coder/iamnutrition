@@ -285,7 +285,7 @@ function PlanBanner({ planned }: { planned: PlannedDay }) {
     <Link href="/app/plans" className="app-rise flex items-center gap-3 rounded-[22px] bg-white/90 p-3 pr-4 ring-1 ring-spruce/[0.05] transition hover:ring-leaf/30">
       <span className="relative grid h-11 w-11 shrink-0 place-items-center">
         <svg width="44" height="44" viewBox="0 0 40 40" className="-rotate-90" aria-hidden>
-          <circle cx="20" cy="20" r={r} fill="none" stroke="#e4efdd" strokeWidth="4" />
+          <circle cx="20" cy="20" r={r} fill="none" stroke="#e4efdd" className="ring-track" strokeWidth="4" />
           <circle cx="20" cy="20" r={r} fill="none" stroke="#3e8e41" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700" />
         </svg>
         <Ico d={ICONS.planMeal} size={16} className="absolute text-leaf-dark" />
@@ -309,7 +309,7 @@ function Remainder({ fill, eaten, busy, onAdd }: { fill: FillSuggestion; eaten: 
       <div className="relative flex items-center gap-4">
         <span className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
           <svg width="68" height="68" viewBox="0 0 64 64" className="-rotate-90" aria-hidden>
-            <circle cx="32" cy="32" r={r} fill="none" stroke="#dcebd3" strokeWidth="6" />
+            <circle cx="32" cy="32" r={r} fill="none" stroke="#dcebd3" className="ring-track" strokeWidth="6" />
             <circle cx="32" cy="32" r={r} fill="none" stroke="#3e8e41" strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-700" />
           </svg>
           <span className="absolute text-center leading-none"><b className="block font-display text-[1.15rem] tabular-nums">{nf0.format(fill.proteinLeftG)}</b><span className="text-[10.5px] font-semibold text-spruce/55">g prot.</span></span>

@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardTitle, ErrorNote, ICONS, Ico, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { readTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
-import { useEffect } from "react";
 import { api, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
 
 const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
@@ -34,6 +34,7 @@ export default function AccountPage() {
         <PasswordCard />
       </Group>
       <Group title="Application">
+        <ThemeCard />
         <NotificationsCard />
         <InstallCard />
       </Group>
@@ -193,3 +194,30 @@ function ProsCard() {
     </Card>
   );
 }
+
+/** Light / dark / follow the phone (this device only). */
+function ThemeCard() {
+  const [choice, setChoice] = useState<ThemeChoice>("auto");
+  useEffect(() => setChoice(readTheme()), []);
+  const opts: [ThemeChoice, string, string][] = [["auto", "Automatique", "Comme ton téléphone"], ["light", "Clair", "Toujours clair"], ["dark", "Sombre", "Toujours sombre"]];
+  return (
+    <Card>
+      <CardTitle icon={THEME_ICON} title="Apparence" sub="Sur cet appareil seulement." />
+      <div role="radiogroup" aria-label="Apparence" className="mt-4 grid grid-cols-3 gap-2">
+        {opts.map(([k, label, sub]) => (
+          <button key={k} type="button" role="radio" aria-checked={choice === k} onClick={() => { setChoice(k); saveTheme(k); }}
+            className={`app-press flex min-h-[92px] flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 text-center transition-colors ${choice === k ? "border-leaf bg-sprout-2 ring-2 ring-leaf/25" : "border-spruce/12 bg-white"}`}>
+            <span aria-hidden className={`grid h-9 w-14 place-items-center overflow-hidden rounded-lg ring-1 ring-spruce/10 ${k === "dark" ? "bg-[#0b130f]" : k === "light" ? "bg-[#f4f7f1]" : "bg-[linear-gradient(90deg,#f4f7f1_50%,#0b130f_50%)]"}`}>
+              <span className={`h-1.5 w-8 rounded-full ${k === "dark" ? "bg-[#3a8a3e]" : "bg-[#3e8e41]"}`} />
+            </span>
+            <span className="text-sm font-bold leading-tight">{label}</span>
+            <span className="text-[11.5px] leading-tight text-spruce/55">{sub}</span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+const THEME_ICON = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z";
+

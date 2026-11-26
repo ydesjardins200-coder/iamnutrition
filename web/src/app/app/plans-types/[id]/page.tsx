@@ -135,10 +135,10 @@ function Band({ weeks, up }: { weeks: number; up: boolean }) {
     <svg viewBox="0 0 350 110" className="mt-4 block w-full max-w-[480px]" role="img" aria-label={up ? "Courbe prévue : une fourchette qui monte doucement" : "Courbe prévue : une fourchette qui descend doucement"}>
       <g transform={up ? "translate(0 104) scale(1 -1)" : undefined}>
         <path d="M20 20 L330 48 L330 84 Z" fill="#3e8e41" fillOpacity="0.5" />
-        <path d="M20 20 L330 66" stroke="#d6ebc4" strokeWidth="2" strokeDasharray="5 5" fill="none" />
+        <path d="M20 20 L330 66" stroke="#d6ebc4" className="ring-track" strokeWidth="2" strokeDasharray="5 5" fill="none" />
         <circle cx="20" cy="20" r="5" fill="#fff" />
       </g>
-      <line x1="20" y1="94" x2="330" y2="94" stroke="#d6ebc4" strokeOpacity="0.35" />
+      <line x1="20" y1="94" x2="330" y2="94" stroke="#d6ebc4" className="ring-track" strokeOpacity="0.35" />
       {ticks.map((t, i) => (
         <text key={t} x={20 + (310 * i) / (ticks.length - 1)} y="108" fill="#d6ebc4" fontSize="11" textAnchor={i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}>{t}</text>
       ))}

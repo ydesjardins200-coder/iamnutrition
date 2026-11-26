@@ -142,7 +142,7 @@ function DayRings({ rings, className = "" }: { rings: { pct: number; color: stri
         const c = 2 * Math.PI * rad;
         return (
           <g key={i}>
-            <circle cx="88" cy="88" r={rad} fill="none" stroke="#edf1ea" strokeWidth={x.width} />
+            <circle cx="88" cy="88" r={rad} fill="none" stroke="#edf1ea" className="ring-track" strokeWidth={x.width} />
             <circle cx="88" cy="88" r={rad} fill="none" stroke={x.color} strokeWidth={x.width} strokeLinecap="round"
               strokeDasharray={c} strokeDashoffset={mounted ? c * (1 - Math.min(Math.max(x.pct, 0), 1)) : c}
               style={{ transitionDelay: `${i * 90}ms` }}

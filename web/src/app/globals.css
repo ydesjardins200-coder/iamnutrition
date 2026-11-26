@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/hanken-grotesk";
+@import "./dark.generated.css";
 
 /*
   I AM NUTRITION palette
@@ -380,3 +381,73 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .app-press { transition: transform .12s ease; }
 .app-press:active { transform: scale(.96); }
 .skeleton { border-radius: 14px; background: linear-gradient(90deg, rgba(18,55,42,.06) 25%, rgba(18,55,42,.11) 50%, rgba(18,55,42,.06) 75%); background-size: 200% 100%; animation: app-shimmer 1.3s linear infinite; }
+
+/* ---------- Dark mode (member app and pro portal only: data-theme is set by ThemeSync / THEME_BOOT) ----------
+   Named colors switch through the variables; "spruce" becomes the light ink. Surfaces that were dark on purpose
+   (bg-spruce panels, the tab bar) keep a deep green. Hand-picked hex colors: dark.generated.css. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --spruce: #e2ece4;
+  --spruce-2: #c6d6ca;
+  --leaf: #6dbf71;
+  --leaf-dark: #8fd291;
+  --sprout: #23402f;
+  --sprout-2: #182a20;
+  --paper: #0b130f;
+  --surface: #131d17;
+  --muted: #9cb0a3;
+  --line: #24332a;
+  --citrus: #f0b558;
+  --plum: #b690c2;
+  --danger: #f08a80;
+  --panel: #1b3f30;
+  --tile-protein: #1c3322;
+  --tile-carb: #3a2d16;
+  --tile-fat: #2f2334;
+  --tile-protein-fg: #8fd291;
+  --tile-carb-fg: #f0b558;
+  --tile-fat-fg: #c9a6d4;
+}
+:root[data-theme="dark"] body { background: var(--paper); }
+:root[data-theme="dark"] .app-bg {
+  background:
+    radial-gradient(900px 520px at 100% 0%, rgb(46 98 64 / .28), transparent 70%),
+    radial-gradient(700px 480px at 0% 100%, rgb(46 98 64 / .16), transparent 70%),
+    var(--paper);
+}
+/* Surfaces */
+:root[data-theme="dark"] :is(.bg-white, .bg-surface) { background-color: var(--surface); }
+:root[data-theme="dark"] .bg-white\/95 { background-color: rgb(19 29 23 / .95); }
+:root[data-theme="dark"] .bg-white\/90 { background-color: rgb(19 29 23 / .9); }
+:root[data-theme="dark"] .bg-white\/85 { background-color: rgb(19 29 23 / .85); }
+:root[data-theme="dark"] .bg-white\/80 { background-color: rgb(19 29 23 / .8); }
+:root[data-theme="dark"] .bg-white\/70 { background-color: rgb(19 29 23 / .7); }
+:root[data-theme="dark"] .bg-white\/75 { background-color: rgb(19 29 23 / .75); }
+:root[data-theme="dark"] .bg-white\/65 { background-color: rgb(19 29 23 / .65); }
+:root[data-theme="dark"] .bg-white\/60 { background-color: rgb(19 29 23 / .6); }
+:root[data-theme="dark"] .bg-white\/50 { background-color: rgb(19 29 23 / .5); }
+:root[data-theme="dark"] .bg-white\/40 { background-color: rgb(19 29 23 / .4); }
+:root[data-theme="dark"] .brand-ink [fill="#15362b"] { fill: var(--spruce); }
+:root[data-theme="dark"] .hover\:bg-white:hover { background-color: #1b2820; }
+:root[data-theme="dark"] :is(.border-white, .border-white\/70, .border-white\/80, .border-white\/90) { border-color: var(--surface); }
+:root[data-theme="dark"] .glass-card { background: rgb(19 29 23 / .82); border-color: rgb(255 255 255 / .06); box-shadow: 0 30px 60px -36px rgb(0 0 0 / .8); }
+/* Panels that were dark on purpose stay deep green (white text on them). */
+:root[data-theme="dark"] .bg-spruce { background-color: var(--panel); }
+:root[data-theme="dark"] .bg-spruce\/95 { background-color: rgb(27 63 48 / .95); }
+:root[data-theme="dark"] .bg-spruce\/90 { background-color: rgb(27 63 48 / .9); }
+:root[data-theme="dark"] .bg-spruce\/85 { background-color: rgb(27 63 48 / .85); }
+:root[data-theme="dark"] .bg-spruce\/80 { background-color: rgb(27 63 48 / .8); }
+:root[data-theme="dark"] .hover\:bg-spruce:hover { background-color: #24503d; }
+:root[data-theme="dark"] .border-spruce { border-color: #4d7a63; }
+/* Buttons keep a solid green with white text. */
+:root[data-theme="dark"] :is(.bg-leaf, .bg-leaf-dark, .btn-primary) { background-color: #3a8a3e; }
+:root[data-theme="dark"] .btn-primary:hover { background-color: #2f7533; }
+/* Dark ink on bright accents (citrus, mint buttons, chips) stays dark. */
+:root[data-theme="dark"] :is(.bg-citrus, .bg-\[\#a6dc8c\], .bg-\[\#9fdc76\], .bg-\[\#b6e59e\], .bg-\[\#f2b75a\], .bg-\[\#e9a23b\]):is(.text-spruce, .text-\[\#12372a\]),
+:root[data-theme="dark"] :is(.bg-citrus, .bg-\[\#a6dc8c\], .bg-\[\#9fdc76\], .bg-\[\#b6e59e\], .bg-\[\#f2b75a\], .bg-\[\#e9a23b\]) :is(.text-spruce, .text-\[\#12372a\]),
+:root[data-theme="dark"] .text-\[\#3a2204\], :root[data-theme="dark"] .text-\[\#2e1a03\] { color: #10241a; }
+:root[data-theme="dark"] .bg-white.text-spruce.rounded-full { color: var(--spruce); }
+/* Shadows tuned for a light page: deeper on dark. */
+:root[data-theme="dark"] [class*="shadow-[0_"] { --tw-shadow-color: rgb(0 0 0 / .55); }
+:root[data-theme="dark"] img { color-scheme: normal; }
+:root[data-theme="dark"] .ring-track { stroke: rgb(255 255 255 / .09); }
