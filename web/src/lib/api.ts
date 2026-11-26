@@ -571,6 +571,7 @@ export const contentApi = {
   food: (id: number) => request<ContentFoodFull>(`/admin/content/foods/${id}`),
   save: (id: number, f: ContentFoodEdit) => request<ContentFood>(`/admin/content/foods/${id}`, { method: "PUT", body: json(f) }),
   create: (f: ContentFoodEdit) => request<ContentFood>("/admin/content/foods", { method: "POST", body: json(f) }),
+  uploadImage: (b: Blob) => request<{ url: string }>("/admin/content/images", { method: "POST", body: b, headers: { "Content-Type": b.type } }),
   photos: (q: string) => request<{ url: string; foods: number }[]>(`/admin/content/photos?q=${encodeURIComponent(q)}`),
   misses: () => request<SearchMiss[]>("/admin/content/search-misses"),
   dismissMiss: (term: string) => request<void>(`/admin/content/search-misses/${encodeURIComponent(term)}`, { method: "DELETE" }),

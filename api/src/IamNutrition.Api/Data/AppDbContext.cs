@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
     public DbSet<FoodSearchMiss> FoodSearchMisses => Set<FoodSearchMiss>();
+    public DbSet<StoredImage> Images => Set<StoredImage>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -76,6 +77,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         b.Entity<ProfileExercise>(e => e.Property(x => x.ActivityCode).HasMaxLength(40));
 
+        b.Entity<StoredImage>(e => e.Property(x => x.ContentType).HasMaxLength(20));
         b.Entity<Food>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(300);
