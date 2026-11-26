@@ -55,8 +55,10 @@ export default function TodayPage() {
         <div className="flex min-h-9 items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{longDate(d.date)}</p>
           {d.streak > 0 && (
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-spruce/[0.08] bg-white/75 px-3 text-sm font-bold text-[#8a5410] backdrop-blur">
+            <span title="Ta série : un jour manqué par semaine est pardonné."
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-spruce/[0.08] bg-white/75 px-3 text-sm font-bold text-[#8a5410] backdrop-blur">
               <FlameIcon />{d.streak} jour{d.streak > 1 ? "s" : ""}<span className="sr-only"> de suite</span>
+              {d.streakFrozenYesterday && <Ico d={ICONS.shield} size={15} className="text-[#1d4f7a]" />}
             </span>
           )}
         </div>
@@ -65,6 +67,13 @@ export default function TodayPage() {
           <p className="mt-1.5 text-[15px] text-spruce/70 sm:text-base">{sub}</p>
         </div>
       </div>
+
+      {d.streakFrozenYesterday && d.streak > 0 && d.meals.every((x) => x.entries.length === 0) && (
+        <p role="status" className="app-rise mb-5 flex items-start gap-3 rounded-2xl bg-[#e3f0fa] px-4 py-3 text-sm text-[#143a5c]">
+          <Ico d={ICONS.shield} size={18} className="mt-0.5 shrink-0" />
+          <span><strong>Série protégée.</strong> Hier n&apos;a pas été noté, mais ta série de {d.streak} jour{d.streak > 1 ? "s" : ""} tient encore : un jour manqué par semaine est pardonné. Note un repas aujourd&apos;hui pour la garder.</span>
+        </p>
+      )}
 
       {t?.lowKcalAlert && (
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>

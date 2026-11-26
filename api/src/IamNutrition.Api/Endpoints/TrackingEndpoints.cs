@@ -32,7 +32,7 @@ public static class TrackingEndpoints
     public sealed record DashboardDto(
         DateOnly Date, string FirstName, UnitSystem UnitSystem, NutritionTargets? Targets,
         NutrientTotals Consumed, List<MealDto> Meals, HabitsDto Habits,
-        double? LatestWeightKg, double? WeightChange30dKg, int Streak);
+        double? LatestWeightKg, double? WeightChange30dKg, int Streak, bool StreakFrozenYesterday = false, bool StreakFreezeUsed = false);
 
     private const double MaxQuantity = 5000;
     private static readonly DateOnly MinDate = new(2020, 1, 1);
@@ -198,10 +198,11 @@ public static class TrackingEndpoints
             var day = await DayAsync(db, p.Id, d);
             var log = await db.HabitLogs.AsNoTracking().FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == d);
             var weights = await WeightHistoryAsync(db, p.Id, 30, d);
+            var streak = await StreakInfoAsync(db, p.Id, d);
             return Results.Ok(new DashboardDto(
                 d, p.FirstName, p.UnitSystem, targets, day.Totals, day.Meals,
                 ToHabits(d, log, targets is null ? 8 : (int)Math.Round(targets.WaterCups), p.FastingHabit),
-                weights.Latest ?? p.WeightKg, weights.ChangeKg, await StreakAsync(db, p.Id, d)));
+                weights.Latest ?? p.WeightKg, weights.ChangeKg, streak.Count, streak.FrozenYesterday, streak.FreezeUsedThisWeek));
         }).WithTags("Dashboard");
     }
 
@@ -247,17 +248,16 @@ public static class TrackingEndpoints
         return new WeightHistoryDto(list, latest, change, days);
     }
 
-    /// <summary>Consecutive days with at least one journal entry, ending on <paramref name="day"/> (or the day before if nothing yet today).</summary>
-    internal static async Task<int> StreakAsync(AppDbContext db, Guid profileId, DateOnly day)
+    /// <summary>Journal streak ending on <paramref name="day"/> (or the day before if nothing yet today), with the weekly freeze (see <see cref="Streaks"/>).</summary>
+    internal static async Task<Streaks.Info> StreakInfoAsync(AppDbContext db, Guid profileId, DateOnly day)
     {
         var dates = (await db.FoodLog.AsNoTracking()
             .Where(x => x.ProfileId == profileId && x.Date <= day && x.Date > day.AddDays(-366))
             .Select(x => x.Date).Distinct().ToListAsync()).ToHashSet();
-        var d = dates.Contains(day) ? day : day.AddDays(-1);
-        var n = 0;
-        while (dates.Contains(d)) { n++; d = d.AddDays(-1); }
-        return n;
+        return Streaks.Current(dates, day);
     }
+
+    internal static async Task<int> StreakAsync(AppDbContext db, Guid profileId, DateOnly day) => (await StreakInfoAsync(db, profileId, day)).Count;
 
     private static int WaterTarget(Profile p, NutritionEngine engine, TimeProvider clock) =>
         NutritionEndpoints.TargetsFor(p, engine, clock) is { } t ? (int)Math.Round(t.WaterCups) : 8;

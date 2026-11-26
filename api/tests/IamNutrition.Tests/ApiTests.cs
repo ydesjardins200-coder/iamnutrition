@@ -1,3 +1,4 @@
+using IamNutrition.Api.Endpoints;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -1131,7 +1132,50 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(Get("first").GetProperty("earned").GetBoolean());
         Assert.Equal(3, Get("streak7").GetProperty("progress").GetInt32());
         Assert.False(Get("streak7").GetProperty("earned").GetBoolean());
-        Assert.Equal(4, IamNutrition.Api.Endpoints.BadgeEndpoints.LongestRun([new(2026, 1, 1), new(2026, 1, 3), new(2026, 1, 4), new(2026, 1, 5), new(2026, 1, 6), new(2026, 1, 6)]));
+        DateOnly[] run = [new(2026, 1, 1), new(2026, 1, 3), new(2026, 1, 4), new(2026, 1, 5), new(2026, 1, 6), new(2026, 1, 6)];
+        Assert.Equal(4, Streaks.Longest(run, freeze: false));
+        Assert.Equal(5, Streaks.Longest(run)); // Jan 2 forgiven
+    }
+
+    [Fact]
+    public async Task Dashboard_shows_the_streak_protected_after_one_missed_day()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "Gel", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz")).EnumerateArray().First().GetProperty("id").GetInt32();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var back in new[] { 2, 3 })
+            (await c.PostAsJsonAsync("/api/journal", new { date = today.AddDays(-back).ToString("yyyy-MM-dd"), meal = "Lunch", foodId = food, quantity = 100 })).EnsureSuccessStatusCode();
+        var d = await c.GetFromJsonAsync<JsonElement>($"/api/dashboard?date={today:yyyy-MM-dd}");
+        Assert.Equal(2, d.GetProperty("streak").GetInt32());
+        Assert.True(d.GetProperty("streakFrozenYesterday").GetBoolean());
+        (await c.PostAsJsonAsync("/api/journal", new { date = today.ToString("yyyy-MM-dd"), meal = "Lunch", foodId = food, quantity = 100 })).EnsureSuccessStatusCode();
+        d = await c.GetFromJsonAsync<JsonElement>($"/api/dashboard?date={today:yyyy-MM-dd}");
+        Assert.Equal(3, d.GetProperty("streak").GetInt32());
+        Assert.False(d.GetProperty("streakFrozenYesterday").GetBoolean());
+    }
+
+    [Fact]
+    public void Streak_freeze_forgives_one_missed_day_per_week()
+    {
+        // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.
+        static DateOnly D(int day) => new(2026, 6, day);
+        var logged = new HashSet<DateOnly> { D(1), D(2), D(4), D(5) };
+        Assert.Equal(new Streaks.Info(4, false, true), Streaks.Current(logged, D(5)));
+        // Saturday, nothing yet: still 4 (counts from Friday). Sunday with Saturday missed too: the week's freeze is spent, the streak ends.
+        Assert.Equal(4, Streaks.Current(logged, D(6)).Count);
+        Assert.Equal(0, Streaks.Current(logged, D(7)).Count);
+        // Thursday morning, nothing yet today: Wednesday is frozen, the streak of 2 holds until tonight.
+        Assert.Equal(new Streaks.Info(2, true, true), Streaks.Current(new HashSet<DateOnly> { D(1), D(2) }, D(4)));
+        // Two days missed in a row: not forgiven.
+        Assert.Equal(0, Streaks.Current(new HashSet<DateOnly> { D(1), D(2) }, D(5)).Count);
+        // A missed day in each of two different weeks: both forgiven. Sun May 31 missed (week of May 25), Wed Jun 3 missed.
+        var two = new HashSet<DateOnly> { new(2026, 5, 29), new(2026, 5, 30), D(1), D(2), D(4) };
+        Assert.Equal(5, Streaks.Current(two, D(4)).Count);
+        // Two missed days in the same week (Tue and Thu): the first one takes the freeze, the second starts the streak again.
+        Assert.Equal(1, Streaks.Current(new HashSet<DateOnly> { D(1), D(3), D(5) }, D(5)).Count);
+        Assert.Equal(2, Streaks.Current(new HashSet<DateOnly> { D(1), D(3), D(5) }, D(3)).Count);
+        Assert.Equal(new Streaks.Info(0, false, false), Streaks.Current(new HashSet<DateOnly>(), D(5)));
     }
 
     [Fact]

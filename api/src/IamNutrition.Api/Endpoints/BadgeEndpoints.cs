@@ -22,19 +22,6 @@ public static class BadgeEndpoints
         }).RequireAuthorization().WithTags("Journal");
     }
 
-    /// <summary>Longest run of consecutive days in a set of dates.</summary>
-    public static int LongestRun(IEnumerable<DateOnly> dates)
-    {
-        var sorted = dates.Distinct().OrderBy(d => d).ToList();
-        int best = 0, run = 0;
-        for (var i = 0; i < sorted.Count; i++)
-        {
-            run = i > 0 && sorted[i].DayNumber == sorted[i - 1].DayNumber + 1 ? run + 1 : 1;
-            best = Math.Max(best, run);
-        }
-        return best;
-    }
-
     internal static async Task<List<BadgeDto>> ComputeAsync(AppDbContext db, Profile p, NutritionEngine engine, TimeProvider clock)
     {
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
@@ -45,14 +32,14 @@ public static class BadgeEndpoints
             .Select(d => d.Aggregate(NutrientTotals.Zero, (a, e) => a + NutritionEngine.ForQuantity(e.Food!.ToNutrients(), e.Quantity))).ToList();
         var t = NutritionEndpoints.TargetsFor(p, engine, clock);
         var proteinDays = t is null ? 0 : days.Count(d => d.ProteinG >= t.ProteinG.Min);
-        var longest = LongestRun(entries.Select(e => e.Date));
+        var longest = Streaks.Longest(entries.Select(e => e.Date));
 
         var habits = await db.HabitLogs.AsNoTracking().Where(h => h.ProfileId == p.Id && h.Date > since).ToListAsync();
         var waterTarget = t is null ? 8 : (int)Math.Round(t.WaterCups);
         var checkable = HabitCodes.For(p.FastingHabit).ToList();
         var allowed = HabitCodes.Allowed(p.FastingHabit);
         var allHabitDays = habits.Count(h => h.WaterCups >= waterTarget && System.Numerics.BitOperations.PopCount((uint)(h.HabitsMask & allowed)) >= checkable.Count);
-        var waterRun = LongestRun(habits.Where(h => h.WaterCups >= waterTarget).Select(h => h.Date));
+        var waterRun = Streaks.Longest(habits.Where(h => h.WaterCups >= waterTarget).Select(h => h.Date), freeze: false);
 
         var scanned = entries.Any(e => e.Food!.Source == "off")
             || await db.FridgeItems.AnyAsync(x => x.ProfileId == p.Id && x.Food != null && x.Food.Source == "off");
