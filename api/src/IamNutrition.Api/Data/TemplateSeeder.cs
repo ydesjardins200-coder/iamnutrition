@@ -73,11 +73,31 @@ public static class TemplateSeeder
     /// <summary>First wording of the examples' description (changed to "préparé par I AM NUTRITION").</summary>
     private const string OldNote = "Plan exemple préparé par l'équipe I AM NUTRITION à partir de la liste d'aliments de Dominic, en attendant sa validation.";
 
+    /// <summary>Cover photos of the example plans (web/public/plans), by plan name.</summary>
+    private static readonly Dictionary<string, string> Covers = new()
+    {
+        ["Perte de poids douce"] = "/plans/perte-de-poids-douce.webp",
+        ["Muscle et force"] = "/plans/muscle-et-force.webp",
+        ["Maintien équilibré"] = "/plans/maintien-equilibre.webp",
+        ["Journée cardio"] = "/plans/journee-cardio.webp",
+        ["Énergie stable"] = "/plans/energie-stable.webp",
+    };
+
+    /// <summary>Gives the example plans their cover when they have none (a photo Dom set is never replaced).</summary>
+    public static async Task<int> CoversAsync(AppDbContext db)
+    {
+        var names = Covers.Keys.ToList();
+        var list = await db.MealPlanTemplates.Include(t => t.Plan).Where(t => t.ImageUrl == null && names.Contains(t.Plan!.Name)).ToListAsync();
+        foreach (var t in list) t.ImageUrl = Covers[t.Plan!.Name];
+        if (list.Count > 0) await db.SaveChangesAsync();
+        return list.Count;
+    }
+
     public static async Task<int> SeedAsync(AppDbContext db, NutritionSettings settings, ILogger log)
     {
         // Examples created with the first wording: same text as the new ones.
         await db.MealPlanTemplates.Where(t => t.Description == OldNote).ExecuteUpdateAsync(s => s.SetProperty(t => t.Description, Note));
-        if (await db.MealPlanTemplates.AnyAsync()) return 0;
+        if (await db.MealPlanTemplates.AnyAsync()) { await CoversAsync(db); return 0; }
         var names = Specs.SelectMany(s => s.Days).SelectMany(d => d.Breakfast.Concat(d.Lunch).Concat(d.Dinner).Concat(d.Snack)).Select(x => TextNormalizer.Normalize(x.Food)).ToHashSet();
         var foods = await db.Foods.AsNoTracking().Where(f => f.Source == "dom-excel" && f.IsActive && f.OwnerProfileId == null && names.Contains(f.NormalizedName))
             .ToListAsync();
@@ -120,6 +140,7 @@ public static class TemplateSeeder
             });
         }
         await db.SaveChangesAsync();
+        await CoversAsync(db);
         return Specs.Length;
     }
 }
