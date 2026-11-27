@@ -26,6 +26,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeEmail Emails { get; } = new();
     public FakeOpenFoodFacts OpenFoodFacts { get; } = new();
     public FakePush Push { get; } = new();
+    public FakeBilling Billing { get; } = new();
     private readonly string _db = $"iam_test_{Guid.NewGuid():N}";
     private static string Server => Environment.GetEnvironmentVariable("TEST_PG") ?? "Host=localhost;Username=postgres;Password=dev";
     public string ConnectionString => $"{Server};Database={_db}";
@@ -36,6 +37,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Templates:SeedExamples", "false");
         builder.UseSetting("Stripe:WebhookSecret", WebhookSecret);
+        builder.UseSetting("Stripe:SecretKey", "sk_test_fake_never_called"); // Stripe "configured": the tests go through FakeBilling
         builder.UseSetting("Stripe:Prices:Monthly", "price_monthly_test");
         builder.UseSetting("Stripe:Prices:Yearly", "price_yearly_test");
         builder.UseSetting("Admin:Email", "admin@test.local");
@@ -51,6 +53,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.RemoveAll<IEmailService>();
             s.RemoveAll<IamNutrition.Api.Notifications.IPushSender>();
             s.AddSingleton<IamNutrition.Api.Notifications.IPushSender>(Push);
+            s.RemoveAll<IamNutrition.Api.Billing.IBillingGateway>();
+            s.AddSingleton<IamNutrition.Api.Billing.IBillingGateway>(Billing);
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
@@ -92,6 +96,50 @@ public sealed class FakePush : IamNutrition.Api.Notifications.IPushSender
         return Task.FromResult(IamNutrition.Api.Notifications.SendResult.Ok);
     }
     public List<string> For(string endpoint) => Sent.Where(x => x.Endpoint == endpoint).Select(x => x.Message.Body).ToList();
+}
+
+/// <summary>Stripe for the admin billing tests: payments kept in memory, same rules as the real gateway.</summary>
+public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
+{
+    private readonly Dictionary<string, (string Customer, IamNutrition.Api.Billing.PaymentRow Row)> _payments = new();
+    private readonly HashSet<string> _keys = [];
+    public Dictionary<string, Stripe.Subscription> Subscriptions { get; } = new();
+
+    public void AddPayment(string customer, string id, long cents) =>
+        _payments[id] = (customer, new(id, DateTimeOffset.UtcNow, cents, 0, "cad", "succeeded", "Abonnement", $"https://pay.stripe.test/{id}"));
+    public Stripe.Subscription AddSubscription(string customer, string id) => Subscriptions[id] = new Stripe.Subscription
+    {
+        Id = id, CustomerId = customer, Status = "active", Metadata = new(),
+        Items = new Stripe.StripeList<Stripe.SubscriptionItem> { Data = [new Stripe.SubscriptionItem { Price = new Stripe.Price { Id = "price_yearly_test" }, CurrentPeriodEnd = DateTime.UtcNow.AddDays(200) }] },
+    };
+
+    public Task<List<IamNutrition.Api.Billing.PaymentRow>> PaymentsAsync(string customerId, CancellationToken ct = default) =>
+        Task.FromResult(_payments.Values.Where(p => p.Customer == customerId).Select(p => p.Row).ToList());
+    public Task<List<IamNutrition.Api.Billing.InvoiceRow>> InvoicesAsync(string customerId, CancellationToken ct = default) =>
+        Task.FromResult(new List<IamNutrition.Api.Billing.InvoiceRow> { new("in_1", "IAM-0001", DateTimeOffset.UtcNow, 7999, "cad", "paid", "https://invoice.stripe.test/in_1", null) });
+    public Task<IamNutrition.Api.Billing.PaymentRow> RefundAsync(string customerId, string paymentId, long? amountCents, string note, string requestKey, CancellationToken ct = default)
+    {
+        if (!_payments.TryGetValue(paymentId, out var p) || p.Customer != customerId) throw new IamNutrition.Api.Billing.BillingRuleException("Ce paiement n'appartient pas à ce membre.");
+        if (!_keys.Add(requestKey)) return Task.FromResult(p.Row); // same request sent twice: refunded once
+        var left = p.Row.AmountCents - p.Row.RefundedCents;
+        if (left <= 0) throw new IamNutrition.Api.Billing.BillingRuleException("Ce paiement ne peut plus être remboursé.");
+        if (amountCents is { } a && a > left) throw new IamNutrition.Api.Billing.BillingRuleException("Le montant dépasse ce qu'il reste à rembourser.");
+        var row = p.Row with { RefundedCents = p.Row.RefundedCents + (amountCents ?? left) };
+        _payments[paymentId] = (customerId, row);
+        return Task.FromResult(row);
+    }
+    public Task<Stripe.Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default)
+    {
+        var s = Subscriptions[subscriptionId];
+        if (now) s.Status = "canceled"; else s.CancelAtPeriodEnd = true;
+        return Task.FromResult(s);
+    }
+    public Task<Stripe.Subscription> ResumeAsync(string subscriptionId, CancellationToken ct = default)
+    {
+        var s = Subscriptions[subscriptionId];
+        s.CancelAtPeriodEnd = false;
+        return Task.FromResult(s);
+    }
 }
 
 public sealed class FixedClock(DateTimeOffset now) : TimeProvider
@@ -1866,6 +1914,66 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             await admin.PutAsJsonAsync("/api/admin/shop/products/collagene-marin", edit with { name = "Collagène marin", priceCents = null, format = null, isActive = false });
             await admin.PutAsJsonAsync("/api/admin/shop/settings", new { shippingCents = (long?)null, freeShippingFromCents = (long?)null });
         }
+    }
+
+    [Fact]
+    public async Task Admin_sees_a_members_payments_refunds_and_cancels_with_a_reason()
+    {
+        async Task<(HttpClient Client, Guid Id, string Customer, string Sub)> PayingMemberAsync()
+        {
+            var c = await SignedInAsync();
+            var id = (await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("id").GetGuid();
+            var (customer, sub) = ($"cus_{Guid.NewGuid():N}", $"sub_{Guid.NewGuid():N}");
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IamNutrition.Api.Data.AppDbContext>();
+            await IamNutrition.Api.Billing.BillingEndpoints.SyncAsync(db, Meta(factory.Billing.AddSubscription(customer, sub), id));
+            return (c, id, customer, sub);
+        }
+        static Stripe.Subscription Meta(Stripe.Subscription s, Guid userId) { s.Metadata["userId"] = userId.ToString(); return s; }
+
+        var (member, id, customer, _) = await PayingMemberAsync();
+        factory.Billing.AddPayment(customer, "ch_mine", 7999);
+        factory.Billing.AddPayment("cus_someone_else", "ch_other", 7999);
+        Assert.True((await member.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync($"/api/admin/members/{id}/billing")).StatusCode);
+
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var view = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/members/{id}/billing");
+        Assert.Equal("ch_mine", view.GetProperty("payments")[0].GetProperty("id").GetString());
+        Assert.Equal("IAM-0001", view.GetProperty("invoices")[0].GetProperty("number").GetString());
+
+        var refund = new { paymentId = "ch_mine", amountCents = (long?)2000, reason = "Double paiement signalé par le membre", cancelNow = false, requestId = Guid.NewGuid() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund with { reason = "non" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund with { paymentId = "ch_other" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund with { amountCents = 9999, requestId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund)).StatusCode);
+
+        // Partial refund; the same request sent twice refunds once; Premium stays.
+        var after = await (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2000, after.GetProperty("refundedCents").GetInt64());
+        after = await (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2000, after.GetProperty("refundedCents").GetInt64());
+        Assert.True((await member.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+
+        // The rest, and the subscription ended at once: Premium is gone.
+        after = await (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/refund", refund with { amountCents = null, cancelNow = true, requestId = Guid.NewGuid() })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(7999, after.GetProperty("refundedCents").GetInt64());
+        Assert.False((await member.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/members/{id}/billing/cancel", new { now = true, reason = "Déjà terminé" })).StatusCode);
+
+        // Another member: cancel at the end of the period, then undo it.
+        var (other, otherId, _, _) = await PayingMemberAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/admin/members/{otherId}/billing/cancel", new { now = false, reason = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/admin/members/{otherId}/billing/cancel", new { now = false, reason = "Demande du membre par courriel" })).StatusCode);
+        var detail = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/members/{otherId}");
+        Assert.True(detail.GetProperty("subscription").GetProperty("cancelAtPeriodEnd").GetBoolean());
+        Assert.True((await other.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("premium").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/admin/members/{otherId}/billing/resume", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/members/{otherId}/billing/resume", new { })).StatusCode);
+
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "billing.refund" && (a.GetProperty("details").GetString() ?? "").StartsWith("20,00 $ sur 79,99 $"));
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "billing.resume");
     }
 
     [Fact]

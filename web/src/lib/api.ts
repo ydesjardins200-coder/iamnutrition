@@ -589,6 +589,9 @@ export interface TeamMember { email: string; roles: StaffRole[]; emailConfirmed:
 export interface AuditEntry { at: string; actorEmail: string; action: string; target: string; details: string | null }
 export type MemberAccess = "free" | "premium" | "trial" | "offered" | "past_due" | "canceled";
 export interface MemberRow { id: string; email: string; firstName: string | null; createdAt: string; emailConfirmed: boolean; roles: StaffRole[]; access: MemberAccess; lastActiveAt: string | null }
+export interface MemberPayment { id: string; at: string; amountCents: number; refundedCents: number; currency: string; status: string; description: string | null; receiptUrl: string | null }
+export interface MemberInvoice { id: string; number: string | null; at: string; totalCents: number; currency: string; status: string; url: string | null; pdfUrl: string | null }
+export interface MemberBilling { configured: boolean; hasCustomer: boolean; payments: MemberPayment[]; invoices: MemberInvoice[] }
 export interface MemberDetail {
   member: MemberRow;
   subscription: { status: string; plan: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; stripeCustomerId: string | null; stripeUrl: string | null } | null;
@@ -606,6 +609,12 @@ export const adminApi = {
   revokeOffer: (id: string) => request<void>(`/admin/members/${id}/offer`, { method: "DELETE" }),
   passwordReset: (id: string) => request<void>(`/admin/members/${id}/password-reset`, { method: "POST" }),
   stripeSync: (id: string) => request<void>(`/admin/members/${id}/stripe-sync`, { method: "POST" }),
+  /** Billing of one member (admin role): payments and invoices from Stripe, refund, cancel, resume. */
+  billing: (id: string) => request<MemberBilling>(`/admin/members/${id}/billing`),
+  refund: (id: string, r: { paymentId: string; amountCents: number | null; reason: string; cancelNow: boolean; requestId: string }) =>
+    request<MemberPayment>(`/admin/members/${id}/billing/refund`, { method: "POST", body: json(r) }),
+  cancelSubscription: (id: string, now: boolean, reason: string) => request<void>(`/admin/members/${id}/billing/cancel`, { method: "POST", body: json({ now, reason }) }),
+  resumeSubscription: (id: string) => request<void>(`/admin/members/${id}/billing/resume`, { method: "POST", body: json({}) }),
   deleteMember: (id: string) => request<void>(`/admin/members/${id}`, { method: "DELETE" }),
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   team: () => request<TeamMember[]>("/admin/team"),

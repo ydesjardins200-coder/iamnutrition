@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AccessChip, ago } from "@/components/admin/AccessChip";
+import { MemberBilling } from "@/components/admin/MemberBilling";
 import { ErrorNote, ICONS, Ico, Spinner, nf0 } from "@/components/app/ui";
 import { adminApi, type MemberDetail } from "@/lib/api";
 
@@ -12,6 +13,7 @@ const STATUS: Record<string, string> = { active: "Actif", trialing: "En essai", 
 const ACTION: Record<string, string> = {
   "premium.offer": "Premium offert", "premium.revoke": "Premium offert retiré", "member.password-reset": "Lien de mot de passe envoyé",
   "role.add": "Accès donné", "role.remove": "Accès retiré",
+  "billing.refund": "Remboursement", "billing.cancel": "Abonnement annulé", "billing.resume": "Annulation retirée",
 };
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }) : "—");
 const plusDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
@@ -66,7 +68,7 @@ export default function MemberPage() {
                 {s.stripeUrl && <a href={s.stripeUrl} target="_blank" rel="noopener" className="btn-primary min-h-11 !px-4"><Ico d="M7 17 17 7M8 7h9v9" size={17} />Ouvrir dans Stripe</a>}
                 <button type="button" disabled={busy !== null} onClick={() => act("sync", () => adminApi.stripeSync(id), "Abonnement mis à jour depuis Stripe.")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.redo} size={16} />{busy === "sync" ? "…" : "Actualiser"}</button>
               </div>
-              <p className="mt-3 text-[13px] text-spruce/55">Remboursement, facture, changement de forfait : dans Stripe.</p>
+              <p className="mt-3 text-[13px] text-spruce/55">Paiements, remboursement et annulation : section Facturation, plus bas.</p>
             </>
           )}
         </section>
@@ -94,6 +96,8 @@ export default function MemberPage() {
           <Delete email={m.email} busy={busy !== null} onDelete={async () => { setBusy("delete"); setError(null); try { await adminApi.deleteMember(id); router.replace("/admin/membres"); } catch (e) { setError(e instanceof Error ? e.message : "La suppression n'a pas fonctionné."); setBusy(null); } }} />
         </section>
       </div>
+
+      <MemberBilling memberId={id} subscription={s ? { status: s.status, cancelAtPeriodEnd: s.cancelAtPeriodEnd } : null} onChanged={load} />
 
       {d.history.length > 0 && (
         <section className="mt-6">
