@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, can } from "@/lib/api";
 import { OfflineBar } from "./app/Offline";
 import { ICONS, Ico, Sheet } from "./app/ui";
+import { SpaceSwitch } from "./SpaceSwitch";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
 import { ThemeSync } from "./ThemeSync";
@@ -27,7 +28,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { me } = useMe();
-  const isPro = me.roles.includes("pro") || me.roles.includes("admin");
   const [quick, setQuick] = useState(false);
   useEffect(() => setQuick(false), [path]);
   const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
@@ -46,7 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-spruce/[0.07] bg-white/60 px-4 py-6 backdrop-blur lg:flex">
         <Link href="/app" aria-label="I AM NUTRITION, mon espace" className="px-3"><BrandLogo height={40} /></Link>
-        <nav aria-label="Mon espace" className="mt-8 flex flex-col gap-1">
+        <div className="mt-5 empty:hidden"><SpaceSwitch current="app" tone="light" /></div>
+        <nav aria-label="Mon espace" className="mt-6 flex flex-col gap-1">
           {NAV.slice(0, 4).map((n) => (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
               className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${active(n.href) ? "bg-sprout-2 text-spruce [&_svg]:text-leaf-dark" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
@@ -64,15 +65,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/app/plans?vue=epicerie" className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-spruce/70 transition-colors hover:bg-spruce/[0.05] hover:text-spruce">
             <Ico d={ICONS.cart} />Liste d&apos;épicerie
           </Link>
-          {isPro && (
-            <Link href="/pro" className="mt-2 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce">
-              <Ico d={ICONS.pro} />Portail pro
-            </Link>
-          )}
         </nav>
         <Link href="/app/journal?ajouter=1" className="btn-primary mt-6 min-h-12 justify-center"><Ico d={ICONS.plus} />Ajouter un aliment</Link>
         <div className="mt-auto">
-          <UserMenu me={me} isPro={isPro} onLogout={logout} placement="up" />
+          <UserMenu me={me} onLogout={logout} placement="up" />
         </div>
       </aside>
 
@@ -80,7 +76,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile / tablet top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-spruce/[0.06] bg-paper/85 px-4 py-2.5 backdrop-blur lg:hidden">
           <Link href="/app" aria-label="I AM NUTRITION, mon espace"><BrandLogo height={32} /></Link>
-          <UserMenu me={me} isPro={isPro} onLogout={logout} placement="down" compact />
+          <div className="flex items-center gap-2">
+            <SpaceSwitch current="app" tone="light" compact />
+            <UserMenu me={me} onLogout={logout} placement="down" compact />
+          </div>
         </header>
 
         {/* Soft mint band behind every page title (Today has its own, by time of day). A background, not a layer:
@@ -161,8 +160,8 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
 }
 
 /** Avatar (first-name initial, Premium crown) opening the account menu. */
-function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
-  me: ReturnType<typeof useMe>["me"]; isPro: boolean; onLogout: () => void; placement: "up" | "down"; compact?: boolean;
+function UserMenu({ me, onLogout, placement, compact = false }: {
+  me: ReturnType<typeof useMe>["me"]; onLogout: () => void; placement: "up" | "down"; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -190,8 +189,6 @@ function UserMenu({ me, isPro, onLogout, placement, compact = false }: {
   const items: [string, string, string][] = [
     ["/app/profil", "Profil", ICONS.profile], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
-    ...(isPro ? [["/pro", "Portail pro", ICONS.pro] as [string, string, string]] : []),
-    ...(me.roles.includes("admin") || me.roles.includes("content") ? [["/admin", "Administration", ICONS.shield] as [string, string, string]] : []),
   ];
   return (
     <div ref={box} className="relative">

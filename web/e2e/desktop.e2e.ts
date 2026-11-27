@@ -37,6 +37,16 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.goto("/admin/forfaits");
   await expect(page.getByRole("radiogroup", { name: "Accès : Photo du repas" }).getByRole("radio", { name: "Premium" })).toHaveAttribute("aria-checked", "true");
 
+  // Space switch: from the admin to the pro portal, then back to the admin page that was open (Forfaits).
+  const spaces = page.getByRole("navigation", { name: "Changer d'espace" });
+  await expect(spaces.getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page");
+  await spaces.getByRole("link", { name: "Pro" }).click();
+  await expect(page).toHaveURL(/\/pro$/);
+  await page.getByRole("navigation", { name: "Changer d'espace" }).getByRole("link", { name: "Admin" }).click();
+  await expect(page).toHaveURL(/\/admin\/forfaits$/);
+  await page.getByRole("navigation", { name: "Changer d'espace" }).getByRole("link", { name: "Membre" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+
   // Give the "Contenu" access to a new account, then find it in the log.
   const email = uniqueEmail("contenu");
   expect((await page.request.post("/api/auth/register", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();

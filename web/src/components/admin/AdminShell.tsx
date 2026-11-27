@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { Card, ICONS, Ico } from "../app/ui";
 import { BrandLogo } from "../BrandLogo";
 import { useMe } from "../MeProvider";
+import { SpaceSwitch } from "../SpaceSwitch";
 
 const DASH = "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z";
 const LOG = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
@@ -51,7 +52,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh flex-col bg-[#0f2a20] px-4 py-6 text-white lg:flex">
         <Link href={isAdmin ? "/admin" : "/admin/plans"} className="px-3" aria-label="Administration, accueil"><BrandLogo height={38} light /></Link>
         <p className="mt-2 px-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#f2b75a]">Administration</p>
-        <nav aria-label="Administration" className="mt-8 flex flex-col gap-1">
+        <div className="mt-5"><SpaceSwitch current="admin" tone="dark" /></div>
+        <nav aria-label="Administration" className="mt-6 flex flex-col gap-1 overflow-y-auto">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} aria-current={n.active ? "page" : undefined}
               className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold ${n.active ? "bg-white/12 text-white" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
@@ -61,15 +63,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-white/10 pt-4">
           <p className="truncate px-3 pb-2 text-[12px] text-white/50">{me.email} · {isAdmin ? "Admin" : "Contenu"}</p>
-          <Link href="/app" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-white/70 hover:bg-white/[0.06] hover:text-white"><Ico d={ICONS.back} />Mon espace</Link>
           <button type="button" onClick={logout} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-white/70 hover:bg-white/[0.06] hover:text-white"><Ico d={ICONS.logout} />Déconnexion</button>
         </div>
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 bg-[#0f2a20] text-white lg:hidden">
           <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-            <Link href={isAdmin ? "/admin" : "/admin/plans"} aria-label="Administration, accueil" className="flex items-center gap-2"><BrandLogo height={28} light /><span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#f2b75a]">Admin</span></Link>
-            <Link href="/app" aria-label="Mon espace" className="grid h-11 w-11 place-items-center rounded-full text-white/75"><Ico d={ICONS.back} /></Link>
+            <Link href={isAdmin ? "/admin" : "/admin/plans"} aria-label="Administration, accueil" className="flex items-center gap-2"><BrandLogo height={28} light /></Link>
+            <SpaceSwitch current="admin" tone="dark" compact />
           </div>
           <nav aria-label="Administration" className="flex gap-1 overflow-x-auto px-3 pb-2.5 [scrollbar-width:none]">
             {nav.map((n) => (
