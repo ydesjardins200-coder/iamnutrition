@@ -2,33 +2,33 @@ import type { StaticImageData } from "next/image";
 import proteine from "@/assets/supplements/proteine.png";
 
 /**
- * Products shown on the home page. Only the Protéine photo is final (HD, transparent PNG).
- * The others temporarily use the same jar with the "Photo à venir" mention:
- * when a photo is received, add it to src/assets/supplements/ (transparent PNG, ~900 px tall),
- * import it here and remove `photoPending`.
+ * Shop products as shown before the catalog from the API arrives (and if it cannot be reached).
+ * Names, prices, formats, photos and order are managed in Admin › Boutique: the API is the authority.
+ * Only the Protéine jar has a photo in the site's own files; a product without an uploaded photo shows this jar
+ * with the "Photo à venir" mention.
  */
 export interface Product {
-  /** Stable identifier: must match the key in api appsettings (Shop:Products). */
+  /** Stable identifier (kept in carts and in the pros' recommendations). */
   id: string;
   name: string;
   brand: string;
-  image: StaticImageData;
-  photoPending?: boolean;
-  /** Price in cents (CAD, before tax). null = price to be confirmed (shown "Prix à venir", checkout blocked). */
+  /** Price in cents (CAD, before tax). null = price to come (shown "Prix à venir", checkout blocked). */
   priceCents: number | null;
-  /** Format sold (e.g. "1 kg, 30 portions"). null = to be confirmed. */
+  /** Format sold (e.g. "1 kg, 30 portions"). null = not set. */
   format: string | null;
+  /** Photo uploaded in the admin (/api/images/…). null = the site's own jar. */
+  imageUrl: string | null;
 }
 
-/** Display catalog. The API stays the price authority at checkout (it refuses a different price). */
+const p = (id: string, name: string, brand: string): Product => ({ id, name, brand, priceCents: null, format: null, imageUrl: null });
+
 export const SUPPLEMENT_PRODUCTS: Product[] = [
-  { id: "proteine", name: "Protéine", brand: "I AM NUTRITION", image: proteine, priceCents: null, format: null },
-  { id: "greens", name: "GREENS", brand: "I AM NUTRITION", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "electrolytes", name: "Électrolytes", brand: "I AM NUTRITION", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "pre-entrainement", name: "Pré-entraînement", brand: "I AM NUTRITION", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "creatine", name: "Créatine", brand: "XPN", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "esto-control", name: "Esto Control", brand: "XPN", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "probio-7", name: "Probio 7", brand: "XPN", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "cool-down", name: "Cool Down", brand: "XPN", image: proteine, photoPending: true, priceCents: null, format: null },
-  { id: "synermag", name: "Synermag", brand: "XPN", image: proteine, photoPending: true, priceCents: null, format: null },
+  p("proteine", "Protéine", "I AM NUTRITION"), p("greens", "GREENS", "I AM NUTRITION"), p("electrolytes", "Électrolytes", "I AM NUTRITION"),
+  p("pre-entrainement", "Pré-entraînement", "I AM NUTRITION"), p("creatine", "Créatine", "XPN"), p("esto-control", "Esto Control", "XPN"),
+  p("probio-7", "Probio 7", "XPN"), p("cool-down", "Cool Down", "XPN"), p("synermag", "Synermag", "XPN"),
 ];
+
+/** The jar shown when no photo was uploaded. */
+export const FALLBACK_JAR: StaticImageData = proteine;
+/** True when the product shows the temporary jar (no uploaded photo, and not the Protéine itself). */
+export const photoPending = (x: Product) => !x.imageUrl && x.id !== "proteine";

@@ -4,23 +4,25 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import podium from "@/assets/supplements/fond-podium.jpg";
 import { formatMoney } from "@/lib/shop";
-import { SUPPLEMENT_PRODUCTS as PRODUCTS } from "@/lib/supplements";
+import { FALLBACK_JAR, photoPending, type Product as ShopProduct } from "@/lib/supplements";
 import { useCart } from "./shop/CartProvider";
 
 /**
  * "Nos suppléments" section.
  * Desktop ≥1280: compact 2:1 stage, the podium photo (square) is framed so that the stone podium
- * is always at the same place (top at ~66 %, front face 70–96 %); the 9 products stand on it.
+ * is always at the same place (top at ~66 %, front face 70–96 %); the products on sale stand on it
+ * (9 fill the podium; fewer are centred, more get narrower).
  * Clicking a product opens the purchase drawer.
  * Below: scroll-snap carousel of glass cards on the same photo.
- * The background contains no product: the photos (lib/supplements.ts) are placed on top.
+ * The background contains no product: the photos (uploaded in Admin › Boutique) are placed on top.
  */
 export function SupplementsSection() {
   const root = useRef<HTMLElement>(null);
   const track = useRef<HTMLUListElement>(null);
   const [visible, setVisible] = useState(false);
   const [active, setActive] = useState(0);
-  const { openWith, qty } = useCart();
+  const { openWith, qty, catalog } = useCart();
+  const PRODUCTS = catalog.products;
 
   useEffect(() => {
     const el = root.current;
@@ -82,9 +84,9 @@ export function SupplementsSection() {
         <div {...reveal(0, "absolute inset-x-0 top-[11%] mx-auto max-w-[1440px] px-20")}>{header}</div>
 
         {/* Products on the top of the podium (base at 66 %), labels on its front face. */}
-        <ul className="absolute bottom-[9%] left-[13%] right-[12%] top-[36%] grid grid-cols-9 gap-[0.9%]">
+        <ul className="absolute bottom-[9%] left-[13%] right-[12%] top-[36%] flex justify-center gap-[0.9%]">
           {PRODUCTS.map((p, i) => (
-            <li key={p.name} {...reveal(i + 1, "group relative")}>
+            <li key={p.id} {...reveal(i + 1, "group relative")} style={{ ...reveal(i + 1).style, width: `${100 / Math.max(9, PRODUCTS.length)}%` }}>
               <button type="button" onClick={() => openWith(p.id)} aria-label={`${p.name} (${p.brand}) : ajouter au panier`}
                 className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-leaf" />
               <div className="absolute inset-x-0 top-0 bottom-[45.5%] flex items-end justify-center">
@@ -95,7 +97,7 @@ export function SupplementsSection() {
                 <div lang="fr" className="hyphens-auto font-display text-[clamp(12px,1.02vw,15px)] font-bold leading-tight text-spruce">{p.name}</div>
                 <div className="mt-0.5 text-[11px] font-medium tracking-wide text-spruce/70">{p.brand}</div>
                 {p.priceCents !== null && <div className="mt-0.5 text-[12px] font-bold text-spruce">{formatMoney(p.priceCents)}</div>}
-                {p.photoPending && <Pending />}
+                {photoPending(p) && <Pending />}
                 {qty(p.id) > 0 && <span className="absolute -right-1.5 -top-2 grid h-6 min-w-6 place-items-center rounded-full bg-leaf px-1.5 text-[11px] font-bold text-white shadow">{qty(p.id)}</span>}
               </div>
               <span aria-hidden className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 rounded-full bg-spruce px-3 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">+ Panier</span>
@@ -119,7 +121,7 @@ export function SupplementsSection() {
           className="relative mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-[calc(50%-130px)] pb-4 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-leaf/60 sm:px-8 [&::-webkit-scrollbar]:hidden"
         >
           {PRODUCTS.map((p, i) => (
-            <li key={p.name} aria-label={`${i + 1} sur ${PRODUCTS.length}`} {...reveal(i + 1, "w-[260px] shrink-0 snap-center")}>
+            <li key={p.id} aria-label={`${i + 1} sur ${PRODUCTS.length}`} {...reveal(i + 1, "w-[260px] shrink-0 snap-center")}>
               <div className="flex h-full flex-col items-center rounded-[28px] border border-white/70 bg-white/50 p-5 shadow-[0_18px_40px_-24px_rgba(18,55,42,.45)] backdrop-blur-md">
                 <div className="relative flex h-52 w-full items-end justify-center">
                   <span aria-hidden className="absolute inset-x-[16%] bottom-0 top-0 rounded-t-full bg-gradient-to-b from-sprout/50 to-white/10" />
@@ -130,7 +132,7 @@ export function SupplementsSection() {
                   <div className="font-display text-lg font-bold text-spruce">{p.name}</div>
                   <div className="text-xs font-medium tracking-wide text-spruce/65">{p.brand}</div>
                   {p.priceCents !== null && <div className="mt-1 font-bold text-spruce">{formatMoney(p.priceCents)}</div>}
-                  {p.photoPending && <Pending />}
+                  {photoPending(p) && <Pending />}
                 </div>
                 <button type="button" onClick={() => openWith(p.id)}
                   className="mt-4 min-h-11 w-full rounded-full bg-spruce px-4 text-sm font-semibold text-white transition hover:bg-leaf">
@@ -146,7 +148,7 @@ export function SupplementsSection() {
           <ArrowButton dir="prev" disabled={active === 0} onClick={() => scrollTo(active - 1)} />
           <div className="flex items-center rounded-full border border-white/70 bg-white/70 px-1.5 shadow-sm backdrop-blur" role="group" aria-label="Choisir un produit">
             {PRODUCTS.map((p, i) => (
-              <button key={p.name} type="button" onClick={() => scrollTo(i)} aria-label={`Voir ${p.name}`} aria-current={i === active}
+              <button key={p.id} type="button" onClick={() => scrollTo(i)} aria-label={`Voir ${p.name}`} aria-current={i === active}
                 className="grid h-11 w-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-leaf">
                 <span className={`block h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${i === active ? "w-5 bg-spruce" : "w-2 bg-spruce/25"}`} />
               </button>
@@ -163,13 +165,16 @@ function Pending() {
   return <span className="mx-auto mt-1 inline-block rounded-full bg-citrus/20 px-2 py-0.5 text-[10px] font-semibold text-[#7a4c0c]">Photo à venir</span>;
 }
 
-function Product({ p, className, sizes }: { p: (typeof PRODUCTS)[number]; className: string; sizes: string }) {
+function Product({ p, className, sizes }: { p: ShopProduct; className: string; sizes: string }) {
+  const cls = `w-auto max-w-full object-contain drop-shadow-[0_10px_12px_rgba(18,55,42,.22)] ${className}`;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (p.imageUrl) return <img src={p.imageUrl} alt={`${p.name}, ${p.brand}`} loading="lazy" className={cls} />;
   return (
     <Image
-      src={p.image}
-      alt={p.photoPending ? `Photo à venir pour ${p.name} (${p.brand}) : pot I AM NUTRITION temporaire` : `Pot ${p.name}, ${p.brand}`}
+      src={FALLBACK_JAR}
+      alt={photoPending(p) ? `Photo à venir pour ${p.name} (${p.brand}) : pot I AM NUTRITION temporaire` : `Pot ${p.name}, ${p.brand}`}
       sizes={sizes}
-      className={`w-auto max-w-full object-contain drop-shadow-[0_10px_12px_rgba(18,55,42,.22)] ${className}`}
+      className={cls}
     />
   );
 }

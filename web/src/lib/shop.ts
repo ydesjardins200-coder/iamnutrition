@@ -1,21 +1,42 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { SUPPLEMENT_PRODUCTS, type Product } from "./supplements";
 
 /**
- * Shop rules (display). To fill in when Dominic/Yan confirm:
- * - SHIPPING_CENTS: flat shipping fee (null = to be confirmed)
- * - FREE_SHIPPING_FROM_CENTS: free shipping from this subtotal (null = none)
- * Taxes: calculated at checkout (depend on the delivery address).
+ * Shop catalog: products, prices and shipping come from the API (Admin › Boutique). The site starts with the
+ * built-in list (no prices) and replaces it when the API answers. The API stays the price authority at checkout.
+ * Taxes: calculated at checkout (they depend on the delivery address).
  */
-export const SHOP = {
-  currency: "CAD",
-  SHIPPING_CENTS: null as number | null,
-  FREE_SHIPPING_FROM_CENTS: null as number | null,
-  MAX_QTY: 10,
-};
+export interface ShopCatalog {
+  products: Product[];
+  /** Flat shipping fee in cents; null = to be confirmed (checkout closed). */
+  shippingCents: number | null;
+  /** Free shipping from this subtotal; null = never. */
+  freeShippingFromCents: number | null;
+  maxQty: number;
+}
+
+export const DEFAULT_CATALOG: ShopCatalog = { products: SUPPLEMENT_PRODUCTS, shippingCents: null, freeShippingFromCents: null, maxQty: 10 };
+
+let pending: Promise<ShopCatalog> | null = null;
+/** One request per page load, shared by everything that shows the shop. */
+export function loadCatalog(fresh = false): Promise<ShopCatalog> {
+  if (fresh) pending = null;
+  pending ??= fetch("/api/shop/catalog")
+    .then((r) => (r.ok ? (r.json() as Promise<ShopCatalog>) : DEFAULT_CATALOG))
+    .then((c) => (Array.isArray(c.products) ? c : DEFAULT_CATALOG))
+    .catch(() => DEFAULT_CATALOG);
+  return pending;
+}
+
+export function useShopCatalog(): ShopCatalog {
+  const [catalog, setCatalog] = useState(DEFAULT_CATALOG);
+  useEffect(() => { let on = true; loadCatalog().then((c) => { if (on) setCatalog(c); }); return () => { on = false; }; }, []);
+  return catalog;
+}
 
 export type CartLine = { id: string; qty: number };
-
-export const productById = (id: string): Product | undefined => SUPPLEMENT_PRODUCTS.find((p) => p.id === id);
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
 export const formatMoney = (cents: number) => money.format(cents / 100);
@@ -28,10 +49,11 @@ export interface CartTotals {
   pricesReady: boolean;
 }
 
-export function cartTotals(lines: CartLine[]): CartTotals {
+/** Lines whose product left the shop are ignored. */
+export function cartTotals(lines: CartLine[], catalog: ShopCatalog): CartTotals {
   let count = 0, subtotal = 0, ready = true;
   for (const l of lines) {
-    const p = productById(l.id);
+    const p = catalog.products.find((x) => x.id === l.id);
     if (!p || l.qty <= 0) continue;
     count += l.qty;
     if (p.priceCents === null) ready = false;
@@ -39,8 +61,8 @@ export function cartTotals(lines: CartLine[]): CartTotals {
   }
   let shipping: number | null = null;
   if (count > 0 && ready) {
-    if (SHOP.FREE_SHIPPING_FROM_CENTS !== null && subtotal >= SHOP.FREE_SHIPPING_FROM_CENTS) shipping = 0;
-    else shipping = SHOP.SHIPPING_CENTS;
+    if (catalog.freeShippingFromCents !== null && subtotal >= catalog.freeShippingFromCents) shipping = 0;
+    else shipping = catalog.shippingCents;
   }
   return { count, subtotalCents: subtotal, shippingCents: shipping, pricesReady: ready && count > 0 };
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { proApi, type ClientAppData, type ClientSupplement, type LinkStatus } from "@/lib/api";
-import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
+import { useShopCatalog } from "@/lib/shop";
 import { addDays, dayLabel, todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 import { Card, ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, Spinner, nf0, nf1 } from "../app/ui";
@@ -78,7 +78,7 @@ export function SupplementsCard({ clientId }: { clientId: string }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { proApi.supplements(clientId).then(setList).catch(() => setList([])); }, [clientId]);
-  const available = SUPPLEMENT_PRODUCTS.filter((p) => !list?.some((s) => s.productId === p.id));
+  const available = useShopCatalog().products.filter((p) => !list?.some((s) => s.productId === p.id));
 
   async function add(e: React.FormEvent) {
     e.preventDefault();

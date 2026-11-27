@@ -38,11 +38,11 @@ Rien de tout ça n'empêche de travailler : sans clé, la fonction concernée re
 | `Stripe__Prices__SixMonths` | `price_…` (49,99 $) |
 | `Stripe__Prices__Yearly` | `price_…` (79,99 $) |
 | `Stripe__AutomaticTax` | `false` |
-| `Shop__Products__<id>__PriceCents` | prix en cents avant taxes, pour chaque supplément : `proteine`, `greens`, `electrolytes`, `pre-entrainement`, `creatine`, `esto-control`, `probio-7`, `cool-down`, `synermag` |
-| `Shop__ShippingCents` | frais de livraison fixes, en cents |
-| `Shop__FreeShippingFromCents` | livraison gratuite à partir de (cents), facultatif |
 
-Les prix des suppléments affichés sur le site sont dans `web/src/lib/supplements.ts` et doivent être identiques (sinon le paiement est refusé).
+Boutique de suppléments : plus de variables Railway. Tout se règle dans l'app, **Admin › Boutique** :
+- [ ] le prix de chaque produit (vide = « Prix à venir », pas achetable), son format et sa photo (pot sur fond transparent)
+- [ ] les frais de livraison (vide = boutique fermée) et le montant pour la livraison gratuite
+- [ ] retirer de la vente les produits pas prêts
 
 ## 3. Courriels (Resend) : demande le domaine
 Le code est prêt (bienvenue, mot de passe oublié, confirmation des demandes pro). Sans ces variables, rien n'est envoyé.
@@ -118,7 +118,7 @@ Dans l'app (/admin) :
 - [ ] Portail Stripe : annulation → « Se termine le … »
 - [ ] Webhook : tentatives d'envoi en 200 dans Stripe
 - [ ] Admin › Membres : le membre test apparaît Premium, son MRR compte au tableau de bord
-- [ ] Achat test d'un supplément (une fois les prix en place)
+- [ ] Achat test d'un supplément (une fois les prix et la livraison inscrits dans Admin › Boutique)
 - [ ] Photo du repas et « en une phrase » avec un compte Premium
 - [ ] Sur iPhone, app installée : notifications, scan de code-barres, mode sombre
 - [ ] « Mot de passe oublié » de bout en bout

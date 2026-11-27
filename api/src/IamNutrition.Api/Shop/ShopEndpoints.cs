@@ -15,9 +15,10 @@ public static class ShopEndpoints
         var g = app.MapGroup("/api/shop").WithTags("Shop");
 
         // One-time purchase, with or without an account. Stripe collects email and delivery address.
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, IOptions<ShopOptions> shop, IOptions<StripeOptions> stripeOpt, IConfiguration config, IStripeClient stripe) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, ShopCatalog catalog, IOptions<StripeOptions> stripeOpt, IConfiguration config, IStripeClient stripe) =>
         {
-            var (cart, error) = ShopPricing.Price(shop.Value, req.Items);
+            var shop = await catalog.OptionsAsync(); // prices and shipping from Admin › Boutique
+            var (cart, error) = ShopPricing.Price(shop, req.Items);
             switch (error)
             {
                 case ShopPricing.Error.Empty: return Results.Problem("Panier vide.", statusCode: 400);
@@ -47,7 +48,7 @@ public static class ShopEndpoints
                         ProductData = new SessionLineItemPriceDataProductDataOptions { Name = l.Name, Metadata = new() { ["productId"] = l.Id } },
                     },
                 }).ToList(),
-                ShippingAddressCollection = new SessionShippingAddressCollectionOptions { AllowedCountries = [.. shop.Value.ShippingCountries] },
+                ShippingAddressCollection = new SessionShippingAddressCollectionOptions { AllowedCountries = [.. shop.ShippingCountries] },
                 ShippingOptions =
                 [
                     new SessionShippingOptionOptions

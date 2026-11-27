@@ -637,6 +637,18 @@ export const recipesApi = {
   copy: (id: number) => request<Recipe>(`/recipes/${id}/copy`, { method: "POST", body: json({}) }),
 };
 
+/** Admin › Boutique: supplements, prices, shipping (admin role). */
+export interface AdminShopProduct { id: string; name: string; brand: string; format: string | null; priceCents: number | null; imageUrl: string | null; isActive: boolean; position: number }
+export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
+export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position">;
+export const shopAdminApi = {
+  get: () => request<AdminShop>("/admin/shop"),
+  create: (p: ShopProductEdit) => request<AdminShopProduct>("/admin/shop/products", { method: "POST", body: json(p) }),
+  save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
+  order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
+  settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),
+};
+
 /** Admin › Notifications: a push notification to all members, Premium or free ones. */
 export interface BroadcastState {
   configured: boolean; reach: { all: number; premium: number; free: number }; sentLast24h: number; maxPerDay: number;
