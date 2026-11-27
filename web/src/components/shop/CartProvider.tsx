@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { cartTotals, SHOP, type CartLine, type CartTotals } from "@/lib/shop";
+import { cartTotals, useShopCatalog, type CartLine, type CartTotals, type ShopCatalog } from "@/lib/shop";
 
 interface CartCtx {
+  /** Products, prices and shipping from Admin › Boutique. */
+  catalog: ShopCatalog;
   lines: CartLine[];
   totals: CartTotals;
   open: boolean;
@@ -22,6 +24,7 @@ const KEY = "iam_cart_v1";
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
+  const catalog = useShopCatalog();
 
   useEffect(() => {
     try {
@@ -32,12 +35,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch { /* ignore */ } }, [lines]);
 
   const setQty = useCallback((id: string, qty: number) => {
-    const q = Math.max(0, Math.min(SHOP.MAX_QTY, Math.round(qty)));
+    const q = Math.max(0, Math.min(catalog.maxQty, Math.round(qty)));
     setLines((ls) => {
       if (q === 0) return ls.filter((l) => l.id !== id);
       return ls.some((l) => l.id === id) ? ls.map((l) => (l.id === id ? { id, qty: q } : l)) : [...ls, { id, qty: q }];
     });
-  }, []);
+  }, [catalog.maxQty]);
   const qty = useCallback((id: string) => lines.find((l) => l.id === id)?.qty ?? 0, [lines]);
   const openWith = useCallback((id?: string) => {
     if (id) setLines((ls) => (ls.some((l) => l.id === id) ? ls : [...ls, { id, qty: 1 }]));
@@ -47,8 +50,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clear = useCallback(() => setLines((ls) => (ls.length ? [] : ls)), []);
 
   const value = useMemo<CartCtx>(() => ({
-    lines, totals: cartTotals(lines), open, setOpen, qty, setQty, clear, openWith,
-  }), [lines, open, qty, setQty, clear, openWith]);
+    catalog, lines, totals: cartTotals(lines, catalog), open, setOpen, qty, setQty, clear, openWith,
+  }), [catalog, lines, open, qty, setQty, clear, openWith]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

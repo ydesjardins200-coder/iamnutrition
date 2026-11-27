@@ -5,17 +5,17 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, ApiError } from "@/lib/api";
-import { formatMoney, productById, SHOP } from "@/lib/shop";
-import { SUPPLEMENT_PRODUCTS } from "@/lib/supplements";
+import { formatMoney } from "@/lib/shop";
+import { FALLBACK_JAR } from "@/lib/supplements";
 import { usePrefersReducedMotion } from "../hero/shared";
 import { useCart, useCartOptional } from "./CartProvider";
 
 /**
- * Purchase drawer: the 9 products with quantity, totals, and checkout (Stripe, with or without an account).
+ * Purchase drawer: the products on sale (Admin › Boutique) with quantity, totals, and checkout (Stripe, with or without an account).
  * As long as a price is not confirmed, checkout is blocked and the price shows "Prix à venir".
  */
 export function CartDrawer() {
-  const { open, setOpen, lines, qty, setQty, totals } = useCart();
+  const { open, setOpen, lines, qty, setQty, totals, catalog } = useCart();
   const reduced = usePrefersReducedMotion();
   const closeBtn = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,8 @@ export function CartDrawer() {
   async function checkout() {
     setBusy(true); setError(null);
     try {
-      const items = lines.map((l) => ({ id: l.id, qty: l.qty, unitPriceCents: productById(l.id)?.priceCents ?? 0 }));
+      const items = lines.filter((l) => catalog.products.some((p) => p.id === l.id))
+        .map((l) => ({ id: l.id, qty: l.qty, unitPriceCents: catalog.products.find((p) => p.id === l.id)?.priceCents ?? 0 }));
       window.location.href = (await api.shopCheckout(items)).url;
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409
@@ -74,12 +75,15 @@ export function CartDrawer() {
 
             {/* Catalog (stable order: no jumping on add) */}
             <ul className="flex-1 divide-y divide-line/60 overflow-y-auto px-5 sm:px-6">
-              {SUPPLEMENT_PRODUCTS.map((p) => {
+              {catalog.products.map((p) => {
                 const q = qty(p.id);
                 return (
                   <li key={p.id} className="flex items-center gap-3.5 py-3.5">
                     <div className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-2xl ${q > 0 ? "bg-sprout/70" : "bg-white"} ring-1 ring-line/70 transition-colors`}>
-                      <Image src={p.image} alt="" sizes="64px" className="h-12 w-auto object-contain" />
+                      {p.imageUrl
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={p.imageUrl} alt="" loading="lazy" className="h-12 w-auto object-contain" />
+                        : <Image src={FALLBACK_JAR} alt="" sizes="64px" className="h-12 w-auto object-contain" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold leading-tight">{p.name}</div>
@@ -88,7 +92,7 @@ export function CartDrawer() {
                         {p.priceCents !== null ? formatMoney(p.priceCents) : <span className="font-medium text-[#7a4c0c]">Prix à venir</span>}
                       </div>
                     </div>
-                    <Stepper value={q} name={p.name} onChange={(v) => setQty(p.id, v)} />
+                    <Stepper value={q} name={p.name} max={catalog.maxQty} onChange={(v) => setQty(p.id, v)} />
                   </li>
                 );
               })}
@@ -135,7 +139,7 @@ function Row({ label, value, muted = false }: { label: string; value: string; mu
   );
 }
 
-function Stepper({ value, name, onChange }: { value: number; name: string; onChange: (v: number) => void }) {
+function Stepper({ value, name, max, onChange }: { value: number; name: string; max: number; onChange: (v: number) => void }) {
   if (value === 0) {
     return (
       <button type="button" onClick={() => onChange(1)} aria-label={`Ajouter ${name} au panier`}
@@ -149,7 +153,7 @@ function Stepper({ value, name, onChange }: { value: number; name: string; onCha
     <div className="flex items-center rounded-full bg-white ring-1 ring-line" role="group" aria-label={`Quantité de ${name}`}>
       <button type="button" className={b} onClick={() => onChange(value - 1)} aria-label={value === 1 ? `Retirer ${name}` : `Diminuer ${name}`}>{value === 1 ? <TrashIcon /> : "−"}</button>
       <span className="w-6 text-center font-semibold tabular-nums" aria-live="polite">{value}</span>
-      <button type="button" className={b} onClick={() => onChange(value + 1)} disabled={value >= SHOP.MAX_QTY} aria-label={`Augmenter ${name}`}>+</button>
+      <button type="button" className={b} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Augmenter ${name}`}>+</button>
     </div>
   );
 }

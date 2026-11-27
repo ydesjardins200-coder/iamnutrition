@@ -37,6 +37,24 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.goto("/admin/forfaits");
   await expect(page.getByRole("radiogroup", { name: "Accès : Photo du repas" }).getByRole("radio", { name: "Premium" })).toHaveAttribute("aria-checked", "true");
 
+  // Shop: a price set in the admin shows on the site's home page.
+  await page.goto("/admin/boutique");
+  await expect(page.getByText("La boutique est fermée.")).toBeVisible();
+  const proteine = page.getByRole("listitem").filter({ hasText: "Protéine" }).first();
+  await proteine.getByRole("button", { name: "Modifier" }).click();
+  await proteine.getByLabel(/^Prix avant taxes/).fill("59,99");
+  await proteine.getByRole("button", { name: "Enregistrer Protéine" }).click();
+  await expect(proteine.getByText("59,99 $")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("59,99 $").first()).toBeAttached();
+  // Back to "prix à venir" (the other tests expect the shop as it was).
+  await page.goto("/admin/boutique");
+  const again = page.getByRole("listitem").filter({ hasText: "Protéine" }).first();
+  await again.getByRole("button", { name: "Modifier" }).click();
+  await again.getByLabel(/^Prix avant taxes/).fill("");
+  await again.getByRole("button", { name: "Enregistrer Protéine" }).click();
+  await expect(again.getByText("prix à venir")).toBeVisible();
+
   // Notification to all members: the page opens, the preview follows what is typed.
   await page.goto("/admin/notifications");
   await page.getByLabel(/^Titre/).fill("10 nouvelles recettes");

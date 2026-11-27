@@ -526,3 +526,30 @@ public sealed class StoredImage
     public byte[] Data { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>A supplement sold in the shop, managed in Admin › Boutique. The price here is the one charged at checkout.</summary>
+public sealed class ShopProductRow
+{
+    /// <summary>Stable identifier (slug): kept in carts and in the pros' recommendations.</summary>
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Brand { get; set; } = "";
+    /// <summary>Format sold, e.g. "1 kg, 30 portions".</summary>
+    public string? Format { get; set; }
+    /// <summary>Cents CAD before tax. Null = price to come: shown, not purchasable.</summary>
+    public long? PriceCents { get; set; }
+    public string? ImageUrl { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int Position { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Shop settings (single row, Id = 1).</summary>
+public sealed class ShopSettingsRow
+{
+    public int Id { get; set; } = 1;
+    /// <summary>Flat shipping fee in cents. Null = shop closed (checkout refused).</summary>
+    public long? ShippingCents { get; set; }
+    public long? FreeShippingFromCents { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}

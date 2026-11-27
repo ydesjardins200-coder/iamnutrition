@@ -1815,6 +1815,60 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_manages_shop_products_prices_and_shipping()
+    {
+        var anon = factory.NewClient();
+        JsonElement P(JsonElement cat, string id) => cat.GetProperty("products").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
+        var before = await anon.GetFromJsonAsync<JsonElement>("/api/shop/catalog");
+        Assert.Equal(9, before.GetProperty("products").GetArrayLength());
+        // Seeded from the configuration, in the site's original order, the brand out of the name.
+        Assert.Equal("proteine", before.GetProperty("products")[0].GetProperty("id").GetString());
+        Assert.Equal("Créatine", P(before, "creatine").GetProperty("name").GetString());
+        Assert.Equal("XPN", P(before, "creatine").GetProperty("brand").GetString());
+        Assert.Equal(JsonValueKind.Null, P(before, "proteine").GetProperty("priceCents").ValueKind);
+
+        var edit = new { name = "Protéine", brand = "I AM NUTRITION", format = (string?)"1 kg, 30 portions", priceCents = (long?)5999, imageUrl = (string?)null, isActive = true };
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await SignedInAsync()).PutAsJsonAsync("/api/admin/shop/products/proteine", edit)).StatusCode);
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/shop/products/proteine", edit with { priceCents = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/shop/products/proteine", edit with { imageUrl = "https://ailleurs.example/pot.png" })).StatusCode);
+        try
+        {
+            (await admin.PutAsJsonAsync("/api/admin/shop/products/proteine", edit)).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync("/api/admin/shop/settings", new { shippingCents = 1200, freeShippingFromCents = 10000 })).EnsureSuccessStatusCode();
+            var cat = await anon.GetFromJsonAsync<JsonElement>("/api/shop/catalog");
+            Assert.Equal(5999, P(cat, "proteine").GetProperty("priceCents").GetInt64());
+            Assert.Equal("1 kg, 30 portions", P(cat, "proteine").GetProperty("format").GetString());
+            Assert.Equal(1200, cat.GetProperty("shippingCents").GetInt64());
+            // Checkout now prices with the admin's values: an old price shown by the site is refused.
+            Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsJsonAsync("/api/shop/checkout", new { items = new[] { new { id = "proteine", qty = 1, unitPriceCents = 4999 } } })).StatusCode);
+
+            // New product, identifier from the name; hidden products leave the catalog; order.
+            var created = await admin.PostAsJsonAsync("/api/admin/shop/products", edit with { name = "Collagène marin", priceCents = 3499, format = null });
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            Assert.Equal("collagene-marin", (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString());
+            Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/admin/shop/products", edit with { name = "Collagène Marin" })).StatusCode);
+            (await admin.PutAsJsonAsync("/api/admin/shop/products/greens", edit with { name = "GREENS", priceCents = null, format = null, isActive = false })).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync("/api/admin/shop/order", new { ids = new[] { "collagene-marin", "proteine" } })).EnsureSuccessStatusCode();
+            cat = await anon.GetFromJsonAsync<JsonElement>("/api/shop/catalog");
+            Assert.Equal(["collagene-marin", "proteine"], cat.GetProperty("products").EnumerateArray().Take(2).Select(p => p.GetProperty("id").GetString()).ToArray());
+            Assert.DoesNotContain(cat.GetProperty("products").EnumerateArray(), p => p.GetProperty("id").GetString() == "greens");
+            Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/shop/checkout", new { items = new[] { new { id = "greens", qty = 1, unitPriceCents = 0 } } })).StatusCode);
+
+            var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+            Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "shop.product.edit" && (a.GetProperty("details").GetString() ?? "").Contains("prix à venir → 59,99 $"));
+        }
+        finally
+        {
+            // Back to a closed shop for the other tests.
+            await admin.PutAsJsonAsync("/api/admin/shop/products/proteine", edit with { priceCents = null, format = null });
+            await admin.PutAsJsonAsync("/api/admin/shop/products/greens", edit with { name = "GREENS", priceCents = null, format = null });
+            await admin.PutAsJsonAsync("/api/admin/shop/products/collagene-marin", edit with { name = "Collagène marin", priceCents = null, format = null, isActive = false });
+            await admin.PutAsJsonAsync("/api/admin/shop/settings", new { shippingCents = (long?)null, freeShippingFromCents = (long?)null });
+        }
+    }
+
+    [Fact]
     public async Task Shop_checkout_is_public_and_closed_until_prices_are_set()
     {
         var res = await factory.NewClient().PostAsJsonAsync("/api/shop/checkout", new { items = new[] { new { id = "proteine", qty = 1, unitPriceCents = 0 } } });

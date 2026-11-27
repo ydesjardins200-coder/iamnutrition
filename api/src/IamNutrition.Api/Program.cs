@@ -50,6 +50,7 @@ builder.Services.AddScoped<IAuthorizationHandler, PremiumHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, FeatureHandler>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<FeatureStore>();
+builder.Services.AddScoped<IamNutrition.Api.Shop.ShopCatalog>();
 
 builder.Services.AddIdentityApiEndpoints<AppUser>(o =>
     {
@@ -253,6 +254,7 @@ app.MapRecipeIdeas();
 app.MapPro();
 app.MapLinks();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
+IamNutrition.Api.Shop.ShopAdminEndpoints.MapShopAdmin(app);
 
 // ---------- Startup: migrations + seed ----------
 using (var scope = app.Services.CreateScope())
@@ -262,6 +264,8 @@ using (var scope = app.Services.CreateScope())
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
     if (db.Database.IsRelational()) await db.Database.MigrateAsync();
     else await db.Database.EnsureCreatedAsync();
+    var shopSeeded = await IamNutrition.Api.Shop.ShopCatalog.SeedAsync(db, sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<IamNutrition.Api.Shop.ShopOptions>>().Value);
+    if (shopSeeded > 0) log.LogInformation("{Count} produits de la boutique repris de la configuration", shopSeeded);
     var seeded = await FoodSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (seeded > 0) log.LogInformation("{Count} aliments importés", seeded);
     var filled = await FoodSeeder.BackfillAsync(db, app.Environment.ContentRootPath);

@@ -99,26 +99,27 @@ public static class LinkEndpoints
                 weights.Entries, await TrackingEndpoints.StreakAsync(db, own.Id, d)));
         });
 
-        pro.MapGet("/supplements", async (HttpContext http, AppDbContext db, IOptions<ShopOptions> shop) =>
+        pro.MapGet("/supplements", async (HttpContext http, AppDbContext db, ShopCatalog shop) =>
         {
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
             var list = await db.ClientSupplements.AsNoTracking().Where(s => s.ProfileId == c.Id).OrderBy(s => s.CreatedAt).ToListAsync();
-            return Results.Ok(list.Select(s => new SupplementDto(s.Id, s.ProductId, ProductName(shop.Value, s.ProductId), s.Note, s.CreatedAt)));
+            var names = await shop.NamesAsync();
+            return Results.Ok(list.Select(s => new SupplementDto(s.Id, s.ProductId, ProductName(names, s.ProductId), s.Note, s.CreatedAt)));
         });
 
-        pro.MapPost("/supplements", async (SupplementRequest r, HttpContext http, AppDbContext db, IOptions<ShopOptions> shop, TimeProvider clock, IamNutrition.Api.Notifications.Notifier notifier) =>
+        pro.MapPost("/supplements", async (SupplementRequest r, HttpContext http, AppDbContext db, ShopCatalog shop, TimeProvider clock, IamNutrition.Api.Notifications.Notifier notifier) =>
         {
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
-            if (!shop.Value.Products.ContainsKey(r.ProductId ?? "")) return Results.Problem("Produit inconnu.", statusCode: 400);
+            if (!(await shop.OptionsAsync()).Products.ContainsKey(r.ProductId ?? "")) return Results.Problem("Produit inconnu.", statusCode: 400);
             if ((r.Note?.Length ?? 0) > 500) return Results.Problem("Note trop longue.", statusCode: 400);
             if (await db.ClientSupplements.AnyAsync(s => s.ProfileId == c.Id && s.ProductId == r.ProductId)) return Results.Problem("Déjà recommandé.", statusCode: 409);
             var s = new ClientSupplement { ProfileId = c.Id, ProductId = r.ProductId!, Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim(), CreatedAt = clock.GetUtcNow() };
             db.ClientSupplements.Add(s);
             await db.SaveChangesAsync();
             await notifier.NotifyLinkedClientAsync(c.Id, new IamNutrition.Api.Notifications.PushMessage("I AM NUTRITION", "Ton professionnel t'a fait une nouvelle recommandation.", "/app", "pro"));
-            return Results.Ok(new SupplementDto(s.Id, s.ProductId, ProductName(shop.Value, s.ProductId), s.Note, s.CreatedAt));
+            return Results.Ok(new SupplementDto(s.Id, s.ProductId, ProductName(await shop.NamesAsync(), s.ProductId), s.Note, s.CreatedAt));
         });
 
         pro.MapDelete("/supplements/{sid:guid}", async (Guid sid, HttpContext http, AppDbContext db) =>
@@ -222,16 +223,17 @@ public static class LinkEndpoints
             return await MealPlanEndpoints.CopyToJournalAsync(db, plan, own.Id, r, clock);
         }).WithTags("Links");
 
-        me.MapGet("/shared/supplements", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, IOptions<ShopOptions> shop) =>
+        me.MapGet("/shared/supplements", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, ShopCatalog shop) =>
         {
             var uid = http.User.UserId();
             var links = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null).ToListAsync();
             var result = new List<SharedSupplement>();
+            var names = await shop.NamesAsync();
             foreach (var l in links)
             {
                 var name = await ProNameAsync(db, users, l.ProUserId);
                 var items = await db.ClientSupplements.AsNoTracking().Where(s => s.ProfileId == l.ClientProfileId).OrderBy(s => s.CreatedAt).ToListAsync();
-                result.AddRange(items.Select(s => new SharedSupplement(s.ProductId, ProductName(shop.Value, s.ProductId), s.Note, name, s.CreatedAt)));
+                result.AddRange(items.Select(s => new SharedSupplement(s.ProductId, ProductName(names, s.ProductId), s.Note, name, s.CreatedAt)));
             }
             return Results.Ok(result);
         }).WithTags("Links");
@@ -264,5 +266,5 @@ public static class LinkEndpoints
         return string.IsNullOrWhiteSpace(u?.ProDisplayName) ? "Ton professionnel" : u.ProDisplayName;
     }
 
-    private static string ProductName(ShopOptions shop, string id) => shop.Products.TryGetValue(id, out var p) && p.Name.Length > 0 ? p.Name : id;
+    private static string ProductName(Dictionary<string, string> names, string id) => names.TryGetValue(id, out var n) && n.Length > 0 ? n : id;
 }

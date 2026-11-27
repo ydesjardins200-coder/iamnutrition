@@ -1,8 +1,9 @@
 namespace IamNutrition.Api.Shop;
 
 /// <summary>
-/// Supplements shop (config section "Shop"). The SERVER prices are the only authority at checkout.
-/// Keep in sync with web/src/lib/supplements.ts (display); a difference is refused (409).
+/// Supplements shop. The SERVER prices are the only authority at checkout (a different price shown is refused, 409).
+/// Since Admin › Boutique, products, prices and shipping live in the database (<see cref="ShopCatalog"/>); the config
+/// section "Shop" gives the first content, the delivery countries and the maximum quantity.
 /// </summary>
 public sealed class ShopOptions
 {
