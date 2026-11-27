@@ -357,5 +357,7 @@ test("liste d'épicerie sans plan : la page Plans explique pourquoi", async ({ p
   await member(page.request, "epicerie");
   await page.goto("/app/plans?vue=epicerie");
   await expect(page.getByText("Pas encore de liste d'épicerie.")).toBeVisible();
+  // A member with a single space gets no space switch.
+  await expect(page.getByRole("navigation", { name: "Changer d'espace" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
 });
