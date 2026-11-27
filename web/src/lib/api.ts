@@ -645,6 +645,9 @@ export const contentApi = {
   food: (id: number) => request<ContentFoodFull>(`/admin/content/foods/${id}`),
   save: (id: number, f: ContentFoodEdit) => request<ContentFood>(`/admin/content/foods/${id}`, { method: "PUT", body: json(f) }),
   create: (f: ContentFoodEdit) => request<ContentFood>("/admin/content/foods", { method: "POST", body: json(f) }),
+  /** Refused (409, with the reason) when a journal, a recipe, a plan, a favourite or a fridge uses it. */
+  deleteFood: (id: number) => request<void>(`/admin/content/foods/${id}`, { method: "DELETE" }),
+  deleteRecipe: (id: number) => request<void>(`/admin/content/recipes/${id}`, { method: "DELETE" }),
   uploadImage: (b: Blob) => request<{ url: string }>("/admin/content/images", { method: "POST", body: b, headers: { "Content-Type": b.type } }),
   photos: (q: string) => request<{ url: string; foods: number }[]>(`/admin/content/photos?q=${encodeURIComponent(q)}`),
   misses: () => request<SearchMiss[]>("/admin/content/search-misses"),

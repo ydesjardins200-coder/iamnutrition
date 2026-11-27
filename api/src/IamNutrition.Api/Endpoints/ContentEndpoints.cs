@@ -105,6 +105,13 @@ public static class ContentEndpoints
             return Results.Created($"/api/admin/content/foods/{f.Id}", Row(f));
         });
 
+        // Only a food nobody uses. Otherwise: deactivate it (it leaves the search, the journals keep their values).
+        g.MapDelete("/foods/{id:int}", async (int id, HttpContext http, AppDbContext db) =>
+        {
+            var f = await db.Foods.FirstOrDefaultAsync(x => x.Id == id && x.OwnerProfileId == null && x.Source != "recipe");
+            return f is null ? Results.NotFound() : await DeleteSharedAsync(db, http, f, "food.delete", "Cet aliment", "Désactive-le plutôt : il sortira de la recherche.");
+        });
+
         g.MapGet("/search-misses", async (AppDbContext db, CancellationToken ct) =>
             Results.Ok(await db.FoodSearchMisses.AsNoTracking().OrderByDescending(m => m.Count).ThenByDescending(m => m.LastAt).Take(60)
                 .Select(m => new MissRow(m.Term, m.Count, m.LastAt)).ToListAsync(ct)));
@@ -139,6 +146,27 @@ public static class ContentEndpoints
     }
 
     private static FoodRow Row(Food f) => new(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.Source, f.ImageUrl, f.IsActive, f.EditedAt);
+
+    /// <summary>
+    /// Deletes a shared food or recipe only when nothing points to it: no journal entry, no recipe using it as an
+    /// ingredient, no plan (members' plans and plan types), no favourite, no fridge item. Otherwise 409 with the counts.
+    /// </summary>
+    internal static async Task<IResult> DeleteSharedAsync(AppDbContext db, HttpContext http, Food f, string action, string what, string instead)
+    {
+        var uses = new (int N, string One, string Many)[]
+        {
+            (await db.FoodLog.CountAsync(x => x.FoodId == f.Id), "entrée de journal", "entrées de journal"),
+            (await db.Set<RecipeIngredient>().CountAsync(x => x.FoodId == f.Id), "recette", "recettes"),
+            (await db.MealPlanItems.CountAsync(x => x.FoodId == f.Id), "ligne de plan", "lignes de plan"),
+            (await db.Set<FavoriteFood>().CountAsync(x => x.FoodId == f.Id), "favori", "favoris"),
+            (await db.Set<FridgeItem>().CountAsync(x => x.FoodId == f.Id), "aliment de frigo", "aliments de frigo"),
+        }.Where(u => u.N > 0).Select(u => $"{u.N} {(u.N > 1 ? u.Many : u.One)}").ToList();
+        if (uses.Count > 0) return Results.Problem($"{what} est utilisé ({string.Join(", ", uses)}) : on ne peut pas le supprimer. {instead}", statusCode: 409);
+        db.Foods.Remove(f);
+        await db.SaveChangesAsync();
+        await AdminEndpoints.AuditAsync(db, http, action, f.Name);
+        return Results.NoContent();
+    }
 
     private static string? Invalid(FoodEdit r)
     {

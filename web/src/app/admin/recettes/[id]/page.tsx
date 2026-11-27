@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DeleteButton } from "@/components/admin/DeleteButton";
 import { PhotoPicker } from "@/components/admin/PhotoPicker";
 import { GROUP } from "@/components/app/FoodPicker";
 import { ErrorNote, ICONS, Ico, Spinner, nf0, nf1 } from "@/components/app/ui";
@@ -150,6 +151,7 @@ export default function AdminRecipe() {
             <button type="button" onClick={save} disabled={busy || !name.trim() || rows.length === 0} className="btn-primary mt-4 min-h-12 w-full justify-center">
               {busy ? "Enregistrement…" : isNew ? "Créer la recette" : "Enregistrer"}</button>
             {saved && <p role="status" className="mt-2 text-center text-sm font-semibold text-leaf">Enregistré</p>}
+            {!isNew && <DeleteButton what="cette recette" onDelete={async () => { await contentApi.deleteRecipe(Number(id)); router.replace("/admin/recettes"); }} />}
           </section>
           <PhotoPicker value={image} name={name} allowUrl onPick={(u) => { setImage(u); touch(); }} />
         </div>

@@ -19,8 +19,9 @@ public static class ExtraFoodSeeder
     {
         var path = Path.Combine(contentRoot, SeedFile);
         if (!File.Exists(path)) return 0;
-        var existing = (await db.Foods.Where(f => f.Source == Source).Select(f => f.Name).ToListAsync(ct)).ToHashSet();
-        var foods = Load(path).Where(f => !existing.Contains(f.Name)).ToList();
+        // Once: after that the list belongs to the admin (a food renamed or deleted there must not come back).
+        if (await db.Foods.AnyAsync(f => f.Source == Source, ct)) return 0;
+        var foods = Load(path);
         if (foods.Count == 0) return 0;
         db.Foods.AddRange(foods);
         await db.SaveChangesAsync(ct);
