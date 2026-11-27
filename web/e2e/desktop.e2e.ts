@@ -37,13 +37,19 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.goto("/admin/forfaits");
   await expect(page.getByRole("radiogroup", { name: "Accès : Photo du repas" }).getByRole("radio", { name: "Premium" })).toHaveAttribute("aria-checked", "true");
 
-  // Space switch: from the admin to the pro portal, then back to the admin page that was open (Forfaits).
+  // Notification to all members: the page opens, the preview follows what is typed.
+  await page.goto("/admin/notifications");
+  await page.getByLabel(/^Titre/).fill("10 nouvelles recettes");
+  await expect(page.getByLabel("Aperçu").getByText("10 nouvelles recettes")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Tous les membres/ })).toHaveAttribute("aria-checked", "true");
+
+  // Space switch: from the admin to the pro portal, then back to the admin page that was open (Notifications).
   const spaces = page.getByRole("navigation", { name: "Changer d'espace" });
   await expect(spaces.getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page");
   await spaces.getByRole("link", { name: "Pro" }).click();
   await expect(page).toHaveURL(/\/pro$/);
   await page.getByRole("navigation", { name: "Changer d'espace" }).getByRole("link", { name: "Admin" }).click();
-  await expect(page).toHaveURL(/\/admin\/forfaits$/);
+  await expect(page).toHaveURL(/\/admin\/notifications$/);
   await page.getByRole("navigation", { name: "Changer d'espace" }).getByRole("link", { name: "Membre" }).click();
   await expect(page).toHaveURL(/\/app$/);
 

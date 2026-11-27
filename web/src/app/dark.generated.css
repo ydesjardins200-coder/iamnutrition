@@ -22,6 +22,7 @@
 :root[data-theme="dark"] .bg-\[\#f7faf5\] { background-color: hsl(96 32% 13%); }
 :root[data-theme="dark"] .bg-\[\#f8fbf5\] { background-color: hsl(90 32% 13%); }
 :root[data-theme="dark"] .bg-\[\#fbe3d9\] { background-color: hsl(18 32% 16%); }
+:root[data-theme="dark"] .bg-\[\#fbeae6\] { background-color: hsl(11 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#fbeceb\] { background-color: hsl(4 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#fcefd6\] { background-color: hsl(39 32% 16%); }
 :root[data-theme="dark"] .bg-\[\#fcefd6\]\/70 { background-color: color-mix(in oklab, hsl(39 32% 16%) 70%, transparent); }
@@ -69,6 +70,7 @@
 :root[data-theme="dark"] .from-\[\#fbe9d2\] { --tw-gradient-from: hsl(34 32% 16%); }
 :root[data-theme="dark"] .from-\[\#fdf1dc\] { --tw-gradient-from: hsl(38 32% 15%); }
 :root[data-theme="dark"] .hover\:bg-\[\#c8dcee\]:hover { background-color: hsl(208 32% 18%); }
+:root[data-theme="dark"] .hover\:bg-\[\#fbeae6\]:hover { background-color: hsl(11 32% 15%); }
 :root[data-theme="dark"] .hover\:bg-\[\#fbeceb\]:hover { background-color: hsl(4 32% 14%); }
 :root[data-theme="dark"] .hover\:text-\[\#a3321f\]:hover { color: hsl(9 60% 80%); }
 :root[data-theme="dark"] .ring-\[\#e8dcc0\]\/60 { --tw-ring-color: color-mix(in oklab, hsl(42 32% 24%) 60%, transparent); }
@@ -94,6 +96,7 @@
 :root[data-theme="dark"] .text-\[\#6b4a10\] { color: hsl(38 60% 80%); }
 :root[data-theme="dark"] .text-\[\#6d4a77\] { color: hsl(287 23% 80%); }
 :root[data-theme="dark"] .text-\[\#6e4c79\] { color: hsl(285 23% 80%); }
+:root[data-theme="dark"] .text-\[\#7a2415\] { color: hsl(9 60% 80%); }
 :root[data-theme="dark"] .text-\[\#7a4c0c\] { color: hsl(35 60% 80%); }
 :root[data-theme="dark"] .text-\[\#8a2a20\] { color: hsl(6 60% 80%); }
 :root[data-theme="dark"] .text-\[\#8a3a26\] { color: hsl(12 57% 80%); }

@@ -328,6 +328,8 @@ public sealed class NotificationSettings
     public bool WeeklyRecapEnabled { get; set; } = true;
     /// <summary>"Mon frigo": what expires within 2 days (daily, 17 h) and what has not been used for 14 days (Saturday, 10 h).</summary>
     public bool FridgeEnabled { get; set; } = true;
+    /// <summary>News sent by the team to all members (Admin › Notifications).</summary>
+    public bool NewsEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

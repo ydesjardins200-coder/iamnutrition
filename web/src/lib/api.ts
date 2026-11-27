@@ -355,6 +355,8 @@ export interface NotificationSettings {
   timeZone: string; mealsEnabled: boolean; breakfastAt: string; lunchAt: string; dinnerAt: string;
   weighInEnabled: boolean; weighInDay: WeekDay; weighInAt: string; waterEnabled: boolean; programEnabled: boolean; proEnabled: boolean; weeklyRecapEnabled: boolean;
   fridgeEnabled?: boolean;
+  /** News from the team (Admin › Notifications). */
+  newsEnabled?: boolean;
 }
 export interface NotificationConfig { enabled: boolean; publicKey: string | null; devices: number; settings: NotificationSettings | null }
 
@@ -633,6 +635,18 @@ export const recipesApi = {
   list: () => request<RecipeCard[]>("/recipes"),
   get: (id: number) => request<RecipePage>(`/recipes/${id}`),
   copy: (id: number) => request<Recipe>(`/recipes/${id}/copy`, { method: "POST", body: json({}) }),
+};
+
+/** Admin › Notifications: a push notification to all members, Premium or free ones. */
+export interface BroadcastState {
+  configured: boolean; reach: { all: number; premium: number; free: number }; sentLast24h: number; maxPerDay: number;
+  history: { at: string; actorEmail: string; title: string; details: string | null }[];
+}
+export interface BroadcastDraft { title: string; body: string; url: string; audience: "all" | "premium" | "free" }
+export const broadcastApi = {
+  state: () => request<BroadcastState>("/admin/broadcasts"),
+  test: (d: BroadcastDraft) => request<{ members: number; devices: number }>("/admin/broadcasts/test", { method: "POST", body: json(d) }),
+  send: (d: BroadcastDraft) => request<{ members: number; devices: number }>("/admin/broadcasts", { method: "POST", body: json(d) }),
 };
 
 export const contentApi = {
