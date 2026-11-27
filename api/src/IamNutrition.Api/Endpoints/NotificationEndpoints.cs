@@ -11,7 +11,7 @@ public static class NotificationEndpoints
 {
     public sealed record SettingsDto(
         string TimeZone, bool MealsEnabled, string BreakfastAt, string LunchAt, string DinnerAt,
-        bool WeighInEnabled, DayOfWeek WeighInDay, string WeighInAt, bool WaterEnabled, bool ProgramEnabled, bool ProEnabled, bool WeeklyRecapEnabled = true, bool FridgeEnabled = true);
+        bool WeighInEnabled, DayOfWeek WeighInDay, string WeighInAt, bool WaterEnabled, bool ProgramEnabled, bool ProEnabled, bool WeeklyRecapEnabled = true, bool FridgeEnabled = true, bool NewsEnabled = true);
     public sealed record ConfigDto(bool Enabled, string? PublicKey, int Devices, SettingsDto? Settings);
     public sealed record DeviceRequest(string? Endpoint, string? P256dh, string? Auth);
 
@@ -42,7 +42,7 @@ public static class NotificationEndpoints
             s.BreakfastAt = times[0]!.Value; s.LunchAt = times[1]!.Value; s.DinnerAt = times[2]!.Value;
             s.WeighInEnabled = r.WeighInEnabled; s.WeighInDay = r.WeighInDay; s.WeighInAt = times[3]!.Value;
             s.WaterEnabled = r.WaterEnabled; s.ProgramEnabled = r.ProgramEnabled; s.ProEnabled = r.ProEnabled; s.WeeklyRecapEnabled = r.WeeklyRecapEnabled;
-            s.FridgeEnabled = r.FridgeEnabled;
+            s.FridgeEnabled = r.FridgeEnabled; s.NewsEnabled = r.NewsEnabled;
             s.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(s));
@@ -89,7 +89,7 @@ public static class NotificationEndpoints
 
     private static SettingsDto ToDto(NotificationSettings s) => new(
         s.TimeZone, s.MealsEnabled, Fmt(s.BreakfastAt), Fmt(s.LunchAt), Fmt(s.DinnerAt), s.WeighInEnabled, s.WeighInDay, Fmt(s.WeighInAt),
-        s.WaterEnabled, s.ProgramEnabled, s.ProEnabled, s.WeeklyRecapEnabled, s.FridgeEnabled);
+        s.WaterEnabled, s.ProgramEnabled, s.ProEnabled, s.WeeklyRecapEnabled, s.FridgeEnabled, s.NewsEnabled);
 
     private static string Fmt(TimeOnly t) => t.ToString("HH:mm");
 

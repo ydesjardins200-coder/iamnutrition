@@ -701,6 +701,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<bool>("MealsEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NewsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ProEnabled")
                         .HasColumnType("boolean");
 

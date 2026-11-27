@@ -243,6 +243,7 @@ app.MapAdmin();
 app.MapContent();
 app.MapRecipes();
 app.MapImages();
+app.MapBroadcasts();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();

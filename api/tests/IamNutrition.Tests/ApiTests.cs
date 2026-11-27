@@ -1243,6 +1243,55 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_sends_a_notification_to_members_who_kept_news_on_at_most_three_a_day()
+    {
+        async Task<(HttpClient Client, string Endpoint)> WithDeviceAsync(HttpClient c, bool profile = true)
+        {
+            if (profile) (await c.PutAsJsonAsync("/api/profile", new { firstName = "B", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+            var endpoint = $"https://push.test/{Guid.NewGuid():N}";
+            (await c.PostAsJsonAsync("/api/notifications/devices", new { endpoint, p256dh = "key", auth = "auth" })).EnsureSuccessStatusCode();
+            return (c, endpoint);
+        }
+        var (a, ea) = await WithDeviceAsync(await SignedInAsync());
+        var (b, eb) = await WithDeviceAsync(await SignedInAsync());
+        var settings = new { timeZone = "America/Toronto", mealsEnabled = true, breakfastAt = "09:30", lunchAt = "13:30", dinnerAt = "19:30", weighInEnabled = false, weighInDay = "Monday", weighInAt = "07:30", waterEnabled = false, programEnabled = true, proEnabled = true, newsEnabled = false };
+        (await b.PutAsJsonAsync("/api/notifications/settings", settings)).EnsureSuccessStatusCode();
+        var (admin, eAdmin) = await WithDeviceAsync(await SignedInAsync("admin@test.local", "AdminPass123"), profile: false);
+
+        var draft = new { title = "Nouvelles recettes", body = "10 recettes viennent d'arriver dans l'app.", url = "/app/recettes", audience = "free" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await a.PostAsJsonAsync("/api/admin/broadcasts", draft)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft with { url = "https://ailleurs.example" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft with { title = "A" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft with { audience = "tout le monde" })).StatusCode);
+
+        // Test: the admin's own device only.
+        (await admin.PostAsJsonAsync("/api/admin/broadcasts/test", draft)).EnsureSuccessStatusCode();
+        Assert.Contains(draft.body, factory.Push.For(eAdmin));
+        Assert.Empty(factory.Push.For(ea));
+
+        // Free members: A gets it; B turned "Nouvelles" off; the admin (staff = Premium) is not in this audience.
+        var res = await (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(res.GetProperty("members").GetInt32() >= 1);
+        Assert.Single(factory.Push.For(ea));
+        Assert.Empty(factory.Push.For(eb));
+        Assert.Single(factory.Push.For(eAdmin));
+
+        // Premium: the admin; then everyone; the 4th send of the day is refused.
+        (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft with { audience = "premium", body = "Pour les membres Premium." })).EnsureSuccessStatusCode();
+        Assert.Contains("Pour les membres Premium.", factory.Push.For(eAdmin));
+        Assert.Single(factory.Push.For(ea));
+        (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft with { audience = "all", body = "Pour tout le monde." })).EnsureSuccessStatusCode();
+        Assert.Contains("Pour tout le monde.", factory.Push.For(ea));
+        Assert.Empty(factory.Push.For(eb));
+        Assert.Equal((HttpStatusCode)429, (await admin.PostAsJsonAsync("/api/admin/broadcasts", draft)).StatusCode);
+
+        var state = await admin.GetFromJsonAsync<JsonElement>("/api/admin/broadcasts");
+        Assert.Equal(3, state.GetProperty("sentLast24h").GetInt32());
+        Assert.Equal("Nouvelles recettes", state.GetProperty("history")[0].GetProperty("title").GetString());
+        Assert.True(state.GetProperty("reach").GetProperty("all").GetInt32() >= 2);
+    }
+
+    [Fact]
     public void Streak_freeze_forgives_one_missed_day_per_week()
     {
         // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.

@@ -21,6 +21,8 @@ const ACTION: Record<string, string> = {
   "food.create": "a ajouté l'aliment",
   "seed.recipes": "a ajouté",
   "seed.recipes.publish": "a publié",
+  "broadcast.send": "a envoyé la notification",
+  "broadcast.result": "· notification reçue :",
   "recipe.create": "a créé la recette",
   "recipe.delete": "a supprimé la recette",
   "food.delete": "a supprimé l'aliment",
