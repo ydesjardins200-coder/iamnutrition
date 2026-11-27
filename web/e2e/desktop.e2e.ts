@@ -92,6 +92,9 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.getByRole("button", { name: "Offrir Premium" }).click();
   await expect(page.getByText("Premium offert.", { exact: true })).toBeVisible();
   await expect(page.getByText("Testeur e2e").first()).toBeVisible();
+  // Billing section: this account never paid (and Stripe has no keys in the tests).
+  await expect(page.getByRole("heading", { name: "Facturation" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Facturation" }).getByText(/Stripe n'est pas encore configuré|n'a jamais payé/)).toBeVisible();
 
   // Content: add a food, find it in the list, rewrite a coach tip.
   const foodName = `Galette e2e ${Date.now()}`;

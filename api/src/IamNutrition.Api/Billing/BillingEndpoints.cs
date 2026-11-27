@@ -134,7 +134,7 @@ public static class BillingEndpoints
     }
 
     /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer.</summary>
-    internal static async Task SyncAsync(AppDbContext db, Stripe.Subscription s)
+    public static async Task SyncAsync(AppDbContext db, Stripe.Subscription s)
     {
         var row = await db.Subscriptions.FirstOrDefaultAsync(x => x.StripeCustomerId == s.CustomerId);
         if (row is null)

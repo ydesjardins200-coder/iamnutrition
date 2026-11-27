@@ -118,6 +118,9 @@ Dans l'app (/admin) :
 - [ ] Portail Stripe : annulation → « Se termine le … »
 - [ ] Webhook : tentatives d'envoi en 200 dans Stripe
 - [ ] Admin › Membres : le membre test apparaît Premium, son MRR compte au tableau de bord
+- [ ] Admin › Membres › fiche du membre test › Facturation (jamais testé sur le vrai Stripe, seulement sur un faux) : le paiement et la facture apparaissent; rembourser 1,00 $ puis vérifier le remboursement dans Stripe; « Annuler à la fin de la période » puis « Reprendre »; enfin rembourser le reste avec « Terminer aussi l'abonnement » et vérifier que le membre n'est plus Premium
+- [ ] Si la clé Stripe est une clé restreinte (`rk_…`) : lui donner Paiements (lecture), Remboursements (écriture), Factures (lecture), Abonnements (écriture), Sessions Checkout (écriture), Portail client (écriture)
+- [ ] Admin › Notifications : « M'envoyer un test » depuis un téléphone où les notifications sont activées
 - [ ] Achat test d'un supplément (une fois les prix et la livraison inscrits dans Admin › Boutique)
 - [ ] Photo du repas et « en une phrase » avec un compte Premium
 - [ ] Sur iPhone, app installée : notifications, scan de code-barres, mode sombre

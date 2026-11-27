@@ -139,6 +139,7 @@ builder.Services.AddSingleton<IStripeClient>(sp =>
     var o = sp.GetRequiredService<IOptions<StripeOptions>>().Value;
     return new StripeClient(o.IsConfigured ? o.SecretKey : "sk_test_not_configured");
 });
+builder.Services.AddSingleton<IBillingGateway, StripeBillingGateway>();
 
 // ---------- HTTP ----------
 // Enums as names only: "Active", never 99 (an unknown number used to be saved and crash the calculations later).
@@ -245,6 +246,7 @@ app.MapContent();
 app.MapRecipes();
 app.MapImages();
 app.MapBroadcasts();
+app.MapAdminBilling();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();
