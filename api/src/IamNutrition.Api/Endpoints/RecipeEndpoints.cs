@@ -99,6 +99,13 @@ public static class RecipeEndpoints
             await AdminEndpoints.AuditAsync(db, http, "recipe.edit", f.Name, f.IsActive ? null : "non publiée");
             return Results.Ok(new { id = f.Id });
         });
+
+        // Only a recipe nobody logged, copied into a plan or kept as a favourite. Otherwise: back to draft.
+        a.MapDelete("/{id:int}", async (int id, HttpContext http, AppDbContext db) =>
+        {
+            var f = await Shared(db).FirstOrDefaultAsync(x => x.Id == id);
+            return f is null ? Results.NotFound() : await ContentEndpoints.DeleteSharedAsync(db, http, f, "recipe.delete", "Cette recette", "Remets-la en brouillon plutôt : les membres ne la verront plus.");
+        });
     }
 
     private static Task<Food?> Load(AppDbContext db, int id, CancellationToken ct) =>

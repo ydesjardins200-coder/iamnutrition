@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { FoodTile } from "@/components/app/FoodVisual";
 import { ErrorNote, ICONS, Ico, Spinner, nf0 } from "@/components/app/ui";
+import { DeleteButton } from "@/components/admin/DeleteButton";
 import { PhotoPicker } from "@/components/admin/PhotoPicker";
 import { contentApi, type ContentFoodEdit, type FoodGroup, type FoodUnit } from "@/lib/api";
 
@@ -118,6 +119,7 @@ function FoodEditor() {
             <button type="button" onClick={save} disabled={busy} className="btn-primary min-h-12 !px-6">{busy ? "…" : isNew ? "Ajouter l'aliment" : "Enregistrer"}</button>
             {saved && <span role="status" className="text-sm font-semibold text-leaf">Enregistré</span>}
           </div>
+          {!isNew && <DeleteButton what="cet aliment" onDelete={async () => { await contentApi.deleteFood(Number(id)); router.replace("/admin/aliments"); }} />}
         </section>
         <PhotoPicker value={f.imageUrl} name={f.name} onPick={(u) => set({ imageUrl: u })} />
       </div>

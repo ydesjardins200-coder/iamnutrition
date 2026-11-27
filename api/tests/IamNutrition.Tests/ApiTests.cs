@@ -1211,6 +1211,38 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Admin_deletes_an_unused_food_or_recipe_but_not_one_in_use()
+    {
+        var admin = await SignedInAsync("admin@test.local", "AdminPass123");
+        var name = $"Jetable {Guid.NewGuid():N}"[..16];
+        var edit = new { name, group = "Carb", unit = "Gram", portion = 100, kcal = 100, proteinG = 2, carbG = 22, fatG = 0, fibreG = (double?)null, sodiumMg = (double?)null, satFatG = (double?)null, sugarG = (double?)null, glycemicIndex = (int?)null, imageUrl = (string?)null, isActive = true };
+        var foodId = (await (await admin.PostAsJsonAsync("/api/admin/content/foods", edit)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        // A recipe uses it: the food cannot be deleted, the message says why.
+        var recipe = new { name = $"Recette {name}", servings = 1, ingredients = new[] { new { foodId, quantity = 100 } }, description = (string?)null, instructions = (string?)null, prepMinutes = (int?)null, imageUrl = (string?)null, isActive = true };
+        var recipeId = (await (await admin.PostAsJsonAsync("/api/admin/content/recipes", recipe)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        var blocked = await admin.DeleteAsync($"/api/admin/content/foods/{foodId}");
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains("1 recette", await blocked.Content.ReadAsStringAsync());
+
+        // A member logged the recipe: it cannot be deleted either.
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "S", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.DeleteAsync($"/api/admin/content/recipes/{recipeId}")).StatusCode);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Lunch", foodId = recipeId, quantity = 1 })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/admin/content/recipes/{recipeId}")).StatusCode);
+
+        // The entry removed: the recipe goes, then the food.
+        (await c.DeleteAsync($"/api/journal/entries/{entry.GetProperty("id").GetGuid()}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/content/recipes/{recipeId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/content/foods/{foodId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/admin/content/foods/{foodId}")).StatusCode);
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "food.delete" && a.GetProperty("target").GetString() == name);
+    }
+
+    [Fact]
     public void Streak_freeze_forgives_one_missed_day_per_week()
     {
         // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.

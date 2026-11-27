@@ -80,6 +80,13 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await page.goto("/admin/aliments");
   await page.getByLabel("Rechercher un aliment").fill(foodName);
   await expect(page.getByRole("link", { name: new RegExp(foodName) })).toBeVisible();
+  // Nobody uses it: it can be deleted, in two steps.
+  await page.getByRole("link", { name: new RegExp(foodName) }).click();
+  await page.getByRole("button", { name: "Supprimer cet aliment" }).click();
+  await page.getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(page).toHaveURL(/\/admin\/aliments$/);
+  await page.getByLabel("Rechercher un aliment").fill(foodName);
+  await expect(page.getByRole("link", { name: new RegExp(foodName) })).toHaveCount(0);
   await page.goto("/admin/coach");
   const tip = page.getByLabel("Conseil : Belle semaine");
   await tip.fill("Super semaine, continue comme ça !");
