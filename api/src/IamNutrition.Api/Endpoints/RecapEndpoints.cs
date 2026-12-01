@@ -12,7 +12,9 @@ public static partial class RecapEndpoints
         DateOnly From, DateOnly To, int DaysLogged, double? AvgKcal, double? AvgProteinG, double? TargetKcal, double? TargetProteinG,
         int DaysOnTarget, int DaysProteinOk, double AvgWaterCups, double WaterTargetCups, int HabitsDone, int HabitsPossible,
         double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip,
-        WeekSodium? Sodium = null, WeekMicros? Micros = null, WeekGlycemic? Glycemic = null);
+        WeekSodium? Sodium = null, WeekMicros? Micros = null, WeekGlycemic? Glycemic = null,
+        // How many days of the week the averages cover: 7, or fewer when the member picked days.
+        int DaysSelected = 7);
 
     /// <summary>
     /// Carbohydrates by glycemic index (low ≤ 55, medium 56–69, high ≥ 70), as shares of the carbs whose food has a
@@ -76,15 +78,21 @@ public static partial class RecapEndpoints
             return Results.Ok(new { added = src.Count });
         }).WithTags("Journal");
 
-        // Last 7 days ending on `end` (default: today).
-        g.MapGet("/recap/week", async (DateOnly? end, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock,
+        // Last 7 days ending on `end` (default: today). `days` (yyyy-MM-dd, comma-separated) keeps only those days of the
+        // week in the averages (e.g. without the weekend); the weight, the streak and the tip stay those of the whole week.
+        g.MapGet("/recap/week", async (DateOnly? end, string? days, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock,
             Microsoft.Extensions.Options.IOptions<NutritionSettings> settings) =>
         {
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var to = end is { } e && e <= today && e >= new DateOnly(2020, 1, 7) ? e : today;
-            return Results.Ok(await BuildAsync(db, p, to, engine, clock, settings.Value));
+            var week = await BuildAsync(db, p, to, engine, clock, settings.Value);
+            var only = (days ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => DateOnly.TryParseExact(x, "yyyy-MM-dd", out var d) ? d : (DateOnly?)null)
+                .Where(d => d >= week.From && d <= week.To).Select(d => d!.Value).ToHashSet();
+            if (only.Count is 0 or 7) return Results.Ok(week);
+            return Results.Ok(await BuildAsync(db, p, to, engine, clock, settings.Value, only) with { Tip = week.Tip });
         }).WithTags("Journal");
 
         // The story of the week ending on `end` (a Sunday on the device; default: the last Sunday, or today if Sunday).
@@ -134,11 +142,15 @@ public static partial class RecapEndpoints
     [System.Text.RegularExpressions.GeneratedRegex(@"^(sel|poivre|huile|epice|vinaigre|cafe|the|eau|sucre|edulcorant|lait 2|lait 1|lait ecreme)\b")]
     private static partial System.Text.RegularExpressions.Regex Seasoning();
 
-    internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null)
+    /// <param name="only">The days of the week to keep in the averages (null = the 7 days).</param>
+    internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null,
+        IReadOnlySet<DateOnly>? only = null)
     {
         var from = to.AddDays(-6);
+        var span = only?.Count ?? 7;
         var t = NutritionEndpoints.TargetsFor(p, engine, clock);
         var entries = await db.FoodLog.AsNoTracking().Include(e => e.Food).Where(e => e.ProfileId == p.Id && e.Date >= from && e.Date <= to).ToListAsync();
+        if (only is not null) entries = entries.Where(e => only.Contains(e.Date)).ToList();
         var days = entries.GroupBy(e => e.Date)
             .Select(d => d.Aggregate(NutrientTotals.Zero, (a, e) => a + NutritionEngine.ForQuantity(e.Food!.ToNutrients(), e.Quantity))).ToList();
         double? avgKcal = days.Count > 0 ? Math.Round(days.Average(d => d.Kcal)) : null;
@@ -147,11 +159,12 @@ public static partial class RecapEndpoints
         var protOk = t is null ? 0 : days.Count(d => d.ProteinG >= t.ProteinG.Min);
 
         var habits = await db.HabitLogs.AsNoTracking().Where(h => h.ProfileId == p.Id && h.Date >= from && h.Date <= to).ToListAsync();
+        if (only is not null) habits = habits.Where(h => only.Contains(h.Date)).ToList();
         var waterTarget = t is null ? 8 : Math.Round(t.WaterCups);
-        var avgWater = Math.Round(habits.Sum(h => h.WaterCups) / 7.0, 1);
+        var avgWater = Math.Round(habits.Sum(h => h.WaterCups) / (double)span, 1);
         var allowed = HabitCodes.Allowed(p.FastingHabit);
         var done = habits.Sum(h => System.Numerics.BitOperations.PopCount((uint)(h.HabitsMask & allowed)));
-        var possible = HabitCodes.For(p.FastingHabit).Count() * 7;
+        var possible = HabitCodes.For(p.FastingHabit).Count() * span;
 
         var weights = await db.WeightLog.AsNoTracking().Where(w => w.ProfileId == p.Id && w.Date >= from && w.Date <= to).OrderBy(w => w.Date).ToListAsync();
         double? wStart = weights.Count > 0 ? weights[0].WeightKg : null, wEnd = weights.Count > 0 ? weights[^1].WeightKg : null;
@@ -163,7 +176,7 @@ public static partial class RecapEndpoints
         var glycemic = Glycemic(entries);
         return new WeekRecap(from, to, days.Count, avgKcal, avgProt, t is null ? null : Math.Round(t.TargetKcal), t is null ? null : Math.Round(t.ProteinRefG),
             onTarget, protOk, avgWater, waterTarget, done, possible, wStart, wEnd, change, streak, Tip(days.Count, avgKcal, avgProt, avgWater, waterTarget, t,
-                await db.CoachMessages.AsNoTracking().ToDictionaryAsync(x => x.Key, x => x.Text)), sodium, micros, glycemic);
+                await db.CoachMessages.AsNoTracking().ToDictionaryAsync(x => x.Key, x => x.Text)), sodium, micros, glycemic, span);
     }
 
     internal static WeekGlycemic? Glycemic(List<FoodLogEntry> entries)

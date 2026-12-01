@@ -1,24 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type UnitSystem, type WeekRecap } from "@/lib/api";
-import { addDays, fromISO, shortDate } from "@/lib/day";
+import { addDays, fromISO, shortDate, todayISO } from "@/lib/day";
 import { unitLabel } from "@/lib/format";
 import { MICRO_INFO } from "@/lib/micronutrients";
 import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
 
-/** Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday). */
+/**
+ * Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday).
+ * On the full card, each day is a button: touching it takes that day out of the averages (or puts it back),
+ * e.g. to see the weekdays without the weekend. The weight and the tip stay those of the whole week.
+ */
 export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; compact?: boolean }) {
   const [r, setR] = useState<WeekRecap | null>(null);
   const [logged, setLogged] = useState<Set<string> | null>(null);
+  /** The days counted (null = the 7 days). */
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const ask = useRef(0);
   useEffect(() => {
-    api.weekRecap().then((x) => {
+    api.weekRecap(todayISO()).then((x) => {
       setR(x);
       if (!compact) api.journalDays(x.from, x.to).then((l) => setLogged(new Set(l))).catch(() => {});
     }).catch(() => {});
   }, [compact]);
   if (!r) return null;
+
+  function pick(next: Set<string> | null) {
+    if (!r) return;
+    const sel = next && next.size < 7 ? next : null;
+    setPicked(sel);
+    setFailed(false);
+    const n = ++ask.current; // only the last answer counts when several days are touched quickly
+    api.weekRecap(r.to, sel ? [...sel] : undefined).then((x) => { if (ask.current === n) setR(x); }).catch(() => { if (ask.current === n) setFailed(true); });
+  }
+  function toggle(d: string) {
+    const all = Array.from({ length: 7 }, (_, i) => addDays(r!.from, i));
+    const next = new Set(picked ?? all);
+    if (next.has(d)) { if (next.size === 1) return; next.delete(d); } else next.add(d);
+    pick(next);
+  }
   if (compact && r.daysLogged === 0) return null;
 
   if (compact) return (
@@ -43,29 +66,38 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
     <section aria-labelledby="bilan" className="app-rise mb-4 scroll-mt-24 overflow-hidden rounded-[28px] bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)]">
       <div className="bg-spruce px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="bilan" className="font-display text-xl font-bold">Bilan des 7 derniers jours</h2>
+          <h2 id="bilan" className="font-display text-xl font-bold">{picked ? `Bilan de ${picked.size} jour${picked.size > 1 ? "s" : ""} sur 7` : "Bilan des 7 derniers jours"}</h2>
           <span className="text-sm text-[#c9e3b8]">{shortDate(r.from)} au {shortDate(r.to)}</span>
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="font-display text-[3rem] font-extrabold leading-none tracking-tight tabular-nums">{r.daysLogged} / 7</div>
+            <div className="font-display text-[3rem] font-extrabold leading-none tracking-tight tabular-nums">{r.daysLogged} / {r.daysSelected}</div>
             <div className="mt-1 text-sm text-[#c9e3b8]">jours notés{r.streak > 1 ? ` · série de ${r.streak} jours` : ""}</div>
           </div>
-          <ol className="flex gap-1.5" aria-label="Jours notés">
+          <ol className="flex gap-0.5" aria-label="Jours comptés dans le bilan">
             {days.map((d) => {
               const on = logged?.has(d) ?? false;
+              const counted = picked ? picked.has(d) : true;
               return (
-                <li key={d} className="flex flex-col items-center gap-1">
-                  <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${on ? "bg-[#a6dc8c] text-spruce" : "bg-white/10 text-white/60"}`}
-                    aria-label={`${fromISO(d).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric" })} : ${on ? "noté" : "non noté"}`}>
-                    {on ? <Ico d={ICONS.check} size={15} /> : fromISO(d).getDate()}
-                  </span>
-                  <span className="text-[11px] text-white/60" aria-hidden>{fromISO(d).toLocaleDateString("fr-CA", { weekday: "narrow" }).toUpperCase()}</span>
+                <li key={d}>
+                  <button type="button" aria-pressed={counted} onClick={() => toggle(d)}
+                    aria-label={`${fromISO(d).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric" })}, ${on ? "noté" : "non noté"}`}
+                    className="app-press flex min-h-14 w-10 flex-col items-center justify-center gap-1 rounded-xl">
+                    <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${!counted ? "border border-dashed border-white/45 text-white/70" : on ? "bg-[#a6dc8c] text-spruce" : "bg-white/10 text-white/60"}`}>
+                      {on ? <Ico d={ICONS.check} size={15} /> : fromISO(d).getDate()}
+                    </span>
+                    <span className="text-[11px] text-white/60" aria-hidden>{fromISO(d).toLocaleDateString("fr-CA", { weekday: "narrow" }).toUpperCase()}</span>
+                  </button>
                 </li>
               );
             })}
           </ol>
         </div>
+        <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-sm text-[#c9e3b8]" aria-live="polite">
+          {failed ? "Le calcul n'a pas fonctionné. Vérifie ta connexion." : picked
+            ? <>Moyennes calculées sur {picked.size === 1 ? "le jour choisi" : `les ${picked.size} jours choisis`}.<button type="button" onClick={() => pick(null)} className="min-h-11 font-bold text-white underline">Toute la semaine</button></>
+            : "Touche un jour pour l'enlever du calcul."}
+        </p>
       </div>
 
       <div className="grid gap-x-8 gap-y-5 px-5 py-6 sm:grid-cols-2 sm:px-7">

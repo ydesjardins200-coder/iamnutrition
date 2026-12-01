@@ -217,6 +217,18 @@ test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
   await page.goto("/app/progres");
   await expect(page.getByRole("heading", { name: "Bilan des 7 derniers jours" })).toBeVisible();
   await expect(page.getByText("2 / 7")).toBeVisible();
+
+  // Touch a day to take it out of the averages, then back to the whole week.
+  const todayLabel = new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", timeZone: "America/Toronto" });
+  const todayChip = page.getByRole("button", { name: `${todayLabel}, noté` });
+  await expect(todayChip).toHaveAttribute("aria-pressed", "true");
+  await todayChip.click();
+  await expect(page.getByRole("heading", { name: "Bilan de 6 jours sur 7" })).toBeVisible();
+  await expect(page.getByText("1 / 6")).toBeVisible();
+  await expect(todayChip).toHaveAttribute("aria-pressed", "false");
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Toute la semaine" }).click();
+  await expect(page.getByText("2 / 7")).toBeVisible();
 });
 
 test("épicerie scannée dans le frigo, puis le journal en retire (avec annulation)", async ({ page }) => {
