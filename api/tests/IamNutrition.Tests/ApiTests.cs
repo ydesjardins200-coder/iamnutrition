@@ -1161,7 +1161,8 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var clock = new FixedClock(at);
             await new IamNutrition.Api.Notifications.ReminderRunner(db, new IamNutrition.Api.Notifications.Notifier(db, factory.Push, clock), sp.GetRequiredService<NutritionEngine>(), clock).RunOnceAsync();
         }
-        Assert.Contains(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt : Yogourt") && m.Contains("Épinards"));
+        // "Mon frigo" was removed from the app: no more fridge reminders.
+        Assert.DoesNotContain(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt"));
         Assert.Equal(4, (await (await c.GetAsync("/api/account/export")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fridge").GetArrayLength());
     }
 

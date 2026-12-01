@@ -141,8 +141,6 @@ public static class TrainingEndpoints
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return NoProfile();
             if (BadDate(r.Date, clock)) return InvalidDate();
-            var ex = await db.Exercises.FirstOrDefaultAsync(e => e.Id == r.ExerciseId && e.IsActive);
-            if (ex is null) return Results.Problem("Exercice introuvable.", statusCode: 400);
             WorkoutPlanItem? item = null;
             if (r.PlanItemId is { } itemId)
             {
@@ -152,6 +150,10 @@ public static class TrainingEndpoints
                 if (await db.WorkoutLog.AnyAsync(e => e.ProfileId == p.Id && e.Date == r.Date && e.PlanItemId == itemId))
                     return Results.Problem("Déjà noté pour cette journée.", statusCode: 409);
             }
+            // A planned row is logged with its own exercise (even one retired from the library since); a free entry needs an active one.
+            var exId = item?.ExerciseId ?? r.ExerciseId;
+            var ex = await db.Exercises.FirstOrDefaultAsync(e => e.Id == exId && (e.IsActive || item != null));
+            if (ex is null) return Results.Problem("Exercice introuvable.", statusCode: 400);
             var entry = new WorkoutLogEntry { ProfileId = p.Id, Date = r.Date, ExerciseId = ex.Id, Exercise = ex, PlanItemId = item?.Id, CreatedAt = clock.GetUtcNow() };
             var error = Apply(entry, ex, r.Sets ?? item?.Sets, r.Amount ?? item?.Amount, r.WeightKg, r.Minutes, item?.RestSeconds, await WeightOnAsync(db, p, r.Date));
             if (error is not null) return Results.Problem(error, statusCode: 400);

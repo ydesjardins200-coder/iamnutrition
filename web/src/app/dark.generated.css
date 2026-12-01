@@ -11,10 +11,10 @@
 :root[data-theme="dark"] .bg-\[\#e5f5da\] { background-color: hsl(96 32% 16%); }
 :root[data-theme="dark"] .bg-\[\#ead7f0\] { background-color: hsl(286 32% 17%); }
 :root[data-theme="dark"] .bg-\[\#eaf4e1\] { background-color: hsl(92 32% 16%); }
+:root[data-theme="dark"] .bg-\[\#eef2ec\] { background-color: hsl(100 19% 15%); }
 :root[data-theme="dark"] .bg-\[\#eef5fb\] { background-color: hsl(208 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#eef6ec\] { background-color: hsl(108 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#efe3f3\] { background-color: hsl(285 32% 16%); }
-:root[data-theme="dark"] .bg-\[\#efe6f1\] { background-color: hsl(289 28% 15%); }
 :root[data-theme="dark"] .bg-\[\#efe6f2\] { background-color: hsl(285 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#f1f8ec\] { background-color: hsl(95 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#f4e8f7\] { background-color: hsl(288 32% 15%); }
@@ -28,6 +28,7 @@
 :root[data-theme="dark"] .bg-\[\#fcefd6\]\/70 { background-color: color-mix(in oklab, hsl(39 32% 16%) 70%, transparent); }
 :root[data-theme="dark"] .bg-\[\#fdf1dc\] { background-color: hsl(38 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#fdf3e3\] { background-color: hsl(37 32% 15%); }
+:root[data-theme="dark"] .bg-\[\#fdf6e8\] { background-color: hsl(40 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#ffd59a\] { background-color: hsl(35 32% 21%); }
 :root[data-theme="dark"] .bg-\[\#ffd9c9\] { background-color: hsl(18 32% 17%); }
 :root[data-theme="dark"] .bg-\[\#fff0cf\] { background-color: hsl(41 32% 16%); }
@@ -82,7 +83,6 @@
 :root[data-theme="dark"] .text-\[\#17683a\] { color: hsl(146 60% 80%); }
 :root[data-theme="dark"] .text-\[\#1d4f7a\] { color: hsl(208 60% 80%); }
 :root[data-theme="dark"] .text-\[\#1d5a80\] { color: hsl(203 60% 80%); }
-:root[data-theme="dark"] .text-\[\#1f5a47\] { color: hsl(161 49% 80%); }
 :root[data-theme="dark"] .text-\[\#216b38\] { color: hsl(139 53% 80%); }
 :root[data-theme="dark"] .text-\[\#235c26\] { color: hsl(123 45% 80%); }
 :root[data-theme="dark"] .text-\[\#2a2200\] { color: hsl(49 60% 80%); }

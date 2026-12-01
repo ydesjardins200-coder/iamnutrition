@@ -17,6 +17,7 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
     internal static readonly (TimeOnly At, double Share)[] Water = [(new(10, 30), 0.25), (new(14, 0), 0.5), (new(16, 30), 0.75)];
     internal static readonly TimeOnly ProgramAt = new(9, 0);
     internal static readonly TimeOnly RecapAt = new(18, 0);
+    internal const bool FridgeRemindersOn = false;
     internal static readonly TimeOnly FridgeExpiryAt = new(17, 0);
     internal static readonly TimeOnly FridgeUnusedAt = new(10, 0);
 
@@ -91,7 +92,8 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
         if (s.WeeklyRecapEnabled && date.DayOfWeek == DayOfWeek.Sunday && Due(time, RecapAt)
             && await db.FoodLog.AnyAsync(f => f.ProfileId == p.Id && f.Date > date.AddDays(-7) && f.Date <= date, ct))
             due.Add(("recap", new PushMessage("I AM NUTRITION", "Ta semaine est prête : viens voir ton résumé.", "/app/semaine", "recap")));
-        if (s.FridgeEnabled)
+        // "Mon frigo" was removed from the app (revamp, December 2026): its reminders are off. Data and routes are kept for now.
+        if (FridgeRemindersOn && s.FridgeEnabled)
         {
             if (Due(time, FridgeExpiryAt))
             {

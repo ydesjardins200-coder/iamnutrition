@@ -224,4 +224,37 @@ public sealed class TrainingTests(ApiFactory factory) : IClassFixture<ApiFactory
         var again = (await (await c.PostAsync("/api/account/disclaimer", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("disclaimerAcceptedAt").GetDateTimeOffset();
         Assert.True(Math.Abs((first - again).TotalMilliseconds) < 1);
     }
+    [Fact]
+    public async Task Planned_rows_keep_their_exercise_and_the_account_deletes_with_its_training_data()
+    {
+        var admin = await SignedInAsync("admin@test.local", profile: false);
+        var c = await SignedInAsync();
+        // An exercise used in a plan, then retired from the library.
+        var ex = new { name = $"Exercice retiré {Guid.NewGuid():N}", kind = "Strength", muscle = "Legs", equipment = "None", level = "Beginner", measure = "Reps", met = 4.0, instructions = (string?)null, imageUrl = (string?)null, isActive = true };
+        var exId = (await (await admin.PostAsJsonAsync("/api/admin/training/exercises", ex)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("exercise").GetProperty("id").GetInt32();
+        var plan = await (await c.PostAsJsonAsync("/api/training/plans", new { name = "P" })).Content.ReadFromJsonAsync<JsonElement>();
+        var id = plan.GetProperty("id").GetString();
+        var withItem = await (await c.PostAsJsonAsync($"/api/training/plans/{id}/items", new { dayIndex = 0, exerciseId = exId })).Content.ReadFromJsonAsync<JsonElement>();
+        var itemId = withItem.GetProperty("days")[0].GetProperty("items")[0].GetProperty("id").GetString();
+        (await admin.PutAsJsonAsync($"/api/admin/training/exercises/{exId}", ex with { isActive = false })).EnsureSuccessStatusCode();
+
+        // Checking the row off logs the row's own exercise, whatever exercise id is sent, even once retired.
+        var other = await ExerciseIdAsync("Pompes");
+        var entry = await (await c.PostAsJsonAsync("/api/training/entries", new { date = Monday, exerciseId = other, planItemId = itemId })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(exId, entry.GetProperty("exercise").GetProperty("id").GetInt32());
+        // But a retired exercise can no longer be added freely or to a plan.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/training/entries", new { date = Monday, exerciseId = exId, minutes = 10 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/training/plans/{id}/items", new { dayIndex = 1, exerciseId = exId })).StatusCode);
+        // The plan and the day still load.
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync($"/api/training/plans/{id}")).StatusCode);
+        Assert.Equal(1, (await c.GetFromJsonAsync<JsonElement>($"/api/training/day/{Monday:yyyy-MM-dd}")).GetProperty("entries").GetArrayLength());
+
+        // Deleting the account removes plans, journal and health answers with it.
+        var del = new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "Password123" }) };
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(del)).StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.WorkoutPlans.AnyAsync(w => w.Id == Guid.Parse(id!)));
+        Assert.False(await db.WorkoutLog.AnyAsync(e => e.ExerciseId == exId));
+    }
 }

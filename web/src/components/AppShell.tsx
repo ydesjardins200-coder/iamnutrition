@@ -12,7 +12,7 @@ import { useMe } from "./MeProvider";
 import { ThemeSync } from "./ThemeSync";
 
 /** The nutrition side: journal, plans, recipes, grocery list, my foods, weekly story. */
-const NUTRITION = ["/app/journal", "/app/plans", "/app/plans-types", "/app/recettes", "/app/aliments", "/app/semaine"];
+const NUTRITION = ["/app/journal", "/app/plans", "/app/plans-types", "/app/recettes", "/app/aliments"];
 const NAV = [
   { href: "/app", label: "Aujourd'hui", icon: ICONS.today },
   { href: "/app/journal", label: "Nutrition", icon: ICONS.journal, match: NUTRITION },
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const n = NAV.find((x) => x.href === href);
     return (n?.match ?? [href]).some((m) => path.startsWith(m));
   };
-  const inNutrition = NUTRITION.some((m) => path.startsWith(m));
+  const inNutrition = me.hasProfile && NUTRITION.some((m) => path.startsWith(m));
 
   async function logout() {
     await api.logout().catch(() => {});

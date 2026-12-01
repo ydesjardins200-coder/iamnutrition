@@ -80,27 +80,6 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
   await expect.poll(async () => JSON.stringify(await (await page.request.get("/api/my-foods")).json())).toContain("Assiette e2e");
 });
 
-test("que cuisiner : idées du frigo, à racheter, enregistrer la recette (fournisseur Fake)", async ({ page }) => {
-  const email = await member(page.request, "idees");
-  makePremium(email);
-  const st = await (await page.request.get("/api/fridge/ideas/status")).json();
-  test.skip(!st.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
-  const today = new Date().toLocaleDateString("en-CA");
-  expect((await page.request.post(`/api/fridge/bulk`, { data: { today, items: [
-    { name: "Poitrine de poulet", location: "Fridge" }, { name: "Épinards", location: "Fridge" },
-  ] } })).ok()).toBeTruthy();
-  await page.goto("/app/frigo");
-  await page.getByRole("button", { name: /Que cuisiner/ }).click();
-  await expect(page.getByText("Omelette aux légumes")).toBeVisible();
-  await expect(page.getByText("Dans ton frigo").first()).toBeVisible();
-  await expect(page.getByText(/demandes? restantes? aujourd/)).toBeVisible();
-  await page.getByRole("button", { name: /riz brun cuit à racheter/ }).first().click();
-  await expect(page.getByText("riz brun cuit : à racheter ✓").first()).toBeVisible();
-  await page.getByRole("button", { name: "Enregistrer dans Mes recettes" }).first().click();
-  await expect(page.getByRole("link", { name: "Enregistrée dans Mes recettes" })).toBeVisible();
-  await expectNoOverflow(page);
-});
-
 test("en une phrase : texte, révision, ajout (fournisseur Fake)", async ({ page }) => {
   const email = await member(page.request, "phrase");
   makePremium(email);
@@ -153,4 +132,86 @@ test("plan suivi dans le journal : prévu, mangé, remplacer, il te reste", asyn
   await expect(page.getByText(/Même apport en glucides/)).toBeVisible();
   await page.getByRole("dialog").getByRole("listitem").first().getByRole("button").click();
   await expect(page.getByText(/Journée du plan complétée/)).toBeVisible();
+});
+
+test("photo de l'étiquette : lecture du tableau, vérification, aliment enregistré (fournisseur Fake)", async ({ page }) => {
+  const email = await member(page.request, "etiquette");
+  makePremium(email);
+  const cfg = await (await page.request.get("/api/journal/photo/status")).json();
+  test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
+  await page.goto("/app/journal?repas=Snack&ajouter=1");
+  await page.getByRole("button", { name: /Photo de l'étiquette/ }).click();
+  await page.getByRole("checkbox", { name: "J'accepte" }).check();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.locator("input[type=file]:not([capture])").setInputFiles({
+    name: "etiquette.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
+  });
+  await expect(page.getByRole("heading", { name: "Vérifie les valeurs" })).toBeVisible();
+  await expect(page.getByLabel("Calories")).toHaveValue("150");
+  await expect(page.getByLabel("Sodium (mg)")).toHaveValue("95");
+  await page.getByLabel("Nom").fill("Barre e2e");
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Enregistrer dans Mes aliments" }).click();
+  // Straight to the quantity step, then in the journal.
+  await page.getByRole("button", { name: "Ajouter aux collations" }).click();
+  await expect(page.getByText("Barre e2e").first()).toBeVisible();
+  await expect.poll(async () => JSON.stringify(await (await page.request.get("/api/my-foods")).json())).toContain("Barre e2e");
+});
+
+test("entraînement : programme publié par l'admin, gratuit pour tous, Premium sinon", async ({ page, baseURL }) => {
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  const squat = Number(sql(`select "Id" from "Exercises" where "Name"='Squat au poids du corps'`));
+  const mk = async (name: string, free: boolean) => {
+    const p = await (await admin.post("/api/admin/training/programs", { data: { name, goal: "Start", level: "Beginner", place: "Home" } })).json();
+    for (const dayIndex of [0, 1, 2, 3, 4, 5, 6])
+      expect((await admin.post(`/api/admin/training/programs/${p.id}/items`, { data: { dayIndex, exerciseId: squat, sets: 3, amount: 12 } })).ok()).toBeTruthy();
+    expect((await admin.put(`/api/admin/training/programs/${p.id}`, { data: { summary: "Tous les jours", authorName: "Coach e2e", isFree: free, isPublished: true } })).ok()).toBeTruthy();
+    return p.id as string;
+  };
+  const stamp = Date.now();
+  await mk(`Départ e2e ${stamp}`, true);
+  await mk(`Force e2e ${stamp}`, false);
+
+  await member(page.request, "programme");
+  await page.goto("/app/entrainement?vue=programmes");
+  // The Premium program is locked for a free member.
+  await page.getByRole("link", { name: new RegExp(`Force e2e ${stamp}`) }).click();
+  await expect(page.getByRole("link", { name: /Commencer avec Premium/ })).toBeVisible();
+  await page.goto("/app/entrainement?vue=programmes");
+  await page.getByRole("link", { name: new RegExp(`Départ e2e ${stamp}`) }).click();
+  await expect(page).toHaveURL(/\/app\/entrainement\/programmes\//);
+  await expect(page.getByText(/semaines? · Par Coach e2e/)).toBeVisible();
+  await page.getByRole("button", { name: /Commencer ce programme/ }).click();
+  await expect(page).toHaveURL(/\/app\/entrainement\/plans\//);
+  await expect(page.getByRole("button", { name: "Suivi dans ma journée" })).toBeVisible();
+  // Today's session comes from the program: "Tout est fait" logs it.
+  await page.goto("/app/entrainement");
+  await page.getByRole("button", { name: "Tout est fait" }).click();
+  await expect(page.getByRole("heading", { name: "Séance terminée. Bravo!" })).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("publicités : rien avant l'approbation, puis le conseil s'affiche et compte ses affichages", async ({ page, baseURL }) => {
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  const title = `Conseil e2e ${Date.now()}`;
+  // Other tests' ads off, so this one is the only candidate for the space.
+  sql(`update "Ads" set "Status"='Paused' where "Status"='Approved'`);
+  const ad = await (await admin.post("/api/admin/ads", { data: { kind: "Internal", advertiserName: null, title, body: "Un texte.", ctaLabel: "Voir", url: "/app/produits", imageUrl: null, slot: "Today", audience: "All", startsOn: null, endsOn: null, priority: 5 } })).json();
+  await member(page.request, "pub");
+  await page.goto("/app");
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+  expect((await admin.post(`/api/admin/ads/${ad.id}/submit`)).ok()).toBeTruthy();
+  expect((await admin.post(`/api/admin/ads/${ad.id}/review`, { data: { approve: true } })).ok()).toBeTruthy();
+  await page.reload();
+  const card = page.getByRole("complementary", { name: "Conseil" });
+  await expect(card.getByText(title)).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(async () => Number(sql(`select "Impressions" from "Ads" where "Id"='${ad.id}'`))).toBeGreaterThanOrEqual(1);
+  await card.getByRole("link").click();
+  await expect(page).toHaveURL(/\/app\/produits/);
+  await expect.poll(async () => Number(sql(`select "Clicks" from "Ads" where "Id"='${ad.id}'`))).toBe(1);
 });

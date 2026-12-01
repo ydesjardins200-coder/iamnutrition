@@ -35,7 +35,8 @@ function Journal() {
   const [swapping, setSwapping] = useState<PlannedItem | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   useEffect(() => { if (used.length === 0) return; const t = setTimeout(() => setUsed([]), 7000); return () => clearTimeout(t); }, [used]);
-  const noteFridge = (entries: JournalEntry[]) => setUsed(entries.map((e) => e.fridge).filter((u): u is FridgeUse => !!u && u.before !== null));
+  // "Mon frigo" was removed from the app: nothing to report after an add.
+  const noteFridge = (_entries: JournalEntry[]) => { void _entries; };
 
   const load = useCallback((d: string) => {
     api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
@@ -59,7 +60,7 @@ function Journal() {
       const added: JournalEntry[] = [];
       for (const x of list) added.push(await api.addEntry({ date, ...x }));
       noteFridge(added);
-      if (!added.some((e) => e.fridge)) setToast(message);
+      setToast(message);
       await load(date);
     } catch (e) { setToast(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); }
     finally { setBusyKey(null); }

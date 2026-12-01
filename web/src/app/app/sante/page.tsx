@@ -71,7 +71,12 @@ export default function HealthPage() {
           <section className="mt-4 rounded-[24px] bg-white p-5 text-[14.5px] text-spruce/80 ring-1 ring-spruce/[0.06]">
             <h2 className="mb-3 font-display text-lg font-bold text-spruce">Avis légal</h2>
             <AvisLegal />
-            {hc.disclaimerAcceptedAt && <p className="mt-3 text-[13px] text-spruce/55">Accepté le {new Date(hc.disclaimerAcceptedAt).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}.</p>}
+            {hc.disclaimerAcceptedAt
+              ? <p className="mt-3 text-[13px] text-spruce/55">Accepté le {new Date(hc.disclaimerAcceptedAt).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}.</p>
+              : <button type="button" className="btn-primary mt-4 min-h-11" onClick={async () => {
+                  try { const r = await healthApi.acceptDisclaimer(); setHc((h) => h && { ...h, disclaimerAcceptedAt: r.disclaimerAcceptedAt }); setToast("Avis légal accepté"); }
+                  catch { setError("Impossible d'enregistrer."); }
+                }}>J&apos;ai lu et j&apos;accepte l&apos;avis légal</button>}
           </section>
         </div>
       )}
