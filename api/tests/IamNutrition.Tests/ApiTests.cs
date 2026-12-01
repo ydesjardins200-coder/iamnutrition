@@ -1653,6 +1653,18 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("5 jours", recap.GetProperty("tip").GetString());
         Assert.True(recap.GetProperty("targetKcal").GetDouble() > 1000);
 
+        // Only the days the member picked: averages, habits and water are over those days; the tip stays the week's.
+        (await c.PostAsJsonAsync("/api/journal", new { date = d(today), meal = "Dinner", foodId = fid, quantity = 4 })).EnsureSuccessStatusCode();
+        recap = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(7, recap.GetProperty("daysSelected").GetInt32());
+        var picked = await c.GetFromJsonAsync<JsonElement>($"/api/recap/week?days={d(today.AddDays(-1))},{d(today.AddDays(-3))},{d(today.AddDays(-30))},n-importe-quoi");
+        Assert.Equal(2, picked.GetProperty("daysSelected").GetInt32()); // the day outside the week and the garbage are ignored
+        Assert.Equal(1, picked.GetProperty("daysLogged").GetInt32());
+        Assert.True(picked.GetProperty("avgKcal").GetDouble() < recap.GetProperty("avgKcal").GetDouble()); // today (the bigger day) is left out
+        Assert.Equal(recap.GetProperty("habitsPossible").GetInt32() / 7 * 2, picked.GetProperty("habitsPossible").GetInt32());
+        Assert.Equal(recap.GetProperty("tip").GetString(), picked.GetProperty("tip").GetString());
+        Assert.Equal(7, (await c.GetFromJsonAsync<JsonElement>($"/api/recap/week?days={d(today.AddDays(-30))}")).GetProperty("daysSelected").GetInt32());
+
         // Logged days (week strip): yesterday, today, tomorrow.
         var days = await c.GetFromJsonAsync<string[]>($"/api/journal/days?from={d(today.AddDays(-6))}&to={d(today.AddDays(1))}");
         Assert.Equal(new[] { d(today.AddDays(-1)), d(today), d(today.AddDays(1)) }, days);

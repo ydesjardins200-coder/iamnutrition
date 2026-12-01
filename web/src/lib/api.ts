@@ -103,6 +103,8 @@ export interface WeekRecap {
   from: string; to: string; daysLogged: number; avgKcal: number | null; avgProteinG: number | null; targetKcal: number | null; targetProteinG: number | null;
   daysOnTarget: number; daysProteinOk: number; avgWaterCups: number; waterTargetCups: number; habitsDone: number; habitsPossible: number;
   weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
+  /** Days of the week the averages cover: 7, or fewer when the member picked days. */
+  daysSelected: number;
   sodium?: WeekSodium | null;
   micros?: WeekMicros | null;
   glycemic?: WeekGlycemic | null;
@@ -526,7 +528,8 @@ export const api = {
   journalDays: (from: string, to: string) => request<string[]>(`/journal/days?from=${from}&to=${to}`),
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
   copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
-  weekRecap: (end?: string) => request<WeekRecap>(`/recap/week${end ? `?end=${end}` : ""}`),
+  /** days = only these days of the week count in the averages (omit for the 7 days). */
+  weekRecap: (end?: string, days?: string[]) => request<WeekRecap>(`/recap/week?${new URLSearchParams({ ...(end ? { end } : {}), ...(days?.length ? { days: days.join(",") } : {}) })}`),
   weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
   badges: () => request<Badge[]>("/badges"),
   /** useFridge = false: only marks the fridge item used (no quantity taken off). */
