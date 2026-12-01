@@ -53,7 +53,7 @@ export interface Me {
   /** What this member can use (Admin › Forfaits): Free features, or everything with Premium. */
   features?: Record<string, boolean>;
 }
-export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans";
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 
@@ -195,7 +195,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) { super(message); }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -235,7 +235,7 @@ function translateIdentity(msg: string): string {
   return msg;
 }
 
-const json = (body: unknown) => JSON.stringify(body);
+export const json = (body: unknown) => JSON.stringify(body);
 
 /** Meal plan routes: "/meal-plans" (member) or "/pro/clients/{id}/meal-plans" (pro's client). */
 export const planApi = (base: string) => ({

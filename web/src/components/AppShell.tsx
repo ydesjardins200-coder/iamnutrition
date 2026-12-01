@@ -14,6 +14,7 @@ import { ThemeSync } from "./ThemeSync";
 const NAV = [
   { href: "/app", label: "Aujourd'hui", icon: ICONS.today },
   { href: "/app/journal", label: "Journal", icon: ICONS.journal },
+  { href: "/app/entrainement", label: "Entraînement", icon: ICONS.dumbbell },
   { href: "/app/plans", label: "Plans", icon: ICONS.planMeal },
   { href: "/app/progres", label: "Progrès", icon: ICONS.progress },
   { href: "/app/profil", label: "Profil", icon: ICONS.profile },
@@ -21,7 +22,7 @@ const NAV = [
   { href: "/app/compte", label: "Compte", icon: ICONS.account },
 ];
 // Mobile tab bar: 2 + central add button + 2.
-const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const; // Aujourd'hui, Journal, +, Plans, Progrès
+const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const; // Aujourd'hui, Journal, +, Entraînement, Plans
 
 /** Member area frame: sidebar on desktop, bottom tab bar with a central "+" on mobile. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -48,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/app" aria-label="I AM NUTRITION, mon espace" className="px-3"><BrandLogo height={40} /></Link>
         <div className="mt-5 empty:hidden"><SpaceSwitch current="app" tone="light" /></div>
         <nav aria-label="Mon espace" className="mt-6 flex flex-col gap-1">
-          {NAV.slice(0, 4).map((n) => (
+          {NAV.slice(0, 5).map((n) => (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
               className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${active(n.href) ? "bg-sprout-2 text-spruce [&_svg]:text-leaf-dark" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
               <Ico d={n.icon} />{n.label}
@@ -100,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
-            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, pesée" aria-haspopup="dialog"
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, exercice, pesée" aria-haspopup="dialog"
               className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
               <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
                 <Ico d={ICONS.plus} size={26} />
@@ -124,6 +125,7 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
     { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
+    { href: "/app/entrainement?ajouter=1", label: "Exercice", sub: "Noter ton entraînement", icon: ICONS.dumbbell, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/frigo", label: "Mon frigo", sub: "Ton inventaire", icon: ICONS.fridge, tint: "from-[#dff1ea] to-[#f4fbf8] text-[#1f5a47]" },
     { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
@@ -187,7 +189,7 @@ function UserMenu({ me, onLogout, placement, compact = false }: {
     </span>
   );
   const items: [string, string, string][] = [
-    ["/app/profil", "Profil", ICONS.profile], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
+    ["/app/profil", "Profil", ICONS.profile], ["/app/progres", "Progrès", ICONS.progress], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
   ];
   return (

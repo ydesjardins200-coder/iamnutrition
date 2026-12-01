@@ -43,6 +43,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ShopProductRow> ShopProducts => Set<ShopProductRow>();
     public DbSet<ShopSettingsRow> ShopSettings => Set<ShopSettingsRow>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
+    public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<WorkoutPlan> WorkoutPlans => Set<WorkoutPlan>();
+    public DbSet<WorkoutPlanItem> WorkoutPlanItems => Set<WorkoutPlanItem>();
+    public DbSet<WorkoutTemplate> WorkoutTemplates => Set<WorkoutTemplate>();
+    public DbSet<WorkoutLogEntry> WorkoutLog => Set<WorkoutLogEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -281,6 +286,57 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripePriceId).HasMaxLength(64);
             e.Property(x => x.Status).HasMaxLength(24);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Exercise>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.NormalizedName).HasMaxLength(120);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Muscle).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Equipment).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Level).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Measure).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Instructions).HasMaxLength(3000);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.Property(x => x.Source).HasMaxLength(20);
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        b.Entity<WorkoutPlan>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Notes).HasMaxLength(4000);
+            e.HasIndex(x => x.ProfileId);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.WorkoutPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WorkoutPlanItem>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => new { x.WorkoutPlanId, x.DayIndex, x.Position });
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<WorkoutTemplate>(e =>
+        {
+            e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Level).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Place).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Summary).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.Property(x => x.AuthorName).HasMaxLength(100);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.HasOne(x => x.Plan).WithOne().HasForeignKey<WorkoutTemplate>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+        });
+
+        b.Entity<WorkoutLogEntry>(e =>
+        {
+            e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<ProAccessRequest>(e =>

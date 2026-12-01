@@ -41,6 +41,8 @@ public sealed class Profile
     public DateTimeOffset? PhotoConsentAt { get; set; }
     /// <summary>Plan shown in the journal as "prévu" rows (set when a template is started, or by "Suivre ce plan"). Null = none.</summary>
     public Guid? FollowedPlanId { get; set; }
+    /// <summary>Training plan whose sessions show as "prévu" in the training journal. Null = none.</summary>
+    public Guid? FollowedWorkoutPlanId { get; set; }
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

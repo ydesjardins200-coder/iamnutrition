@@ -239,6 +239,7 @@ app.MapProAccess();
 app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
+app.MapTraining();
 app.MapMealPhoto();
 app.MapJournalAssist();
 app.MapAdmin();
@@ -280,6 +281,8 @@ using (var scope = app.Services.CreateScope())
     if (gi > 0) log.LogInformation("{Count} aliments complétés (indice glycémique)", gi);
     var photos = await FoodImageSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (photos > 0) log.LogInformation("{Count} aliments avec photo", photos);
+    var exercises = await TrainingSeeder.SeedAsync(db);
+    if (exercises > 0) log.LogInformation("{Count} exercices ajoutés à la bibliothèque", exercises);
     if (config.GetValue("Templates:SeedExamples", false))
     {
         var templates = await TemplateSeeder.SeedAsync(db, sp.GetRequiredService<NutritionEngine>().Settings, log);
@@ -288,6 +291,8 @@ using (var scope = app.Services.CreateScope())
         if (recipes > 0) log.LogInformation("{Count} recettes de départ créées (brouillons)", recipes);
         var published = await RecipeSeeder.PublishAsync(db);
         if (published > 0) log.LogInformation("{Count} recettes de départ publiées", published);
+        var programs = await TrainingSeeder.SeedProgramsAsync(db);
+        if (programs > 0) log.LogInformation("{Count} programmes d'entraînement exemples créés", programs);
     }
     await IdentitySeeder.SeedAsync(sp, config, log);
 }

@@ -63,11 +63,13 @@
 :root[data-theme="dark"] .from-\[\#e3f0fa\] { --tw-gradient-from: hsl(206 32% 15%); }
 :root[data-theme="dark"] .from-\[\#e7dcec\] { --tw-gradient-from: hsl(281 30% 17%); }
 :root[data-theme="dark"] .from-\[\#eaf4e1\] { --tw-gradient-from: hsl(92 32% 16%); }
+:root[data-theme="dark"] .from-\[\#efe6f1\] { --tw-gradient-from: hsl(289 28% 15%); }
 :root[data-theme="dark"] .from-\[\#f1e6f4\] { --tw-gradient-from: hsl(287 32% 15%); }
 :root[data-theme="dark"] .from-\[\#f6c8b4\] { --tw-gradient-from: hsl(18 32% 19%); }
 :root[data-theme="dark"] .from-\[\#f8dca6\] { --tw-gradient-from: hsl(40 32% 20%); }
 :root[data-theme="dark"] .from-\[\#fbe7e1\] { --tw-gradient-from: hsl(14 32% 15%); }
 :root[data-theme="dark"] .from-\[\#fbe9d2\] { --tw-gradient-from: hsl(34 32% 16%); }
+:root[data-theme="dark"] .from-\[\#fcefd6\] { --tw-gradient-from: hsl(39 32% 16%); }
 :root[data-theme="dark"] .from-\[\#fdf1dc\] { --tw-gradient-from: hsl(38 32% 15%); }
 :root[data-theme="dark"] .hover\:bg-\[\#c8dcee\]:hover { background-color: hsl(208 32% 18%); }
 :root[data-theme="dark"] .hover\:bg-\[\#fbeae6\]:hover { background-color: hsl(11 32% 15%); }

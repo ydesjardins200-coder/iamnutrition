@@ -18,6 +18,8 @@ public static class Features
     public const string RecipeIdeas = "recipe-ideas";
     public const string MealPlans = "meal-plans";
     public const string PlanTemplates = "plan-templates";
+    public const string TrainingPlans = "training-plans";
+    public const string TrainingPrograms = "training-programs";
 
     public static readonly FeatureDef[] All =
     [
@@ -26,6 +28,8 @@ public static class Features
         new(RecipeIdeas, "Que cuisiner ?", "Idées de recettes avec ce qu'il y a dans le frigo.", true, o => o.RecipeDailyLimit),
         new(PlanTemplates, "Suivre un plan type", "Commencer ou copier un plan type, avec l'épicerie et le suivi.", true, _ => null),
         new(MealPlans, "Mes plans de repas", "Créer et modifier ses propres plans, liste d'épicerie.", true, _ => null),
+        new(TrainingPlans, "Mes plans d'entraînement", "Créer et suivre son propre plan d'entraînement de la semaine.", false, _ => null),
+        new(TrainingPrograms, "Programmes d'entraînement", "Commencer un programme publié par l'équipe ou un entraîneur (les programmes marqués gratuits restent ouverts à tous).", true, _ => null),
     ];
 
     public static string Policy(string code) => $"feature:{code}";
