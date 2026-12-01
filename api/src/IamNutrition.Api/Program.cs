@@ -270,6 +270,7 @@ app.MapFridge();
 app.MapRecipeIdeas();
 app.MapPro();
 app.MapLinks();
+app.MapReferrals();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 IamNutrition.Api.Shop.ShopAdminEndpoints.MapShopAdmin(app);
 

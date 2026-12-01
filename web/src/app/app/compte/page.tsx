@@ -9,6 +9,7 @@ import { readTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
 import { api, can, ApiError, linkApi, photoApi, type MyPro, type PhotoStatus } from "@/lib/api";
+import { cleanCode, referralApi, type MyReferral } from "@/lib/referrals";
 
 const field = "mt-1.5 block h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15";
 
@@ -39,12 +40,43 @@ export default function AccountPage() {
         <InstallCard />
       </Group>
       <Group title="Confidentialité">
+        <PromoCard />
         <ProsCard />
         {can(me, "meal-photo") && <PhotoConsentCard />}
         <ExportCard />
         <DeleteCard />
       </Group>
     </>
+  );
+}
+
+/** The pro's promo code this account came through (set once). It shares none of the member's data. */
+function PromoCard() {
+  const [mine, setMine] = useState<MyReferral | null>(null);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { referralApi.mine().then(setMine).catch(() => {}); }, []);
+  if (!mine) return null;
+  async function apply(e: React.FormEvent) {
+    e.preventDefault(); setError(null);
+    try { setMine(await referralApi.apply(code)); }
+    catch (err) { setError(err instanceof ApiError ? err.message : "Impossible d'enregistrer ce code."); }
+  }
+  return (
+    <Card>
+      <CardTitle icon={ICONS.sparkle} title="Code promo" sub={mine.code ? undefined : "Ton professionnel t'a donné un code? Entre-le ici. Il ne lui donne aucun accès à tes données."} />
+      {mine.code ? (
+        <p className="mt-3 text-sm text-spruce/80">Compte inscrit avec le code <strong>{mine.code}</strong>{mine.proName ? <> de {mine.proName}</> : null}. Ce code ne donne aucun accès à tes données.</p>
+      ) : (
+        <form onSubmit={apply} className="mt-3 flex flex-wrap gap-2">
+          <label htmlFor="mon-code-promo" className="sr-only">Code promo</label>
+          <input id="mon-code-promo" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} autoComplete="off" autoCapitalize="characters" spellCheck={false} minLength={4} maxLength={20} required placeholder="CODE"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-spruce/15 bg-white px-4 font-semibold tracking-[0.06em] outline-none focus:border-leaf" />
+          <button type="submit" className="btn-primary min-h-11 !px-5">Appliquer</button>
+          {error && <p role="alert" className="w-full text-sm text-[#8a2a20]">{error}</p>}
+        </form>
+      )}
+    </Card>
   );
 }
 

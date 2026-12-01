@@ -109,6 +109,7 @@ public static class AccountEndpoints
             {
                 exportedAt = DateTimeOffset.UtcNow,
                 account = new { user.Email, user.CreatedAt },
+                promoCode = await db.Referrals.AsNoTracking().Where(r => r.UserId == user.Id).Select(r => new { r.Code, r.CreatedAt }).FirstOrDefaultAsync(),
                 profile = profile is null ? null : new
                 {
                     profile.FirstName, profile.LastName, profile.BirthDate, sex = profile.Sex.ToString(), profile.HeightCm, profile.WeightKg,

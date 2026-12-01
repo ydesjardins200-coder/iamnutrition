@@ -1,0 +1,237 @@
+using System.Globalization;
+using System.Text;
+using IamNutrition.Api.Auth;
+using IamNutrition.Api.Data;
+using IamNutrition.Api.Email;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace IamNutrition.Api.Endpoints;
+
+/// <summary>
+/// Pros' promo codes (influencer model): a pro gives a code or a link to a new member; the member's payments
+/// (subscription, shop) credit the pro with a commission at the rates of Admin › Ristournes.
+/// The code only says "came through this pro": it shares none of the member's data (Law 25).
+/// </summary>
+public static class ReferralEndpoints
+{
+    public sealed record Totals(long SubscriptionCents, long ShopCents, long OwedCents, long PaidCents);
+    public sealed record ProPromo(string Code, string Link, bool IsActive, int Members, Totals Earned, decimal SubscriptionRatePct, decimal ShopRatePct);
+    public sealed record CodeRequest(string? Code);
+    public sealed record CodeInfo(string ProName);
+    public sealed record MyReferral(string? Code, string? ProName, DateTimeOffset? Since);
+    public sealed record AdminRow(Guid ProUserId, string ProName, string? Email, string Code, bool IsActive, int Members, Totals Earned);
+    public sealed record AdminView(decimal SubscriptionRatePct, decimal ShopRatePct, List<AdminRow> Pros);
+    public sealed record RatesRequest(decimal SubscriptionRatePct, decimal ShopRatePct);
+    public sealed record ActiveRequest(bool IsActive);
+
+    public const decimal MaxRatePct = 50m;
+
+    public static void MapReferrals(this IEndpointRouteBuilder app)
+    {
+        // ---------------- Pro ----------------
+        var pro = app.MapGroup("/api/pro/promo").WithTags("Pro").RequireAuthorization(Policies.Pro);
+
+        // The pro's code, created the first time (from their name), and what it brought.
+        pro.MapGet("/", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, IConfiguration config) =>
+        {
+            var id = http.User.UserId();
+            var code = await db.ProPromoCodes.FirstOrDefaultAsync(c => c.ProUserId == id);
+            if (code is null)
+            {
+                var user = await users.FindByIdAsync(id.ToString());
+                code = new ProPromoCode { ProUserId = id, Code = await FreeCodeAsync(db, user?.ProDisplayName) };
+                db.ProPromoCodes.Add(code);
+                await db.SaveChangesAsync();
+            }
+            return Results.Ok(await ProViewAsync(db, config, code));
+        });
+
+        // The pro picks their own code (letters and digits), as long as it is free.
+        pro.MapPut("/", async (CodeRequest r, HttpContext http, AppDbContext db, IConfiguration config) =>
+        {
+            var wanted = Normalize(r.Code);
+            if (wanted is null) return Results.Problem("Le code doit avoir de 4 à 20 lettres ou chiffres, sans espace.", statusCode: 400);
+            var id = http.User.UserId();
+            var code = await db.ProPromoCodes.FirstOrDefaultAsync(c => c.ProUserId == id);
+            if (code is null) return Results.NotFound();
+            if (code.Code != wanted)
+            {
+                if (await db.ProPromoCodes.AnyAsync(c => c.Code == wanted)) return Results.Problem("Ce code est déjà pris.", statusCode: 409);
+                code.Code = wanted;
+                await db.SaveChangesAsync();
+            }
+            return Results.Ok(await ProViewAsync(db, config, code));
+        });
+
+        // ---------------- Public: is this code valid? (sign-up form) ----------------
+        app.MapGet("/api/promo/{code}", async (string code, AppDbContext db, UserManager<AppUser> users) =>
+        {
+            var c = await FindActiveAsync(db, code);
+            return c is null ? Results.NotFound() : Results.Ok(new CodeInfo(await LinkEndpoints.ProNameAsync(db, users, c.ProUserId)));
+        }).WithTags("Referrals").AllowAnonymous().RequireRateLimiting("public");
+
+        // ---------------- Member ----------------
+        var me = app.MapGroup("/api/account/promo").WithTags("Referrals").RequireAuthorization();
+
+        me.MapGet("/", async (HttpContext http, AppDbContext db, UserManager<AppUser> users) =>
+        {
+            var id = http.User.UserId();
+            var r = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == id);
+            return Results.Ok(r is null ? new MyReferral(null, null, null) : new MyReferral(r.Code, await LinkEndpoints.ProNameAsync(db, users, r.ProUserId), r.CreatedAt));
+        });
+
+        // Set once: the first pro's code a member enters is the one that counts.
+        me.MapPost("/", async (CodeRequest r, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock) =>
+        {
+            var id = http.User.UserId();
+            var c = await FindActiveAsync(db, r.Code);
+            if (c is null) return Results.Problem("Ce code n'existe pas. Vérifie-le auprès de ton professionnel.", statusCode: 404);
+            if (c.ProUserId == id) return Results.Problem("Tu ne peux pas utiliser ton propre code.", statusCode: 400);
+            var existing = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == id);
+            if (existing is not null)
+                return existing.ProUserId == c.ProUserId
+                    ? Results.Ok(new MyReferral(existing.Code, await LinkEndpoints.ProNameAsync(db, users, existing.ProUserId), existing.CreatedAt))
+                    : Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409);
+            var row = new Referral { UserId = id, ProUserId = c.ProUserId, Code = c.Code, CreatedAt = clock.GetUtcNow() };
+            db.Referrals.Add(row);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409); } // two requests at once
+            return Results.Ok(new MyReferral(row.Code, await LinkEndpoints.ProNameAsync(db, users, row.ProUserId), row.CreatedAt));
+        });
+
+        // ---------------- Admin › Ristournes ----------------
+        var admin = app.MapGroup("/api/admin/referrals").WithTags("Admin").RequireAuthorization(Policies.Admin);
+
+        admin.MapGet("/", async (AppDbContext db, CancellationToken ct) =>
+        {
+            var s = await SettingsAsync(db, ct);
+            var codes = await db.ProPromoCodes.AsNoTracking().ToListAsync(ct);
+            var ids = codes.Select(c => c.ProUserId).ToList();
+            var people = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(u => new { u.Id, u.Email, u.ProDisplayName }).ToDictionaryAsync(u => u.Id, ct);
+            var members = await db.Referrals.AsNoTracking().GroupBy(r => r.ProUserId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
+            var earned = await TotalsAsync(db, null, ct);
+            var rows = codes.Select(c => new AdminRow(c.ProUserId, people.GetValueOrDefault(c.ProUserId)?.ProDisplayName ?? "Professionnel", people.GetValueOrDefault(c.ProUserId)?.Email,
+                    c.Code, c.IsActive, members.GetValueOrDefault(c.ProUserId), earned.GetValueOrDefault(c.ProUserId, Zero)))
+                .OrderByDescending(r => r.Earned.OwedCents).ThenByDescending(r => r.Members).ThenBy(r => r.ProName).ToList();
+            return Results.Ok(new AdminView(s.SubscriptionRatePct, s.ShopRatePct, rows));
+        });
+
+        admin.MapPut("/rates", async (RatesRequest r, HttpContext http, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (r.SubscriptionRatePct is < 0 or > MaxRatePct || r.ShopRatePct is < 0 or > MaxRatePct) return Results.Problem($"Un taux va de 0 à {MaxRatePct:0} %.", statusCode: 400);
+            var s = await db.ReferralSettings.FirstOrDefaultAsync(ct);
+            if (s is null) db.ReferralSettings.Add(s = new ReferralSettings());
+            var details = $"abonnement {Pct(s.SubscriptionRatePct)} → {Pct(r.SubscriptionRatePct)}, boutique {Pct(s.ShopRatePct)} → {Pct(r.ShopRatePct)}";
+            (s.SubscriptionRatePct, s.ShopRatePct, s.UpdatedAt) = (Math.Round(r.SubscriptionRatePct, 2), Math.Round(r.ShopRatePct, 2), clock.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            await AdminEndpoints.AuditAsync(db, http, "referral.rates", "Ristournes", details);
+            return Results.NoContent();
+        });
+
+        // A code can be stopped (no new members) without losing what it already brought.
+        admin.MapPut("/{proUserId:guid}/active", async (Guid proUserId, ActiveRequest r, HttpContext http, AppDbContext db) =>
+        {
+            var c = await db.ProPromoCodes.FirstOrDefaultAsync(x => x.ProUserId == proUserId);
+            if (c is null) return Results.NotFound();
+            if (c.IsActive == r.IsActive) return Results.NoContent();
+            c.IsActive = r.IsActive;
+            await db.SaveChangesAsync();
+            await AdminEndpoints.AuditAsync(db, http, r.IsActive ? "referral.code.on" : "referral.code.off", c.Code);
+            return Results.NoContent();
+        });
+
+        // "I paid this pro": everything owed becomes paid, with a line in the journal.
+        admin.MapPost("/{proUserId:guid}/paid", async (Guid proUserId, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var c = await db.ProPromoCodes.AsNoTracking().FirstOrDefaultAsync(x => x.ProUserId == proUserId);
+            if (c is null) return Results.NotFound();
+            var owed = await db.ReferralEarnings.Where(e => e.ProUserId == proUserId && e.PaidOutAt == null).SumAsync(e => (long?)e.CommissionCents) ?? 0;
+            if (owed <= 0) return Results.Problem("Rien à payer pour ce professionnel.", statusCode: 409);
+            var now = clock.GetUtcNow();
+            await db.ReferralEarnings.Where(e => e.ProUserId == proUserId && e.PaidOutAt == null).ExecuteUpdateAsync(s => s.SetProperty(e => e.PaidOutAt, now));
+            await AdminEndpoints.AuditAsync(db, http, "referral.paid", c.Code, Money(owed));
+            return Results.Ok(new { paidCents = owed });
+        });
+    }
+
+    // ---------------- Commission, called by the Stripe webhook ----------------
+
+    /// <summary>
+    /// Credits the pro who referred this Stripe customer, once per payment. Nothing happens when the member has no
+    /// referral, the rate is 0, or the payment was already counted.
+    /// </summary>
+    public static async Task RecordAsync(AppDbContext db, string? customerId, ReferralKind kind, string sourceId, long baseCents, DateTimeOffset at)
+    {
+        if (string.IsNullOrEmpty(customerId) || baseCents <= 0) return;
+        var userId = await db.Subscriptions.AsNoTracking().Where(s => s.StripeCustomerId == customerId).Select(s => (Guid?)s.UserId).FirstOrDefaultAsync();
+        if (userId is null) return;
+        var referral = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId);
+        if (referral is null) return;
+        var s = await SettingsAsync(db, default);
+        var rate = kind == ReferralKind.Shop ? s.ShopRatePct : s.SubscriptionRatePct;
+        if (rate <= 0) return;
+        if (await db.ReferralEarnings.AnyAsync(e => e.SourceId == sourceId)) return;
+        db.ReferralEarnings.Add(new ReferralEarning
+        {
+            ProUserId = referral.ProUserId, UserId = userId, Kind = kind, SourceId = sourceId, BaseCents = baseCents, RatePct = rate,
+            CommissionCents = (long)Math.Round(baseCents * rate / 100m, MidpointRounding.AwayFromZero), At = at,
+        });
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // the same event delivered twice at once: counted once
+    }
+
+    // ---------------- Helpers ----------------
+
+    private static readonly Totals Zero = new(0, 0, 0, 0);
+    private static string Money(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("fr-CA"));
+    private static string Pct(decimal p) => $"{p:0.##} %";
+
+    private static async Task<ReferralSettings> SettingsAsync(AppDbContext db, CancellationToken ct) =>
+        await db.ReferralSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new ReferralSettings();
+
+    private static async Task<Dictionary<Guid, Totals>> TotalsAsync(AppDbContext db, Guid? proUserId, CancellationToken ct)
+    {
+        var q = db.ReferralEarnings.AsNoTracking();
+        if (proUserId is { } id) q = q.Where(e => e.ProUserId == id);
+        var rows = await q.GroupBy(e => new { e.ProUserId, e.Kind, Paid = e.PaidOutAt != null }).Select(g => new { g.Key.ProUserId, g.Key.Kind, g.Key.Paid, Cents = g.Sum(e => e.CommissionCents) }).ToListAsync(ct);
+        return rows.GroupBy(r => r.ProUserId).ToDictionary(g => g.Key, g => new Totals(
+            g.Where(r => r.Kind == ReferralKind.Subscription).Sum(r => r.Cents), g.Where(r => r.Kind == ReferralKind.Shop).Sum(r => r.Cents),
+            g.Where(r => !r.Paid).Sum(r => r.Cents), g.Where(r => r.Paid).Sum(r => r.Cents)));
+    }
+
+    private static async Task<ProPromo> ProViewAsync(AppDbContext db, IConfiguration config, ProPromoCode code)
+    {
+        var s = await SettingsAsync(db, default);
+        var members = await db.Referrals.CountAsync(r => r.ProUserId == code.ProUserId);
+        var earned = (await TotalsAsync(db, code.ProUserId, default)).GetValueOrDefault(code.ProUserId, Zero);
+        return new ProPromo(code.Code, $"{IdentityEmailSender.WebUrl(config)}/inscription?code={code.Code}", code.IsActive, members, earned, s.SubscriptionRatePct, s.ShopRatePct);
+    }
+
+    private static Task<ProPromoCode?> FindActiveAsync(AppDbContext db, string? code) =>
+        Normalize(code) is { } c ? db.ProPromoCodes.AsNoTracking().FirstOrDefaultAsync(x => x.Code == c && x.IsActive) : Task.FromResult<ProPromoCode?>(null);
+
+    /// <summary>Upper case, accents removed; null unless 4 to 20 letters or digits.</summary>
+    public static string? Normalize(string? code)
+    {
+        var c = Strip(code ?? "").ToUpperInvariant();
+        return c.Length is >= 4 and <= 20 && c.All(char.IsAsciiLetterOrDigit) ? c : null;
+    }
+
+    private static string Strip(string s) =>
+        new(s.Trim().Normalize(NormalizationForm.FormD).Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray());
+
+    /// <summary>A free code from the pro's name: "Julie Tremblay" gives JULIE, then JULIE2, JULIE3…</summary>
+    private static async Task<string> FreeCodeAsync(AppDbContext db, string? name)
+    {
+        var first = Strip(name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        var stem = new string(first.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).Take(12).ToArray());
+        if (stem.Length < 4) stem = (stem + "PRO")[..Math.Min(stem.Length + 3, 12)].PadRight(4, 'X');
+        for (var i = 1; i < 500; i++)
+        {
+            var candidate = i == 1 ? stem : $"{stem}{i}";
+            if (!await db.ProPromoCodes.AnyAsync(c => c.Code == candidate)) return candidate;
+        }
+        return $"PRO{Guid.NewGuid():N}"[..12].ToUpperInvariant();
+    }
+}

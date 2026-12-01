@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { cleanCode, pendingCode, referralApi } from "@/lib/referrals";
 import { safeNext } from "./LoginForm";
 
 /**
@@ -29,6 +30,21 @@ export function RegisterForm() {
   const errId = useId(), rulesId = useId();
   const emailRef = useRef<HTMLInputElement>(null);
   const ok = RULES.every(([, t]) => t(password));
+  // A pro's promo code: from the affiliate link (?code=), or typed here. Optional.
+  const [code, setCode] = useState("");
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codePro, setCodePro] = useState<string | null | undefined>(undefined); // undefined = not checked, null = unknown
+  useEffect(() => {
+    const c = cleanCode(params.get("code") ?? pendingCode.get() ?? "");
+    if (c.length >= 4) { setCode(c); setCodeOpen(true); }
+  }, [params]);
+  useEffect(() => {
+    setCodePro(undefined);
+    if (code.length < 4) return;
+    let on = true;
+    const t = setTimeout(() => referralApi.check(code).then((r) => { if (on) { setCodePro(r.proName); pendingCode.set(code); } }).catch(() => { if (on) setCodePro(null); }), 350);
+    return () => { on = false; clearTimeout(t); };
+  }, [code]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -39,6 +55,8 @@ export function RegisterForm() {
     try {
       await api.register(email.trim(), password);
       await api.login(email.trim(), password);
+      // The code never blocks the sign-up: if it is refused, it can be entered again in Compte.
+      if (code.length >= 4) await referralApi.apply(code).then(() => pendingCode.clear()).catch(() => {});
       router.replace(next);
       router.refresh();
     } catch (err) {
@@ -92,6 +110,19 @@ export function RegisterForm() {
             );
           })}
         </ul>
+
+        {codeOpen ? (
+          <div className="mt-5">
+            <label htmlFor="promo" className="mb-2 block text-sm font-bold text-spruce">Code promo de ton professionnel <span className="font-medium text-spruce/55">(optionnel)</span></label>
+            <input id="promo" name="promo" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} value={code} onChange={(e) => setCode(cleanCode(e.target.value))}
+              aria-describedby="promo-etat" className={`${input} !pl-4 font-semibold tracking-[0.06em]`} />
+            <p id="promo-etat" aria-live="polite" className={`mt-2 min-h-5 text-sm ${codePro ? "text-[#216b38]" : codePro === null ? "text-[#8a2a20]" : "text-spruce/60"}`}>
+              {code.length < 4 ? "" : codePro ? `Code de ${codePro}` : codePro === null ? "Ce code n'existe pas. Tu peux créer ton compte sans code." : "Vérification…"}
+            </p>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setCodeOpen(true)} className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-[#17683a] hover:text-spruce">J&apos;ai un code promo</button>
+        )}
 
         {error && <p id={errId} role="alert" className="mt-4 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
 

@@ -143,3 +143,50 @@ test("administration : tableau de bord, plans types, équipe, journal", async ({
   await expect(page.getByRole("heading", { name: "Préparation" })).toBeVisible();
   await expect(page.getByText("Servir chaud.")).toBeVisible();
 });
+
+test("code promo d'un pro : lien d'inscription, membre compté, taux réglés par l'admin", async ({ page, browser, baseURL }) => {
+  const email = uniqueEmail("promo");
+  expect((await page.request.post("/api/auth/register", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  sql(`update "AspNetUsers" set "EmailConfirmed" = true where "Email" = '${email}'`);
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  expect((await admin.post(`/api/admin/users/${email}/roles`, { data: { role: "pro" } })).ok()).toBeTruthy();
+  expect((await page.request.post("/api/auth/login?useCookies=true", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+
+  // The pro opens the page (a code is created), then picks their own.
+  const code = `E2E${Date.now()}`;
+  await page.goto("/pro/code-promo");
+  await expect(page.getByRole("heading", { name: "Mon code promo" })).toBeVisible();
+  await page.getByRole("button", { name: "Changer" }).click();
+  await page.getByLabel("Nouveau code").fill(code.toLowerCase());
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  await expect(page.getByText(new RegExp(`/inscription\\?code=${code}$`))).toBeVisible();
+
+  // A new member signs up with the pro's link: the code is recognized and kept on the account.
+  const visitor = await browser.newContext({ baseURL });
+  const signup = await visitor.newPage();
+  await signup.goto(`/inscription?code=${code}`);
+  await expect(signup.getByLabel(/Code promo de ton professionnel/)).toHaveValue(code);
+  await expect(signup.getByText(/^Code de /)).toBeVisible();
+  await signup.getByLabel("Adresse courriel").fill(uniqueEmail("filleul"));
+  await signup.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
+  await signup.getByRole("button", { name: /Créer mon compte/ }).click();
+  await expect(signup).toHaveURL(/\/app/);
+  await expect.poll(async () => (await (await signup.request.get("/api/account/promo")).json()).code).toBe(code);
+  await visitor.close();
+
+  // The pro sees one member; the admin sets the rates and sees the pro.
+  await page.reload();
+  await expect(page.getByText("Membres inscrits").locator("..").getByText("1", { exact: true })).toBeVisible();
+  await admin.dispose();
+  await loginAdmin(page.request);
+  await page.goto("/admin/ristournes");
+  await page.getByLabel("Abonnements (%)").fill("20");
+  await page.getByLabel("Boutique (%)").fill("12,5");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Taux enregistrés")).toBeVisible();
+  await expect(page.getByText(new RegExp(code)).first()).toBeVisible();
+  const rates = await (await page.request.get("/api/admin/referrals")).json();
+  expect([rates.subscriptionRatePct, rates.shopRatePct]).toEqual([20, 12.5]);
+});
