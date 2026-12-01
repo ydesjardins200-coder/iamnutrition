@@ -43,7 +43,6 @@ public static class BadgeEndpoints
 
         var scanned = entries.Any(e => e.Food!.Source == "off")
             || await db.FridgeItems.AnyAsync(x => x.ProfileId == p.Id && x.Food != null && x.Food.Source == "off");
-        var fridgeUsed = await db.FridgeItems.CountAsync(x => x.ProfileId == p.Id && x.LastUsedOn != null);
         var recipes = await db.Foods.CountAsync(f => f.OwnerProfileId == p.Id && f.Source == "recipe");
         var weighIns = await db.WeightLog.CountAsync(w => w.ProfileId == p.Id);
 
@@ -58,7 +57,6 @@ public static class BadgeEndpoints
             B("habits", "Constance", "Coche toutes tes habitudes 3 jours.", allHabitDays, 3),
             B("water", "Hydraté", "Bois ton eau 7 jours de suite.", waterRun, 7),
             B("scan", "Premier scan", "Scanne un code-barres.", scanned ? 1 : 0, 1),
-            B("fridge", "Zéro gaspi", "Utilise 10 aliments de ton frigo.", fridgeUsed, 10),
             B("chef", "Chef", "Crée ta première recette.", recipes, 1),
             B("weigh", "Sur la balance", "Note 4 pesées.", weighIns, 4),
         ];

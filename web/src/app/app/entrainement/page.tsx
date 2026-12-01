@@ -7,6 +7,7 @@ import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, 
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
+import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { kgToLb } from "@/lib/format";
@@ -36,6 +37,7 @@ function Training() {
           </Link>
         ))}
       </nav>
+      <HealthBanner />
       {view === "jour" && <Day autoAdd={params.get("ajouter") === "1"} />}
       {view === "plans" && <MyPlans />}
       {view === "programmes" && <Programs />}

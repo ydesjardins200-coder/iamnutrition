@@ -1038,6 +1038,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("DisclaimerAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("FastingHabit")
                         .HasColumnType("boolean");
 
@@ -1056,6 +1059,12 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("HealthAnswers")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("HealthCheckedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<double>("HeightCm")
                         .HasColumnType("double precision");

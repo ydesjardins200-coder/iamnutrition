@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { HealthBanner } from "@/components/training/HealthBanner";
 import { WorkoutPlanEditor } from "@/components/training/WorkoutPlanEditor";
 import { ApiError } from "@/lib/api";
 import { GOAL_LABEL, LEVEL_LABEL, PLACE_LABEL, trainingApi, type ProgramDetail } from "@/lib/training";
@@ -43,7 +44,8 @@ export default function ProgramPage() {
           <p className="mt-1 text-spruce/70">{p.card.summary}</p>
           <p className="mt-2 text-sm font-semibold text-spruce/60">{p.card.sessionsPerWeek} séance{p.card.sessionsPerWeek > 1 ? "s" : ""} par semaine · {p.card.weeks} semaine{p.card.weeks > 1 ? "s" : ""} · Par {p.card.authorName}</p>
           {p.description && <div className="mt-4 whitespace-pre-line rounded-2xl bg-white/70 px-4 py-3 text-[15px] text-spruce/80 ring-1 ring-spruce/[0.06]">{p.description}</div>}
-          <div className="my-5">
+          <div className="mt-5"><HealthBanner /></div>
+          <div className="mb-5">
             {p.card.locked ? (
               <Link href="/app/abonnement" className="btn-primary min-h-12"><Ico d={ICONS.lock} size={18} />Commencer avec Premium</Link>
             ) : (

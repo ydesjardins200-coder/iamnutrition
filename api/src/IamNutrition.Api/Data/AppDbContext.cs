@@ -77,6 +77,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.UnitSystem).HasConversion<string>().HasMaxLength(10).HasDefaultValue(UnitSystem.Imperial);
             e.Property(x => x.ContactEmail).HasMaxLength(256);
+            e.Property(x => x.HealthAnswers).HasColumnType("jsonb").HasConversion(
+                v => v == null ? null : System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => v == null ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, bool>>(v, (System.Text.Json.JsonSerializerOptions?)null),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, bool>?>(
+                    (a, b) => a == null ? b == null : b != null && a.Count == b.Count && !a.Except(b).Any(),
+                    v => v == null ? 0 : v.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key, kv.Value)),
+                    v => v == null ? null : new Dictionary<string, bool>(v)));
             e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Restrict);

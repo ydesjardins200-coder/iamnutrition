@@ -43,6 +43,12 @@ public sealed class Profile
     public Guid? FollowedPlanId { get; set; }
     /// <summary>Training plan whose sessions show as "prévu" in the training journal. Null = none.</summary>
     public Guid? FollowedWorkoutPlanId { get; set; }
+    /// <summary>Dom's legal notice ("Avis légal") accepted by the member. Null = not yet.</summary>
+    public DateTimeOffset? DisclaimerAcceptedAt { get; set; }
+    /// <summary>Health check (yes/no), by question code (<see cref="IamNutrition.Api.Endpoints.HealthCheckEndpoints"/>). Null = never answered.</summary>
+    public Dictionary<string, bool>? HealthAnswers { get; set; }
+    /// <summary>When the health check was last answered, with the member's consent (dated trace).</summary>
+    public DateTimeOffset? HealthCheckedAt { get; set; }
     public List<ProfileExercise> Exercises { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

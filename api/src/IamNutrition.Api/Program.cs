@@ -240,6 +240,7 @@ app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapTraining();
+app.MapHealthCheck();
 app.MapMealPhoto();
 app.MapJournalAssist();
 app.MapAdmin();

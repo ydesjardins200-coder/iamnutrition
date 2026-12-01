@@ -6,7 +6,7 @@ import { broadcastApi, type BroadcastDraft, type BroadcastState } from "@/lib/ap
 
 const PAGES: [string, string][] = [
   ["/app", "Aujourd'hui"], ["/app/journal", "Journal"], ["/app/recettes", "Recettes"], ["/app/plans", "Plans"],
-  ["/app/progres", "Progrès"], ["/app/frigo", "Mon frigo"], ["/app/abonnement", "Abonnement"],
+  ["/app/progres", "Progrès"], ["/app/entrainement", "Entraînement"], ["/app/produits", "Produits"], ["/app/abonnement", "Abonnement"],
 ];
 const AUDIENCES: [BroadcastDraft["audience"], string][] = [["all", "Tous les membres"], ["premium", "Premium"], ["free", "Gratuits"]];
 const input = "mt-1.5 block w-full rounded-xl border border-spruce/15 bg-white px-3 text-base outline-none focus:border-leaf";

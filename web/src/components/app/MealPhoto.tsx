@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fridgeApi, myFoodsApi, photoApi, type Food, type MealType, type PhotoItem } from "@/lib/api";
-import { todayISO } from "@/lib/day";
+import { myFoodsApi, photoApi, type Food, type MealType, type PhotoItem } from "@/lib/api";
 import { unitOf } from "@/lib/format";
 import { MealChips } from "./FoodPicker";
 import { ICONS, Ico, MEAL_LABEL, nf0 } from "./ui";
@@ -111,7 +110,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, onAddM
   onAddMany: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
   retry: React.ReactNode; onRetry: () => void;
 }) {
-  const [inFridge, setInFridge] = useState<Set<number>>(new Set());
+  const inFridge = new Set<number>(); // "Mon frigo" removed: nothing to take off
   const [asRecipe, setAsRecipe] = useState(false);
   const [recipeName, setRecipeName] = useState(source === "photo" ? "Mon assiette" : "Mon repas");
   const [rows, setRows] = useState<Row[]>(() => items.map((it) => ({ item: it, include: it.foodId !== null, foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "", fromFridge: true })));
@@ -120,7 +119,6 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, onAddM
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fridgeApi.get(todayISO()).then((f) => setInFridge(new Set(f.items.flatMap((i) => (i.foodId ? [i.foodId] : []))))).catch(() => {});
   }, []);
 
   const chosen = rows.filter((r) => r.include && r.foodId !== null && Number(r.qty.replace(",", ".")) > 0);

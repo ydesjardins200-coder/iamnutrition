@@ -19,7 +19,7 @@ const FOOTER = [
   { title: "Produit", links: [["/fonctionnalites", "Fonctionnalités"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
   { title: "Professionnels", links: [["/professionnels", "Portail pro"], ["/professionnels#acces", "Demander un accès"]] },
   { title: "Entreprise", links: [["/a-propos", "À propos"], ["/contact", "Contact"]] },
-  { title: "Légal", links: [["/confidentialite", "Confidentialité"], ["/conditions", "Conditions d'utilisation"]] },
+  { title: "Légal", links: [["/confidentialite", "Confidentialité"], ["/conditions", "Conditions d'utilisation"], ["/avis-legal", "Avis légal"]] },
 ];
 
 /** "Evergreen Signature" footer: mountains and lake at sunset, fading into spruce green. */

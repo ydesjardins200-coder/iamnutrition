@@ -197,4 +197,31 @@ public sealed class TrainingTests(ApiFactory factory) : IClassFixture<ApiFactory
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(0, await TrainingSeeder.SeedAsync(db));
     }
+    [Fact]
+    public async Task Health_check_needs_consent_and_every_answer_and_flags_caution()
+    {
+        var c = await SignedInAsync();
+        var hc = await c.GetFromJsonAsync<JsonElement>("/api/health-check");
+        var codes = hc.GetProperty("questions").EnumerateArray().Select(q => q.GetProperty("code").GetString()!).ToList();
+        Assert.True(codes.Count >= 10);
+        Assert.Equal(JsonValueKind.Null, hc.GetProperty("checkedAt").ValueKind);
+        var all = codes.ToDictionary(k => k, _ => false);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/health-check", new { answers = all, consent = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/health-check", new { answers = all.Take(3).ToDictionary(), consent = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/health-check", new { answers = new Dictionary<string, bool>(all) { ["nope"] = true }, consent = true })).StatusCode);
+        var saved = await (await c.PutAsJsonAsync("/api/health-check", new { answers = new Dictionary<string, bool>(all) { ["heart"] = true }, consent = true })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(saved.GetProperty("exerciseCaution").GetBoolean());
+        Assert.False(saved.GetProperty("nutritionCaution").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, saved.GetProperty("checkedAt").ValueKind);
+        // In the data export (access right), then erased when consent is withdrawn.
+        var export = await c.GetFromJsonAsync<JsonElement>("/api/account/export");
+        Assert.True(export.GetProperty("profile").GetProperty("healthCheck").GetProperty("heart").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync("/api/health-check")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await c.GetFromJsonAsync<JsonElement>("/api/health-check")).GetProperty("answers").ValueKind);
+
+        // The legal notice: dated once.
+        var first = (await (await c.PostAsync("/api/account/disclaimer", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("disclaimerAcceptedAt").GetDateTimeOffset();
+        var again = (await (await c.PostAsync("/api/account/disclaimer", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("disclaimerAcceptedAt").GetDateTimeOffset();
+        Assert.True(Math.Abs((first - again).TotalMilliseconds) < 1);
+    }
 }

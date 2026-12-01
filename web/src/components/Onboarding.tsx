@@ -1,15 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, Ico, Ring, nf0, useCountUp } from "./app/ui";
 import { BodyForm, emptyBody, type BodyPart, type BodyValues } from "./BodyForm";
 import { useMe } from "./MeProvider";
 import { api, type NutritionTargets } from "@/lib/api";
+import { healthApi, type HealthQuestion } from "@/lib/health";
+import { AvisLegal, YesNo } from "./AvisLegal";
 
-const STEPS: { title: string; lead: string; parts?: BodyPart[] }[] = [
+const STEPS: { title: string; lead: string; parts?: BodyPart[]; health?: boolean }[] = [
   { title: "Parle-nous de toi", lead: "On commence par ton prénom et ta date de naissance." },
+  { title: "Ton bilan de santé", lead: "Quelques questions, oui ou non. Elles servent à adapter tes conseils et tes exercices de façon sécuritaire.", health: true },
   { title: "Tes mensurations", lead: "Ton poids et ta taille servent à calculer ton métabolisme de base.", parts: ["measures"] },
   { title: "Ton activité et ton objectif", lead: "Ton niveau d'activité au quotidien, sans compter tes entraînements.", parts: ["activity", "goal"] },
   { title: "Tes entraînements", lead: "Indique tes minutes par jour, en moyenne. Tu peux passer cette étape.", parts: ["exercises"] },
@@ -23,7 +26,7 @@ function ageFrom(iso: string) {
   return n.getFullYear() - b.getFullYear() - (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate()) ? 1 : 0);
 }
 
-/** First profile: 4 short steps, then the dashboard. */
+/** First profile: 5 short steps, then the dashboard. */
 export function Onboarding() {
   const router = useRouter();
   const { reload } = useMe();
@@ -31,6 +34,11 @@ export function Onboarding() {
   const [firstName, setFirstName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [consent, setConsent] = useState(false);
+  const [legal, setLegal] = useState(false);
+  const [questions, setQuestions] = useState<HealthQuestion[] | null>(null);
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const [healthConsent, setHealthConsent] = useState(false);
+  useEffect(() => { healthApi.questions().then(setQuestions).catch(() => setQuestions([])); }, []);
   const [special, setSpecial] = useState(false);
   const [body, setBody] = useState<BodyValues>(emptyBody);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +55,17 @@ export function Onboarding() {
       return;
     }
     if (step === 0 && special) return;
+    if (s.health && questions && questions.some((q) => answers[q.code] === undefined)) {
+      setError("Réponds à chaque question par oui ou non.");
+      return;
+    }
     if (!last) { setStep(step + 1); return; }
     setBusy(true);
     try {
       const { goalAdjustmentPct: _pace, ...profileBody } = body; void _pace;
       await api.saveProfile({ firstName, lastName: null, birthDate, ...profileBody });
+      await healthApi.acceptDisclaimer();
+      if (questions?.length) await healthApi.save(answers);
       // The reveal: the member's numbers, then the dashboard.
       const t = await api.targets().catch(() => null);
       if (t) { setTargets(t); setBusy(false); return; }
@@ -105,6 +119,32 @@ export function Onboarding() {
                 J&apos;accepte que mes renseignements de santé (poids, taille, activité, alimentation) servent à calculer mes recommandations,
                 comme décrit dans la <a href="/confidentialite" target="_blank" className="underline">politique de confidentialité</a>.
               </span>
+            </label>
+            <div className="rounded-2xl bg-paper p-4 ring-1 ring-spruce/[0.07]">
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Avis légal</p>
+              <AvisLegal compact />
+              <label className="mt-3 flex items-start gap-3 text-sm font-semibold">
+                <input type="checkbox" required checked={legal} onChange={(e) => setLegal(e.target.checked)} className="mt-1 accent-[var(--leaf)]" />
+                <span>J&apos;ai lu et j&apos;accepte l&apos;avis légal.</span>
+              </label>
+            </div>
+          </>
+        ) : s.health ? (
+          <>
+            {!questions ? <p className="text-sm text-spruce/60">Chargement…</p> : (
+              <div className="flex flex-col gap-2">
+                {questions.map((q) => <YesNo key={q.code} label={q.text} value={answers[q.code]} onChange={(v) => setAnswers((a) => ({ ...a, [q.code]: v }))} />)}
+              </div>
+            )}
+            {Object.values(answers).some(Boolean) && (
+              <div className="rounded-xl bg-[#fcefd6] p-4 text-sm text-[#5c3a0a]" role="status">
+                <strong>Merci, on va y aller en douceur.</strong> Parle à ton médecin avant de commencer un nouveau programme. Tes suggestions resteront
+                prudentes, et un professionnel de la plateforme pourra t&apos;accompagner.
+              </div>
+            )}
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" required checked={healthConsent} onChange={(e) => setHealthConsent(e.target.checked)} className="mt-1 accent-[var(--leaf)]" />
+              <span>J&apos;accepte que ces réponses soient conservées pour adapter mes recommandations. Je peux les modifier ou les effacer en tout temps (Moi › Mon bilan de santé).</span>
             </label>
           </>
         ) : (
