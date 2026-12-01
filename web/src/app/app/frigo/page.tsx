@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf1 } from "@/components/app/ui";
+import { BottomAction, Card, EmptyState, ErrorNote, ICONS, Ico, MEAL_LABEL, PageHead, Sheet, Spinner, Toast, mealNow, nf0, nf1 } from "@/components/app/ui";
+import { QuantityStep } from "@/components/app/FoodPicker";
 import { Welcome } from "@/components/app/Welcome";
 import { BarcodeScanner } from "@/components/app/BarcodeScanner";
 import { useMe } from "@/components/MeProvider";
 import Link from "next/link";
-import { api, can, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type RecipeIdea } from "@/lib/api";
+import { api, can, defaultQuantity, fridgeApi, myFoodsApi, type Food, type Fridge, type FridgeInput, type FridgeItem, type FridgeLocation, type JournalEntry, type MealType, type RecipeIdea } from "@/lib/api";
 import { unitLabel } from "@/lib/format";
 import { addDays, todayISO } from "@/lib/day";
 
@@ -50,6 +51,9 @@ export default function FridgePage() {
   const [ideasOn, setIdeasOn] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [using, setUsing] = useState<FridgeItem | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { if (me.hasProfile && can(me, "recipe-ideas")) fridgeApi.ideasStatus().then((s) => setIdeasOn(s.enabled)).catch(() => {}); }, [me]);
   const load = useCallback(() => fridgeApi.get(todayISO()).then(setF).catch(() => setError("Impossible de charger ton frigo.")), []);
   useEffect(() => { if (me.hasProfile) load(); }, [me.hasProfile, load]);
@@ -131,7 +135,7 @@ export default function FridgePage() {
                       className="app-press min-h-10 shrink-0 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark">Racheté</button>
                   ) : (
                     <>
-                      <button type="button" onClick={() => act(() => fridgeApi.used(todayISO(), i.id))} aria-label={`${i.name} : utilisé aujourd'hui`}
+                      <button type="button" onClick={() => { setToast(null); setUsing(i); }} aria-label={`${i.name} : utilisé aujourd'hui`}
                         className="app-press min-h-10 shrink-0 rounded-full bg-sprout px-3 text-sm font-bold text-leaf-dark">Utilisé</button>
                       <button type="button" onClick={() => act(() => fridgeApi.out(todayISO(), i.id))} aria-label={`${i.name} : épuisé, à racheter`}
                         className="app-press min-h-10 shrink-0 rounded-full bg-spruce/[0.06] px-3 text-sm font-bold text-spruce/75">Épuisé</button>
@@ -155,6 +159,19 @@ export default function FridgePage() {
         {scanning && <GroceryScan onDone={() => { setScanning(false); load(); }} />}
       </Sheet>
 
+      <Sheet open={using !== null} onClose={() => setUsing(null)} title={using ? `${using.name} : utilisé` : ""}>
+        {using && (
+          <UseItem key={using.id} item={using}
+            onEaten={async (e, meal) => {
+              setUsing(null);
+              const u = e.fridge && e.fridge.after !== null ? e.fridge : null;
+              setToast(`${meal === "Snack" ? "Ajouté aux collations" : `Ajouté au ${MEAL_LABEL[meal].toLowerCase()}`}.${u ? (u.after === 0 ? " Il n'en reste plus." : ` Il te reste ${nf1.format(u.after!)} ${u.unit ?? ""}.`) : ""}`);
+              await load();
+            }}
+            onJustUsed={async () => { const id = using.id; setUsing(null); await act(() => fridgeApi.used(todayISO(), id)); }} />
+        )}
+      </Sheet>
+
       <Sheet open={ideasOpen} onClose={() => setIdeasOpen(false)} title="Que cuisiner ?">
         {ideasOpen && <Ideas onToBuy={load} />}
       </Sheet>
@@ -169,6 +186,8 @@ export default function FridgePage() {
             onDelete={editing === "new" ? undefined : async () => { await fridgeApi.remove(editing.id); setEditing(null); await load(); }} />
         )}
       </Sheet>
+
+      {toast && <Toast>{toast} <Link href="/app/journal" className="shrink-0 underline">Voir</Link></Toast>}
     </>
   );
 }
@@ -297,6 +316,70 @@ function Ideas({ onToBuy }: { onToBuy: () => void }) {
         </div>
       )}
       <p className="text-[12px] text-spruce/50">Idées générées par IA à partir de ton frigo : vérifie les allergies et la cuisson. Les valeurs nutritives viennent de notre base d&apos;aliments.</p>
+    </div>
+  );
+}
+
+/**
+ * "Utilisé": most of the time the food was eaten, so it goes to today's journal and comes off the fridge.
+ * An item typed by hand is not tied to our foods yet: the member says once which food it is, and we remember it.
+ * "Juste marquer utilisé" stays for what was cooked for someone else or thrown away.
+ */
+function UseItem({ item, onEaten, onJustUsed }: { item: FridgeItem; onEaten: (e: JournalEntry, meal: MealType) => Promise<void>; onJustUsed: () => Promise<void> }) {
+  const linked = item.foodId !== null;
+  const [food, setFood] = useState<Food | null>(null);
+  const [q, setQ] = useState(item.name);
+  const [hits, setHits] = useState<Food[] | null>(null);
+  const [meal, setMeal] = useState<MealType>(mealNow);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => { if (item.foodId !== null) api.food(item.foodId).then(setFood).catch(() => setError("Impossible de charger cet aliment. Vérifie ta connexion.")); }, [item.foodId]);
+  useEffect(() => {
+    if (linked) return;
+    if (q.trim().length < 2) { setHits(null); return; }
+    const t = setTimeout(() => api.searchFoods(q.trim()).then((l) => setHits(l.slice(0, 8))).catch(() => setHits([])), 250);
+    return () => clearTimeout(t);
+  }, [q, linked]);
+
+  const justUsed = (
+    <button type="button" onClick={onJustUsed} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full text-sm font-semibold text-spruce/70 hover:bg-spruce/[0.05]">
+      Pas mangé ? Juste marquer utilisé
+    </button>
+  );
+
+  if (food) return (
+    <>
+      <QuantityStep food={food} initial={defaultQuantity(food)} meal={meal} onMeal={setMeal} onBack={linked ? undefined : () => setFood(null)}
+        onAdd={async (f, quantity, m) => {
+          if (!linked) await fridgeApi.link(todayISO(), item.id, f.id);
+          await onEaten(await api.addEntry({ date: todayISO(), meal: m, foodId: f.id, quantity, useFridge: true }), m);
+        }} />
+      {justUsed}
+    </>
+  );
+  if (linked) return <>{error ? <ErrorNote>{error}</ErrorNote> : <Spinner />}{justUsed}</>;
+
+  return (
+    <div>
+      <p className="text-sm text-spruce/70">Pour l&apos;ajouter à ton journal, dis-nous lequel c&apos;est dans notre base d&apos;aliments. On s&apos;en souviendra la prochaine fois.</p>
+      <label htmlFor="use-q" className="sr-only">Chercher l&apos;aliment</label>
+      <input id="use-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Lait, épinards, poulet…" autoComplete="off"
+        className="mt-3 h-12 w-full rounded-2xl border border-spruce/15 bg-white px-4 outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
+      {hits === null ? (q.trim().length >= 2 ? <Spinner /> : null) : hits.length === 0 ? (
+        <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un mot plus simple, comme « lait » ou « poulet ».</p>
+      ) : (
+        <ul className="mt-3 overflow-hidden rounded-2xl bg-white ring-1 ring-spruce/10" aria-label="Aliments trouvés">
+          {hits.map((h) => (
+            <li key={h.id} className="border-b border-spruce/[0.06] last:border-0">
+              <button type="button" onClick={() => setFood(h)} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-sprout/40">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{h.name}</span>
+                <span className="shrink-0 text-[13px] tabular-nums text-spruce/60">{nf0.format(h.kcal * defaultQuantity(h) / h.portion)} kcal</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {justUsed}
     </div>
   );
 }

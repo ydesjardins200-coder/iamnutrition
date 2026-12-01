@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FoodTile } from "@/components/app/FoodVisual";
 import { PhotoCard } from "@/components/app/PhotoCard";
-import { ErrorNote, ICONS, Ico, MEAL_LABEL, Spinner, nf0, nf1 } from "@/components/app/ui";
+import { ErrorNote, ICONS, Ico, MEAL_LABEL, Spinner, mealNow, nf0, nf1 } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { api, recipesApi, type MealType, type RecipePage } from "@/lib/api";
 import { todayISO } from "@/lib/day";
@@ -13,10 +13,6 @@ import { unitOf } from "@/lib/format";
 
 const MEALS: MealType[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 const TONES = ["coral", "amber", "plum", "teal", "leaf"] as const;
-function mealNow(): MealType {
-  const h = new Date().getHours();
-  return h < 10 ? "Breakfast" : h < 14 ? "Lunch" : h < 17 ? "Snack" : h < 21 ? "Dinner" : "Snack";
-}
 
 /** One I AM NUTRITION recipe: values per portion, ingredients, steps; log a portion or copy it to adjust. */
 export default function RecipeView() {

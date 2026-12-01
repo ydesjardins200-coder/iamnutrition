@@ -1437,6 +1437,36 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_fridge_item_typed_by_hand_can_be_linked_to_a_food_so_eating_it_takes_from_it()
+    {
+        var c = await SignedInAsync();
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "S", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var chicken = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&take=20")).EnumerateArray().First(f => f.GetProperty("unit").GetString() == "Gram").GetProperty("id").GetInt32();
+        var added = await (await c.PostAsJsonAsync($"/api/fridge?today={today}", new { name = "Poulet du boucher", quantity = 500, unit = "g", location = "Fridge" })).Content.ReadFromJsonAsync<JsonElement>();
+        var id = added.GetProperty("id").GetString();
+
+        // Not linked: the journal does not know it is the same food.
+        var entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Snack", foodId = chicken, quantity = 100 })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("fridge").ValueKind);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"/api/fridge/{id}/link", new { today, foodId = 999_999_999 })).StatusCode);
+        var linked = await (await c.PostAsJsonAsync($"/api/fridge/{id}/link", new { today, foodId = chicken })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(chicken, linked.GetProperty("foodId").GetInt32());
+        Assert.Equal("Poulet du boucher", linked.GetProperty("name").GetString()); // the member's own name stays
+        Assert.Equal(500, linked.GetProperty("quantity").GetDouble());
+
+        entry = await (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Snack", foodId = chicken, quantity = 100, useFridge = true })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(500, entry.GetProperty("fridge").GetProperty("before").GetDouble());
+        Assert.Equal(400, entry.GetProperty("fridge").GetProperty("after").GetDouble());
+
+        // Someone else's item cannot be linked.
+        var other = await SignedInAsync();
+        (await other.PutAsJsonAsync("/api/profile", new { firstName = "Voisine", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync($"/api/fridge/{id}/link", new { today, foodId = chicken })).StatusCode);
+    }
+
+    [Fact]
     public async Task Recipe_ideas_need_premium_use_the_fridge_and_compute_nutrition_from_our_foods()
     {
         var email = $"ri{Guid.NewGuid():N}@test.local";
