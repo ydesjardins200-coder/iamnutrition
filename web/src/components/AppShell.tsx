@@ -11,17 +11,38 @@ import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
 import { ThemeSync } from "./ThemeSync";
 
+/** The nutrition side: journal, plans, recipes, grocery list, my foods, weekly story. */
+const NUTRITION = ["/app/journal", "/app/plans", "/app/plans-types", "/app/recettes", "/app/aliments"];
 const NAV = [
   { href: "/app", label: "Aujourd'hui", icon: ICONS.today },
-  { href: "/app/journal", label: "Journal", icon: ICONS.journal },
-  { href: "/app/plans", label: "Plans", icon: ICONS.planMeal },
+  { href: "/app/journal", label: "Nutrition", icon: ICONS.journal, match: NUTRITION },
+  { href: "/app/entrainement", label: "Entraînement", icon: ICONS.dumbbell },
+  { href: "/app/produits", label: "Produits", icon: ICONS.cart },
   { href: "/app/progres", label: "Progrès", icon: ICONS.progress },
-  { href: "/app/profil", label: "Profil", icon: ICONS.profile },
-  { href: "/app/abonnement", label: "Abonnement", icon: ICONS.plan },
-  { href: "/app/compte", label: "Compte", icon: ICONS.account },
 ];
-// Mobile tab bar: 2 + central add button + 2.
-const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const; // Aujourd'hui, Journal, +, Plans, Progrès
+// Mobile tab bar: the 3 volets around the central add button.
+const TABS = [NAV[0], NAV[1], null, NAV[2], NAV[3]] as const; // Aujourd'hui, Nutrition, +, Entraînement, Produits
+
+const NUTRITION_TABS: [string, string][] = [["/app/journal", "Journal"], ["/app/plans", "Plans"], ["/app/recettes", "Recettes"], ["/app/plans?vue=epicerie", "Épicerie"], ["/app/aliments", "Mes aliments"]];
+
+/** Sub-navigation of the Nutrition volet, on top of each of its pages. */
+function NutritionTabs({ path }: { path: string }) {
+  const on = (href: string) => {
+    const base = href.split("?")[0];
+    if (href.includes("vue=epicerie")) return false;
+    return base === "/app/plans" ? path.startsWith("/app/plans") : path.startsWith(base);
+  };
+  return (
+    <nav aria-label="Volet nutrition" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      {NUTRITION_TABS.map(([href, label]) => (
+        <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
+          className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${on(href) ? "bg-leaf-dark text-white" : "bg-white text-spruce ring-1 ring-spruce/10 hover:ring-leaf/40"}`}>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 /** Member area frame: sidebar on desktop, bottom tab bar with a central "+" on mobile. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -30,7 +51,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const [quick, setQuick] = useState(false);
   useEffect(() => setQuick(false), [path]);
-  const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  const active = (href: string) => {
+    if (href === "/app") return path === "/app";
+    const n = NAV.find((x) => x.href === href);
+    return (n?.match ?? [href]).some((m) => path.startsWith(m));
+  };
+  const inNutrition = me.hasProfile && NUTRITION.some((m) => path.startsWith(m));
 
   async function logout() {
     await api.logout().catch(() => {});
@@ -48,23 +74,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/app" aria-label="I AM NUTRITION, mon espace" className="px-3"><BrandLogo height={40} /></Link>
         <div className="mt-5 empty:hidden"><SpaceSwitch current="app" tone="light" /></div>
         <nav aria-label="Mon espace" className="mt-6 flex flex-col gap-1">
-          {NAV.slice(0, 4).map((n) => (
+          {NAV.slice(0, 5).map((n) => (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
               className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${active(n.href) ? "bg-sprout-2 text-spruce [&_svg]:text-leaf-dark" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
               <Ico d={n.icon} />{n.label}
             </Link>
           ))}
-          <Link href="/app/frigo" aria-current={path.startsWith("/app/frigo") ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${path.startsWith("/app/frigo") ? "bg-sprout text-spruce" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
-            <Ico d={ICONS.fridge} />Mon frigo
-          </Link>
-          <Link href="/app/recettes" aria-current={path.startsWith("/app/recettes") ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${path.startsWith("/app/recettes") ? "bg-sprout text-spruce" : "text-spruce/70 hover:bg-spruce/[0.05] hover:text-spruce"}`}>
-            <Ico d={ICONS.book} />Recettes
-          </Link>
-          <Link href="/app/plans?vue=epicerie" className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-spruce/70 transition-colors hover:bg-spruce/[0.05] hover:text-spruce">
-            <Ico d={ICONS.cart} />Liste d&apos;épicerie
-          </Link>
         </nav>
         <Link href="/app/journal?ajouter=1" className="btn-primary mt-6 min-h-12 justify-center"><Ico d={ICONS.plus} />Ajouter un aliment</Link>
         <div className="mt-auto">
@@ -86,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             no stacking context here, so full-screen pages (the story) can cover the header and the tab bar. */}
         <main id="contenu" className={`mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-14 lg:pt-10 ${path !== "/app" ? "bg-[linear-gradient(180deg,#e2efdb_0px,rgb(237_244_233/.7)_150px,transparent_340px)] bg-no-repeat" : ""}`}>
           <OfflineBar />
+          {inNutrition && <NutritionTabs path={path} />}
           {children}
         </main>
       </div>
@@ -100,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
-            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, pesée" aria-haspopup="dialog"
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, étiquette, exercice, pesée" aria-haspopup="dialog"
               className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
               <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
                 <Ico d={ICONS.plus} size={26} />
@@ -124,8 +140,9 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
     { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : "/app/abonnement", label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo },
+    { href: "/app/entrainement?ajouter=1", label: "Exercice", sub: "Noter ton entraînement", icon: ICONS.dumbbell, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
-    { href: "/app/frigo", label: "Mon frigo", sub: "Ton inventaire", icon: ICONS.fridge, tint: "from-[#dff1ea] to-[#f4fbf8] text-[#1f5a47]" },
     { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
   ];
   return (
@@ -187,7 +204,7 @@ function UserMenu({ me, onLogout, placement, compact = false }: {
     </span>
   );
   const items: [string, string, string][] = [
-    ["/app/profil", "Profil", ICONS.profile], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book], ["/app/frigo", "Mon frigo", ICONS.fridge], ["/app/plans?vue=epicerie", "Liste d'épicerie", ICONS.cart],
+    ["/app/profil", "Profil", ICONS.profile], ["/app/progres", "Progrès", ICONS.progress], ["/app/sante", "Mon bilan de santé", ICONS.shield], ["/app/badges", "Mes badges", ICONS.flame], ["/app/aliments", "Mes aliments et favoris", ICONS.book],
     ["/app/abonnement", me.premium ? "Abonnement Premium" : "Passer à Premium", ICONS.plan], ["/app/compte", "Compte", ICONS.account],
   ];
   return (

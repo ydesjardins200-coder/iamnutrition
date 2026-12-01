@@ -91,6 +91,7 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.FakeMealTextParser>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.FakeNutritionLabelReader>();
         break;
     case "anthropic":
         builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.AnthropicMealPhotoAnalyzer>(c =>
@@ -103,6 +104,11 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
             c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
             c.Timeout = TimeSpan.FromSeconds(60);
         });
+        builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.AnthropicNutritionLabelReader>(c =>
+        {
+            c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
+            c.Timeout = TimeSpan.FromSeconds(45);
+        });
         builder.Services.AddHttpClient<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.AnthropicMealTextParser>(c =>
         {
             c.BaseAddress = new Uri((config["MealPhoto:BaseUrl"] ?? "https://api.anthropic.com").TrimEnd('/') + "/");
@@ -113,6 +119,7 @@ switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.DisabledRecipeIdeas>();
         builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.DisabledMealTextParser>();
+        builder.Services.AddSingleton<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.DisabledNutritionLabelReader>();
         break;
 }
 // Notifications (Web Push, VAPID keys in Push__PublicKey / Push__PrivateKey) and the reminder loop.
@@ -239,6 +246,9 @@ app.MapProAccess();
 app.MapTracking();
 app.MapMealPlans();
 app.MapPlanTemplates();
+app.MapTraining();
+app.MapHealthCheck();
+app.MapAds();
 app.MapMealPhoto();
 app.MapJournalAssist();
 app.MapAdmin();
@@ -280,6 +290,8 @@ using (var scope = app.Services.CreateScope())
     if (gi > 0) log.LogInformation("{Count} aliments complétés (indice glycémique)", gi);
     var photos = await FoodImageSeeder.SeedAsync(db, app.Environment.ContentRootPath);
     if (photos > 0) log.LogInformation("{Count} aliments avec photo", photos);
+    var exercises = await TrainingSeeder.SeedAsync(db);
+    if (exercises > 0) log.LogInformation("{Count} exercices ajoutés à la bibliothèque", exercises);
     if (config.GetValue("Templates:SeedExamples", false))
     {
         var templates = await TemplateSeeder.SeedAsync(db, sp.GetRequiredService<NutritionEngine>().Settings, log);
@@ -288,6 +300,8 @@ using (var scope = app.Services.CreateScope())
         if (recipes > 0) log.LogInformation("{Count} recettes de départ créées (brouillons)", recipes);
         var published = await RecipeSeeder.PublishAsync(db);
         if (published > 0) log.LogInformation("{Count} recettes de départ publiées", published);
+        var programs = await TrainingSeeder.SeedProgramsAsync(db);
+        if (programs > 0) log.LogInformation("{Count} programmes d'entraînement exemples créés", programs);
     }
     await IdentitySeeder.SeedAsync(sp, config, log);
 }

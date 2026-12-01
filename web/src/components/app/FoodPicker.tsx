@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
+import { LabelPhoto } from "./LabelPhoto";
 import { MealPhoto } from "./MealPhoto";
 import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
@@ -21,7 +22,7 @@ const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], 
 export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
   /** Open straight on the barcode scanner or the meal photo (quick-add menu). */
-  start?: "scan" | "photo" | "phrase";
+  start?: "scan" | "photo" | "phrase" | "etiquette";
   /** Several foods at once (meal photo). Without it, the photo button is hidden. */
   onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
 }) {
@@ -31,6 +32,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && canPhoto);
   const [text, setText] = useState<TextStatus | null>(null);
   const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && canText);
+  const [labelMode, setLabelMode] = useState(start === "etiquette" && canPhoto);
   const [q, setQ] = useState("");
   const { down } = useOffline();
   const [results, setResults] = useState<Food[] | null>(null);
@@ -52,8 +54,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   }
   useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
   useEffect(() => {
-    if (!onAddMany) return;
     if (canPhoto) photoApi.status().then(setPhoto).catch(() => {});
+    if (!onAddMany) return;
     if (canText) textApi.status().then(setText).catch(() => {});
   }, [onAddMany, canPhoto, canText]);
   useEffect(() => {
@@ -64,6 +66,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
   if (textMode && onAddMany) return <MealText meal={meal} onCancel={() => setTextMode(false)} onAddMany={onAddMany} />;
+  if (labelMode) return <LabelPhoto consented={photo?.consented ?? false} onCancel={() => setLabelMode(false)} onFood={(food, quantity) => { setLabelMode(false); setPicked({ food, quantity }); }} />;
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: defaultQuantity(f) }); }} />;
 
@@ -89,9 +92,13 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
       </label>
       <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
         className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
-      {photo?.enabled && (
+      {photo?.enabled && onAddMany && (
         <button type="button" onClick={() => setPhotoMode(true)} aria-label="Photo du repas" title="Photo du repas"
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
+      )}
+      {photo?.enabled && (
+        <button type="button" onClick={() => setLabelMode(true)} aria-label="Photo de l'étiquette (valeur nutritive)" title="Photo de l'étiquette"
+          className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.form} size={22} /></button>
       )}
       </div>
       {onAddMany && !q && (canText ? text?.enabled : true) && (

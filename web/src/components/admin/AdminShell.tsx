@@ -26,6 +26,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     ...(isAdmin ? [{ href: "/admin", label: "Tableau de bord", icon: DASH, active: path === "/admin" }] : []),
     { href: "/admin/plans", label: "Plans types", icon: ICONS.planMeal, active: path.startsWith("/admin/plans") },
     { href: "/admin/recettes", label: "Recettes", icon: ICONS.journal, active: path.startsWith("/admin/recettes") },
+    { href: "/admin/entrainement", label: "Entraînement", icon: ICONS.dumbbell, active: path.startsWith("/admin/entrainement") },
+    { href: "/admin/publicites", label: "Publicités", icon: ICONS.sparkle, active: path.startsWith("/admin/publicites") },
     { href: "/admin/aliments", label: "Aliments", icon: ICONS.book, active: path.startsWith("/admin/aliments") },
     { href: "/admin/coach", label: "Conseils du coach", icon: ICONS.bulb, active: path.startsWith("/admin/coach") },
     ...(isAdmin ? [

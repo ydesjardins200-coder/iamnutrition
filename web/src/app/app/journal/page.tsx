@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { AdSpace } from "@/components/app/AdSpace";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
 import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, nf1 } from "@/components/app/ui";
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
@@ -27,14 +28,15 @@ function Journal() {
   const [prev, setPrev] = useState<JournalDay | null>(null);
   const [copying, setCopying] = useState<MealType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [start, setStart] = useState<"scan" | "photo" | "phrase" | undefined>(undefined);
+  const [start, setStart] = useState<"scan" | "photo" | "phrase" | "etiquette" | undefined>(undefined);
   const [used, setUsed] = useState<FridgeUse[]>([]);
   const [planned, setPlanned] = useState<PlannedDay | null>(null);
   const [fill, setFill] = useState<FillSuggestion | null>(null);
   const [swapping, setSwapping] = useState<PlannedItem | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   useEffect(() => { if (used.length === 0) return; const t = setTimeout(() => setUsed([]), 7000); return () => clearTimeout(t); }, [used]);
-  const noteFridge = (entries: JournalEntry[]) => setUsed(entries.map((e) => e.fridge).filter((u): u is FridgeUse => !!u && u.before !== null));
+  // "Mon frigo" was removed from the app: nothing to report after an add.
+  const noteFridge = (_entries: JournalEntry[]) => { void _entries; };
 
   const load = useCallback((d: string) => {
     api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
@@ -58,7 +60,7 @@ function Journal() {
       const added: JournalEntry[] = [];
       for (const x of list) added.push(await api.addEntry({ date, ...x }));
       noteFridge(added);
-      if (!added.some((e) => e.fridge)) setToast(message);
+      setToast(message);
       await load(date);
     } catch (e) { setToast(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); }
     finally { setBusyKey(null); }
@@ -72,7 +74,7 @@ function Journal() {
       const m = params.get("repas") as MealType | null;
       setAdding(m && MEALS.includes(m) ? m : defaultMeal());
       const mode = params.get("mode");
-      setStart(mode === "scan" || mode === "photo" || mode === "phrase" ? mode : undefined);
+      setStart(mode === "scan" || mode === "photo" || mode === "phrase" || mode === "etiquette" ? mode : undefined);
       // Not router.replace: without network it would reload the page (and close the sheet just opened).
       window.history.replaceState(null, "", "/app/journal");
     }
@@ -176,6 +178,7 @@ function Journal() {
                 </section>
               );
             })}
+            <AdSpace slot="Journal" />
           </div>
 
           <section aria-label="Total de la journée" className="app-rise rounded-[24px] bg-spruce p-5 text-white lg:sticky lg:top-8 sm:p-6">

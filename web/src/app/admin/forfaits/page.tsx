@@ -27,7 +27,7 @@ export default function PlansAccessPage() {
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="mb-5 flex flex-wrap items-center gap-3 rounded-[22px] bg-white/80 p-4 text-sm text-spruce/70 ring-1 ring-spruce/[0.05]">
         <Ico d={ICONS.bulb} size={18} className="shrink-0 text-[#8a5410]" />
-        <span className="min-w-0 flex-1">Toujours gratuits : journal, recherche et scan, frigo, progrès, story de la semaine, badges, vitrine des plans types. Les prix (9,99 $, 49,99 $, 79,99 $) se changent dans Stripe.</span>
+        <span className="min-w-0 flex-1">Toujours gratuits : journal, recherche et scan, entraînement (journal), progrès, story de la semaine, badges, vitrine des plans types. Les prix (9,99 $, 49,99 $, 79,99 $) se changent dans Stripe.</span>
         <a href="https://dashboard.stripe.com/products" target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-semibold text-leaf">Prix dans Stripe<Ico d="M7 17 17 7M8 7h9v9" size={14} /></a>
       </div>
       {!list ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[96px] !rounded-[22px]" />)}</div> : (

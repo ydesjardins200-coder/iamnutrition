@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
+import { AdSpace } from "@/components/app/AdSpace";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
@@ -12,7 +13,7 @@ import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, can, fridgeApi, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
+import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { storyReady } from "@/lib/storyImage";
 import { BadgeMedal, CHEER } from "@/components/app/Badges";
@@ -102,8 +103,8 @@ export default function TodayPage() {
 
       {can(me, "plan-templates") && <ProgramCard unit={d.unitSystem} compact />}
       {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
-      <FridgeNudge />
       <ProRecommendations />
+      <AdSpace slot="Today" className="mt-4" />
       <InstallCard dismissible />
       <NotificationsPrompt />
       <Celebrate d={d} />
@@ -532,24 +533,6 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
   );
 }
 
-/** "Mon frigo": a banner when something expires within 2 days (nothing shown otherwise). */
-function FridgeNudge() {
-  const [names, setNames] = useState<string[]>([]);
-  useEffect(() => {
-    fridgeApi.get(todayISO()).then((f) => setNames(f.items.filter((i) => i.status === "expired" || i.status === "soon").map((i) => i.name))).catch(() => {});
-  }, []);
-  if (names.length === 0) return null;
-  return (
-    <Link href="/app/frigo" className="app-rise app-press mt-4 flex items-center gap-4 rounded-[24px] bg-[#fcefd6] p-5">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[#8a5410]"><Ico d={ICONS.fridge} size={22} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-bold text-[#6b410c]">À utiliser bientôt</span>
-        <span className="block truncate text-sm text-[#5c3a0a]">{names.join(", ")}</span>
-      </span>
-      <Ico d={ICONS.chevR} size={18} className="shrink-0 text-[#8a5410]" />
-    </Link>
-  );
-}
 
 /** Supplements recommended by a linked professional (shown only if there are some). */
 function ProRecommendations() {

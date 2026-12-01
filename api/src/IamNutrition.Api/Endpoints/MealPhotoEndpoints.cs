@@ -17,6 +17,7 @@ public static class MealPhotoEndpoints
     public sealed record ConsentRequest(bool Consent);
     public sealed record PhotoItem(string Label, double Grams, double Confidence, List<FoodEndpoints.FoodDto> Candidates, int? FoodId, double? Quantity);
     public sealed record PhotoAnalysis(List<PhotoItem> Items, int RemainingToday);
+    public sealed record LabelReading(LabelValues Values, int RemainingToday);
 
     private static readonly HashSet<string> MediaTypes = ["image/jpeg", "image/png", "image/webp"];
     private static readonly HashSet<string> StopWords = ["de", "du", "des", "la", "le", "les", "au", "aux", "et", "en", "a", "d", "l", "avec", "sans"];
@@ -75,6 +76,33 @@ public static class MealPhotoEndpoints
                     best?.Id, best is null ? null : Quantity(best, it.Grams, engine)));
             }
             return Results.Ok(new PhotoAnalysis(list, remaining - 1));
+        }).DisableAntiforgery().RequireRateLimiting("public");
+
+        // Photo of a nutrition facts table ("TVN"): the values for the printed serving, to check and save as one of the
+        // member's foods. Same consent and same daily limit as meal photos; the photo is discarded.
+        g.MapPost("/label", async (IFormFile? photo, HttpContext http, AppDbContext db, INutritionLabelReader reader, IOptions<MealPhotoOptions> opt, FeatureStore features, TimeProvider clock, CancellationToken ct) =>
+        {
+            var o = opt.Value;
+            var limit = await features.LimitAsync(Features.MealPhoto, o.DailyLimit);
+            if (!reader.Enabled) return Results.Problem("La lecture d'étiquette n'est pas encore offerte.", statusCode: 404);
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+            if (p.PhotoConsentAt is null) return Results.Problem("Ton consentement est requis avant d'envoyer une photo.", statusCode: 409);
+            if (photo is null || photo.Length == 0) return Results.Problem("Aucune photo reçue.", statusCode: 400);
+            if (photo.Length > o.MaxBytes) return Results.Problem("Photo trop lourde.", statusCode: 400);
+            if (!MediaTypes.Contains(photo.ContentType)) return Results.Problem("Format accepté : JPEG, PNG ou WebP.", statusCode: 400);
+            var remaining = await RemainingAsync(db, p.Id, limit, clock);
+            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Entre les valeurs à la main.", statusCode: 429);
+
+            byte[] bytes;
+            using (var ms = new MemoryStream()) { await photo.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
+            var (result, values) = await reader.ReadAsync(bytes, photo.ContentType, ct);
+            bytes = [];
+            if (result == PhotoResult.Unavailable) return Results.Problem("La lecture ne répond pas pour le moment. Entre les valeurs à la main.", statusCode: 503);
+            db.MealPhotoUsages.Add(new MealPhotoUsage { ProfileId = p.Id, CreatedAt = clock.GetUtcNow(), Items = values is null ? 0 : 1 });
+            await db.SaveChangesAsync(ct);
+            if (values is null) return Results.Problem("Aucun tableau de la valeur nutritive lisible. Essaie une photo plus nette, bien droite.", statusCode: 422);
+            return Results.Ok(new LabelReading(values, remaining - 1));
         }).DisableAntiforgery().RequireRateLimiting("public");
     }
 

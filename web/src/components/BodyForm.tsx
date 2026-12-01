@@ -146,16 +146,36 @@ export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false, met
       </div>}
 
       {show("exercises") && <details open={parts.length === 1} className="rounded-xl border border-line bg-surface p-4">
-        <summary className="cursor-pointer text-sm font-medium">Exercices (minutes par jour)</summary>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {catalog.map((x) => (
-            <label key={x.code} className="field"><span className="!font-normal text-muted">{x.label}</span>
-              <input className="input" type="number" min={0} max={600} inputMode="numeric" value={minutes(x.code) || ""} placeholder="0"
-                onChange={(e) => setMinutes(x.code, Number(e.target.value))} />
-            </label>
-          ))}
+        <summary className="cursor-pointer text-sm font-medium">Tes entraînements de la semaine</summary>
+        <p className="mt-2 text-[13px] text-muted">Combien de fois par semaine, et combien de minutes chaque fois. On en fait la moyenne par jour pour tes calories.</p>
+        <div className="mt-3 flex flex-col gap-2">
+          <div aria-hidden className="grid grid-cols-[1fr_76px_76px] gap-2 text-center text-[11px] text-muted"><span /><span>Fois / sem.</span><span>Minutes</span></div>
+          {catalog.map((x) => <WeeklyExercise key={x.code} label={x.label} minutesPerDay={minutes(x.code)} onChange={(m) => setMinutes(x.code, m)} />)}
         </div>
       </details>}
+    </div>
+  );
+}
+
+/**
+ * One activity of the weekly routine: sessions per week × minutes per session. The engine (Dom's Excel) takes an
+ * average in minutes per day, so that is what is stored: sessions × minutes / 7.
+ */
+function WeeklyExercise({ label, minutesPerDay, onChange }: { label: string; minutesPerDay: number; onChange: (m: number) => void }) {
+  const week = minutesPerDay * 7;
+  const initSessions = week > 0 ? Math.min(7, Math.max(1, Math.round(week / 45))) : 0;
+  const [sessions, setSessions] = useState(initSessions ? String(initSessions) : "");
+  const [each, setEach] = useState(initSessions ? String(Math.round(week / initSessions)) : "");
+  const update = (s: string, m: string) => {
+    setSessions(s); setEach(m);
+    const n = Number(s) || 0, mm = Number(m) || 0;
+    onChange(n > 0 && mm > 0 ? Math.round((n * mm / 7) * 100) / 100 : 0);
+  };
+  return (
+    <div className="grid grid-cols-[1fr_76px_76px] items-center gap-2">
+      <span className="text-sm">{label}</span>
+      <input className="input !px-2 text-center" type="number" min={0} max={14} inputMode="numeric" aria-label={`${label} : fois par semaine`} value={sessions} placeholder="0" onChange={(e) => update(e.target.value, each)} />
+      <input className="input !px-2 text-center" type="number" min={0} max={300} inputMode="numeric" aria-label={`${label} : minutes chaque fois`} value={each} placeholder="0" onChange={(e) => update(sessions, e.target.value)} />
     </div>
   );
 }

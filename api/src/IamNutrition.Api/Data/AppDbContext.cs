@@ -43,6 +43,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ShopProductRow> ShopProducts => Set<ShopProductRow>();
     public DbSet<ShopSettingsRow> ShopSettings => Set<ShopSettingsRow>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
+    public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<WorkoutPlan> WorkoutPlans => Set<WorkoutPlan>();
+    public DbSet<WorkoutPlanItem> WorkoutPlanItems => Set<WorkoutPlanItem>();
+    public DbSet<WorkoutTemplate> WorkoutTemplates => Set<WorkoutTemplate>();
+    public DbSet<WorkoutLogEntry> WorkoutLog => Set<WorkoutLogEntry>();
+    public DbSet<Ad> Ads => Set<Ad>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -72,6 +78,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.UnitSystem).HasConversion<string>().HasMaxLength(10).HasDefaultValue(UnitSystem.Imperial);
             e.Property(x => x.ContactEmail).HasMaxLength(256);
+            e.Property(x => x.HealthAnswers).HasColumnType("jsonb").HasConversion(
+                v => v == null ? null : System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => v == null ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, bool>>(v, (System.Text.Json.JsonSerializerOptions?)null),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<string, bool>?>(
+                    (a, b) => a == null ? b == null : b != null && a.Count == b.Count && !a.Except(b).Any(),
+                    v => v == null ? 0 : v.Aggregate(0, (h, kv) => HashCode.Combine(h, kv.Key, kv.Value)),
+                    v => v == null ? null : new Dictionary<string, bool>(v)));
             e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Restrict);
@@ -281,6 +294,73 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.StripePriceId).HasMaxLength(64);
             e.Property(x => x.Status).HasMaxLength(24);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Exercise>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.NormalizedName).HasMaxLength(120);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Muscle).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Equipment).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Level).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Measure).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Instructions).HasMaxLength(3000);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.Property(x => x.Source).HasMaxLength(20);
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        b.Entity<WorkoutPlan>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Notes).HasMaxLength(4000);
+            e.HasIndex(x => x.ProfileId);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.WorkoutPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WorkoutPlanItem>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => new { x.WorkoutPlanId, x.DayIndex, x.Position });
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<WorkoutTemplate>(e =>
+        {
+            e.Property(x => x.Goal).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Level).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.Place).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Summary).HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.Property(x => x.AuthorName).HasMaxLength(100);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.HasOne(x => x.Plan).WithOne().HasForeignKey<WorkoutTemplate>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.IsPublished, x.SortOrder });
+        });
+
+        b.Entity<WorkoutLogEntry>(e =>
+        {
+            e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Ad>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Slot).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Audience).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.AdvertiserName).HasMaxLength(100);
+            e.Property(x => x.Title).HasMaxLength(80);
+            e.Property(x => x.Body).HasMaxLength(200);
+            e.Property(x => x.CtaLabel).HasMaxLength(30);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.Property(x => x.RejectReason).HasMaxLength(300);
+            e.HasIndex(x => new { x.Status, x.Slot });
         });
 
         b.Entity<ProAccessRequest>(e =>

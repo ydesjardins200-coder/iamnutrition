@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, expectNoOverflow, member, sql, uniqueEmail } from "./helpers";
 
-test("inscription puis profil en 4 étapes", async ({ page }) => {
+test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", async ({ page }) => {
   const email = uniqueEmail("signup");
   await page.goto("/inscription");
   await page.getByLabel("Adresse courriel").fill(email);
@@ -12,6 +12,19 @@ test("inscription puis profil en 4 étapes", async ({ page }) => {
   await page.getByLabel("Prénom").fill("Camille");
   await page.getByLabel("Date de naissance").fill("1992-06-15");
   await page.getByRole("checkbox", { name: /J'accepte que mes renseignements de santé/ }).check();
+  // Dom's legal notice must be accepted.
+  await expect(page.getByText(/ne constituent en aucun cas un diagnostic/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /J'ai lu et j'accepte l'avis légal/ }).check();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  // Health check: every question answered yes or no; a "yes" shows the caution.
+  await expect(page.getByRole("heading", { name: "Ton bilan de santé" })).toBeVisible();
+  const groups = page.getByRole("group");
+  await expect(groups).toHaveCount(11);
+  const n = await groups.count();
+  for (let i = 0; i < n; i++) await groups.nth(i).getByRole("button", { name: i === 0 ? "Oui" : "Non" }).click();
+  await expect(page.getByText(/Parle à ton médecin avant de commencer/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /J'accepte que ces réponses soient conservées/ }).check();
+  await expectNoOverflow(page);
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("heading", { name: "Tes mensurations" })).toBeVisible();
   await page.getByLabel("Poids (lb)").fill("150");
@@ -27,6 +40,11 @@ test("inscription puis profil en 4 étapes", async ({ page }) => {
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText(/kcal/).first()).toBeVisible();
   await expectNoOverflow(page);
+  // The notice and the answers are kept, dated.
+  const hc = await (await page.request.get("/api/health-check")).json();
+  expect(hc.disclaimerAcceptedAt).toBeTruthy();
+  expect(hc.checkedAt).toBeTruthy();
+  expect(hc.exerciseCaution).toBe(true);
 });
 
 test("journal : ajouter, modifier, retirer un aliment", async ({ page }) => {
@@ -134,63 +152,6 @@ test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additi
   await expectNoOverflow(page);
 });
 
-test("mon frigo : ajouter, expire demain, épuisé puis racheté", async ({ page }) => {
-  await member(page.request, "frigo");
-  await page.goto("/app/frigo");
-  await expect(page.getByText("Rien ici pour l'instant")).toBeVisible();
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await page.getByLabel("Aliment", { exact: true }).fill("Lait 2 % e2e");
-  await page.getByLabel(/Quantité/).fill("2");
-  await page.getByLabel("Unité").selectOption("l");
-  await page.getByRole("button", { name: "3 jours" }).click();
-  await page.getByLabel("Date d'expiration").fill(new Date(Date.now() + 86400000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }));
-  await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByText("Expire demain")).toBeVisible();
-  await expect(page.getByText("À utiliser bientôt")).toBeVisible();
-  await expectNoOverflow(page);
-
-  await page.goto("/app");
-  await expect(page.getByRole("link", { name: /À utiliser bientôt/ })).toBeVisible();
-
-  await page.goto("/app/frigo");
-  await page.getByRole("button", { name: "Lait 2 % e2e : épuisé, à racheter" }).click();
-  await page.getByRole("tab", { name: /À racheter/ }).click();
-  await expect(page.getByText("Lait 2 % e2e")).toBeVisible();
-  await page.getByRole("button", { name: "Racheté" }).click();
-  await expect(page.getByText("Rien à racheter")).toBeVisible();
-  await page.getByRole("tab", { name: /Frigo/ }).click();
-  await expect(page.getByText("Lait 2 % e2e")).toBeVisible();
-});
-
-test("mon frigo : « Utilisé » ajoute au journal, ou marque seulement utilisé", async ({ page }) => {
-  await member(page.request, "frigoutil");
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  expect((await page.request.post(`/api/fridge?today=${today}`, { data: { name: "Yogourt grec", quantity: 750, unit: "g", location: "Fridge" } })).ok()).toBeTruthy();
-  await page.goto("/app/frigo");
-
-  // Typed by hand: the member says which food it is, then it goes to today's journal.
-  await page.getByRole("button", { name: "Yogourt grec : utilisé aujourd'hui" }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText(/dis-nous lequel/)).toBeVisible();
-  await sheet.getByRole("list", { name: "Aliments trouvés" }).getByRole("button").first().click();
-  await sheet.getByRole("button", { name: /^Ajouter (au|aux) / }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Ajouté (au|aux) / })).toBeVisible();
-  await expectNoOverflow(page);
-  const day = await (await page.request.get(`/api/journal/${today}`)).json();
-  expect(day.meals.flatMap((m: { entries: unknown[] }) => m.entries)).toHaveLength(1);
-  const item = async () => (await (await page.request.get(`/api/fridge?today=${today}`)).json()).items[0];
-  expect((await item()).foodId).not.toBeNull();
-  expect((await item()).lastUsedOn).toBe(today);
-
-  // Now linked: straight to the portion. "Pas mangé" adds nothing to the journal.
-  await page.getByRole("button", { name: "Yogourt grec : utilisé aujourd'hui" }).click();
-  await expect(sheet.getByRole("button", { name: /^Ajouter (au|aux) / })).toBeVisible();
-  await sheet.getByRole("button", { name: "Pas mangé ? Juste marquer utilisé" }).click();
-  await expect(sheet).toBeHidden();
-  const after = await (await page.request.get(`/api/journal/${today}`)).json();
-  expect(after.meals.flatMap((m: { entries: unknown[] }) => m.entries)).toHaveLength(1);
-});
-
 test("compte : exporter mes données", async ({ page }) => {
   await member(page.request, "export");
   const res = await page.request.get("/api/account/export");
@@ -229,33 +190,6 @@ test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
   await expectNoOverflow(page);
   await page.getByRole("button", { name: "Toute la semaine" }).click();
   await expect(page.getByText("2 / 7")).toBeVisible();
-});
-
-test("épicerie scannée dans le frigo, puis le journal en retire (avec annulation)", async ({ page }) => {
-  const code = String(2_100_000_000_000 + Math.floor(Math.random() * 1e9)).slice(0, 13);
-  sql(`insert into "Foods" ("Name","NormalizedName","Group","Unit","Portion","Kcal","ProteinG","CarbG","FatG","Barcode","Source","IsActive","ServingQuantity","PackageQuantity")
-       values ('Lait e2e ${code}','lait e2e ${code}','Protein','Milliliter',100,50,3.4,4.8,2,'${code}','off',true,250,1000)`);
-  await member(page.request, "epicerie");
-  await page.goto("/app/frigo");
-  await page.getByRole("button", { name: "Scanner l'épicerie" }).first().click();
-  await manualCode(page, code);
-  await page.getByRole("button", { name: "Chercher le produit" }).click();
-  await expect(page.getByText(`Lait e2e ${code}`)).toBeVisible();
-  await expect(page.getByText("1 l", { exact: true })).toBeVisible();
-  await expect(page.getByText("Ajouté", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Terminer" }).last().click();
-
-  await page.goto("/app/journal?repas=Breakfast&ajouter=1");
-  await page.getByPlaceholder("Poulet, riz brun, pomme…").fill(`lait e2e ${code}`);
-  await page.getByRole("button", { name: new RegExp(`Lait e2e ${code}`) }).first().click();
-  await page.getByLabel(/Quantité/).fill("250");
-  await page.getByRole("button", { name: "Ajouter au déjeuner" }).click();
-  await expect(page.getByText(`Frigo : reste 0,75 l de Lait e2e ${code}`)).toBeVisible();
-  await page.getByRole("button", { name: "Annuler" }).click();
-  await expect.poll(async () => {
-    const f = await (await page.request.get("/api/fridge")).json();
-    return f.items.find((i: { name: string }) => i.name === `Lait e2e ${code}`)?.quantity;
-  }).toBe(1);
 });
 
 test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de protéines", async ({ page }) => {
@@ -401,4 +335,80 @@ test("liste d'épicerie sans plan : la page Plans explique pourquoi", async ({ p
   // A member with a single space gets no space switch.
   await expect(page.getByRole("navigation", { name: "Changer d'espace" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+});
+
+test("3 volets : barre du bas, nutrition en onglets, l'ancien lien du frigo mène à Aujourd'hui", async ({ page }) => {
+  await member(page.request, "volets");
+  await page.goto("/app");
+  const bar = page.getByRole("navigation", { name: "Mon espace" });
+  for (const name of ["Aujourd'hui", "Nutrition", "Entraînement", "Produits"]) await expect(bar.getByRole("link", { name })).toBeVisible();
+  await bar.getByRole("link", { name: "Nutrition" }).click();
+  await expect(page).toHaveURL(/\/app\/journal/);
+  const tabs = page.getByRole("navigation", { name: "Volet nutrition" });
+  await expect(tabs.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Recettes" }).click();
+  await expect(page).toHaveURL(/\/app\/recettes/);
+  await expect(bar.getByRole("link", { name: "Nutrition" })).toHaveAttribute("aria-current", "page");
+  await expectNoOverflow(page);
+  await page.goto("/app/frigo");
+  await expect(page).toHaveURL(/\/app$/);
+});
+
+test("entraînement : mon plan, séance cochée, activité libre et calories", async ({ page }) => {
+  await member(page.request, "entrainement");
+  await page.goto("/app/entrainement?vue=plans");
+  await page.getByRole("button", { name: /Créer mon plan/ }).click();
+  await expect(page).toHaveURL(/\/app\/entrainement\/plans\//);
+  // Today's weekday is selected: add an exercise to it.
+  await page.getByRole("button", { name: "Ajouter un exercice" }).click();
+  const picker = page.getByRole("dialog");
+  await picker.getByLabel("Chercher un exercice").fill("squat au poids");
+  await picker.getByRole("button", { name: /Squat au poids du corps/ }).click();
+  await expect(page.getByText(/3 × 10/).first()).toBeVisible();
+  await expectNoOverflow(page);
+
+  // The session shows in "Ma journée"; check it off.
+  await page.goto("/app/entrainement");
+  await expect(page.getByText(/Séance prévue/)).toBeVisible();
+  await page.getByRole("button", { name: "Fait : Squat au poids du corps" }).click();
+  await expect(page.getByRole("heading", { name: "Séance terminée. Bravo!" })).toBeVisible();
+
+  // A free activity: 30 minutes of walking at 70 kg = 4.5 × 70 × 0.5 ≈ 158 kcal.
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Ajouter un exercice" });
+  await add.getByLabel("Chercher un exercice").fill("marche");
+  await add.getByRole("button", { name: /Marche \(5 km\/h\)/ }).click();
+  await page.getByLabel("Durée (minutes)").fill("30");
+  await page.getByRole("button", { name: "Ajouter à ma journée" }).click();
+  await expect(page.getByText("158 kcal")).toBeVisible();
+  const day = await (await page.request.get(`/api/training/day/${new Date().toLocaleDateString("en-CA")}`)).json();
+  expect(day.entries.length).toBe(2);
+  await expectNoOverflow(page);
+});
+
+test("produits : la boutique dans l'app ouvre le panier", async ({ page }) => {
+  await member(page.request, "produits");
+  await page.goto("/app/produits");
+  await expect(page.getByRole("heading", { name: "Produits", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("bilan de santé : rempli après coup, la mise en garde suit dans Entraînement", async ({ page }) => {
+  await member(page.request, "bilan");
+  await page.goto("/app/entrainement");
+  await page.getByRole("link", { name: /Remplis ton bilan de santé/ }).click();
+  await expect(page).toHaveURL(/\/app\/sante/);
+  const groups = page.getByRole("group");
+  await expect(groups).toHaveCount(11);
+  const n = await groups.count();
+  for (let i = 0; i < n; i++) await groups.nth(i).getByRole("button", { name: i === 5 ? "Oui" : "Non" }).click();
+  await page.getByRole("checkbox", { name: /J'accepte que ces réponses soient conservées/ }).check();
+  await page.getByRole("button", { name: "Enregistrer mon bilan" }).click();
+  await expect(page.getByText("Bilan enregistré")).toBeVisible();
+  await page.getByRole("button", { name: /J'ai lu et j'accepte l'avis légal/ }).click();
+  await expect(page.getByText(/Accepté le/)).toBeVisible();
+  await page.goto("/app/entrainement");
+  await expect(page.getByText(/Selon ton bilan de santé, parle à ton médecin/)).toBeVisible();
 });

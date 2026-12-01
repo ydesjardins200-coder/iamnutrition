@@ -116,6 +116,8 @@ public static class AccountEndpoints
                     exercises = profile.Exercises.Select(e => new { e.ActivityCode, e.MinutesPerDay }),
                     mealPhotoConsentAt = profile.PhotoConsentAt,
                     fastingHabit = profile.FastingHabit,
+                    disclaimerAcceptedAt = profile.DisclaimerAcceptedAt,
+                    healthCheck = profile.HealthAnswers, healthCheckedAt = profile.HealthCheckedAt,
                 },
                 notifications = new
                 {
@@ -135,6 +137,10 @@ public static class AccountEndpoints
                     .Select(x => new { x.TemplateName, duration = x.Duration.ToString(), x.StartDate, x.EndDate, x.StartWeightKg, x.TargetKcal, x.EndedAt }).ToListAsync(),
                 journal = await db.FoodLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
                     .Select(x => new { x.Date, meal = x.Meal.ToString(), food = x.Food!.Name, x.Quantity, unit = x.Food.Unit.ToString() }).ToListAsync(),
+                trainingJournal = await db.WorkoutLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
+                    .Select(x => new { x.Date, exercise = x.Exercise!.Name, x.Sets, x.Amount, x.WeightKg, x.Minutes, x.Kcal }).ToListAsync(),
+                trainingPlans = await db.WorkoutPlans.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
+                    .Select(x => new { x.Name, x.Notes, items = x.Items.OrderBy(i => i.DayIndex).ThenBy(i => i.Position).Select(i => new { i.DayIndex, exercise = i.Exercise!.Name, i.Sets, i.Amount, i.RestSeconds, i.Note }) }).ToListAsync(),
                 weights = await db.WeightLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)
                     .Select(x => new { x.Date, x.WeightKg }).ToListAsync(),
                 habits = await db.HabitLogs.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)

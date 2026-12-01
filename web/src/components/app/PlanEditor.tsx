@@ -61,7 +61,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
         <span className="text-sm text-spruce/55">{plan.name}</span>
       </div>
 
-      {tab === "grocery" ? <Grocery planId={plan.id} p={p} toFridge={journal && !readOnly} /> : (
+      {tab === "grocery" ? <Grocery planId={plan.id} p={p} /> : (
         <>
           {weekly && (
             <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">

@@ -59,6 +59,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
+            s.RemoveAll<IamNutrition.Api.MealPhoto.INutritionLabelReader>();
+            s.AddSingleton<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.FakeNutritionLabelReader>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealTextParser>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.FakeMealTextParser>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
@@ -1159,7 +1161,8 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var clock = new FixedClock(at);
             await new IamNutrition.Api.Notifications.ReminderRunner(db, new IamNutrition.Api.Notifications.Notifier(db, factory.Push, clock), sp.GetRequiredService<NutritionEngine>(), clock).RunOnceAsync();
         }
-        Assert.Contains(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt : Yogourt") && m.Contains("Épinards"));
+        // "Mon frigo" was removed from the app: no more fridge reminders.
+        Assert.DoesNotContain(factory.Push.For(endpoint), m => m.StartsWith("À utiliser bientôt"));
         Assert.Equal(4, (await (await c.GetAsync("/api/account/export")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fridge").GetArrayLength());
     }
 
