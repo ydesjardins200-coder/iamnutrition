@@ -116,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
-            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, exercice, pesée" aria-haspopup="dialog"
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, étiquette, exercice, pesée" aria-haspopup="dialog"
               className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
               <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
                 <Ico d={ICONS.plus} size={26} />
@@ -140,6 +140,7 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
     { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : "/app/abonnement", label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo },
     { href: "/app/entrainement?ajouter=1", label: "Exercice", sub: "Noter ton entraînement", icon: ICONS.dumbbell, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },

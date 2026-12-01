@@ -27,7 +27,7 @@ function Journal() {
   const [prev, setPrev] = useState<JournalDay | null>(null);
   const [copying, setCopying] = useState<MealType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [start, setStart] = useState<"scan" | "photo" | "phrase" | undefined>(undefined);
+  const [start, setStart] = useState<"scan" | "photo" | "phrase" | "etiquette" | undefined>(undefined);
   const [used, setUsed] = useState<FridgeUse[]>([]);
   const [planned, setPlanned] = useState<PlannedDay | null>(null);
   const [fill, setFill] = useState<FillSuggestion | null>(null);
@@ -72,7 +72,7 @@ function Journal() {
       const m = params.get("repas") as MealType | null;
       setAdding(m && MEALS.includes(m) ? m : defaultMeal());
       const mode = params.get("mode");
-      setStart(mode === "scan" || mode === "photo" || mode === "phrase" ? mode : undefined);
+      setStart(mode === "scan" || mode === "photo" || mode === "phrase" || mode === "etiquette" ? mode : undefined);
       // Not router.replace: without network it would reload the page (and close the sheet just opened).
       window.history.replaceState(null, "", "/app/journal");
     }

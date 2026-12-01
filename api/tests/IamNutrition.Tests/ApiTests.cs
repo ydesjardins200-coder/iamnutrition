@@ -59,6 +59,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.FakeRecipeIdeas>();
+            s.RemoveAll<IamNutrition.Api.MealPhoto.INutritionLabelReader>();
+            s.AddSingleton<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.FakeNutritionLabelReader>();
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealTextParser>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.FakeMealTextParser>();
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();

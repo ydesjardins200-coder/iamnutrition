@@ -326,7 +326,24 @@ export const photoApi = {
     }
     return (await res.json()) as PhotoAnalysis;
   },
+  /** Photo of a nutrition facts table: values for the printed serving (same consent and daily limit as meal photos). */
+  label: async (photo: Blob) => {
+    const form = new FormData();
+    form.append("photo", photo, "etiquette.jpg");
+    const res = await fetch("/api/journal/photo/label", { method: "POST", body: form, credentials: "same-origin" });
+    if (!res.ok) {
+      let body: unknown;
+      try { body = await res.json(); } catch { /* empty */ }
+      throw new ApiError(res.status, messageFrom(body) ?? `Erreur ${res.status}`, body);
+    }
+    return (await res.json()) as LabelReading;
+  },
 };
+export interface LabelValues {
+  name: string | null; servingLabel: string | null; portion: number; unit: FoodUnit; kcal: number; proteinG: number; carbG: number; fatG: number;
+  fibreG: number | null; sugarG: number | null; satFatG: number | null; sodiumMg: number | null;
+}
+export interface LabelReading { values: LabelValues; remainingToday: number }
 
 export interface TextStatus { enabled: boolean; remainingToday: number; dailyLimit: number }
 
@@ -371,7 +388,7 @@ export const notificationApi = {
   test: () => request<{ sent: number }>("/notifications/test", { method: "POST" }),
 };
 
-export interface FoodInput { name: string; unit: FoodUnit; portion: number; kcal: number; proteinG: number; carbG: number; fatG: number; fibreG?: number | null; group?: FoodGroup | null }
+export interface FoodInput { name: string; unit: FoodUnit; portion: number; kcal: number; proteinG: number; carbG: number; fatG: number; fibreG?: number | null; group?: FoodGroup | null; sodiumMg?: number | null; satFatG?: number | null; sugarG?: number | null }
 export interface RecipeInput { name: string; servings: number; ingredients: { foodId: number; quantity: number }[] }
 export interface Recipe { food: Food; servings: number; ingredients: { food: Food; quantity: number; nutrients: NutrientTotals }[]; total: NutrientTotals }
 

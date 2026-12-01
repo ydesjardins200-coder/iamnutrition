@@ -9,7 +9,7 @@ import { ICONS, Ico, MEAL_LABEL, nf0 } from "./ui";
 type Row = { item: PhotoItem; include: boolean; foodId: number | null; qty: string; fromFridge: boolean };
 
 /** Downscales the photo in the browser (max 1024 px, JPEG): faster upload, cheaper analysis. */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   const img = await createImageBitmap(file);
   const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");

@@ -15,7 +15,7 @@ const STEPS: { title: string; lead: string; parts?: BodyPart[]; health?: boolean
   { title: "Ton bilan de santé", lead: "Quelques questions, oui ou non. Elles servent à adapter tes conseils et tes exercices de façon sécuritaire.", health: true },
   { title: "Tes mensurations", lead: "Ton poids et ta taille servent à calculer ton métabolisme de base.", parts: ["measures"] },
   { title: "Ton activité et ton objectif", lead: "Ton niveau d'activité au quotidien, sans compter tes entraînements.", parts: ["activity", "goal"] },
-  { title: "Tes entraînements", lead: "Indique tes minutes par jour, en moyenne. Tu peux passer cette étape.", parts: ["exercises"] },
+  { title: "Ta routine d'entraînement", lead: "Tes activités d'une semaine normale : combien de fois, et combien de temps. Tu peux passer cette étape.", parts: ["exercises"] },
 ];
 
 /** Age in full years on today's date (YYYY-MM-DD). */

@@ -10,7 +10,7 @@ namespace IamNutrition.Api.Endpoints;
 /// </summary>
 public static class MyFoodEndpoints
 {
-    public sealed record FoodInput(string? Name, FoodUnit Unit, double Portion, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG, FoodGroup? Group);
+    public sealed record FoodInput(string? Name, FoodUnit Unit, double Portion, double Kcal, double ProteinG, double CarbG, double FatG, double? FibreG, FoodGroup? Group, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null);
     public sealed record IngredientInput(int FoodId, double Quantity);
     public sealed record RecipeInput(string? Name, double Servings, List<IngredientInput>? Ingredients);
     public sealed record IngredientDto(FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients);
@@ -111,7 +111,8 @@ public static class MyFoodEndpoints
         if (!Enum.IsDefined(r.Unit) || (r.Group is { } g && !Enum.IsDefined(g))) return "Valeur invalide.";
         if (r.Portion is <= 0 or > 5000) return "Portion invalide.";
         if (r.Kcal is < 0 or > 10000) return "Calories invalides.";
-        if (new[] { r.ProteinG, r.CarbG, r.FatG, r.FibreG ?? 0 }.Any(x => x is < 0 or > 1000)) return "Macros invalides.";
+        if (new[] { r.ProteinG, r.CarbG, r.FatG, r.FibreG ?? 0, r.SatFatG ?? 0, r.SugarG ?? 0 }.Any(x => x is < 0 or > 1000)) return "Macros invalides.";
+        if (r.SodiumMg is < 0 or > 50000) return "Sodium invalide.";
         // A label can round a little, but not this much: calories from macros must stay close to the stated calories.
         var fromMacros = r.ProteinG * 4 + r.CarbG * 4 + r.FatG * 9;
         if (fromMacros > r.Kcal * 1.5 + 20) return "Les macros donnent beaucoup plus de calories que la valeur indiquée : vérifie l'étiquette.";
@@ -126,6 +127,7 @@ public static class MyFoodEndpoints
     {
         Name = r.Name!.Trim(), NormalizedName = TextNormalizer.Normalize(r.Name), OwnerProfileId = profileId, Source = "custom", IsActive = true,
         Unit = r.Unit, Portion = r.Portion, Kcal = r.Kcal, ProteinG = r.ProteinG, CarbG = r.CarbG, FatG = r.FatG, FibreG = r.FibreG,
+        SodiumMg = r.SodiumMg, SatFatG = r.SatFatG, SugarG = r.SugarG,
         Group = r.Group ?? GroupOf(r.ProteinG, r.CarbG, r.FatG),
     };
 
