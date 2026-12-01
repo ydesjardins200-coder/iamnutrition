@@ -248,6 +248,7 @@ app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapTraining();
 app.MapHealthCheck();
+app.MapAds();
 app.MapMealPhoto();
 app.MapJournalAssist();
 app.MapAdmin();

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
+import { AdSpace } from "@/components/app/AdSpace";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
@@ -103,6 +104,7 @@ export default function TodayPage() {
       {can(me, "plan-templates") && <ProgramCard unit={d.unitSystem} compact />}
       {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
       <ProRecommendations />
+      <AdSpace slot="Today" className="mt-4" />
       <InstallCard dismissible />
       <NotificationsPrompt />
       <Celebrate d={d} />

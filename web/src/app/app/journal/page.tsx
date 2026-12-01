@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { AdSpace } from "@/components/app/AdSpace";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
 import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, nf1 } from "@/components/app/ui";
 import { FoodTile, splitFoodName } from "@/components/app/FoodVisual";
@@ -176,6 +177,7 @@ function Journal() {
                 </section>
               );
             })}
+            <AdSpace slot="Journal" />
           </div>
 
           <section aria-label="Total de la journée" className="app-rise rounded-[24px] bg-spruce p-5 text-white lg:sticky lg:top-8 sm:p-6">

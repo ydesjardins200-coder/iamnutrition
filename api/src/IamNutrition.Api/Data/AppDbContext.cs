@@ -48,6 +48,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WorkoutPlanItem> WorkoutPlanItems => Set<WorkoutPlanItem>();
     public DbSet<WorkoutTemplate> WorkoutTemplates => Set<WorkoutTemplate>();
     public DbSet<WorkoutLogEntry> WorkoutLog => Set<WorkoutLogEntry>();
+    public DbSet<Ad> Ads => Set<Ad>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -344,6 +345,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ProfileId, x.Date });
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Ad>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Slot).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Audience).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.AdvertiserName).HasMaxLength(100);
+            e.Property(x => x.Title).HasMaxLength(80);
+            e.Property(x => x.Body).HasMaxLength(200);
+            e.Property(x => x.CtaLabel).HasMaxLength(30);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.ImageUrl).HasMaxLength(300);
+            e.Property(x => x.RejectReason).HasMaxLength(300);
+            e.HasIndex(x => new { x.Status, x.Slot });
         });
 
         b.Entity<ProAccessRequest>(e =>
