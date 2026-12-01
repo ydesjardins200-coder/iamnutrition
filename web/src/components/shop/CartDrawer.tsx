@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
 import { usePrefersReducedMotion } from "../hero/shared";
 import { useCart, useCartOptional } from "./CartProvider";
+import { useQuickBuy } from "./QuickBuy";
 
 /**
  * Purchase drawer: the products on sale (Admin › Boutique) with quantity, totals, and checkout (Stripe, with or without an account).
@@ -17,6 +18,8 @@ import { useCart, useCartOptional } from "./CartProvider";
 export function CartDrawer() {
   const { open, setOpen, lines, qty, setQty, totals, catalog } = useCart();
   const reduced = usePrefersReducedMotion();
+  /** In the app only: the confirmation popup with the saved address and card. */
+  const quick = useQuickBuy();
   const closeBtn = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,14 +115,14 @@ export function CartDrawer() {
                 </span>
               </div>
               {error && <p className="error mt-3" role="alert">{error}</p>}
-              <button type="button" onClick={checkout} disabled={!totals.pricesReady || totals.shippingCents === null || busy}
+              <button type="button" onClick={quick ? () => quick.buy(lines, true) : checkout} disabled={!totals.pricesReady || totals.shippingCents === null || busy}
                 className="btn-primary mt-4 min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
-                {busy ? "Ouverture du paiement…" : "Passer à la caisse"}
+                {busy ? "Ouverture du paiement…" : quick ? "Commander" : "Passer à la caisse"}
               </button>
               <p className="mt-2.5 text-center text-xs text-spruce/55">
                 {totals.count > 0 && !totals.pricesReady
                   ? "Les prix seront affichés très bientôt. Ton panier est gardé."
-                  : "Paiement sécurisé par Stripe. Aucun compte requis."}
+                  : quick ? "Paiement sécurisé par Stripe. Tu confirmes à la prochaine étape." : "Paiement sécurisé par Stripe. Aucun compte requis."}
               </p>
             </footer>
           </motion.aside>

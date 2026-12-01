@@ -191,6 +191,14 @@ export interface BillingStatus { premium: boolean; status: string; plan: Plan | 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
 export interface ExerciseInfo { code: string; label: string; met: number }
 
+export type ShopItem = { id: string; qty: number; unitPriceCents: number };
+export interface QuickStatus {
+  ready: boolean;
+  card: { brand: string; last4: string } | null;
+  shipping: { name: string; line1: string; line2: string | null; city: string; state: string | null; postalCode: string; country: string } | null;
+}
+export interface QuickPreview { subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number }
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) { super(message); }
 }
@@ -527,8 +535,15 @@ export const api = {
   billingStatus: () => request<BillingStatus>("/billing/status"),
   checkout: (plan: Plan) => request<{ url: string }>("/billing/checkout", { method: "POST", body: json({ plan }) }),
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
-  shopCheckout: (items: { id: string; qty: number; unitPriceCents: number }[]) =>
-    request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items }) }),
+  shopCheckout: (items: ShopItem[], from?: "app") =>
+    request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items, from }) }),
+  /** One-click purchase: the card and the address Stripe kept from a previous order (never stored by us). */
+  shopQuick: () => request<QuickStatus>("/shop/quick"),
+  /** What will be charged, taxes included. */
+  shopQuickPreview: (items: ShopItem[]) => request<QuickPreview>("/shop/quick/preview", { method: "POST", body: json({ items }) }),
+  /** requestKey: the same key sent twice charges once. */
+  shopQuickBuy: (items: ShopItem[], expectedTotalCents: number, requestKey: string) =>
+    request<{ number: string | null; totalCents: number; receiptUrl: string | null }>("/shop/quick/buy", { method: "POST", body: json({ items, expectedTotalCents, requestKey }) }),
   portal: () => request<{ url: string }>("/billing/portal", { method: "POST" }),
 
   /** Both include the adds waiting to be sent; without network, the day as last seen on this device. */

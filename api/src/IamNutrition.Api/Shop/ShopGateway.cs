@@ -1,0 +1,163 @@
+using Stripe;
+
+namespace IamNutrition.Api.Shop;
+
+public sealed record QuickCard(string Brand, string Last4);
+
+public sealed record QuickAddress(string Name, string Line1, string? Line2, string City, string? State, string PostalCode, string Country);
+
+/// <summary>What Stripe keeps for a member after a first order: a card and a delivery address. We store neither.</summary>
+public sealed record QuickProfile(string? PaymentMethodId, QuickCard? Card, QuickAddress? Shipping)
+{
+    public static readonly QuickProfile None = new(null, null, null);
+}
+
+public sealed record QuickOrder(string Id, string? Number, long TotalCents, string? ReceiptUrl);
+
+/// <summary>The card was refused, or the bank asks the member to confirm: the order is cancelled, nothing is charged.</summary>
+public sealed class PaymentDeclinedException(string message) : Exception(message);
+
+/// <summary>The total Stripe computes is not the one the member confirmed (taxes or prices moved): nothing is charged.</summary>
+public sealed class TotalChangedException : Exception;
+
+/// <summary>
+/// One-click purchase: what we ask Stripe, behind an interface so the rules around it (who, what price, what total)
+/// are tested without calling Stripe. The real one is <see cref="StripeShopGateway"/>.
+/// </summary>
+public interface IShopGateway
+{
+    Task<QuickProfile> ProfileAsync(string customerId, CancellationToken ct = default);
+    /// <summary>Taxes in cents for this cart delivered at this address (0 when Stripe Tax is off).</summary>
+    Task<long> TaxAsync(QuickAddress to, PricedCart cart, bool automaticTax, CancellationToken ct = default);
+    /// <summary>
+    /// Charges the saved card. <paramref name="requestKey"/> makes a repeated request (double click, retry) charge
+    /// only once. Throws <see cref="TotalChangedException"/> when Stripe's total is not <paramref name="expectedTotalCents"/>.
+    /// </summary>
+    Task<QuickOrder> ChargeAsync(string customerId, QuickProfile profile, PricedCart cart, bool automaticTax, long expectedTotalCents, string requestKey, CancellationToken ct = default);
+}
+
+public sealed class StripeShopGateway(IStripeClient stripe) : IShopGateway
+{
+    private const string Currency = "cad";
+
+    public async Task<QuickProfile> ProfileAsync(string customerId, CancellationToken ct = default)
+    {
+        var customer = await new CustomerService(stripe).GetAsync(customerId, new CustomerGetOptions { Expand = ["invoice_settings.default_payment_method"] }, cancellationToken: ct);
+        if (customer.Deleted == true) return QuickProfile.None;
+        var pm = customer.InvoiceSettings?.DefaultPaymentMethod;
+        if (pm?.Card is null)
+            pm = (await new PaymentMethodService(stripe).ListAsync(new PaymentMethodListOptions { Customer = customerId, Type = "card", Limit = 1 }, cancellationToken: ct)).Data.FirstOrDefault();
+        var card = pm?.Card is { } c ? new QuickCard(c.Brand ?? "carte", c.Last4 ?? "") : null;
+        var a = customer.Shipping?.Address;
+        var shipping = a is { Line1.Length: > 0, City.Length: > 0, PostalCode.Length: > 0, Country.Length: > 0 }
+            ? new QuickAddress(customer.Shipping!.Name ?? customer.Name ?? "", a.Line1, string.IsNullOrWhiteSpace(a.Line2) ? null : a.Line2, a.City, a.State, a.PostalCode, a.Country)
+            : null;
+        return new QuickProfile(card is null ? null : pm!.Id, card, shipping);
+    }
+
+    private static AddressOptions Address(QuickAddress a) =>
+        new() { Line1 = a.Line1, Line2 = a.Line2, City = a.City, State = a.State, PostalCode = a.PostalCode, Country = a.Country };
+
+    public async Task<long> TaxAsync(QuickAddress to, PricedCart cart, bool automaticTax, CancellationToken ct = default)
+    {
+        if (!automaticTax) return 0;
+        var calc = await new Stripe.Tax.CalculationService(stripe).CreateAsync(new Stripe.Tax.CalculationCreateOptions
+        {
+            Currency = Currency,
+            CustomerDetails = new Stripe.Tax.CalculationCustomerDetailsOptions { Address = Address(to), AddressSource = "shipping" },
+            LineItems = cart.Lines.Select(l => new Stripe.Tax.CalculationLineItemOptions { Amount = l.UnitPriceCents * l.Qty, Quantity = l.Qty, Reference = l.Id }).ToList(),
+            ShippingCost = new Stripe.Tax.CalculationShippingCostOptions { Amount = cart.ShippingCents },
+        }, cancellationToken: ct);
+        return calc.TaxAmountExclusive;
+    }
+
+    public async Task<QuickOrder> ChargeAsync(string customerId, QuickProfile profile, PricedCart cart, bool automaticTax, long expectedTotalCents, string requestKey, CancellationToken ct = default)
+    {
+        if (profile.PaymentMethodId is null || profile.Shipping is null) throw new InvalidOperationException("Profil incomplet.");
+        var invoices = new InvoiceService(stripe);
+        // An invoice of its own (never the subscription's): the lines are attached to it, not left pending on the customer.
+        var draft = await invoices.CreateAsync(new InvoiceCreateOptions
+        {
+            Customer = customerId,
+            Currency = Currency,
+            CollectionMethod = "charge_automatically",
+            AutoAdvance = false,
+            PendingInvoiceItemsBehavior = "exclude",
+            DefaultPaymentMethod = profile.PaymentMethodId,
+            Description = "Commande de la boutique I AM NUTRITION",
+            AutomaticTax = new InvoiceAutomaticTaxOptions { Enabled = automaticTax },
+            ShippingCost = new InvoiceShippingCostOptions
+            {
+                ShippingRateData = new InvoiceShippingCostShippingRateDataOptions
+                {
+                    Type = "fixed_amount",
+                    DisplayName = cart.ShippingCents == 0 ? "Livraison gratuite" : "Livraison standard",
+                    FixedAmount = new InvoiceShippingCostShippingRateDataFixedAmountOptions { Amount = cart.ShippingCents, Currency = Currency },
+                },
+            },
+            ShippingDetails = new InvoiceShippingDetailsOptions { Name = profile.Shipping.Name, Address = Address(profile.Shipping) },
+            Metadata = new Dictionary<string, string> { ["kind"] = "shop", ["source"] = "one-click" },
+        }, new RequestOptions { IdempotencyKey = $"shop-invoice-{requestKey}" }, ct);
+
+        var items = new InvoiceItemService(stripe);
+        foreach (var l in cart.Lines)
+            await items.CreateAsync(new InvoiceItemCreateOptions
+            {
+                Customer = customerId, Invoice = draft.Id, Currency = Currency,
+                Amount = l.UnitPriceCents * l.Qty,
+                Description = l.Qty > 1 ? $"{l.Name} × {l.Qty}" : l.Name,
+                Metadata = new Dictionary<string, string> { ["productId"] = l.Id, ["qty"] = l.Qty.ToString() },
+            }, new RequestOptions { IdempotencyKey = $"shop-item-{requestKey}-{l.Id}" }, ct);
+
+        var invoice = await invoices.GetAsync(draft.Id, cancellationToken: ct);
+        if (invoice.Status == "paid") return Order(invoice); // same request sent twice: charged once
+        if (invoice.Status == "draft")
+        {
+            if (invoice.Total != expectedTotalCents)
+            {
+                await invoices.DeleteAsync(invoice.Id, cancellationToken: ct);
+                throw new TotalChangedException();
+            }
+            invoice = await invoices.FinalizeInvoiceAsync(invoice.Id, new InvoiceFinalizeOptions { AutoAdvance = false }, cancellationToken: ct);
+        }
+        if (invoice.Status != "open") throw new PaymentDeclinedException("Cette commande ne peut plus être payée. Recommence.");
+        try
+        {
+            invoice = await invoices.PayAsync(invoice.Id, new InvoicePayOptions { PaymentMethod = profile.PaymentMethodId, OffSession = true }, cancellationToken: ct);
+        }
+        catch (StripeException)
+        {
+            // Refused, the bank wants a confirmation we cannot show here, or the answer got lost: look at what Stripe kept.
+            invoice = await invoices.GetAsync(invoice.Id, cancellationToken: ct);
+        }
+        if (invoice.Status != "paid")
+        {
+            // Cancel, so nothing stays owed and nothing is charged later.
+            if (invoice.Status == "open") await invoices.VoidInvoiceAsync(invoice.Id, cancellationToken: ct);
+            throw new PaymentDeclinedException("Ta carte n'a pas pu être débitée. Passe par la caisse pour la confirmer ou en choisir une autre.");
+        }
+        return Order(invoice);
+    }
+
+    private static QuickOrder Order(Invoice i) => new(i.Id, i.Number, i.Total, i.HostedInvoiceUrl);
+}
+
+/// <summary>
+/// For the end-to-end tests and the demos, only when Stripe has no key (Shop:Gateway=Fake): every member who has
+/// a customer row gets a test card and address, and "orders" charge nothing.
+/// </summary>
+public sealed class FakeShopGateway : IShopGateway
+{
+    private readonly HashSet<string> _keys = [];
+    public Task<QuickProfile> ProfileAsync(string customerId, CancellationToken ct = default) =>
+        Task.FromResult(new QuickProfile("pm_fake", new QuickCard("visa", "4242"), new QuickAddress("Julie Test", "123, rue Principale", null, "Montréal", "QC", "H2X 1Y4", "CA")));
+    public Task<long> TaxAsync(QuickAddress to, PricedCart cart, bool automaticTax, CancellationToken ct = default) =>
+        Task.FromResult((long)Math.Round((cart.SubtotalCents + cart.ShippingCents) * 0.14975m, MidpointRounding.AwayFromZero));
+    public async Task<QuickOrder> ChargeAsync(string customerId, QuickProfile profile, PricedCart cart, bool automaticTax, long expectedTotalCents, string requestKey, CancellationToken ct = default)
+    {
+        var total = cart.SubtotalCents + cart.ShippingCents + await TaxAsync(profile.Shipping!, cart, automaticTax, ct);
+        if (total != expectedTotalCents) throw new TotalChangedException();
+        lock (_keys) _keys.Add(requestKey);
+        return new QuickOrder($"in_fake_{requestKey}", "TEST-0001", total, null);
+    }
+}

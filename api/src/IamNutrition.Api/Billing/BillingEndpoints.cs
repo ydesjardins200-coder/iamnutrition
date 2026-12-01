@@ -79,7 +79,7 @@ public static class BillingEndpoints
 
     private static string WebUrl(IConfiguration config) => (config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/');
 
-    private static async Task<Subscription> GetOrCreateCustomerAsync(AppDbContext db, IStripeClient stripe, Guid userId, string? email)
+    internal static async Task<Subscription> GetOrCreateCustomerAsync(AppDbContext db, IStripeClient stripe, Guid userId, string? email)
     {
         var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.UserId == userId);
         if (sub is not null) return sub;

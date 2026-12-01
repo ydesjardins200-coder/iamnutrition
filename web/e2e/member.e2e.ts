@@ -390,7 +390,7 @@ test("produits : la boutique dans l'app ouvre le panier", async ({ page }) => {
   await member(page.request, "produits");
   await page.goto("/app/produits");
   await expect(page.getByRole("heading", { name: "Produits", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Ajouter au panier" }).first().click();
+  await page.getByRole("button", { name: /^Ajouter .+ au panier$/ }).first().click();
   await expect(page.getByRole("dialog").first()).toBeVisible();
   await expectNoOverflow(page);
 });
