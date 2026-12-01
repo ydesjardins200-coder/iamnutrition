@@ -215,3 +215,39 @@ test("publicités : rien avant l'approbation, puis le conseil s'affiche et compt
   await expect(page).toHaveURL(/\/app\/produits/);
   await expect.poll(async () => Number(sql(`select "Clicks" from "Ads" where "Id"='${ad.id}'`))).toBe(1);
 });
+
+test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardées (passerelle Fake)", async ({ page, baseURL }) => {
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  const shop = await (await admin.get("/api/admin/shop")).json();
+  const p = shop.products.find((x: { id: string }) => x.id === "proteine");
+  expect((await admin.put("/api/admin/shop/products/proteine", { data: { name: p.name, brand: p.brand, format: p.format, imageUrl: p.imageUrl, isActive: true, priceCents: 5999 } })).ok()).toBeTruthy();
+  expect((await admin.put("/api/admin/shop/settings", { data: { shippingCents: 1200, freeShippingFromCents: 20000 } })).ok()).toBeTruthy();
+
+  // First order: nothing saved yet, the popup sends to the checkout.
+  const email = await member(page.request, "achat");
+  await page.goto("/app/produits");
+  await page.getByRole("button", { name: `Acheter ${p.name}` }).click();
+  await expect(page.getByText(/Première commande\?/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Passer à la caisse" })).toBeVisible();
+  await expectNoOverflow(page);
+
+  // With a Stripe customer (card and address kept from a previous order): one confirmation.
+  const quick = await (await page.request.get("/api/shop/quick")).json();
+  makePremium(email);
+  const ready = (await (await page.request.get("/api/shop/quick")).json()).ready;
+  test.skip(quick.ready || !ready, "Shop__Gateway n'est pas Fake sur cette API");
+  await page.reload();
+  await page.getByRole("button", { name: `Acheter ${p.name}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Livré à")).toBeVisible();
+  await expect(dialog.getByText(/se terminant par 4242/)).toBeVisible();
+  // 59,99 $ + 12 $ de livraison + taxes = 82,77 $; deux pots = 151,74 $.
+  await expect(dialog.getByRole("button", { name: /Confirmer et payer 82,77/ })).toBeVisible();
+  await dialog.getByRole("button", { name: `Augmenter ${p.name}` }).click();
+  await expect(dialog.getByRole("button", { name: /Confirmer et payer 151,74/ })).toBeVisible();
+  await expectNoOverflow(page);
+  await dialog.getByRole("button", { name: /Confirmer et payer/ }).click();
+  await expect(page.getByText("Merci pour ta commande!")).toBeVisible();
+  await expect(page.getByText(/151,74/)).toBeVisible();
+});

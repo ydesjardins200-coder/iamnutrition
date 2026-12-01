@@ -67,6 +67,7 @@ jobs:
       Admin__Email: admin@e2e.test
       Admin__Password: AdminPass123
       MealPhoto__Provider: Fake
+      Shop__Gateway: Fake
       App__WebUrl: http://localhost:3000
       RateLimits__AuthPerMinute: "1000"
       RateLimits__ProxySecret: e2e-proxy-secret

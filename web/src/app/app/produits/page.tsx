@@ -2,22 +2,33 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { ICONS, Ico, PageHead } from "@/components/app/ui";
+import { ICONS, Ico, PageHead, Toast } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { CartButton } from "@/components/shop/CartDrawer";
 import { useCart } from "@/components/shop/CartProvider";
+import { useQuickBuy } from "@/components/shop/QuickBuy";
 import { linkApi, type SharedSupplement } from "@/lib/api";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR, photoPending, type Product } from "@/lib/supplements";
 
 /**
- * Volet Produits: the supplements of the shop (Admin › Boutique), what my pro recommends, and the cart.
- * Next (plan du revamp, phase 2): one-click purchase with the saved address and card, suggestions by deficiency.
+ * Volet Produits: the supplements of the shop (Admin › Boutique), what my pro recommends, the cart, and
+ * "Acheter" (one click: a confirmation with the saved address and card). Next: suggestions by deficiency.
  */
 export default function ProductsPage() {
   const { me } = useMe();
-  const { catalog, openWith, qty } = useCart();
+  const { catalog, openWith, qty, clear } = useCart();
+  const quick = useQuickBuy();
+  const [thanks, setThanks] = useState(false);
+  // Back from the checkout: the order is paid, the cart is done.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("merci") !== "1") return;
+    clear(); setThanks(true);
+    window.history.replaceState(null, "", "/app/produits");
+    const t = setTimeout(() => setThanks(false), 6000);
+    return () => clearTimeout(t);
+  }, [clear]);
   const [shared, setShared] = useState<SharedSupplement[]>([]);
   useEffect(() => { if (me.hasProfile) linkApi.sharedSupplements().then(setShared).catch(() => {}); }, [me.hasProfile]);
   if (!me.hasProfile) return <Welcome />;
@@ -43,16 +54,17 @@ export default function ProductsPage() {
         <section key={brand} aria-label={brand} className="mb-6">
           <h2 className="mb-3 font-display text-xl font-bold">{brand}</h2>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {catalog.products.filter((p) => p.brand === brand).map((p) => <ProductCard key={p.id} p={p} inCart={qty(p.id)} onAdd={() => openWith(p.id)} />)}
+            {catalog.products.filter((p) => p.brand === brand).map((p) => <ProductCard key={p.id} p={p} inCart={qty(p.id)} onAdd={() => openWith(p.id)} onBuy={quick && p.priceCents != null ? () => quick.buy([{ id: p.id, qty: 1 }]) : undefined} />)}
           </ul>
         </section>
       ))}
       <p className="mt-2 flex items-start gap-2 text-[13px] text-spruce/60"><Ico d={ICONS.shield} size={16} className="mt-0.5 shrink-0" />Les suppléments ne remplacent pas une alimentation variée. Parle à ton médecin ou à ton pharmacien si tu prends des médicaments, si tu es enceinte ou si tu allaites.</p>
+      {thanks && <Toast>Merci pour ta commande! La confirmation arrive par courriel.</Toast>}
     </>
   );
 }
 
-function ProductCard({ p, inCart, onAdd }: { p: Product; inCart: number; onAdd: () => void }) {
+function ProductCard({ p, inCart, onAdd, onBuy }: { p: Product; inCart: number; onAdd: () => void; onBuy?: () => void }) {
   const pending = photoPending(p);
   return (
     <li className="flex flex-col rounded-[22px] bg-white p-3 ring-1 ring-spruce/[0.06]">
@@ -66,9 +78,12 @@ function ProductCard({ p, inCart, onAdd }: { p: Product; inCart: number; onAdd: 
       <p className="mt-2 font-semibold leading-tight">{p.name}</p>
       {p.format && <p className="text-[12.5px] text-spruce/60">{p.format}</p>}
       <p className="mt-1 text-sm font-bold">{p.priceCents != null ? formatMoney(p.priceCents) : <span className="font-semibold text-spruce/55">Prix à venir</span>}</p>
-      <button type="button" onClick={onAdd} className="btn-primary mt-auto min-h-11 w-full !px-3 text-sm [margin-top:.6rem]">
-        {inCart > 0 ? `Dans le panier (${inCart})` : "Ajouter au panier"}
-      </button>
+      <div className="mt-auto flex flex-col gap-1.5 pt-2.5">
+        {onBuy && <button type="button" onClick={onBuy} aria-label={`Acheter ${p.name}`} className="btn-primary min-h-11 w-full !px-3 text-sm">Acheter</button>}
+        <button type="button" onClick={onAdd} aria-label={inCart > 0 ? `${p.name}, dans le panier (${inCart})` : `Ajouter ${p.name} au panier`} className={`${onBuy ? "btn-ghost" : "btn-primary"} min-h-11 w-full !px-3 text-sm`}>
+          {inCart > 0 ? `Dans le panier (${inCart})` : "Ajouter au panier"}
+        </button>
+      </div>
     </li>
   );
 }
