@@ -1,0 +1,149 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using IamNutrition.Api.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IamNutrition.Tests;
+
+/// <summary>Pros' promo codes: one referrer per member, a commission per payment at the admin's rates, counted once.</summary>
+public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private async Task<(HttpClient Client, Guid UserId, string Customer)> AccountAsync(string? proName = null)
+    {
+        var email = $"r{Guid.NewGuid():N}@test.local";
+        var c = factory.NewClient();
+        (await c.PostAsJsonAsync("/api/auth/register", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        var customer = $"cus_{Guid.NewGuid():N}";
+        Guid id;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var user = (await users.FindByEmailAsync(email))!;
+            user.EmailConfirmed = true;
+            if (proName is not null) { user.ProDisplayName = proName; await users.AddToRoleAsync(user, "Pro"); }
+            await users.UpdateAsync(user);
+            id = user.Id;
+            db.Subscriptions.Add(new Subscription { UserId = id, StripeCustomerId = customer });
+            await db.SaveChangesAsync();
+        }
+        (await c.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        return (c, id, customer);
+    }
+
+    private async Task<HttpResponseMessage> WebhookAsync(object evt)
+    {
+        var payload = JsonSerializer.Serialize(evt);
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var sig = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(ApiFactory.WebhookSecret), Encoding.UTF8.GetBytes($"{ts}.{payload}"))).ToLowerInvariant();
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/billing/webhook") { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
+        req.Headers.Add("Stripe-Signature", $"t={ts},v1={sig}");
+        return await factory.NewClient().SendAsync(req);
+    }
+
+    private static object InvoicePaid(string id, string customer, long subtotal, bool shop = false) => new
+    {
+        id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "invoice.paid", livemode = false, pending_webhooks = 1,
+        data = new { @object = new { id, @object = "invoice", customer, subtotal, total = subtotal, status = "paid", metadata = shop ? new Dictionary<string, string> { ["kind"] = "shop" } : new Dictionary<string, string>() } },
+    };
+
+    private static object ShopSession(string id, string customer, long subtotal) => new
+    {
+        id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "checkout.session.completed", livemode = false, pending_webhooks = 1,
+        data = new { @object = new { id, @object = "checkout.session", customer, mode = "payment", payment_status = "paid", amount_subtotal = subtotal, metadata = new Dictionary<string, string> { ["kind"] = "shop" } } },
+    };
+
+    [Fact]
+    public async Task A_pros_code_credits_them_once_per_payment_at_the_admins_rates()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        var (pro, _, _) = await AccountAsync("Julie Tremblay, Dt.P.");
+        var (member, memberId, customer) = await AccountAsync();
+        var (other, _, otherCustomer) = await AccountAsync();
+
+        // A member has no pro portal; the admin page is for admins.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/pro/promo")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await pro.GetAsync("/api/admin/referrals")).StatusCode);
+
+        // The pro gets a code from their name, then picks their own.
+        var promo = await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo");
+        Assert.Equal("JULIE", promo.GetProperty("code").GetString());
+        Assert.EndsWith("/inscription?code=JULIE", promo.GetProperty("link").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await pro.PutAsJsonAsync("/api/pro/promo", new { code = "a b" })).StatusCode);
+        promo = await (await pro.PutAsJsonAsync("/api/pro/promo", new { code = "santé2027" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("SANTE2027", promo.GetProperty("code").GetString());
+        var (pro2, _, _) = await AccountAsync("Julie Roy");
+        Assert.Equal("JULIE", (await pro2.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("code").GetString()); // free again
+        Assert.Equal(HttpStatusCode.Conflict, (await pro2.PutAsJsonAsync("/api/pro/promo", new { code = "sante2027" })).StatusCode);
+
+        // The sign-up form checks the code without an account: only the pro's public name comes back.
+        var anon = factory.NewClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/promo/INCONNU")).StatusCode);
+        Assert.Equal("Julie Tremblay, Dt.P.", (await anon.GetFromJsonAsync<JsonElement>("/api/promo/sante2027")).GetProperty("proName").GetString());
+
+        // The member enters the code: once, not their own, and another pro's code afterwards is refused.
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync("/api/account/promo", new { code = "INCONNU" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await pro.PostAsJsonAsync("/api/account/promo", new { code = "SANTE2027" })).StatusCode);
+        (await member.PostAsJsonAsync("/api/account/promo", new { code = " sante2027 " })).EnsureSuccessStatusCode();
+        (await member.PostAsJsonAsync("/api/account/promo", new { code = "SANTE2027" })).EnsureSuccessStatusCode(); // same code again: fine
+        Assert.Equal(HttpStatusCode.Conflict, (await member.PostAsJsonAsync("/api/account/promo", new { code = "JULIE" })).StatusCode);
+        Assert.Equal("Julie Tremblay, Dt.P.", (await member.GetFromJsonAsync<JsonElement>("/api/account/promo")).GetProperty("proName").GetString());
+        Assert.Contains("SANTE2027", await member.GetStringAsync("/api/account/export"));
+
+        // Rate 0 (default): a payment credits nothing.
+        (await WebhookAsync(InvoicePaid("in_zero", customer, 7999))).EnsureSuccessStatusCode();
+        Assert.Equal(0, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned").GetProperty("owedCents").GetInt64());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 80, shopRatePct = 10 })).StatusCode);
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 20, shopRatePct = 10 })).EnsureSuccessStatusCode();
+
+        // Subscription 79,99 $ at 20 % = 16,00 $; the same event again counts once.
+        var sub = InvoicePaid("in_sub", customer, 7999);
+        (await WebhookAsync(sub)).EnsureSuccessStatusCode();
+        (await WebhookAsync(sub)).EnsureSuccessStatusCode();
+        // One-click order (invoice marked shop) 59,99 $ at 10 % = 6,00 $; checkout order 100,00 $ at 10 % = 10,00 $.
+        (await WebhookAsync(InvoicePaid("in_shop", customer, 5999, shop: true))).EnsureSuccessStatusCode();
+        (await WebhookAsync(ShopSession("cs_shop", customer, 10000))).EnsureSuccessStatusCode();
+        // A member nobody referred credits nobody.
+        (await WebhookAsync(InvoicePaid("in_other", otherCustomer, 7999))).EnsureSuccessStatusCode();
+        Assert.False((await other.GetFromJsonAsync<JsonElement>("/api/account/promo")).TryGetProperty("code", out var none) && none.ValueKind == JsonValueKind.String);
+
+        promo = await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo");
+        var earned = promo.GetProperty("earned");
+        Assert.Equal(1, promo.GetProperty("members").GetInt32());
+        Assert.Equal((1600, 1600, 3200, 0), (earned.GetProperty("subscriptionCents").GetInt64(), earned.GetProperty("shopCents").GetInt64(), earned.GetProperty("owedCents").GetInt64(), earned.GetProperty("paidCents").GetInt64()));
+        // The pro sees totals only: nothing that names the member.
+        Assert.DoesNotContain(memberId.ToString(), promo.GetRawText());
+
+        // Admin: the row, paying it out (once), the journal.
+        var view = await admin.GetFromJsonAsync<JsonElement>("/api/admin/referrals");
+        var row = view.GetProperty("pros").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "SANTE2027");
+        Assert.Equal(3200, row.GetProperty("earned").GetProperty("owedCents").GetInt64());
+        var proId = row.GetProperty("proUserId").GetString();
+        Assert.Equal(3200, (await (await admin.PostAsync($"/api/admin/referrals/{proId}/paid", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("paidCents").GetInt64());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/referrals/{proId}/paid", null)).StatusCode);
+        earned = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned");
+        Assert.Equal((0, 3200), (earned.GetProperty("owedCents").GetInt64(), earned.GetProperty("paidCents").GetInt64()));
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/admin/audit");
+        Assert.Contains(audit.EnumerateArray(), a => a.GetProperty("action").GetString() == "referral.paid" && a.GetProperty("target").GetString() == "SANTE2027");
+
+        // A stopped code takes no new member; what it earned stays.
+        (await admin.PutAsJsonAsync($"/api/admin/referrals/{proId}/active", new { isActive = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/promo/SANTE2027")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync("/api/account/promo", new { code = "SANTE2027" })).StatusCode);
+
+        // The member deletes their account: the commission lines stay, without the member.
+        using var del = new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "Password123" }) };
+        (await member.SendAsync(del)).EnsureSuccessStatusCode();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Referrals.AnyAsync(r => r.UserId == memberId));
+        Assert.Equal(3, await db.ReferralEarnings.CountAsync(e => e.UserId == null && e.CommissionCents > 0));
+    }
+}

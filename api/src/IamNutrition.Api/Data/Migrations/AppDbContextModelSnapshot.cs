@@ -1109,6 +1109,37 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("ProNotes");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.ProPromoCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ProUserId")
+                        .IsUnique();
+
+                    b.ToTable("ProPromoCodes");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Profile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1342,6 +1373,107 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("RecipeFoodId");
 
                     b.ToTable("RecipeIngredients");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.Referral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProUserId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("Referrals");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.ReferralEarning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("BaseCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CommissionCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTimeOffset?>("PaidOutAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("RatePct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProUserId", "PaidOutAt");
+
+                    b.ToTable("ReferralEarnings");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.ReferralSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ShopRatePct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal>("SubscriptionRatePct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ReferralSettings");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.ShopProductRow", b =>
@@ -2018,6 +2150,15 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.ProPromoCode", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.Profile", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.AppUser", null)
@@ -2082,6 +2223,35 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Food");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.Referral", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.ReferralEarning", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.Subscription", b =>

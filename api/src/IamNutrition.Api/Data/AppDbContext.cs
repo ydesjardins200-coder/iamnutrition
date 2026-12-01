@@ -49,6 +49,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WorkoutTemplate> WorkoutTemplates => Set<WorkoutTemplate>();
     public DbSet<WorkoutLogEntry> WorkoutLog => Set<WorkoutLogEntry>();
     public DbSet<Ad> Ads => Set<Ad>();
+    public DbSet<ProPromoCode> ProPromoCodes => Set<ProPromoCode>();
+    public DbSet<Referral> Referrals => Set<Referral>();
+    public DbSet<ReferralEarning> ReferralEarnings => Set<ReferralEarning>();
+    public DbSet<ReferralSettings> ReferralSettings => Set<ReferralSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -361,6 +365,41 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.ImageUrl).HasMaxLength(300);
             e.Property(x => x.RejectReason).HasMaxLength(300);
             e.HasIndex(x => new { x.Status, x.Slot });
+        });
+
+        b.Entity<ProPromoCode>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.ProUserId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Referral>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.HasIndex(x => x.ProUserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ReferralEarning>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(15);
+            e.Property(x => x.SourceId).HasMaxLength(100);
+            e.Property(x => x.RatePct).HasPrecision(5, 2);
+            e.HasIndex(x => x.SourceId).IsUnique();
+            e.HasIndex(x => new { x.ProUserId, x.PaidOutAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ReferralSettings>(e =>
+        {
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.SubscriptionRatePct).HasPrecision(5, 2);
+            e.Property(x => x.ShopRatePct).HasPrecision(5, 2);
         });
 
         b.Entity<ProAccessRequest>(e =>

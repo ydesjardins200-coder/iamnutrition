@@ -121,6 +121,17 @@ public static class BillingEndpoints
                 // Re-read the subscription to get the full state.
                 await SyncAsync(db, await new SubscriptionService(stripe).GetAsync(subId));
                 break;
+            // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
+            case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
+                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
+                    inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
+                    inv.Id, inv.Subtotal, evt.Created);
+                break;
+            // …and shop orders paid at the checkout (no invoice for those).
+            case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
+                && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
+                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
+                break;
             case EventTypes.CustomerSubscriptionCreated:
             case EventTypes.CustomerSubscriptionUpdated:
             case EventTypes.CustomerSubscriptionDeleted:
