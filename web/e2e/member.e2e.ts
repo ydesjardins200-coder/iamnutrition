@@ -162,6 +162,35 @@ test("mon frigo : ajouter, expire demain, épuisé puis racheté", async ({ page
   await expect(page.getByText("Lait 2 % e2e")).toBeVisible();
 });
 
+test("mon frigo : « Utilisé » ajoute au journal, ou marque seulement utilisé", async ({ page }) => {
+  await member(page.request, "frigoutil");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  expect((await page.request.post(`/api/fridge?today=${today}`, { data: { name: "Yogourt grec", quantity: 750, unit: "g", location: "Fridge" } })).ok()).toBeTruthy();
+  await page.goto("/app/frigo");
+
+  // Typed by hand: the member says which food it is, then it goes to today's journal.
+  await page.getByRole("button", { name: "Yogourt grec : utilisé aujourd'hui" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText(/dis-nous lequel/)).toBeVisible();
+  await sheet.getByRole("list", { name: "Aliments trouvés" }).getByRole("button").first().click();
+  await sheet.getByRole("button", { name: /^Ajouter (au|aux) / }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Ajouté (au|aux) / })).toBeVisible();
+  await expectNoOverflow(page);
+  const day = await (await page.request.get(`/api/journal/${today}`)).json();
+  expect(day.meals.flatMap((m: { entries: unknown[] }) => m.entries)).toHaveLength(1);
+  const item = async () => (await (await page.request.get(`/api/fridge?today=${today}`)).json()).items[0];
+  expect((await item()).foodId).not.toBeNull();
+  expect((await item()).lastUsedOn).toBe(today);
+
+  // Now linked: straight to the portion. "Pas mangé" adds nothing to the journal.
+  await page.getByRole("button", { name: "Yogourt grec : utilisé aujourd'hui" }).click();
+  await expect(sheet.getByRole("button", { name: /^Ajouter (au|aux) / })).toBeVisible();
+  await sheet.getByRole("button", { name: "Pas mangé ? Juste marquer utilisé" }).click();
+  await expect(sheet).toBeHidden();
+  const after = await (await page.request.get(`/api/journal/${today}`)).json();
+  expect(after.meals.flatMap((m: { entries: unknown[] }) => m.entries)).toHaveLength(1);
+});
+
 test("compte : exporter mes données", async ({ page }) => {
   await member(page.request, "export");
   const res = await page.request.get("/api/account/export");

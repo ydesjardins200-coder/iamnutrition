@@ -7,6 +7,11 @@ import { kgToLb } from "@/lib/format";
 
 export const MEAL_LABEL: Record<MealType, string> = { Breakfast: "Déjeuner", Lunch: "Dîner", Dinner: "Souper", Snack: "Collations" };
 export const MEALS: MealType[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
+/** The meal most likely being eaten at this hour (the member can change it). */
+export function mealNow(): MealType {
+  const h = new Date().getHours();
+  return h < 10 ? "Breakfast" : h < 14 ? "Lunch" : h < 17 ? "Snack" : h < 21 ? "Dinner" : "Snack";
+}
 export const nf0 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
 export const nf1 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
 

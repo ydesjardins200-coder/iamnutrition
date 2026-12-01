@@ -27,6 +27,7 @@ public static partial class FridgeEndpoints
     /// <param name="Status">added, restocked (was in "À racheter") or more (already in stock: quantity added).</param>
     public sealed record ScanDto(ItemDto Item, string Status);
     public sealed record QuantityInput(DateOnly Today, double Quantity);
+    public sealed record LinkInput(DateOnly Today, int FoodId);
     /// <summary>What logging a food did to "Mon frigo": Before/After in the item's unit (null = not deducted, only marked used).</summary>
     public sealed record FridgeUse(Guid Id, string Name, double? Before, double? After, string? Unit);
 
@@ -151,6 +152,16 @@ public static partial class FridgeEndpoints
         // "Utilisé aujourd'hui".
         g.MapPost("/{id:guid}/used", (Guid id, DayInput r, HttpContext http, AppDbContext db, TimeProvider clock) =>
             Change(id, http, db, clock, r.Today, (x, day) => x.LastUsedOn = day));
+
+        // "Utilisé" on an item typed by hand: the member says which food of the database it is, so eating it can be logged
+        // (and the next times, logging that food counts as a use). The name and the rest stay as the member wrote them.
+        g.MapPost("/{id:guid}/link", async (Guid id, LinkInput r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var p = await TrackingEndpoints.ProfileAsync(db, http);
+            if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
+            if (!await db.Foods.AsNoTracking().Visible(p.Id).AnyAsync(f => f.Id == r.FoodId)) return Results.Problem("Aliment introuvable.", statusCode: 400);
+            return await Change(id, http, db, clock, r.Today, (x, _) => x.FoodId = r.FoodId);
+        });
 
         // "Épuisé": goes to "À racheter".
         g.MapPost("/{id:guid}/out", (Guid id, DayInput r, HttpContext http, AppDbContext db, TimeProvider clock) =>

@@ -395,6 +395,8 @@ export const fridgeApi = {
   add: (today: string, x: FridgeInput) => request<FridgeItem>(`/fridge?today=${today}`, { method: "POST", body: json(x) }),
   update: (today: string, id: string, x: FridgeInput) => request<FridgeItem>(`/fridge/${id}?today=${today}`, { method: "PUT", body: json(x) }),
   used: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/used`, { method: "POST", body: json({ today }) }),
+  /** Says which food of the database a hand-typed item is: eating it can then be logged, and logging that food takes from the item. */
+  link: (today: string, id: string, foodId: number) => request<FridgeItem>(`/fridge/${id}/link`, { method: "POST", body: json({ today, foodId }) }),
   out: (today: string, id: string) => request<FridgeItem>(`/fridge/${id}/out`, { method: "POST", body: json({ today }) }),
   restock: (today: string, id: string, expiresOn?: string | null) => request<FridgeItem>(`/fridge/${id}/restock`, { method: "POST", body: json({ today, expiresOn }) }),
   remove: (id: string) => request<void>(`/fridge/${id}`, { method: "DELETE" }),
@@ -493,6 +495,7 @@ export const api = {
   saveProfile: (p: Profile) => request<Profile>("/profile", { method: "PUT", body: json(p) }),
   targets: () => request<NutritionTargets>("/profile/targets"),
 
+  food: (id: number) => request<Food>(`/foods/${id}`),
   /** Barcode (EAN/UPC): our database, then Open Food Facts. 404 not found, 422 incomplete values, 503 unavailable. */
   barcode: (code: string) => request<Food>(`/foods/barcode/${encodeURIComponent(code)}`),
   /** Without network: looks in the foods already seen on this device. */
