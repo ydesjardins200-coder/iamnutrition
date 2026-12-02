@@ -18,14 +18,15 @@ public static class AdminEndpoints
     public sealed record ActiveStats(int Day, int Week, int Month);
     public sealed record AiStats(int PhotosToday, int SentencesToday, int RecipesToday, int Photos30, int Sentences30, int Recipes30, decimal Cost30Usd = 0);
     public sealed record DayCount(DateOnly Date, int Count);
-    public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups);
+    /// <summary>Testers = tester accounts, left out of Users, Profiles, Active and Signups.</summary>
+    public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups, int Testers = 0);
 
     public sealed record TeamMember(string Email, List<string> Roles, bool EmailConfirmed, DateTimeOffset CreatedAt, bool IsMe);
     public sealed record RolesRequest(List<string> Roles);
     public sealed record AuditDto(DateTimeOffset At, string ActorEmail, string Action, string Target, string? Details);
 
     /// <summary>free · premium · trial · offered · past_due · canceled</summary>
-    public sealed record MemberRow(Guid Id, string Email, string? FirstName, DateTimeOffset CreatedAt, bool EmailConfirmed, List<string> Roles, string Access, DateTimeOffset? LastActiveAt);
+    public sealed record MemberRow(Guid Id, string Email, string? FirstName, DateTimeOffset CreatedAt, bool EmailConfirmed, List<string> Roles, string Access, DateTimeOffset? LastActiveAt, bool IsTester = false);
     public sealed record MemberPage(List<MemberRow> Items, int Total, int Page, int PageSize);
     public sealed record MemberSubscription(string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, string? StripeCustomerId, string? StripeUrl);
     public sealed record MemberActivity(int DaysLogged30, int Entries30, int WeighIns, bool HasProfile, bool FollowsPlan, DateTimeOffset? LastActiveAt);
@@ -42,11 +43,14 @@ public static class AdminEndpoints
         {
             var now = clock.GetUtcNow();
             var d7 = now.AddDays(-7); var d30 = now.AddDays(-30); var d1 = now.AddDays(-1);
+            // Tester accounts are not members: they stay out of the counts.
+            var real = db.Users.Where(u => !u.IsTester);
+            var testers = await db.Users.CountAsync(u => u.IsTester, ct);
             var users = new CountWindow(
-                await db.Users.CountAsync(ct),
-                await db.Users.CountAsync(u => u.CreatedAt >= d7, ct),
-                await db.Users.CountAsync(u => u.CreatedAt >= d30, ct));
-            var profiles = await db.Profiles.CountAsync(p => p.UserId != null, ct);
+                await real.CountAsync(ct),
+                await real.CountAsync(u => u.CreatedAt >= d7, ct),
+                await real.CountAsync(u => u.CreatedAt >= d30, ct));
+            var profiles = await db.Profiles.CountAsync(p => p.UserId != null && real.Any(u => u.Id == p.UserId), ct);
 
             var subs = await db.Subscriptions.AsNoTracking().ToListAsync(ct);
             var live = subs.Where(s => s.IsPremium(now)).ToList();
@@ -68,7 +72,8 @@ public static class AdminEndpoints
                 subs.Count(s => s.Status == "canceled" && s.UpdatedAt >= d30), Math.Round(mrr, 2), monthly, six, yearly, other);
 
             async Task<int> ActiveSince(DateTimeOffset since) =>
-                await db.FoodLog.Where(e => e.CreatedAt >= since).Select(e => e.ProfileId).Distinct().CountAsync(ct);
+                await db.FoodLog.Where(e => e.CreatedAt >= since && !db.Profiles.Any(p => p.Id == e.ProfileId && db.Users.Any(u => u.Id == p.UserId && u.IsTester)))
+                    .Select(e => e.ProfileId).Distinct().CountAsync(ct);
             var active = new ActiveStats(await ActiveSince(d1), await ActiveSince(d7), await ActiveSince(d30));
 
             var ai30 = new AiStats(
@@ -85,11 +90,11 @@ public static class AdminEndpoints
             var pending = await db.ProAccessRequests.CountAsync(r => r.GrantedAt == null, ct);
 
             var start = DateOnly.FromDateTime(now.UtcDateTime).AddDays(-29);
-            var created = await db.Users.Where(u => u.CreatedAt >= d30.AddDays(-1)).Select(u => u.CreatedAt).ToListAsync(ct);
+            var created = await real.Where(u => u.CreatedAt >= d30.AddDays(-1)).Select(u => u.CreatedAt).ToListAsync(ct);
             var byDay = created.GroupBy(c => DateOnly.FromDateTime(c.UtcDateTime)).ToDictionary(x => x.Key, x => x.Count());
             var signups = Enumerable.Range(0, 30).Select(i => start.AddDays(i)).Select(day => new DayCount(day, byDay.GetValueOrDefault(day))).ToList();
 
-            return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups));
+            return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups, testers));
         });
 
         // ---------- Team: who has a role ----------
@@ -187,6 +192,7 @@ public static class AdminEndpoints
                 "offered" => users.Where(u => u.OfferedPremiumUntil > now),
                 "past_due" => users.Where(u => subs.Any(s => s.UserId == u.Id && s.Status == "past_due")),
                 "free" => users.Where(u => !(u.OfferedPremiumUntil > now) && !subs.Any(s => s.UserId == u.Id && (s.Status == "active" || s.Status == "trialing") && (s.CurrentPeriodEnd == null || s.CurrentPeriodEnd > now))),
+                "testers" => users.Where(u => u.IsTester),
                 _ => users,
             };
             var total = await users.CountAsync(ct);
@@ -308,7 +314,7 @@ public static class AdminEndpoints
                 : s?.Status == "past_due" ? "past_due"
                 : s?.Status == "canceled" ? "canceled" : "free";
             return new MemberRow(u.Id, u.Email ?? "", string.IsNullOrWhiteSpace(p?.FirstName) ? null : p!.FirstName, u.CreatedAt, u.EmailConfirmed,
-                roles.Where(r => r.UserId == u.Id).Select(r => r.Name!).ToList(), access, p is null ? null : last.FirstOrDefault(l => l.Key == p.Id)?.At);
+                roles.Where(r => r.UserId == u.Id).Select(r => r.Name!).ToList(), access, p is null ? null : last.FirstOrDefault(l => l.Key == p.Id)?.At, u.IsTester);
         }).ToList();
     }
 

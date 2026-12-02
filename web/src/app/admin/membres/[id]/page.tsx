@@ -13,6 +13,7 @@ const STATUS: Record<string, string> = { active: "Actif", trialing: "En essai", 
 const ACTION: Record<string, string> = {
   "premium.offer": "Premium offert", "premium.revoke": "Premium offert retiré", "member.password-reset": "Lien de mot de passe envoyé",
   "role.add": "Accès donné", "role.remove": "Accès retiré",
+  "tester.create": "Compte testeur créé", "tester.mark": "Marqué comme testeur", "tester.unmark": "Étiquette testeur retirée",
   "billing.refund": "Remboursement", "billing.cancel": "Abonnement annulé", "billing.resume": "Annulation retirée",
 };
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }) : "—");
@@ -93,6 +94,11 @@ export default function MemberPage() {
           <p className="mt-2 text-sm text-spruce/65">Accès : {m.roles.length ? m.roles.map((r) => ({ admin: "Admin", content: "Contenu", pro: "Pro" })[r]).join(", ") : "membre"}. <Link href="/admin/equipe" className="font-semibold text-leaf underline">Gérer les accès</Link></p>
           <button type="button" disabled={busy !== null} onClick={() => act("reset", () => adminApi.passwordReset(id), `Lien envoyé à ${m.email}.`)}
             className="btn-ghost mt-4 min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.mail} size={17} />{busy === "reset" ? "…" : "Envoyer un lien pour changer le mot de passe"}</button>
+          <div className="mt-4 border-t border-spruce/[0.07] pt-4">
+            <p className="text-sm"><b>{m.isTester ? "Compte testeur." : "Compte de membre."}</b> <span className="text-spruce/65">Un compte testeur porte une étiquette et ne compte pas dans le tableau de bord. Rien d&apos;autre ne change pour la personne.</span></p>
+            <button type="button" disabled={busy !== null} onClick={() => act("tester", () => adminApi.markTester(id, !m.isTester), m.isTester ? "Étiquette testeur retirée." : "Marqué comme compte testeur.")}
+              className="btn-ghost mt-3 min-h-11 border-spruce/15 bg-white !px-4">{busy === "tester" ? "…" : m.isTester ? "Retirer l'étiquette testeur" : "Marquer comme compte testeur"}</button>
+          </div>
           <Delete email={m.email} busy={busy !== null} onDelete={async () => { setBusy("delete"); setError(null); try { await adminApi.deleteMember(id); router.replace("/admin/membres"); } catch (e) { setError(e instanceof Error ? e.message : "La suppression n'a pas fonctionné."); setBusy(null); } }} />
         </section>
       </div>

@@ -32,7 +32,7 @@ export default function AdminHome() {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <Kpi label="Revenus mensuels (MRR)" value={money.format(d.premium.mrr)} sub={`${d.premium.active} abonnement${d.premium.active > 1 ? "s" : ""} payant${d.premium.active > 1 ? "s" : ""}`} tone="dark" />
             <Kpi label="Membres Premium" value={nf0.format(d.premium.active + d.premium.trialing)} sub={d.premium.trialing ? `dont ${d.premium.trialing} en essai` : `sur ${nf0.format(d.users.total)} comptes`} />
-            <Kpi label="Inscriptions (30 jours)" value={nf0.format(d.users.last30)} sub={`${nf0.format(d.users.last7)} cette semaine · ${nf0.format(d.users.total)} au total`} />
+            <Kpi label="Inscriptions (30 jours)" value={nf0.format(d.users.last30)} sub={`${nf0.format(d.users.last7)} cette semaine · ${nf0.format(d.users.total)} au total${d.testers ? ` · ${nf0.format(d.testers)} testeur${d.testers > 1 ? "s" : ""} non compté${d.testers > 1 ? "s" : ""}` : ""}`} />
             <Kpi label="Membres actifs (7 jours)" value={nf0.format(d.active.week)} sub={`${nf0.format(d.active.day)} aujourd'hui · ${nf0.format(d.active.month)} sur 30 jours`} />
           </div>
 
