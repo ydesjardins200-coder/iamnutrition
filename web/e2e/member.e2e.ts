@@ -381,7 +381,7 @@ test("entraînement : mon plan, séance cochée, activité libre et calories", a
   await page.getByLabel("Durée (minutes)").fill("30");
   await page.getByRole("button", { name: "Ajouter à ma journée" }).click();
   await expect(page.getByText("158 kcal")).toBeVisible();
-  const day = await (await page.request.get(`/api/training/day/${new Date().toLocaleDateString("en-CA")}`)).json();
+  const day = await (await page.request.get(`/api/training/day/${new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}`)).json();
   expect(day.entries.length).toBe(2);
   await expectNoOverflow(page);
 });

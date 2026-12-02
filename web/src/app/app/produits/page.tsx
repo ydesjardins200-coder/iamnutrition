@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ICONS, Ico, PageHead, Toast } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
@@ -36,7 +37,7 @@ export default function ProductsPage() {
   const brands = [...new Set(catalog.products.map((p) => p.brand))];
   return (
     <>
-      <PageHead title="Produits" sub="Nos suppléments, pour compléter ton alimentation et ton entraînement." action={<CartButton />} />
+      <PageHead title="Produits" sub="Nos suppléments, pour compléter ton alimentation et ton entraînement." action={<span className="flex items-center gap-2"><Link href="/app/produits/commandes" className="btn-ghost min-h-11 !px-4 text-sm">Mes commandes</Link><CartButton /></span>} />
       {shared.length > 0 && (
         <section aria-labelledby="pro-reco" className="app-rise mb-6 rounded-[24px] bg-[#12372a] p-5 text-white">
           <h2 id="pro-reco" className="font-display text-lg font-bold">Recommandé par ton professionnel</h2>

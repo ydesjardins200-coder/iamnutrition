@@ -14,6 +14,11 @@ public sealed record QuickProfile(string? PaymentMethodId, QuickCard? Card, Quic
 
 public sealed record QuickOrder(string Id, string? Number, long TotalCents, string? ReceiptUrl);
 
+public sealed record OrderLine(string Name, long Qty);
+
+/// <summary>One past shop order of a member, read from Stripe (we keep no copy).</summary>
+public sealed record OrderRow(string Id, DateTimeOffset At, long TotalCents, List<OrderLine> Lines, string? Number, string? ReceiptUrl);
+
 /// <summary>The card was refused, or the bank asks the member to confirm: the order is cancelled, nothing is charged.</summary>
 public sealed class PaymentDeclinedException(string message) : Exception(message);
 
@@ -34,6 +39,8 @@ public interface IShopGateway
     /// only once. Throws <see cref="TotalChangedException"/> when Stripe's total is not <paramref name="expectedTotalCents"/>.
     /// </summary>
     Task<QuickOrder> ChargeAsync(string customerId, QuickProfile profile, PricedCart cart, bool automaticTax, long expectedTotalCents, string requestKey, CancellationToken ct = default);
+    /// <summary>The member's paid shop orders, newest first: the ones paid at the checkout and the one-click ones.</summary>
+    Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default);
 }
 
 public sealed class StripeShopGateway(IStripeClient stripe) : IShopGateway
@@ -140,6 +147,30 @@ public sealed class StripeShopGateway(IStripeClient stripe) : IShopGateway
     }
 
     private static QuickOrder Order(Invoice i) => new(i.Id, i.Number, i.Total, i.HostedInvoiceUrl);
+
+    private static DateTimeOffset Utc(DateTime d) => new(DateTime.SpecifyKind(d, DateTimeKind.Utc));
+    private static bool IsShop(Dictionary<string, string>? m) => m is not null && m.TryGetValue("kind", out var k) && k == "shop";
+
+    public async Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default)
+    {
+        var rows = new List<OrderRow>();
+        // Paid at the checkout: a session, its lines, and the receipt of its charge.
+        var sessions = await new Stripe.Checkout.SessionService(stripe).ListAsync(new Stripe.Checkout.SessionListOptions
+        {
+            Customer = customerId, Status = "complete", Limit = 30, Expand = ["data.line_items", "data.payment_intent.latest_charge"],
+        }, cancellationToken: ct);
+        foreach (var s in sessions.Data.Where(s => s.Mode == "payment" && s.PaymentStatus == "paid" && IsShop(s.Metadata)))
+            rows.Add(new OrderRow(s.Id, Utc(s.Created), s.AmountTotal ?? 0,
+                s.LineItems?.Data.Select(l => new OrderLine(l.Description ?? "Produit", l.Quantity ?? 1)).ToList() ?? [],
+                null, s.PaymentIntent?.LatestCharge?.ReceiptUrl));
+        // One click: an invoice of its own, one line per product ("Nom × 2").
+        var invoices = await new InvoiceService(stripe).ListAsync(new InvoiceListOptions { Customer = customerId, Status = "paid", Limit = 30 }, cancellationToken: ct);
+        foreach (var i in invoices.Data.Where(i => IsShop(i.Metadata)))
+            rows.Add(new OrderRow(i.Id, Utc(i.Created), i.Total,
+                i.Lines?.Data.Select(l => new OrderLine(l.Description ?? "Produit", 1)).ToList() ?? [], // the quantity is already in the description
+                i.Number, i.HostedInvoiceUrl));
+        return rows.OrderByDescending(r => r.At).ToList();
+    }
 }
 
 /// <summary>
@@ -157,7 +188,14 @@ public sealed class FakeShopGateway : IShopGateway
     {
         var total = cart.SubtotalCents + cart.ShippingCents + await TaxAsync(profile.Shipping!, cart, automaticTax, ct);
         if (total != expectedTotalCents) throw new TotalChangedException();
-        lock (_keys) _keys.Add(requestKey);
+        lock (_keys)
+            if (_keys.Add(requestKey))
+                _orders.Add((customerId, new OrderRow($"in_fake_{requestKey}", DateTimeOffset.UtcNow, total, cart.Lines.Select(l => new OrderLine(l.Name, l.Qty)).ToList(), "TEST-0001", null)));
         return new QuickOrder($"in_fake_{requestKey}", "TEST-0001", total, null);
+    }
+    private readonly List<(string Customer, OrderRow Row)> _orders = [];
+    public Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default)
+    {
+        lock (_keys) return Task.FromResult(_orders.Where(o => o.Customer == customerId).Select(o => o.Row).OrderByDescending(r => r.At).ToList());
     }
 }

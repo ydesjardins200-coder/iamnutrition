@@ -13,6 +13,8 @@ public sealed class TestShopGateway : IShopGateway
 {
     public Dictionary<string, QuickProfile> Profiles { get; } = new();
     public List<(string Customer, long TotalCents, string Key)> Charges { get; } = [];
+    public List<(string Customer, OrderRow Row)> Orders { get; } = [];
+    public Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default) => Task.FromResult(Orders.Where(o => o.Customer == customerId).Select(o => o.Row).ToList());
     public bool Decline { get; set; }
     /// <summary>5 % of the subtotal and shipping, to see taxes in the total.</summary>
     private static long Tax(PricedCart c) => (c.SubtotalCents + c.ShippingCents) / 20;
@@ -25,7 +27,11 @@ public sealed class TestShopGateway : IShopGateway
         var total = cart.SubtotalCents + cart.ShippingCents + Tax(cart);
         if (total != expectedTotalCents) throw new TotalChangedException();
         if (Decline) throw new PaymentDeclinedException("Ta carte n'a pas pu être débitée.");
-        if (Charges.All(c => c.Key != requestKey)) Charges.Add((customerId, total, requestKey)); // same request twice: charged once
+        if (Charges.All(c => c.Key != requestKey)) // same request twice: charged once
+        {
+            Charges.Add((customerId, total, requestKey));
+            Orders.Add((customerId, new OrderRow("in_test", DateTimeOffset.UtcNow, total, cart.Lines.Select(l => new OrderLine(l.Name, l.Qty)).ToList(), "IAM-0042", "https://invoice.stripe.test/in_test")));
+        }
         return Task.FromResult(new QuickOrder("in_test", "IAM-0042", total, "https://invoice.stripe.test/in_test"));
     }
 }
@@ -113,5 +119,13 @@ public sealed class ShopQuickTests(ApiFactory factory) : IClassFixture<ApiFactor
         (await member.PostAsJsonAsync("/api/shop/quick/buy", buy)).EnsureSuccessStatusCode();
         var charge = Assert.Single(factory.Shop.Charges);
         Assert.Equal((customer, 13857L), (charge.Customer, charge.TotalCents));
+
+        // "Mes commandes": the member's own orders only.
+        var orders = await member.GetFromJsonAsync<JsonElement>("/api/shop/orders");
+        var order = Assert.Single(orders.EnumerateArray());
+        Assert.Equal((13857, "IAM-0042", 2), (order.GetProperty("totalCents").GetInt64(), order.GetProperty("number").GetString(), order.GetProperty("lines")[0].GetProperty("qty").GetInt32()));
+        Assert.Empty((await cardOnly.GetFromJsonAsync<JsonElement>("/api/shop/orders")).EnumerateArray());
+        Assert.Empty((await fresh.GetFromJsonAsync<JsonElement>("/api/shop/orders")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/shop/orders")).StatusCode);
     }
 }
