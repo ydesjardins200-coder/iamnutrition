@@ -213,7 +213,7 @@ test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de 
   await dialog.getByRole("button", { name: "Continuer" }).click();
   await expect(dialog).toHaveCount(0);
   await page.reload(); // once a day only
-  await expect(page.getByRole("region", { name: "Calories et macronutriments" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Calories, macronutriments/ })).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expectNoOverflow(page);
 });
@@ -411,4 +411,41 @@ test("bilan de santé : rempli après coup, la mise en garde suit dans Entraîne
   await expect(page.getByText(/Accepté le/)).toBeVisible();
   await page.goto("/app/entrainement");
   await expect(page.getByText(/Selon ton bilan de santé, parle à ton médecin/)).toBeVisible();
+});
+
+test("aujourd'hui : nutrition et entraînement ensemble, la série compte une journée où on a bougé", async ({ page }) => {
+  await member(page.request, "mixte");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  await page.goto("/app");
+  const hero = page.getByRole("region", { name: /Calories, macronutriments et activité/ });
+  await expect(hero.getByText("Bouger")).toBeVisible();
+  // No plan, nothing done: the card invites to move.
+  const session = page.getByRole("region", { name: "Entraînement du jour" });
+  await expect(session.getByRole("heading", { name: "Bouge un peu aujourd'hui" })).toBeVisible();
+  await expect(session.getByRole("link", { name: "Voir les programmes" })).toBeVisible();
+  await expectNoOverflow(page);
+
+  // 30 minutes of walking, no meal logged: the day is done on the training side and the streak starts.
+  const walk = Number(sql(`select "Id" from "Exercises" where "Name"='Marche (5 km/h)'`));
+  expect((await page.request.post("/api/training/entries", { data: { date: today, exerciseId: walk, minutes: 30 } })).ok()).toBeTruthy();
+  await page.reload();
+  await expect(session.getByRole("heading", { name: "Tu as bougé aujourd'hui" })).toBeVisible();
+  await expect(hero.getByText("30 min")).toBeVisible();
+  await expect(page.getByText(/1 jour/).first()).toBeVisible();
+
+  // A plan with a session today: the card shows it and leads to the training page.
+  await page.request.delete(`/api/training/entries/${(await (await page.request.get(`/api/training/day/${today}`)).json()).entries[0].id}`);
+  const squat = Number(sql(`select "Id" from "Exercises" where "Name"='Squat au poids du corps'`));
+  const plan = await (await page.request.post("/api/training/plans", { data: { name: "Mon plan e2e" } })).json();
+  const dayIndex = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
+  expect((await page.request.post(`/api/training/plans/${plan.id}/items`, { data: { dayIndex, exerciseId: squat, sets: 3, amount: 10 } })).ok()).toBeTruthy();
+  await page.request.post(`/api/training/plans/${plan.id}/follow`);
+  await page.reload();
+  await expect(session.getByRole("heading", { name: "Ta séance du jour" })).toBeVisible();
+  await expect(session.getByText("Squat au poids du corps")).toBeVisible();
+  await expect(hero.getByText("0 / 1 exercice")).toBeVisible();
+  await expect(page.getByText(/Ta séance t'attend/)).toBeVisible();
+  await expectNoOverflow(page);
+  await session.getByRole("link", { name: "Commencer ma séance" }).click();
+  await expect(page).toHaveURL(/\/app\/entrainement/);
 });

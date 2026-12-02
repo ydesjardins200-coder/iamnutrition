@@ -257,6 +257,10 @@ public static class TrackingEndpoints
         var dates = (await db.FoodLog.AsNoTracking()
             .Where(x => x.ProfileId == profileId && x.Date <= day && x.Date > day.AddDays(-366))
             .Select(x => x.Date).Distinct().ToListAsync()).ToHashSet();
+        // A day counts when a meal is logged or an exercise is done: nutrition and training keep the same streak.
+        dates.UnionWith(await db.WorkoutLog.AsNoTracking()
+            .Where(x => x.ProfileId == profileId && x.Date <= day && x.Date > day.AddDays(-366))
+            .Select(x => x.Date).Distinct().ToListAsync());
         return Streaks.Current(dates, day);
     }
 
