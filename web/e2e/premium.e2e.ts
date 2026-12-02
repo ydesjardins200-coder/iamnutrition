@@ -250,4 +250,11 @@ test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardé
   await dialog.getByRole("button", { name: /Confirmer et payer/ }).click();
   await expect(page.getByText("Merci pour ta commande!")).toBeVisible();
   await expect(page.getByText(/151,74/)).toBeVisible();
+  // The order shows up in "Mes commandes".
+  await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).last().click();
+  await page.getByRole("link", { name: "Mes commandes" }).click();
+  await expect(page.getByRole("heading", { name: "Mes commandes" })).toBeVisible();
+  await expect(page.getByText(`${p.name} × 2`)).toBeVisible();
+  await expect(page.getByText(/151,74/)).toBeVisible();
+  await expectNoOverflow(page);
 });

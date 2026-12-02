@@ -101,6 +101,17 @@ public static class ShopEndpoints
             return Results.Ok(new BillingEndpoints.UrlResponse(session.Url));
         }).AllowAnonymous();
 
+        // "Mes commandes": read from Stripe each time (we keep no copy of the orders).
+        g.MapGet("/orders", async (HttpContext http, AppDbContext db, IShopGateway gateway, IOptions<StripeOptions> stripeOpt, CancellationToken ct) =>
+        {
+            if (!PayReady(stripeOpt.Value, gateway)) return Results.Ok(Array.Empty<OrderRow>());
+            var userId = http.User.UserId();
+            var customerId = await db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId).Select(s => s.StripeCustomerId).FirstOrDefaultAsync(ct);
+            if (string.IsNullOrEmpty(customerId)) return Results.Ok(Array.Empty<OrderRow>());
+            try { return Results.Ok(await gateway.OrdersAsync(customerId, ct)); }
+            catch (StripeException) { return Results.Problem("Tes commandes ne sont pas disponibles pour le moment. Réessaie plus tard.", statusCode: 502); }
+        }).RequireAuthorization();
+
         // ----- One-click purchase (members): the card and the address of a previous order, kept by Stripe. -----
         var q = g.MapGroup("/quick").RequireAuthorization();
 

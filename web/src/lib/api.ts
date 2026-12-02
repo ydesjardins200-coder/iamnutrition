@@ -197,6 +197,7 @@ export interface QuickStatus {
   card: { brand: string; last4: string } | null;
   shipping: { name: string; line1: string; line2: string | null; city: string; state: string | null; postalCode: string; country: string } | null;
 }
+export interface ShopOrder { id: string; at: string; totalCents: number; lines: { name: string; qty: number }[]; number: string | null; receiptUrl: string | null }
 export interface QuickPreview { subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number }
 
 export class ApiError extends Error {
@@ -537,6 +538,8 @@ export const api = {
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
   shopCheckout: (items: ShopItem[], from?: "app") =>
     request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items, from }) }),
+  /** The member's paid shop orders, newest first (read from Stripe). */
+  shopOrders: () => request<ShopOrder[]>("/shop/orders"),
   /** One-click purchase: the card and the address Stripe kept from a previous order (never stored by us). */
   shopQuick: () => request<QuickStatus>("/shop/quick"),
   /** What will be charged, taxes included. */
