@@ -15,6 +15,8 @@ import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
+import { DUMBBELL } from "@/components/training/ExercisePicker";
+import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
 import { storyReady } from "@/lib/storyImage";
 import { BadgeMedal, CHEER } from "@/components/app/Badges";
 
@@ -22,6 +24,8 @@ export default function TodayPage() {
   const { me } = useMe();
   const [d, setD] = useState<Dashboard | null>(null);
   const [yesterday, setYesterday] = useState<JournalDay | null>(null);
+  /** The training side of the day; undefined while loading, null if it could not be read (the page still works). */
+  const [training, setTraining] = useState<TrainingDay | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const date = todayISO();
 
@@ -32,6 +36,7 @@ export default function TodayPage() {
     if (!me.hasProfile) return;
     load();
     api.journal(addDays(date, -1)).then(setYesterday).catch(() => {});
+    trainingApi.day(date).then(setTraining).catch(() => setTraining(null));
   }, [me.hasProfile, load, date]);
 
   if (!me.hasProfile) return <Welcome />;
@@ -47,8 +52,9 @@ export default function TodayPage() {
   const m = moment(new Date().getHours());
   const main = d.meals.filter((x) => x.meal !== "Snack");
   const left = main.filter((x) => x.entries.length === 0);
+  const move = moveOf(training);
   const sub = main.every((x) => x.entries.length === 0) ? "Commence par ton déjeuner, on s'occupe du reste."
-    : left.length === 0 ? "Tes trois repas sont notés. Belle journée!"
+    : left.length === 0 ? (move.state === "todo" ? "Tes trois repas sont notés. Il reste ta séance." : "Tes trois repas sont notés. Belle journée!")
     : left.length === 1 ? `Plus que le ${MEAL_LABEL[left[0].meal].toLowerCase()} pour boucler ta journée.`
     : `Prochain repas : le ${MEAL_LABEL[left[0].meal].toLowerCase()}.`;
 
@@ -59,7 +65,7 @@ export default function TodayPage() {
         <div className="flex min-h-9 items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{longDate(d.date)}</p>
           {d.streak > 0 && (
-            <span title="Ta série : un jour manqué par semaine est pardonné."
+            <span title="Ta série : un jour compte si tu notes un repas ou si tu bouges. Un jour manqué par semaine est pardonné."
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-spruce/[0.08] bg-white/75 px-3 text-sm font-bold text-[#8a5410] backdrop-blur">
               <FlameIcon />{d.streak} jour{d.streak > 1 ? "s" : ""}<span className="sr-only"> de suite</span>
               {d.streakFrozenYesterday && <Ico d={ICONS.shield} size={15} className="text-[#1d4f7a]" />}
@@ -75,7 +81,7 @@ export default function TodayPage() {
       {d.streakFrozenYesterday && d.streak > 0 && d.meals.every((x) => x.entries.length === 0) && (
         <p role="status" className="app-rise mb-5 flex items-start gap-3 rounded-2xl bg-[#e3f0fa] px-4 py-3 text-sm text-[#143a5c]">
           <Ico d={ICONS.shield} size={18} className="mt-0.5 shrink-0" />
-          <span><strong>Série protégée.</strong> Hier n&apos;a pas été noté, mais ta série de {d.streak} jour{d.streak > 1 ? "s" : ""} tient encore : un jour manqué par semaine est pardonné. Note un repas aujourd&apos;hui pour la garder.</span>
+          <span><strong>Série protégée.</strong> Hier n&apos;a pas été noté, mais ta série de {d.streak} jour{d.streak > 1 ? "s" : ""} tient encore : un jour manqué par semaine est pardonné. Note un repas ou fais ta séance aujourd&apos;hui pour la garder.</span>
         </p>
       )}
 
@@ -83,13 +89,14 @@ export default function TodayPage() {
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
 
-      {/* Phone: rings, meals, coach. Desktop: rings and coach side by side, meals below. */}
+      {/* Phone: rings, session, meals, coach. Desktop: rings and coach side by side, session and meals below. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <DayHero d={d} />
+        <DayHero d={d} move={move} />
         <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
-          <CoachCard date={date} />
+          <CoachCard date={date} d={d} move={move} />
         </div>
-        <div className="order-2 lg:order-3 lg:col-span-2">
+        <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
+          <SessionCard training={training} move={move} />
           <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} />
         </div>
       </div>
@@ -144,6 +151,72 @@ const FlameIcon = () => (
 const MACRO = { protein: "#3e8e41", carb: "#e9a23b", fat: "#9b74a6" };
 
 /** Four concentric rings (calories outside, then protein, carbs, fat) that fill from empty. */
+const MOVE_COLOR = "#2f7fb5";
+/** With no plan, a day of movement is 30 minutes. */
+const MOVE_MINUTES = 30;
+
+type Move = {
+  /** todo: a planned session is not finished; done: finished, or enough free activity; rest: the plan has nothing today; free: no plan. */
+  state: "loading" | "todo" | "done" | "rest" | "free";
+  pct: number; done: number; planned: number; minutes: number; kcal: number; label: string;
+};
+
+/** What "Bouger" means today. A rest day of the plan counts as done: rest is part of the plan. */
+function moveOf(t: TrainingDay | null | undefined): Move {
+  if (!t) return { state: "loading", pct: 0, done: 0, planned: 0, minutes: 0, kcal: 0, label: "…" };
+  const planned = t.planned.length, done = t.planned.filter((x) => x.entryId).length;
+  const base = { done, planned, minutes: Math.round(t.minutes), kcal: Math.round(t.kcal) };
+  if (planned > 0) return { ...base, state: done >= planned ? "done" : "todo", pct: done / planned, label: `${done} / ${planned} exercice${planned > 1 ? "s" : ""}` };
+  if (t.minutes > 0) return { ...base, state: t.planId || t.minutes >= MOVE_MINUTES ? "done" : "free", pct: t.planId ? 1 : t.minutes / MOVE_MINUTES, label: `${base.minutes} min` };
+  if (t.planId) return { ...base, state: "rest", pct: 1, label: "Repos" };
+  return { ...base, state: "free", pct: 0, label: `0 / ${MOVE_MINUTES} min` };
+}
+
+/** The training side of the day, at the same level as the meals: the planned session, what is done, or a way to start. */
+function SessionCard({ training, move }: { training: TrainingDay | null | undefined; move: Move }) {
+  if (training === undefined) return <Skeleton className="h-[132px] !rounded-[28px]" />;
+  if (training === null) return null;
+  const next = training.planned.filter((x) => !x.entryId);
+  const shown = (move.state === "todo" ? next : training.planned).slice(0, 3);
+  const more = (move.state === "todo" ? next.length : training.planned.length) - shown.length;
+  const title = move.state === "todo" ? (move.done > 0 ? "Ta séance est commencée" : "Ta séance du jour")
+    : move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
+    : move.state === "rest" ? "Jour de repos" : "Bouge un peu aujourd'hui";
+  return (
+    <section aria-label="Entraînement du jour" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
+      <div className="flex items-start gap-3.5">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${move.state === "done" ? "bg-leaf text-white" : "bg-[#e3f0fa] text-[#1d4f7a]"}`}>
+          <Ico d={move.state === "done" ? ICONS.check : DUMBBELL} size={21} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
+          <h2 className="mt-0.5 font-display text-xl font-bold leading-tight">{title}</h2>
+          {move.state === "todo" && (
+            <ul className="mt-2 space-y-0.5 text-sm text-spruce/80">
+              {shown.map((x) => <li key={x.item.id} className="flex justify-between gap-3"><span className="truncate">{x.item.exercise.name}</span><span className="shrink-0 tabular-nums text-spruce/60">{doseText(x.item.exercise.measure, x.item.sets, x.item.amount)}</span></li>)}
+              {more > 0 && <li className="text-spruce/55">et {more} autre{more > 1 ? "s" : ""}</li>}
+            </ul>
+          )}
+          {move.state === "done" && <p className="mt-1 text-sm text-spruce/70">{move.minutes} min · environ {nf0.format(move.kcal)} kcal dépensées</p>}
+          {move.state === "rest" && <p className="mt-1 text-sm text-spruce/70">Rien de prévu à ton plan aujourd&apos;hui. Le repos fait partie de l&apos;entraînement.</p>}
+          {move.state === "free" && <p className="mt-1 text-sm text-spruce/70">{move.minutes > 0 ? `${move.minutes} min notées. Vise ${MOVE_MINUTES} minutes.` : "Suis un programme, ou note une marche : chaque activité compte."}</p>}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {move.state === "todo" && <Link href="/app/entrainement" className="btn-primary min-h-12 flex-1 justify-center !px-5">{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}</Link>}
+        {move.state === "done" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir ma journée</Link>}
+        {move.state === "rest" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Ajouter une activité</Link>}
+        {move.state === "free" && (
+          <>
+            <Link href="/app/entrainement" className="btn-primary min-h-12 flex-1 justify-center !px-5">Ajouter une activité</Link>
+            {!training.planId && <Link href="/app/entrainement?vue=programmes" className="btn-ghost min-h-12 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir les programmes</Link>}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function DayRings({ rings, className = "" }: { rings: { pct: number; color: string; width: number }[]; className?: string }) {
   const mounted = useMounted();
   let r = 80;
@@ -167,8 +240,8 @@ function DayRings({ rings, className = "" }: { rings: { pct: number; color: stri
   );
 }
 
-/** The day at a glance: calories left (count-up) and the macros, around one set of rings. */
-function DayHero({ d }: { d: Dashboard }) {
+/** The day at a glance: calories left (count-up), the macros and "Bouger", around one set of rings. */
+function DayHero({ d, move }: { d: Dashboard; move: Move }) {
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
   const shown = useCountUp(Math.abs(left));
@@ -180,10 +253,11 @@ function DayHero({ d }: { d: Dashboard }) {
     { label: "Lipides", v: d.consumed.fatG, target: t.fatG.mid, color: MACRO.fat },
   ];
   return (
-    <section aria-label="Calories et macronutriments" className="glass-card app-rise flex items-center gap-5 p-5 sm:gap-8 sm:p-7">
+    <section aria-label="Calories, macronutriments et activité" className="glass-card app-rise flex items-center gap-5 p-5 sm:gap-8 sm:p-7">
       <DayRings className="h-[150px] w-[150px] shrink-0 sm:h-[210px] sm:w-[210px]" rings={[
         { pct: d.consumed.kcal / t.targetKcal, color: over ? "#d9822b" : "#12372a", width: 11 },
         ...rows.map((x) => ({ pct: x.v / x.target, color: x.color, width: 8 })),
+        { pct: move.pct, color: MOVE_COLOR, width: 8 },
       ]} />
       <div className="min-w-0 flex-1">
         <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">{over ? "Au-dessus de ta cible" : "Restant"}</p>
@@ -199,25 +273,49 @@ function DayHero({ d }: { d: Dashboard }) {
               <b className="tabular-nums">{nf0.format(x.v)}<span className="font-medium text-spruce/60"> / {nf0.format(x.target)} g</span></b>
             </li>
           ))}
+          <li className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: MOVE_COLOR }} />Bouger</span>
+            <b className="tabular-nums">{move.label}</b>
+          </li>
         </ul>
       </div>
     </section>
   );
 }
 
+/** One nudge for today, about whichever side is behind: the session first, then the protein, then the meals. */
+function focusOf(d: Dashboard, move: Move): string | null {
+  const t = d.targets;
+  const proteinLeft = t ? Math.round(t.proteinRefG - d.consumed.proteinG) : 0;
+  const mealsLogged = d.meals.some((x) => x.entries.length > 0);
+  if (move.state === "todo") return move.done > 0 ? `Ta séance est commencée : encore ${move.planned - move.done} exercice${move.planned - move.done > 1 ? "s" : ""}.` : "Ta séance t'attend. Même courte, elle compte.";
+  if (!mealsLogged) return "Note ton premier repas : c'est le geste qui lance ta journée.";
+  if (proteinLeft >= 20) return `Il te reste ${nf0.format(proteinLeft)} g de protéines à aller chercher aujourd'hui.`;
+  if (move.state === "free" && move.minutes === 0) return "Côté assiette, ça va bien. Une marche de 30 minutes compléterait ta journée.";
+  if (move.state === "done" || move.state === "rest") return "Assiette et mouvement : ta journée est sur la bonne voie.";
+  return null;
+}
+
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
-function CoachCard({ date }: { date: string }) {
+function CoachCard({ date, d, move }: { date: string; d: Dashboard; move: Move }) {
   const [w, setW] = useState<WeekRecap | null>(null);
   useEffect(() => { api.weekRecap(date).then(setW).catch(() => {}); }, [date]);
   if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
   const goal = 5, done = Math.min(w.daysProteinOk, goal);
+  const focus = move.state === "loading" ? null : focusOf(d, move);
   return (
     <>
       <section className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.bulb} size={19} /></span>
           <div className="min-w-0">
-            <p className="text-[13px]"><b>Ton coach</b> <span className="text-spruce/60">· conseil de la semaine</span></p>
+            {focus && (
+              <>
+                <p className="text-[13px]"><b>Ton coach</b> <span className="text-spruce/60">· aujourd&apos;hui</span></p>
+                <p className="mt-1 text-[15px] font-semibold leading-snug">{focus}</p>
+              </>
+            )}
+            <p className={`text-[13px] ${focus ? "mt-3" : ""}`}>{focus ? <span className="text-spruce/60">Conseil de la semaine</span> : <><b>Ton coach</b> <span className="text-spruce/60">· conseil de la semaine</span></>}</p>
             <p className="mt-1 text-[15px] italic leading-snug">« {w.tip} »</p>
           </div>
         </div>

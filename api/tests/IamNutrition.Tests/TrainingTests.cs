@@ -132,6 +132,26 @@ public sealed class TrainingTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
+    public async Task The_streak_counts_a_day_with_a_meal_or_with_training()
+    {
+        var c = await SignedInAsync();
+        var walk = await ExerciseIdAsync("Marche (5 km/h)");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        string D(DateOnly x) => x.ToString("yyyy-MM-dd");
+        async Task<int> StreakAsync() => (await c.GetFromJsonAsync<JsonElement>($"/api/dashboard?date={D(today)}")).GetProperty("streak").GetInt32();
+        Assert.Equal(0, await StreakAsync());
+
+        // Two days ago: training only. Yesterday: a meal only. Today: training only. One streak of 3.
+        (await c.PostAsJsonAsync("/api/training/entries", new { date = D(today.AddDays(-2)), exerciseId = walk, minutes = 20 })).EnsureSuccessStatusCode();
+        Assert.Equal(1, await StreakAsync()); // the training day counts; yesterday is the week's forgiven day
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz"))[0];
+        (await c.PostAsJsonAsync("/api/journal", new { date = D(today.AddDays(-1)), meal = "Lunch", foodId = food.GetProperty("id").GetInt32(), quantity = 100 })).EnsureSuccessStatusCode();
+        Assert.Equal(2, await StreakAsync());
+        (await c.PostAsJsonAsync("/api/training/entries", new { date = D(today), exerciseId = walk, minutes = 30 })).EnsureSuccessStatusCode();
+        Assert.Equal(3, await StreakAsync());
+    }
+
+    [Fact]
     public async Task Programs_are_written_by_the_team_and_started_by_members()
     {
         var admin = await SignedInAsync("admin@test.local", profile: false);
