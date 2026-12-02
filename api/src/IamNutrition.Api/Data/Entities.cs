@@ -12,6 +12,8 @@ public sealed class AppUser : IdentityUser<Guid>
     public DateTimeOffset? OfferedPremiumUntil { get; set; }
     /// <summary>Why it was offered (shown in the admin only).</summary>
     public string? OfferedPremiumNote { get; set; }
+    /// <summary>Tester account (created or marked by an admin): labelled in the admin and left out of the dashboard counts.</summary>
+    public bool IsTester { get; set; }
 }
 
 /// <summary>

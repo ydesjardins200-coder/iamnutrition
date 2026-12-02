@@ -190,3 +190,40 @@ test("code promo d'un pro : lien d'inscription, membre compté, taux réglés pa
   const rates = await (await page.request.get("/api/admin/referrals")).json();
   expect([rates.subscriptionRatePct, rates.shopRatePct]).toEqual([20, 12.5]);
 });
+
+test("administration : comptes testeurs créés d'un coup, puis supprimés", async ({ page, baseURL }) => {
+  await loginAdmin(page.request);
+  await page.goto("/admin/membres");
+  await page.getByRole("button", { name: "Comptes testeurs" }).click();
+  const sheet = page.getByRole("dialog", { name: "Comptes testeurs" });
+  await sheet.getByLabel(/Nombre de comptes/).fill("2");
+  await sheet.getByRole("button", { name: "Créer les comptes" }).click();
+  await expect(sheet.getByRole("heading", { name: "2 comptes créés" })).toBeVisible();
+  const first = sheet.getByRole("list", { name: "Comptes créés" }).getByRole("listitem").first();
+  const email = (await first.locator("span").first().textContent())!;
+  const password = (await first.locator("code").textContent())!;
+  expect(email).toMatch(/^testeur-[a-z0-9]{4}@iam\.test$/);
+
+  // The tester signs in with it and has Premium, with nothing in the account yet.
+  const tester = await pwRequest.newContext({ baseURL });
+  expect((await tester.post("/api/auth/login?useCookies=true", { data: { email, password } })).ok()).toBeTruthy();
+  const me = await (await tester.get("/api/me")).json();
+  expect(me.premium).toBe(true);
+  expect(me.hasProfile).toBe(false);
+  await tester.dispose();
+
+  // Labelled in the list, under the "Testeurs" filter.
+  await page.keyboard.press("Escape");
+  await page.getByRole("group", { name: "Filtrer" }).getByRole("button", { name: "Testeurs" }).click();
+  const row = page.getByRole("link", { name: new RegExp(email.replace(".", "\\.")) });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Testeur", { exact: true })).toBeVisible();
+
+  // End of the tests: all gone.
+  await page.getByRole("button", { name: "Comptes testeurs" }).click();
+  await sheet.getByRole("button", { name: "Supprimer tous les comptes testeurs" }).click();
+  await sheet.getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(sheet.getByRole("status")).toContainText(/comptes? testeurs? supprimés?/);
+  await page.keyboard.press("Escape");
+  await expect(row).toBeHidden();
+});

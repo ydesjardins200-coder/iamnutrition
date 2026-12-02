@@ -622,6 +622,8 @@ export interface AdminDashboard {
   profiles: number;
   premium: { active: number; trialing: number; pastDue: number; canceling: number; canceled30: number; mrr: number; monthly: number; sixMonths: number; yearly: number; other: number };
   active: { day: number; week: number; month: number };
+  /** Tester accounts: not counted in users, profiles, active nor signups. */
+  testers: number;
   ai: { photosToday: number; sentencesToday: number; recipesToday: number; photos30: number; sentences30: number; recipes30: number; cost30Usd: number };
   pros: number; pendingProRequests: number;
   signups: { date: string; count: number }[];
@@ -629,7 +631,9 @@ export interface AdminDashboard {
 export interface TeamMember { email: string; roles: StaffRole[]; emailConfirmed: boolean; createdAt: string; isMe: boolean }
 export interface AuditEntry { at: string; actorEmail: string; action: string; target: string; details: string | null }
 export type MemberAccess = "free" | "premium" | "trial" | "offered" | "past_due" | "canceled";
-export interface MemberRow { id: string; email: string; firstName: string | null; createdAt: string; emailConfirmed: boolean; roles: StaffRole[]; access: MemberAccess; lastActiveAt: string | null }
+export interface MemberRow { id: string; email: string; firstName: string | null; createdAt: string; emailConfirmed: boolean; roles: StaffRole[]; access: MemberAccess; lastActiveAt: string | null; isTester: boolean }
+/** A tester account just made. The password is only in this answer (the server keeps its hash). */
+export interface TesterCreated { email: string; password: string | null; status: "created" | "exists" | "invalid" }
 export interface MemberPayment { id: string; at: string; amountCents: number; refundedCents: number; currency: string; status: string; description: string | null; receiptUrl: string | null }
 export interface MemberInvoice { id: string; number: string | null; at: string; totalCents: number; currency: string; status: string; url: string | null; pdfUrl: string | null }
 export interface MemberBilling { configured: boolean; hasCustomer: boolean; payments: MemberPayment[]; invoices: MemberInvoice[] }
@@ -657,6 +661,10 @@ export const adminApi = {
   cancelSubscription: (id: string, now: boolean, reason: string) => request<void>(`/admin/members/${id}/billing/cancel`, { method: "POST", body: json({ now, reason }) }),
   resumeSubscription: (id: string) => request<void>(`/admin/members/${id}/billing/resume`, { method: "POST", body: json({}) }),
   deleteMember: (id: string) => request<void>(`/admin/members/${id}`, { method: "DELETE" }),
+  /** Tester accounts: by number (made-up addresses) or by email; Premium offered until a date. */
+  createTesters: (r: { count?: number; emails?: string[]; until: string }) => request<TesterCreated[]>("/admin/testers", { method: "POST", body: json(r) }),
+  markTester: (id: string, isTester: boolean) => request<void>(`/admin/members/${id}/tester`, { method: "PUT", body: json({ isTester }) }),
+  deleteTesters: () => request<{ deleted: number; kept: number }>("/admin/testers", { method: "DELETE" }),
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),

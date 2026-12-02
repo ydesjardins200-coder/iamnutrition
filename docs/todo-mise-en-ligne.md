@@ -97,6 +97,7 @@ Fichier `web/src/lib/site.ts` :
 Dans l'app (/admin) :
 - [ ] Admin › Équipe et accès : donner le rôle « Contenu » à Dom (plans types, recettes, aliments, conseils du coach)
 - [ ] Admin › Forfaits : revoir ce qui est gratuit ou Premium avant le lancement
+- [ ] Admin › Membres › Comptes testeurs : créer les comptes des testeurs (Premium offert, mots de passe affichés une seule fois); à la fin des tests, « Supprimer tous les comptes testeurs »
 - [ ] Admin › Recettes : publier quelques recettes avec photo
 - [ ] Admin › Aliments › Recherches sans résultat : regarder après la première semaine
 
