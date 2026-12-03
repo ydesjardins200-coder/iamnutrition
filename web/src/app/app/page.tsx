@@ -39,6 +39,15 @@ export default function TodayPage() {
     trainingApi.day(date).then(setTraining).catch(() => setTraining(null));
   }, [me.hasProfile, load, date]);
 
+  /** No plan: one touch notes the 30 minutes of walking Dom recommends for a day without a program. */
+  async function walk() {
+    const ex = (await trainingApi.exercises({ q: "marche", kind: "Cardio" })).find((e) => e.measure === "Minutes" && e.equipment === "None");
+    if (!ex) { window.location.assign("/app/entrainement"); return; }
+    await trainingApi.addEntry({ date, exerciseId: ex.id, minutes: MOVE_MINUTES });
+    setTraining(await trainingApi.day(date));
+    load(); // the streak counts a day with movement
+  }
+
   if (!me.hasProfile) return <Welcome />;
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!d) return <TodaySkeleton />;
@@ -96,7 +105,7 @@ export default function TodayPage() {
           <CoachCard date={date} d={d} move={move} />
         </div>
         <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
-          <SessionCard training={training} move={move} />
+          <SessionCard training={training} move={move} onWalk={walk} />
           <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} />
         </div>
       </div>
@@ -173,7 +182,9 @@ function moveOf(t: TrainingDay | null | undefined): Move {
 }
 
 /** The training side of the day, at the same level as the meals: the planned session, what is done, or a way to start. */
-function SessionCard({ training, move }: { training: TrainingDay | null | undefined; move: Move }) {
+function SessionCard({ training, move, onWalk }: { training: TrainingDay | null | undefined; move: Move; onWalk: () => Promise<void> }) {
+  const [walking, setWalking] = useState(false);
+  const [walkError, setWalkError] = useState(false);
   if (training === undefined) return <Skeleton className="h-[132px] !rounded-[28px]" />;
   if (training === null) return null;
   const next = training.planned.filter((x) => !x.entryId);
@@ -199,7 +210,8 @@ function SessionCard({ training, move }: { training: TrainingDay | null | undefi
           )}
           {move.state === "done" && <p className="mt-1 text-sm text-spruce/70">{move.minutes} min · environ {nf0.format(move.kcal)} kcal dépensées</p>}
           {move.state === "rest" && <p className="mt-1 text-sm text-spruce/70">Rien de prévu à ton plan aujourd&apos;hui. Le repos fait partie de l&apos;entraînement.</p>}
-          {move.state === "free" && <p className="mt-1 text-sm text-spruce/70">{move.minutes > 0 ? `${move.minutes} min notées. Vise ${MOVE_MINUTES} minutes.` : "Suis un programme, ou note une marche : chaque activité compte."}</p>}
+          {move.state === "free" && <p className="mt-1 text-sm text-spruce/70">{move.minutes > 0 ? `${move.minutes} min notées. Vise ${MOVE_MINUTES} minutes.` : `Sans programme, vise ${MOVE_MINUTES} minutes de marche par jour.`}</p>}
+          {walkError && <p role="alert" className="mt-1 text-sm font-semibold text-[#a3321f]">La marche n&apos;a pas été notée. Réessaie.</p>}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -208,8 +220,10 @@ function SessionCard({ training, move }: { training: TrainingDay | null | undefi
         {move.state === "rest" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Ajouter une activité</Link>}
         {move.state === "free" && (
           <>
-            <Link href="/app/entrainement" className="btn-primary min-h-12 flex-1 justify-center !px-5">Ajouter une activité</Link>
-            {!training.planId && <Link href="/app/entrainement?vue=programmes" className="btn-ghost min-h-12 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir les programmes</Link>}
+            <button type="button" disabled={walking} onClick={async () => { setWalking(true); setWalkError(false); try { await onWalk(); } catch { setWalkError(true); } finally { setWalking(false); } }}
+              className="btn-primary min-h-12 w-full justify-center !px-5 disabled:opacity-60">{walking ? "…" : `J'ai marché ${MOVE_MINUTES} min`}</button>
+            <Link href="/app/entrainement" className="btn-ghost min-h-12 flex-1 justify-center whitespace-nowrap border-spruce/15 bg-white !px-4">Autre activité</Link>
+            {!training.planId && <Link href="/app/entrainement?vue=programmes" className="btn-ghost min-h-12 flex-1 justify-center whitespace-nowrap border-spruce/15 bg-white !px-4">Programmes</Link>}
           </>
         )}
       </div>

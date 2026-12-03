@@ -115,6 +115,16 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
 
       {r.sodium && <SodiumBlock s={r.sodium} />}
       {r.micros && <MicrosBlock m={r.micros} />}
+      {r.microsLocked && (
+        <div className="mx-5 mb-5 border-t border-spruce/[0.07] pt-5 sm:mx-7">
+          <h3 className="font-display text-lg font-bold">Vitamines et minéraux</h3>
+          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-spruce/20 bg-white/70 p-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-leaf-dark"><Ico d={ICONS.lock} size={20} /></span>
+            <p className="min-w-[200px] flex-1 text-sm text-spruce/75">Avec Premium, vois si tu manges assez de fer, de calcium, de vitamine D et des autres, et quels aliments ajouter quand il t&apos;en manque.</p>
+            <Link href="/app/abonnement" className="btn-primary min-h-11 !px-5">Voir Premium</Link>
+          </div>
+        </div>
+      )}
       {r.glycemic && <GlycemicBlock g={r.glycemic} />}
 
       <div className="mx-5 mb-5 flex gap-3 rounded-2xl bg-[#fcefd6] p-4 sm:mx-7 sm:mb-7">
