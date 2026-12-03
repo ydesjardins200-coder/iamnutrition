@@ -53,7 +53,7 @@ export interface Me {
   /** What this member can use (Admin › Forfaits): Free features, or everything with Premium. */
   features?: Record<string, boolean>;
 }
-export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs";
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "micronutrients";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 
@@ -107,6 +107,8 @@ export interface WeekRecap {
   daysSelected: number;
   sodium?: WeekSodium | null;
   micros?: WeekMicros | null;
+  /** Vitamins and minerals exist for this week but are not in the member's plan (Premium): micros is null. */
+  microsLocked?: boolean;
   glycemic?: WeekGlycemic | null;
 }
 /** Carbs by GI band (shares of the carbs with a known GI); coverage = share of all carbs with a known GI. */

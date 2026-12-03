@@ -1,3 +1,4 @@
+using IamNutrition.Api.Auth;
 using IamNutrition.Api.Data;
 using IamNutrition.Core.Nutrition;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,9 @@ public static partial class RecapEndpoints
         double? WeightStartKg, double? WeightEndKg, double? WeightChangeKg, int Streak, string Tip,
         WeekSodium? Sodium = null, WeekMicros? Micros = null, WeekGlycemic? Glycemic = null,
         // How many days of the week the averages cover: 7, or fewer when the member picked days.
-        int DaysSelected = 7);
+        int DaysSelected = 7,
+        // Vitamins and minerals exist for this week but the member's plan does not include them (Admin › Forfaits): Micros is null.
+        bool MicrosLocked = false);
 
     /// <summary>
     /// Carbohydrates by glycemic index (low ≤ 55, medium 56–69, high ≥ 70), as shares of the carbs whose food has a
@@ -81,7 +84,7 @@ public static partial class RecapEndpoints
         // Last 7 days ending on `end` (default: today). `days` (yyyy-MM-dd, comma-separated) keeps only those days of the
         // week in the averages (e.g. without the weekend); the weight, the streak and the tip stay those of the whole week.
         g.MapGet("/recap/week", async (DateOnly? end, string? days, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock,
-            Microsoft.Extensions.Options.IOptions<NutritionSettings> settings) =>
+            Microsoft.Extensions.Options.IOptions<NutritionSettings> settings, FeatureStore features) =>
         {
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
@@ -91,8 +94,11 @@ public static partial class RecapEndpoints
             var only = (days ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(x => DateOnly.TryParseExact(x, "yyyy-MM-dd", out var d) ? d : (DateOnly?)null)
                 .Where(d => d >= week.From && d <= week.To).Select(d => d!.Value).ToHashSet();
-            if (only.Count is 0 or 7) return Results.Ok(week);
-            return Results.Ok(await BuildAsync(db, p, to, engine, clock, settings.Value, only) with { Tip = week.Tip });
+            // Vitamins and minerals: Premium at least (Dom, December 2026), unless the admin made them free.
+            var locked = (await features.AllAsync()).GetValueOrDefault(Features.Micronutrients) is { Premium: true } && !await PremiumHandler.IsPremiumAsync(http.User, db, clock);
+            WeekRecap Gate(WeekRecap r) => locked && r.Micros is not null ? r with { Micros = null, MicrosLocked = true } : r;
+            if (only.Count is 0 or 7) return Results.Ok(Gate(week));
+            return Results.Ok(Gate(await BuildAsync(db, p, to, engine, clock, settings.Value, only) with { Tip = week.Tip }));
         }).WithTags("Journal");
 
         // The story of the week ending on `end` (a Sunday on the device; default: the last Sunday, or today if Sunday).

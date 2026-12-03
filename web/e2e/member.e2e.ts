@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, expectNoOverflow, member, sql, uniqueEmail } from "./helpers";
+import { PASSWORD, expectNoOverflow, makePremium, member, sql, uniqueEmail } from "./helpers";
 
 test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", async ({ page }) => {
   const email = uniqueEmail("signup");
@@ -131,7 +131,7 @@ test("habitudes : ajouter le jeûne, le cocher, le retirer", async ({ page }) =>
 });
 
 test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additionne", async ({ page }) => {
-  await member(page.request, "pfk");
+  const email = await member(page.request, "pfk");
   await page.goto("/app/journal?repas=Lunch&ajouter=1");
   await page.getByPlaceholder("Poulet, riz brun, pomme…").fill("pfk poitrine");
   await page.getByRole("button", { name: /PFK \/ KFC/ }).first().click();
@@ -145,8 +145,15 @@ test("malbouffe : un repas de restaurant montre son sodium, et le bilan l'additi
   await page.goto("/app/progres");
   await expect(page.getByRole("heading", { name: "Sodium et gras saturés" })).toBeVisible();
   await expect(page.getByText("Ce qui a apporté le plus de sodium")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Vitamines et minéraux" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Indice glycémique" })).toBeVisible();
+  // Vitamins and minerals are Premium at least: a free member sees the invitation, not the numbers.
+  await expect(page.getByRole("heading", { name: "Vitamines et minéraux" })).toBeVisible();
+  await expect(page.getByText(/Avec Premium, vois si tu manges assez de fer/)).toBeVisible();
+  await expect(page.getByText("Potassium", { exact: true })).toHaveCount(0);
+  await expectNoOverflow(page);
+  makePremium(email);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Vitamines et minéraux" })).toBeVisible();
   await page.getByText("Potassium", { exact: true }).click();
   await expect(page.locator("details[open]").getByText(/Son rôle :/)).toBeVisible();
   await expectNoOverflow(page);
@@ -422,14 +429,17 @@ test("aujourd'hui : nutrition et entraînement ensemble, la série compte une jo
   // No plan, nothing done: the card invites to move.
   const session = page.getByRole("region", { name: "Entraînement du jour" });
   await expect(session.getByRole("heading", { name: "Bouge un peu aujourd'hui" })).toBeVisible();
-  await expect(session.getByRole("link", { name: "Voir les programmes" })).toBeVisible();
+  await expect(session.getByRole("link", { name: "Programmes" })).toBeVisible();
   await expectNoOverflow(page);
 
-  // 30 minutes of walking, no meal logged: the day is done on the training side and the streak starts.
-  const walk = Number(sql(`select "Id" from "Exercises" where "Name"='Marche (5 km/h)'`));
-  expect((await page.request.post("/api/training/entries", { data: { date: today, exerciseId: walk, minutes: 30 } })).ok()).toBeTruthy();
-  await page.reload();
+  // No program: 30 minutes of walking, noted in one touch. No meal logged: the day is done on the training side and the streak starts.
+  await expect(session.getByText("Sans programme, vise 30 minutes de marche par jour.")).toBeVisible();
+  await session.getByRole("button", { name: "J'ai marché 30 min" }).click();
   await expect(session.getByRole("heading", { name: "Tu as bougé aujourd'hui" })).toBeVisible();
+  const walked = (await (await page.request.get(`/api/training/day/${today}`)).json()).entries;
+  expect(walked).toHaveLength(1);
+  expect(walked[0].exercise.name).toBe("Marche (5 km/h)");
+  expect(walked[0].minutes).toBe(30);
   await expect(hero.getByText("30 min")).toBeVisible();
   await expect(page.getByText(/1 jour/).first()).toBeVisible();
 

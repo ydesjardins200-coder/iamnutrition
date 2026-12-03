@@ -1694,7 +1694,8 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             await db.SaveChangesAsync();
             (salty, plain) = (a.Id, b.Id);
         }
-        var c = await SignedInAsync();
+        var email = $"sod{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
         (await c.PutAsJsonAsync("/api/profile", new { firstName = "S", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
         var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
         (await c.PostAsJsonAsync("/api/journal", new { date = today, meal = "Lunch", foodId = salty, quantity = 200 })).EnsureSuccessStatusCode();
@@ -1711,6 +1712,19 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(1000, top.GetProperty("sodiumMg").GetDouble());
 
         // Vitamins and minerals vs Health Canada intakes for a woman of 30+ (born 1990): potassium AI 2,600 mg.
+        // Premium at least (Dom, December 2026): a free member gets the lock, not the numbers. The rest of the recap stays.
+        var free = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(JsonValueKind.Null, free.GetProperty("micros").ValueKind);
+        Assert.True(free.GetProperty("microsLocked").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, free.GetProperty("sodium").ValueKind);
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("features").GetProperty("micronutrients").GetBoolean());
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Users.SingleAsync(u => u.Email == email)).OfferedPremiumUntil = DateTimeOffset.UtcNow.AddDays(30);
+            await db.SaveChangesAsync();
+        }
+        Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/recap/week")).GetProperty("microsLocked").GetBoolean());
         var m = (await c.GetFromJsonAsync<JsonElement>("/api/recap/week")).GetProperty("micros");
         Assert.Equal(13, m.GetProperty("items").GetArrayLength());
         var k = m.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == "k");

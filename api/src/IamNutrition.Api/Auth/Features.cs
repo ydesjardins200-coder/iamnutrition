@@ -20,6 +20,7 @@ public static class Features
     public const string PlanTemplates = "plan-templates";
     public const string TrainingPlans = "training-plans";
     public const string TrainingPrograms = "training-programs";
+    public const string Micronutrients = "micronutrients";
 
     public static readonly FeatureDef[] All =
     [
@@ -29,6 +30,7 @@ public static class Features
         new(PlanTemplates, "Suivre un plan type", "Commencer ou copier un plan type, avec l'épicerie et le suivi.", true, _ => null),
         new(MealPlans, "Mes plans de repas", "Créer et modifier ses propres plans, liste d'épicerie.", true, _ => null),
         new(TrainingPlans, "Mes plans d'entraînement", "Créer et suivre son propre plan d'entraînement de la semaine.", false, _ => null),
+        new(Micronutrients, "Vitamines et minéraux", "Bilan de la semaine : vitamines et minéraux comparés aux apports recommandés, avec les aliments à ajouter.", true, _ => null),
         new(TrainingPrograms, "Programmes d'entraînement", "Commencer un programme publié par l'équipe ou un entraîneur (les programmes marqués gratuits restent ouverts à tous).", true, _ => null),
     ];
 
