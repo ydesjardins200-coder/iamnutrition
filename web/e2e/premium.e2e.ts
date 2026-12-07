@@ -308,60 +308,137 @@ test("mode test Stripe : s'abonner et remplir la caisse avec la carte de test (r
   await expect(dialog.getByRole("button", { name: /Confirmer et payer 82,77/ })).toBeVisible();
 });
 
-// Stripe.js comes from js.stripe.com and needs a real key: here it is replaced by a stand-in that asks our API for
-// the session like the real one and draws a placeholder. What is checked is our side: the pages, the routing,
-// the request for an embedded session, and that the security policy lets Stripe in.
-test("paiement intégré : l'abonnement et la caisse se paient dans l'app, sans redirection (Stripe.js simulé)", async ({ page, baseURL }) => {
+// Stripe.js comes from js.stripe.com and needs a real key: here it is replaced by a stand-in that draws a placeholder
+// where each of Stripe's fields goes, answers with a session (amounts, taxes, email) and accepts or declines the
+// payment. What is checked is our side: the pages, the routing, the request for an "elements" session, the amounts
+// read from Stripe's session, the errors, and that the security policy lets Stripe in.
+const FAKE_STRIPE = `window.Stripe = function (key) {
+  const amount = (n) => ({ minorUnitsAmount: n, amount: String(n) });
+  const field = (label, secret) => { let node = null; const on = {}; return {
+    mount(el) { node = typeof el === "string" ? document.querySelector(el) : el; node.innerHTML = "<p>" + label + " · " + key + " · " + secret + "</p>";
+      (on.ready || []).forEach((f) => f({ availablePaymentMethods: { applePay: false, googlePay: true, link: false, amazonPay: false, paypal: false, klarna: false } })); },
+    unmount() { if (node) node.innerHTML = ""; }, destroy() {}, on(n, f) { (on[n] = on[n] || []).push(f); return this; }, off() { return this; } }; };
+  return { _registerWrapper() {}, registerAppInfo() {},
+    initCheckoutElementsSdk(o) {
+      const secret = String(o.clientSecret);
+      const shop = secret.includes("boutique");
+      const sub = shop ? 5999 : secret.includes("yearly") ? 7999 : 999;
+      const ship = shop ? 1200 : 0;
+      const tps = Math.round((sub + ship) * 0.05), tvq = Math.round((sub + ship) * 0.09975);
+      const session = { id: secret, email: secret.includes("invite") ? null : "membre@e2e.test", currency: "cad", canConfirm: true,
+        total: { subtotal: amount(sub), shippingRate: amount(ship), taxExclusive: amount(tps + tvq), total: amount(sub + ship + tps + tvq) },
+        taxAmounts: [{ ...amount(tps), inclusive: false, displayName: "TPS" }, { ...amount(tvq), inclusive: false, displayName: "TVQ" }],
+        recurring: shop ? null : { dueNext: { billingCycleAnchor: 1828872000 } } };
+      const made = {};
+      const get = (n, label) => () => (made[n] = made[n] || field(label, secret));
+      return { on() {},
+        loadActions: async () => ({ type: "success", actions: {
+          getSession: () => session,
+          updateEmail: async (e) => /^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(e) ? (session.email = e, { type: "success", session }) : { type: "error", error: { code: "invalidEmail", message: "Cette adresse courriel n'est pas valide." } },
+          confirm: async () => { window.__paid = (window.__paid || 0) + 1; return window.__decline ? { type: "error", error: { code: "paymentFailed", message: "Ta carte a été refusée." } } : { type: "success", session }; } } }),
+        getPaymentElement: () => made.card || null, createPaymentElement: get("card", "Champs de carte Stripe (simulés)"),
+        getShippingAddressElement: () => made.address || null, createShippingAddressElement: get("address", "Adresse de livraison Stripe (simulée)"),
+        getExpressCheckoutElement: () => made.express || null, createExpressCheckoutElement: get("express", "Portefeuilles Stripe (simulés)") };
+    } }; };
+  window.Stripe.version = 3;`;
+
+test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec les champs de Stripe (Stripe.js simulé)", async ({ page, baseURL }) => {
   const admin = await pwRequest.newContext({ baseURL });
   await loginAdmin(admin);
   const shop = await (await admin.get("/api/admin/shop")).json();
   const p = shop.products.find((x: { id: string }) => x.id === "proteine");
   expect((await admin.put("/api/admin/shop/products/proteine", { data: { name: p.name, brand: p.brand, format: p.format, imageUrl: p.imageUrl, isActive: true, priceCents: 5999 } })).ok()).toBeTruthy();
   expect((await admin.put("/api/admin/shop/settings", { data: { shippingCents: 1200, freeShippingFromCents: 20000 } })).ok()).toBeTruthy();
-  await member(page.request, "integre");
+  await member(page.request, "caisse");
 
   const csp = (await page.request.get("/")).headers()["content-security-policy"] ?? "";
-  for (const part of ["script-src 'self' 'unsafe-inline' https://js.stripe.com", "frame-src https://js.stripe.com", "https://api.stripe.com", "frame-ancestors 'none'"]) expect(csp).toContain(part);
+  for (const part of ["script-src 'self' 'unsafe-inline' https://js.stripe.com", "frame-src https://js.stripe.com", "https://api.stripe.com", "https://maps.googleapis.com", "frame-ancestors 'none'"]) expect(csp).toContain(part);
 
   await page.route("**/api/billing/config", (r) => r.fulfill({ json: { publishableKey: "pk_test_e2e", testMode: true } }));
-  await page.route("https://js.stripe.com/**", (r) => r.fulfill({
-    contentType: "application/javascript",
-    body: `window.Stripe = function (key) { return {
-      _registerWrapper() {}, registerAppInfo() {},
-      async createEmbeddedCheckoutPage(o) {
-        const secret = await o.fetchClientSecret();
-        return { mount(el) { (typeof el === "string" ? document.querySelector(el) : el).innerHTML = "<p>Page de paiement Stripe (simulée) · " + key + " · " + secret + "</p>"; }, unmount() {}, destroy() {} };
-      } }; };
-      window.Stripe.version = 3;`,
-  }));
+  await page.route("https://js.stripe.com/**", (r) => r.fulfill({ contentType: "application/javascript", body: FAKE_STRIPE }));
   const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/billing/checkout", (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { url: null, clientSecret: "cs_test_abonnement" } }); });
-  await page.route("**/api/shop/checkout", (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { url: null, clientSecret: "cs_test_boutique" } }); });
+  await page.route("**/api/billing/checkout", (r) => { const q = r.request().postDataJSON(); asked.push(q); return r.fulfill({ json: { url: null, clientSecret: `cs_test_abonnement_${q.plan}` } }); });
+  await page.route("**/api/shop/checkout", (r) => { const q = r.request().postDataJSON(); asked.push(q); return r.fulfill({ json: { url: null, clientSecret: q.from === "app" ? "cs_test_boutique" : "cs_test_boutique_invite" } }); });
 
-  // Subscription: the plan, then the payment page inside the app.
+  // Subscription: the plan chosen on the plans page comes selected; nothing of the app's menu around the payment.
   await page.goto("/app/abonnement");
   await page.getByRole("button", { name: /Choisir 1 mois/ }).click();
   await expect(page).toHaveURL(/\/app\/abonnement\/paiement\?forfait=monthly/);
-  await expect(page.getByRole("heading", { name: "Paiement" })).toBeVisible();
-  await expect(page.getByText("Premium · 1 mois · 9,99 $, taxes en sus")).toBeVisible();
-  await expect(page.getByTestId("paiement-stripe")).toContainText("Page de paiement Stripe (simulée) · pk_test_e2e · cs_test_abonnement");
+  await expect(page.getByRole("heading", { name: "Passe à Premium" })).toBeVisible();
+  await expect(page.getByText("Paiement sécurisé", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Mon espace" })).toHaveCount(0);
+  const durations = page.getByRole("group", { name: "Durée de l'abonnement" });
+  await expect(durations.getByRole("button", { name: /1 mois/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("paiement-stripe")).toContainText("Champs de carte Stripe (simulés) · pk_test_e2e · cs_test_abonnement_monthly");
+  expect(asked.at(-1)).toMatchObject({ plan: "monthly", elements: true });
+  // The amounts are the session's: 9,99 $ + TPS 0,50 $ + TVQ 1,00 $.
+  await expect(page.getByRole("button", { name: /Payer 11,49/ })).toBeVisible();
+  await expect(page.getByTestId("paiement-express")).toContainText("Portefeuilles Stripe (simulés)");
+  await expect(page.getByText("ou par carte")).toBeVisible();
   await expect(page.getByRole("region", { name: "Mode test" })).toContainText("4242 4242 4242 4242");
   await expectNoOverflow(page);
-  expect(asked.at(-1)).toMatchObject({ plan: "monthly", embedded: true });
-  await page.getByRole("link", { name: "Abonnement" }).first().click();
-  await expect(page).toHaveURL(/\/app\/abonnement$/);
 
-  // An unknown plan in the address: a readable message, no payment page.
+  // Another duration: a new session, the total, the saving and the renewal date follow.
+  await durations.getByRole("button", { name: /12 mois/ }).click();
+  await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_abonnement_yearly");
+  expect(asked.at(-1)).toMatchObject({ plan: "yearly", elements: true });
+  await expect(page).toHaveURL(/forfait=yearly/);
+  await expect(page.getByRole("button", { name: /Payer 91,97/ })).toBeVisible();
+  await expect(page.getByText(/Tu économises 39,89/).first()).toBeAttached();
+  await expect(page.getByText(/Renouvellement automatique le 15 décembre 2027/)).toBeVisible();
+
+  // A declined card: Stripe's reason next to the button, the page stays. Then accepted: back to Abonnement.
+  await page.evaluate(() => { (window as unknown as { __decline: boolean }).__decline = true; });
+  await page.getByRole("button", { name: /Payer 91,97/ }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Ta carte a été refusée." })).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { __decline: boolean }).__decline = false; });
+  await page.getByRole("button", { name: /Payer 91,97/ }).click();
+  await expect(page).toHaveURL(/\/app\/abonnement\?succes=1/);
+
+  // An unknown plan in the address: the best plan comes selected.
   await page.goto("/app/abonnement/paiement?forfait=hebdo");
-  await expect(page.getByText(/Ce forfait n'existe pas/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Durée de l'abonnement" }).getByRole("button", { name: /12 mois/ })).toHaveAttribute("aria-pressed", "true");
 
-  // Shop: the first order goes to our own checkout page.
+  // Shop, in the app: the member's email is known, the address and the card are Stripe's fields.
   await page.goto("/app/produits");
   await page.getByRole("button", { name: `Acheter ${p.name}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Passer à la caisse" }).click();
   await expect(page).toHaveURL(/\/app\/produits\/caisse$/);
   await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Mon espace" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique");
+  await expect(page.getByTestId("adresse-stripe")).toContainText("Adresse de livraison Stripe (simulée)");
+  await expect(page.getByRole("heading", { name: "Paiement express" })).toBeVisible();
+  await expect(page.getByText(/Ta confirmation de commande ira à/)).toContainText("membre@e2e.test");
+  // 59,99 $ + 12,00 $ de livraison + TPS 3,60 $ + TVQ 7,18 $.
+  await expect(page.getByRole("button", { name: /Payer 82,77/ })).toBeVisible();
   await expectNoOverflow(page);
-  expect(asked.at(-1)).toMatchObject({ from: "app", embedded: true, items: [{ id: "proteine", qty: 1, unitPriceCents: 5999 }] });
+  expect(asked.at(-1)).toMatchObject({ from: "app", elements: true, items: [{ id: "proteine", qty: 1, unitPriceCents: 5999 }] });
+
+  // Shop, on the public site: no menu around the payment; a visitor types an email, checked before paying.
+  await page.goto("/boutique");
+  await page.evaluate(() => localStorage.removeItem("iam_cart_v1"));
+  await page.reload();
+  await page.getByRole("button", { name: `Ajouter ${p.name} au panier` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Passer à la caisse" }).click();
+  await expect(page).toHaveURL(/\/boutique\/caisse$/);
+  await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toHaveCount(0);
+  await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique_invite");
+  // On a phone the order folds under the top bar, its total still showing.
+  const summary = page.locator("details");
+  await expect(summary.locator("summary")).toContainText("82,77");
+  await summary.locator("summary").click();
+  await expect(summary.getByText(p.name)).toBeVisible();
+  await expect(summary.getByText(/Plus que 140,01/)).toBeVisible();
+  await expect(summary.getByTestId("total-a-payer")).toContainText("82,77");
+  await expectNoOverflow(page);
+  await summary.locator("summary").click();
+  await page.getByLabel("Courriel").fill("pas-un-courriel");
+  await page.getByRole("button", { name: /Payer 82,77/ }).click();
+  await expect(page.getByText("Cette adresse courriel n'est pas valide.")).toBeVisible();
+  await expect(page).toHaveURL(/\/boutique\/caisse$/);
+  await page.getByLabel("Courriel").fill("visiteur@exemple.com");
+  await page.getByRole("button", { name: /Payer 82,77/ }).click();
+  await expect(page).toHaveURL(/\/boutique\/merci/);
 });

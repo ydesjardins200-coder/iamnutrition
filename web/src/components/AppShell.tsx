@@ -44,6 +44,9 @@ function NutritionTabs({ path }: { path: string }) {
   );
 }
 
+/** Payment pages: their own bare frame (components/checkout), so nothing around them leads away from paying. */
+const BARE = ["/app/abonnement/paiement", "/app/produits/caisse"];
+
 /** Member area frame: sidebar on desktop, bottom tab bar with a central "+" on mobile. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -63,6 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.replace("/");
     router.refresh();
   }
+
+  if (BARE.includes(path)) return <><ThemeSync />{children}</>;
 
   return (
     <div className="app-bg min-h-dvh text-spruce lg:grid lg:grid-cols-[256px_1fr]">

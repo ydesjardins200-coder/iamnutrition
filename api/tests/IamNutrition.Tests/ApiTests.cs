@@ -2049,6 +2049,16 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public void Checkout_session_ui_mode_follows_the_page_that_asks()
+    {
+        // Our own payment page (Stripe's Elements) wins; then Stripe's page inside ours; else the page hosted by Stripe.
+        Assert.Equal("elements", IamNutrition.Api.Billing.BillingEndpoints.UiMode(elements: true, embedded: false));
+        Assert.Equal("elements", IamNutrition.Api.Billing.BillingEndpoints.UiMode(elements: true, embedded: true));
+        Assert.Equal("embedded_page", IamNutrition.Api.Billing.BillingEndpoints.UiMode(elements: false, embedded: true));
+        Assert.Null(IamNutrition.Api.Billing.BillingEndpoints.UiMode(elements: false, embedded: false));
+    }
+
+    [Fact]
     public async Task Stripe_webhook_rejects_bad_signature()
     {
         var c = factory.NewClient();

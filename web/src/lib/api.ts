@@ -195,7 +195,7 @@ export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorM
 export interface ExerciseInfo { code: string; label: string; met: number }
 
 export type ShopItem = { id: string; qty: number; unitPriceCents: number };
-/** A Stripe Checkout session: url for the page hosted by Stripe, clientSecret for the page embedded in ours. */
+/** A Stripe Checkout session: url for the page hosted by Stripe, clientSecret for the payment shown in our own page. */
 export interface Checkout { url: string | null; clientSecret: string | null }
 export interface QuickStatus {
   ready: boolean;
@@ -541,8 +541,8 @@ export const api = {
     request<NutrientTotals>("/foods/compute", { method: "POST", body: json(items) }),
 
   billingStatus: () => request<BillingStatus>("/billing/status"),
-  /** embedded: Stripe's payment page shown inside our own page (clientSecret) instead of a redirect (url). */
-  checkout: (plan: Plan, embedded = false) => request<Checkout>("/billing/checkout", { method: "POST", body: json({ plan, embedded }) }),
+  /** elements: our own payment page, with Stripe's card fields in it (clientSecret) instead of a redirect (url). */
+  checkout: (plan: Plan, elements = false) => request<Checkout>("/billing/checkout", { method: "POST", body: json({ plan, elements }) }),
   /** Public: the publishable key the API was given (never a secret), and whether Stripe runs in test mode. */
   billingConfig: () => request<{ publishableKey: string | null; testMode: boolean }>("/billing/config"),
   /** Test mode only (404 with a live Stripe key): Premium paid with Stripe's test card, without the hosted payment page. */
@@ -550,8 +550,8 @@ export const api = {
   /** Test mode only: saves Stripe's test Visa (4242) and a test delivery address, so the one-click purchase is ready. */
   testCard: () => request<void>("/billing/test/card", { method: "POST" }),
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
-  shopCheckout: (items: ShopItem[], from?: "app", embedded = false) =>
-    request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, embedded }) }),
+  shopCheckout: (items: ShopItem[], from?: "app", elements = false) =>
+    request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
   /** The member's paid shop orders, newest first (read from Stripe). */
   shopOrders: () => request<ShopOrder[]>("/shop/orders"),
   /** One-click purchase: the card and the address Stripe kept from a previous order (never stored by us). */
