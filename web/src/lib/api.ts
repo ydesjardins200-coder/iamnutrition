@@ -1,3 +1,4 @@
+import { markMember } from "./carry";
 import { PENDING, isNetworkError, offline, pendingEntry, setNetworkDown, type PendingAdd } from "./offline";
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
 
@@ -511,11 +512,11 @@ export const sharedPlanApi: PlanApi = {
 export const api = {
   register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
   login: (email: string, password: string) =>
-    request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }),
-  logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => offline.clear()),
+    request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }).then(() => markMember(true)),
+  logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => { offline.clear(); markMember(false); }),
   /** Without network: the account as last seen on this device, so the app can open. */
-  me: () => request<Me>("/me").then((m) => { offline.owner(m.id); offline.saveMe(m); return m; }, (e) => {
-    if (e instanceof ApiError && e.status === 401) offline.clear();
+  me: () => request<Me>("/me").then((m) => { offline.owner(m.id); offline.saveMe(m); markMember(true); return m; }, (e) => {
+    if (e instanceof ApiError && e.status === 401) { offline.clear(); markMember(false); }
     const kept = isNetworkError(e) ? offline.me() : null;
     if (kept) return kept;
     throw e;

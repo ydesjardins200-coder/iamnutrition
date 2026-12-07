@@ -10,6 +10,7 @@ import { HealthBanner } from "@/components/training/HealthBanner";
 import { WorkoutPlanEditor } from "@/components/training/WorkoutPlanEditor";
 import { ApiError } from "@/lib/api";
 import { GOAL_LABEL, LEVEL_LABEL, PLACE_LABEL, trainingApi, type ProgramDetail } from "@/lib/training";
+import { upgradeHref } from "@/lib/carry";
 
 /** A program: what it is, the week day by day (read-only), and "Commencer" (copied into my plans and followed). */
 export default function ProgramPage() {
@@ -47,7 +48,7 @@ export default function ProgramPage() {
           <div className="mt-5"><HealthBanner /></div>
           <div className="mb-5">
             {p.card.locked ? (
-              <Link href="/app/abonnement" className="btn-primary min-h-12"><Ico d={ICONS.lock} size={18} />Commencer avec Premium</Link>
+              <Link href={upgradeHref("programme", `/app/entrainement/programmes/${id}`)} className="btn-primary min-h-12"><Ico d={ICONS.lock} size={18} />Commencer avec Premium</Link>
             ) : (
               <button type="button" disabled={busy} onClick={start} className="btn-primary min-h-12 !bg-[#1d4f7a] hover:!bg-spruce"><Ico d={ICONS.check} size={18} />Commencer ce programme</button>
             )}

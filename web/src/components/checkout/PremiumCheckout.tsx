@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/app/ui";
 import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { useMe } from "@/components/MeProvider";
 import { api, ApiError, type Plan } from "@/lib/api";
+import { WANTED, wanted as wantedFunction, type Wanted } from "@/lib/carry";
 import { PREMIUM_LIST } from "@/lib/content";
 import { PLANS } from "@/lib/format";
 import { cents, usePayPage } from "@/lib/payPage";
@@ -43,6 +44,9 @@ export function PremiumCheckout() {
   const [payError, setPayError] = useState<string | null>(null);
 
   useEffect(() => { stripeSetup().then(setSetup); }, []);
+  // The locked function that led here, if any: named under the title.
+  const [want, setWant] = useState<Wanted | null>(null);
+  useEffect(() => setWant(wantedFunction()), []);
 
   // No publishable key: the page hosted by Stripe, as before.
   useEffect(() => {
@@ -129,6 +133,7 @@ export function PremiumCheckout() {
       <div className="-mt-2 flex flex-col gap-1.5">
         <h1 className="font-display text-[2rem] font-bold leading-[1.06] tracking-[-0.02em] sm:text-[2.75rem]">Passe à Premium</h1>
         <p className="text-[#44604f]">Connecté en tant que <strong className="break-all font-semibold text-spruce">{me.email}</strong>. Ton reçu ira à cette adresse.</p>
+        {want && <p className="mt-1 flex items-start gap-2 font-semibold"><TickIcon className="mt-1" />Tu débloques {WANTED[want.key]}, et tout le reste de Premium.</p>}
       </div>
 
       {closed ? <ErrorNote>{closed} <Link href="/app/abonnement" className="underline">Retour à mon abonnement</Link></ErrorNote> : (

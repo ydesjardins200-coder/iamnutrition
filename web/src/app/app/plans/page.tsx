@@ -13,6 +13,7 @@ import {
   type PlanKind, type PlanProgram, type PlanSummary, type PlannedDay, type SharedPlanSummary, type TemplateCard, type TemplateGoal, type UnitSystem,
 } from "@/lib/api";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
+import { upgradeHref } from "@/lib/carry";
 
 const P = planApi("/meal-plans");
 const MEAL_ORDER = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
@@ -172,7 +173,7 @@ function Gallery({ templates, unit, premium, following }: { templates: TemplateC
           <h2 id="types" className="font-display text-[1.35rem] font-bold">{following ? "Changer de plan" : "Choisis ton plan"}</h2>
           <p className="text-sm text-spruce/60">Préparés par I AM NUTRITION. Les portions s&apos;ajustent à toi.</p>
         </div>
-        {!premium && <Link href="/app/abonnement" className="shrink-0 rounded-full bg-citrus px-3 py-1 text-[12px] font-bold text-[#3a2204]">Premium</Link>}
+        {!premium && <Link href={upgradeHref("plans", "/app/plans")} className="shrink-0 rounded-full bg-citrus px-3 py-1 text-[12px] font-bold text-[#3a2204]">Premium</Link>}
       </div>
       {goals.length > 1 && (
         <div role="group" aria-label="Objectif" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
@@ -216,7 +217,7 @@ function MyPlans({ mine, locked, followedId, onCreate }: { mine: PlanSummary[] |
         {!locked && <button type="button" onClick={onCreate} className="app-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark"><Ico d={ICONS.plus} size={16} />Créer mon plan</button>}
       </div>
       {locked ? (
-        <Link href="/app/abonnement" className="flex items-center gap-4 rounded-[24px] border border-dashed border-spruce/20 bg-white/70 p-4">
+        <Link href={upgradeHref("plans", "/app/plans")} className="flex items-center gap-4 rounded-[24px] border border-dashed border-spruce/20 bg-white/70 p-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#fcefd6] text-[#8a5410]"><Ico d={ICONS.lock} size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block font-bold">Suis un plan et crée les tiens</span><span className="block text-sm text-spruce/60">Avec Premium : plans ajustés, épicerie, plan du jour dans ton journal.</span></span>
           <Ico d={ICONS.chevR} size={17} className="shrink-0 text-spruce/40" />

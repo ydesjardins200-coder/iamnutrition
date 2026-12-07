@@ -11,6 +11,7 @@ import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { kgToLb } from "@/lib/format";
+import { upgradeHref } from "@/lib/carry";
 import {
   EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, trainingApi,
   type ExerciseInfo, type ExerciseKind, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
@@ -254,7 +255,7 @@ function MyPlans() {
   }
 
   if (!allowed) return (
-    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<Link href="/app/abonnement" className="btn-primary min-h-11">Voir Premium</Link>}>
+    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<Link href={upgradeHref("plans-entrainement", "/app/entrainement")} className="btn-primary min-h-11">Voir Premium</Link>}>
       Crée ta semaine d&apos;entraînement, jour par jour. En attendant, les programmes gratuits sont ouverts à tous.
     </EmptyState>
   );

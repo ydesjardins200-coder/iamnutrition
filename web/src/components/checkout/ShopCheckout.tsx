@@ -48,7 +48,8 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
   useEffect(() => { setOrder(pendingCheckout()); stripeSetup().then(setSetup); }, []);
 
   const page = usePayPage(setup?.key ?? null, order ? JSON.stringify(order.items) : null, async () => {
-    const r = await api.shopCheckout(order!.items, order!.from, true);
+    // In the app (also when arriving from the site's checkout after logging in): Stripe comes back to the app.
+    const r = await api.shopCheckout(order!.items, member ? "app" : order!.from, true);
     if (r.clientSecret) return r.clientSecret;
     // An API not yet updated answers with Stripe's hosted page: go there rather than fail.
     if (r.url) { window.location.href = r.url; return new Promise<string>(() => {}); }
@@ -150,7 +151,7 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
           )}
 
           <Step n={1} id="etape-coordonnees" title="Tes coordonnées"
-            right={!member && askEmail !== false && <Link href={`/connexion?suivant=${encodeURIComponent("/app/produits")}`} className="inline-flex min-h-11 items-center text-[14.5px] font-semibold text-leaf-dark hover:text-spruce">Déjà membre? Connecte-toi</Link>}>
+            right={!member && askEmail !== false && <Link href={`/connexion?suivant=${encodeURIComponent("/app/produits/caisse")}`} className="inline-flex min-h-11 items-center text-[14.5px] font-semibold text-leaf-dark hover:text-spruce">Déjà membre? Connecte-toi</Link>}>
             {askEmail === false ? (
               <p className="text-[#44604f]">Ta confirmation de commande ira à <strong className="break-all font-semibold text-spruce">{known}</strong>.</p>
             ) : (

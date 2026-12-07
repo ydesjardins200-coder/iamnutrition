@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, can } from "@/lib/api";
+import { upgradeHref } from "@/lib/carry";
 import { OfflineBar } from "./app/Offline";
 import { ICONS, Ico, Sheet } from "./app/ui";
 import { SpaceSwitch } from "./SpaceSwitch";
@@ -144,8 +145,8 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
   const items: { href: string; label: string; sub: string; icon: string; tint: string; lock?: boolean }[] = [
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
-    { href: photo ? "/app/journal?ajouter=1&mode=photo" : "/app/abonnement", label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
-    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : "/app/abonnement", label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=photo" : upgradeHref("photo", "/app/journal?ajouter=1&mode=photo"), label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : upgradeHref("etiquette", "/app/journal?ajouter=1&mode=etiquette"), label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo },
     { href: "/app/entrainement?ajouter=1", label: "Exercice", sub: "Noter ton entraînement", icon: ICONS.dumbbell, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
@@ -153,7 +154,7 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
   return (
     <ul className="grid grid-cols-2 gap-3 pb-2">
       <li className="app-rise col-span-2">
-        <Link href={sentence ? "/app/journal?ajouter=1&mode=phrase" : "/app/abonnement"} onClick={onPick}
+        <Link href={sentence ? "/app/journal?ajouter=1&mode=phrase" : upgradeHref("phrase", "/app/journal?ajouter=1&mode=phrase")} onClick={onPick}
           className="app-press relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_65%,#2f7a4f)] p-4 text-white shadow-[0_18px_36px_-24px_rgba(18,55,42,.9)]">
           <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-[#a6dc8c]/25 blur-2xl" />
           <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-spruce"><Ico d={ICONS.mic} size={26} /></span>

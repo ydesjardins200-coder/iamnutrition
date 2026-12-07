@@ -434,6 +434,8 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(summary.getByTestId("total-a-payer")).toContainText("82,77");
   await expectNoOverflow(page);
   await summary.locator("summary").click();
+  // Already a member: logging in leads to the app's checkout, the order still there.
+  await expect(page.getByRole("link", { name: "Déjà membre? Connecte-toi" })).toHaveAttribute("href", "/connexion?suivant=%2Fapp%2Fproduits%2Fcaisse");
   await page.getByLabel("Courriel").fill("pas-un-courriel");
   await page.getByRole("button", { name: /Payer 82,77/ }).click();
   await expect(page.getByText("Cette adresse courriel n'est pas valide.")).toBeVisible();

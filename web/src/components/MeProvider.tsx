@@ -15,7 +15,7 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
     try {
       setMe(await api.me());
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) router.replace(`/connexion?suivant=${encodeURIComponent(location.pathname)}`);
+      if (err instanceof ApiError && err.status === 401) router.replace(`/connexion?suivant=${encodeURIComponent(location.pathname + location.search)}`);
     }
   }, [router]);
 

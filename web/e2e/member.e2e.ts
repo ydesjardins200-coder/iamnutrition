@@ -47,6 +47,86 @@ test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", as
   expect(hc.exerciseCaution).toBe(true);
 });
 
+test("calculateur puis inscription : les réponses sont reprises dans le premier profil", async ({ page }) => {
+  // The calculator's form as a visitor would have filled it (it keeps it for the tab), then the calculation itself.
+  await page.goto("/calculateur");
+  await page.evaluate(() => sessionStorage.setItem("iam_calc_form_v1", JSON.stringify({ age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: null, special: false })));
+  await page.reload();
+  await page.getByRole("button", { name: /Suivant/ }).click();
+  await page.getByRole("button", { name: /Suivant/ }).click();
+  await page.getByRole("button", { name: /Calculer mes besoins/ }).first().click();
+  const cta = page.locator("div", { has: page.getByRole("heading", { name: "Garde ton bilan et suis tes progrès" }) }).last();
+  await expect(cta).toContainText("rien à retaper");
+  await cta.getByRole("link", { name: /Commencer gratuitement/ }).click();
+
+  await expect(page).toHaveURL(/\/inscription$/);
+  await expect(page.getByText(/Tes réponses du calculateur te suivent/)).toBeVisible();
+  await page.getByLabel("Adresse courriel").fill(uniqueEmail("calc"));
+  await page.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: /Créer mon compte/ }).click();
+
+  await page.getByLabel("Prénom").fill("Maude");
+  await page.getByLabel("Date de naissance").fill("1992-06-15");
+  await page.getByRole("checkbox", { name: /J'accepte que mes renseignements de santé/ }).check();
+  await page.getByRole("checkbox", { name: /J'ai lu et j'accepte l'avis légal/ }).check();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  const groups = page.getByRole("group");
+  await expect(groups).toHaveCount(11);
+  for (let i = 0; i < 11; i++) await groups.nth(i).getByRole("button", { name: "Non" }).click();
+  await page.getByRole("checkbox", { name: /J'accepte que ces réponses soient conservées/ }).check();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  // Measurements: already there, in the units chosen in the calculator, with a note saying where they come from.
+  await expect(page.getByRole("heading", { name: "Tes mensurations" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText("Repris de ton calcul sur le site");
+  await expect(page.getByLabel("Poids (kg)")).toHaveValue("80");
+  await expect(page.getByLabel("Taille (cm)")).toHaveValue("172");
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Voir mes besoins" }).click();
+  await expect(page.getByRole("dialog", { name: "Maude, voici ton plan." })).toBeVisible();
+  // Saved as answered in the calculator, without retyping; the carried answers are then dropped.
+  const profile = await (await page.request.get("/api/profile")).json();
+  expect(profile).toMatchObject({ sex: "F", weightKg: 80, heightCm: 172, activityLevel: "Active", goal: "Lose" });
+  expect(await page.evaluate(() => sessionStorage.getItem("iam_calc_profil_v1"))).toBeNull();
+});
+
+test("membre connecté sur le site : « Mon espace » au menu, l'inscription mène à son espace", async ({ page }) => {
+  await member(page.request, "menu");
+  await page.goto("/app"); // the app notes on this browser that a member is logged in
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Mon espace" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Se connecter" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+  await expect(page.locator("#menu-site").getByRole("link", { name: "Ouvrir mon espace" })).toHaveAttribute("href", "/app");
+  await expect(page.locator("#menu-site").getByRole("link", { name: "Se connecter" })).toHaveCount(0);
+  // A "Commencer gratuitement" button somewhere on the site: no sign-up form for a member.
+  await page.goto("/inscription");
+  await expect(page).toHaveURL(/\/app$/);
+});
+
+test("fonction verrouillée : la page Abonnement la nomme, puis y ramène après le paiement", async ({ page }) => {
+  await member(page.request, "verrou");
+  await page.goto("/app/plans");
+  await page.getByRole("link", { name: /Suis un plan et crée les tiens/ }).click();
+  await expect(page).toHaveURL(/\/app\/abonnement\?pour=plans&retour=%2Fapp%2Fplans$/);
+  await expect(page.getByRole("note")).toContainText("Tu voulais les plans de repas et la liste d'épicerie : c'est inclus dans Premium.");
+  await expectNoOverflow(page);
+  // The payment page names it too.
+  await page.goto("/app/abonnement/paiement?forfait=monthly");
+  await expect(page.getByText(/Tu débloques les plans de repas et la liste d'épicerie/)).toBeVisible();
+  // Back from a payment (answer simulated): one touch to the function that was wanted.
+  await page.route("**/api/billing/status", (r) => r.fulfill({ json: { premium: true, status: "active", plan: "monthly", currentPeriodEnd: "2027-01-07T00:00:00Z", cancelAtPeriodEnd: false, testMode: false } }));
+  await page.goto("/app/abonnement?succes=1");
+  await expect(page.getByText("Merci! Ton abonnement Premium est actif.")).toBeVisible();
+  const back = page.getByRole("link", { name: /Continuer : les plans de repas et la liste d'épicerie/ });
+  await expect(back).toHaveAttribute("href", "/app/plans");
+  await back.click();
+  await expect(page).toHaveURL(/\/app\/plans$/);
+});
+
 test("journal : ajouter, modifier, retirer un aliment", async ({ page }) => {
   await member(page.request, "journal");
   await page.goto("/app/journal?repas=Lunch&ajouter=1");

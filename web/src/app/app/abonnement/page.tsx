@@ -10,6 +10,7 @@ import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { api, type BillingStatus, type Plan } from "@/lib/api";
 import { PLANS } from "@/lib/format";
 import { PREMIUM_LIST } from "@/lib/content";
+import { WANTED, forgetWanted, keepWanted, wanted, type Wanted } from "@/lib/carry";
 
 const STATUS: Record<string, [string, string]> = {
   active: ["Actif", "bg-[#e3f2df] text-[#235c26]"], trialing: ["Essai", "bg-[#e3f2df] text-[#235c26]"],
@@ -30,6 +31,10 @@ function Subscription() {
   const [testPaid, setTestPaid] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
   const justPaid = params.get("succes") === "1" || testPaid;
+  // Came from a lock in the app: which function was wanted (kept for the tab), to name it here and to go back to it once paid.
+  const pour = params.get("pour"), retour = params.get("retour");
+  const [want, setWant] = useState<Wanted | null>(null);
+  useEffect(() => { setWant(keepWanted(pour, retour) ?? wanted()); }, [pour, retour]);
 
   useEffect(() => {
     let tries = 0;
@@ -73,6 +78,11 @@ function Subscription() {
       <PageHead title="Abonnement" />
       {justPaid && status.premium && <p role="status" className="mb-4 rounded-2xl bg-sprout px-4 py-3 font-semibold text-[#235c26]">Merci! Ton abonnement Premium est actif.</p>}
       {justPaid && !status.premium && <p role="status" className="mb-4 rounded-2xl bg-white px-4 py-3 text-spruce/70">Confirmation du paiement en cours…</p>}
+      {justPaid && status.premium && me.hasProfile && want && (
+        <Link href={want.back} onClick={forgetWanted} className="app-press mb-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-leaf-dark px-5 py-3 font-bold text-white hover:bg-spruce">
+          <span>Continuer : {WANTED[want.key]}</span><Ico d={ICONS.chevR} size={20} />
+        </Link>
+      )}
       {/* Paid right after signing up (a plan chosen on the site): the profile is the next thing to do. */}
       {justPaid && !me.hasProfile && (
         <Link href="/app/profil" className="app-press mb-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-leaf-dark px-5 py-3 font-bold text-white hover:bg-spruce">
@@ -124,6 +134,9 @@ function Subscription() {
       {!status.premium && !staff && (
         <section className="mt-8" aria-labelledby="premium-titre">
           <h2 id="premium-titre" className="font-display text-2xl font-bold">Passe à Premium</h2>
+          {want
+            ? <p role="note" className="mt-2 flex items-start gap-2 rounded-2xl bg-sprout-2 px-4 py-3 font-semibold"><Ico d={ICONS.lock} size={18} className="mt-0.5 shrink-0 text-leaf-dark" /><span>Tu voulais {WANTED[want.key]} : c&apos;est inclus dans Premium. On t&apos;y ramène après le paiement.</span></p>
+            : null}
           <p className="mt-1 text-spruce/65">Un seul Premium, trois durées. Ton forfait Gratuit reste inclus.</p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {INCLUDED.map(([x, ready]) => <li key={x} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm text-spruce/80 ring-1 ring-spruce/10">{ready && <Ico d={ICONS.check} size={14} className="text-leaf" />}{x}{!ready && <span className="text-[#7a4c0c]">· bientôt</span>}</li>)}
