@@ -555,6 +555,15 @@ export const api = {
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
   shopCheckout: (items: ShopItem[], from?: "app", elements = false) =>
     request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
+  /** Compte: reminder emails about a payment or an order left unfinished (on until the member says no). */
+  emailReminders: () => request<{ reminders: boolean }>("/account/email-reminders"),
+  setEmailReminders: (reminders: boolean) => request<{ reminders: boolean }>("/account/email-reminders", { method: "PUT", body: json({ reminders }) }),
+  /** Public: the link at the bottom of a reminder email (no login). Always answers the same way. */
+  unsubscribeReminders: (token: string) => request<void>("/email/unsubscribe", { method: "POST", body: json({ token }) }),
+  /** Public: can the calculator's results be emailed (an email provider is set up)? */
+  calcEmailAvailable: () => request<{ available: boolean }>("/calc/email"),
+  /** Public: one email with the results, computed again by the API from these answers. The address is not kept. */
+  calcEmail: (email: string, answers: Record<string, unknown>, website: string) => request<void>("/calc/email", { method: "POST", body: json({ email, consent: true, answers, website }) }),
   /** Public: the order just paid, by the session Stripe put in the return address (404 when it is not one of ours). */
   shopReceipt: (session: string) => request<ShopReceipt>(`/shop/receipt?session=${encodeURIComponent(session)}`),
   /** The member's paid shop orders, newest first (read from Stripe). */

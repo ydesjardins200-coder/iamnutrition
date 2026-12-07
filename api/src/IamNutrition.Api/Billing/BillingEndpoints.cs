@@ -65,6 +65,8 @@ public static class BillingEndpoints
                 AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
                 CustomerUpdate = o.AutomaticTax ? new SessionCustomerUpdateOptions { Address = "auto" } : null,
                 BillingAddressCollection = o.AutomaticTax ? "required" : null,
+                // Which duration was chosen: read back if this payment is left unfinished (the reminder leads to the same one).
+                Metadata = new Dictionary<string, string> { ["plan"] = req.Plan },
                 SubscriptionData = new SessionSubscriptionDataOptions
                 {
                     Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
@@ -157,7 +159,8 @@ public static class BillingEndpoints
     }
 
     internal static async Task<IResult> HandleWebhookAsync(HttpRequest request, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ILoggerFactory lf,
-        IamNutrition.Api.Shop.IShopGateway shopGateway, IamNutrition.Api.Email.IEmailService email, IOptions<IamNutrition.Api.Shop.ShopOptions> shop, IConfiguration config)
+        IamNutrition.Api.Shop.IShopGateway shopGateway, IamNutrition.Api.Email.IEmailService email, IOptions<IamNutrition.Api.Shop.ShopOptions> shop, IConfiguration config,
+        IOptions<IamNutrition.Api.Email.EmailOptions> mail, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider dp, TimeProvider clock)
     {
         // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
         Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
@@ -197,6 +200,10 @@ public static class BillingEndpoints
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
                 await NotifyShopAsync(shopSession.Id);
+                break;
+            // A payment page or a checkout opened by a member and left: one reminder (see EmailReminders; off until emails are set up).
+            case EventTypes.CheckoutSessionExpired when evt.Data.Object is Session expired:
+                await IamNutrition.Api.Email.EmailReminders.AbandonedAsync(expired, db, shopGateway, email, mail.Value, dp, opt.Value, WebUrl(config), clock, lf.CreateLogger("Email.Reminders"));
                 break;
             case EventTypes.CustomerSubscriptionCreated:
             case EventTypes.CustomerSubscriptionUpdated:

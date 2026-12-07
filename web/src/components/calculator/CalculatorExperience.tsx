@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActivityLevel, Goal, NutritionTargets, Sex } from "@/lib/api";
 import { keepCalculatorAnswers } from "@/lib/carry";
 import { track } from "@/lib/measure";
-import { calcWithFallback } from "@/lib/calc";
+import { calcWithFallback, type CalcInput } from "@/lib/calc";
 import { cmToFeetInches, feetInchesToCm, kgToLb, lbToKg } from "@/lib/format";
 import { CalculatorSummary } from "./CalculatorSummary";
 
@@ -92,6 +92,8 @@ export function CalculatorExperience() {
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<NutritionTargets | null>(null);
   const [stale, setStale] = useState(false);
+  /** The answers the shown result was computed from (what "send me my results" sends back to be computed again). */
+  const [asked, setAsked] = useState<CalcInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
@@ -138,12 +140,14 @@ export function CalculatorExperience() {
     }
     setBusy(true);
     try {
-      const t = await calcWithFallback({
+      const input: CalcInput = {
         age, sex: f.sex!, activityLevel: f.level!, goal: f.goal,
         weightKg: f.weightKg!, heightCm: f.heightCm!,
         exercises: f.exerciseOn && f.minutes > 0 ? [{ activityCode: sportCode, minutesPerDay: f.minutes }] : [],
         goalAdjustmentPct: f.goal === "Maintain" ? null : f.pace,
-      });
+      };
+      const t = await calcWithFallback(input);
+      setAsked(input);
       setResult(t);
       setStale(false);
       track("calculator_result"); // the fact only: none of the answers nor the result
@@ -364,7 +368,7 @@ export function CalculatorExperience() {
       {/* ---------- Summary ---------- */}
       <div ref={summaryRef} className="scroll-mt-24">
         {result && !blocked && (
-          <CalculatorSummary t={result} stale={stale} exerciseOn={f.exerciseOn && f.minutes > 0}
+          <CalculatorSummary t={result} stale={stale} answers={asked} exerciseOn={f.exerciseOn && f.minutes > 0}
             onEdit={() => formTop.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
         )}
       </div>

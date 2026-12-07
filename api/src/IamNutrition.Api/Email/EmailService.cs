@@ -13,6 +13,13 @@ public sealed class EmailOptions
     /// <summary>Sender, e.g. "I AM NUTRITION &lt;bonjour@iamnutrition.ca&gt;" (domain verified with the provider).</summary>
     public string From { get; set; } = "";
     public string? ReplyTo { get; set; }
+    /// <summary>
+    /// The company's name and postal address, printed at the bottom of reminder emails (required by Canada's anti-spam
+    /// law for a commercial message). Empty: reminder emails are not sent at all; account emails still are.
+    /// </summary>
+    public string PostalAddress { get; set; } = "";
+    /// <summary>Reminder emails (an abandoned payment or cart) may go out: a provider, and the address the law asks for.</summary>
+    public bool CanSendReminders => IsConfigured && !string.IsNullOrWhiteSpace(PostalAddress);
     public bool IsConfigured => Provider.Equals("resend", StringComparison.OrdinalIgnoreCase) && ApiKey.Length > 0 && From.Length > 0;
 }
 

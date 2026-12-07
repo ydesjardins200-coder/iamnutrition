@@ -49,9 +49,10 @@ test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", as
 
 test("calculateur puis inscription : les réponses sont reprises dans le premier profil", async ({ page }) => {
   // The calculator's form as a visitor would have filled it (it keeps it for the tab), then the calculation itself.
+  // (Put in place before the page's own scripts run, so the form opens with them.)
+  await page.addInitScript(() => { if (location.pathname === "/calculateur") sessionStorage.setItem("iam_calc_form_v1", JSON.stringify({ age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: null, special: false })); });
   await page.goto("/calculateur");
-  await page.evaluate(() => sessionStorage.setItem("iam_calc_form_v1", JSON.stringify({ age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: null, special: false })));
-  await page.reload();
+  await expect(page.getByRole("spinbutton", { name: "Âge" })).toHaveValue("34"); // the saved answers are back in the form
   await page.getByRole("button", { name: /Suivant/ }).click();
   await page.getByRole("button", { name: /Suivant/ }).click();
   await page.getByRole("button", { name: /Calculer mes besoins/ }).first().click();
@@ -125,6 +126,21 @@ test("fonction verrouillée : la page Abonnement la nomme, puis y ramène après
   await expect(back).toHaveAttribute("href", "/app/plans");
   await back.click();
   await expect(page).toHaveURL(/\/app\/plans$/);
+});
+
+test("compte : les rappels par courriel se coupent et se remettent", async ({ page }) => {
+    await member(page.request, "rappels");
+    await page.goto("/app/compte");
+    const toggle = page.getByRole("switch", { name: "Rappels par courriel" });
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect((await (await page.request.get("/api/account/email-reminders")).json()).reminders).toBe(false);
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Rappels par courriel" })).toHaveAttribute("aria-checked", "false");
+    await page.getByRole("switch", { name: "Rappels par courriel" }).click();
+    await expect.poll(async () => (await (await page.request.get("/api/account/email-reminders")).json()).reminders).toBe(true);
+    await expectNoOverflow(page);
 });
 
 test("journal : ajouter, modifier, retirer un aliment", async ({ page }) => {

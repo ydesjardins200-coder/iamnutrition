@@ -14,6 +14,13 @@ public sealed class AppUser : IdentityUser<Guid>
     public string? OfferedPremiumNote { get; set; }
     /// <summary>Tester account (created or marked by an admin): labelled in the admin and left out of the dashboard counts.</summary>
     public bool IsTester { get; set; }
+    /// <summary>
+    /// Reminder emails about something the member started and left (a payment, a cart): on until they say no
+    /// (Compte, or the link at the bottom of each of these emails). Account emails (password, receipts) are not concerned.
+    /// </summary>
+    public bool EmailReminders { get; set; } = true;
+    /// <summary>When the last reminder email was sent: at most one a week.</summary>
+    public DateTimeOffset? LastReminderEmailAt { get; set; }
 }
 
 /// <summary>

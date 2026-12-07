@@ -99,6 +99,52 @@ test.describe("Site public", () => {
     await expect(page.getByRole("region", { name: "Ta commande" })).toHaveCount(0);
   });
 
+  test("calculateur : le bilan par courriel, offert seulement quand l'envoi est possible", async ({ page }) => {
+    const form = { age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: null, special: false };
+    // The calculator's own saved form, put in place before the page's scripts run.
+    await page.addInitScript((f) => sessionStorage.setItem("iam_calc_form_v1", JSON.stringify(f)), form);
+    const calculate = async () => {
+      await page.goto("/calculateur");
+      await expect(page.getByRole("spinbutton", { name: "Âge" })).toHaveValue("34"); // the saved answers are back in the form
+      await page.getByRole("button", { name: /Suivant/ }).click();
+      await page.getByRole("button", { name: /Suivant/ }).click();
+      await page.getByRole("button", { name: /Calculer mes besoins/ }).first().click();
+      await expect(page.getByRole("heading", { name: "Garde ton bilan et suis tes progrès" })).toBeVisible();
+    };
+    // This API cannot send emails: the offer does not show.
+    await calculate();
+    await expect(page.getByRole("button", { name: /reçois ton bilan par courriel/ })).toHaveCount(0);
+
+    // With an email provider (answers simulated): the address and the consent, then one request with the answers.
+    let sent: Record<string, unknown> | null = null;
+    await page.route("**/api/calc/email", (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { available: true } });
+      sent = r.request().postDataJSON();
+      return r.fulfill({ status: 204 });
+    });
+    await calculate();
+    await page.getByRole("button", { name: /reçois ton bilan par courriel/ }).click();
+    await page.getByLabel("Ton courriel").fill("visiteur@exemple.com");
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Coche la case" })).toBeVisible();
+    expect(sent).toBeNull();
+    await page.getByRole("checkbox", { name: /J'accepte de recevoir mon bilan/ }).check();
+    await expectNoOverflow(page);
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Ton bilan est en route vers visiteur@exemple.com." })).toBeVisible();
+    expect(sent).toMatchObject({ email: "visiteur@exemple.com", consent: true, website: "", answers: { age: 34, sex: "F", weightKg: 80, heightCm: 172, activityLevel: "Active", goal: "Lose" } });
+  });
+
+  test("désabonnement des rappels : un bouton, sans connexion", async ({ page }) => {
+    await page.goto("/desabonnement");
+    await expect(page.getByRole("heading", { name: "Ce lien est incomplet" })).toBeVisible();
+    await page.goto("/desabonnement?jeton=un-jeton-de-courriel-quelconque-0123456789");
+    await expect(page.getByRole("heading", { name: "Ne plus recevoir de rappels?" })).toBeVisible();
+    await expectNoOverflow(page);
+    await page.getByRole("button", { name: "Arrêter les rappels" }).click();
+    await expect(page.getByRole("heading", { name: "C'est fait" })).toBeVisible();
+  });
+
   test("l'espace membre exige une connexion", async ({ page }) => {
     await page.goto("/app/journal");
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fjournal/);
