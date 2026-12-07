@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fill, LegalDraftNotice } from "@/components/LegalNotice";
+import { LegalPage } from "@/components/marketing/LegalPage";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -10,10 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <article className="container-site pb-10 pt-14 sm:pt-20">
-      <h1 className="text-5xl font-extrabold">Politique de confidentialité</h1>
-      <p className="mt-4 text-muted">Dernière mise à jour : {SITE.lastLegalUpdate}</p>
-      <div className="prose-iam mt-10">
+    <LegalPage title="Politique de confidentialité" current="/confidentialite" updated={SITE.lastLegalUpdate}>
         <LegalDraftNotice />
 
         <p>
@@ -121,7 +119,6 @@ export default function PrivacyPage() {
           Si nous modifions cette politique de façon importante, nous t&apos;en informerons par courriel ou dans l&apos;application avant
           l&apos;entrée en vigueur des changements.
         </p>
-      </div>
-    </article>
+    </LegalPage>
   );
 }

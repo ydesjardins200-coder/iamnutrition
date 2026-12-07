@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fill, LegalDraftNotice } from "@/components/LegalNotice";
+import { LegalPage } from "@/components/marketing/LegalPage";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -11,10 +12,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <article className="container-site pb-10 pt-14 sm:pt-20">
-      <h1 className="text-5xl font-extrabold">Conditions d&apos;utilisation</h1>
-      <p className="mt-4 text-muted">Dernière mise à jour : {SITE.lastLegalUpdate}</p>
-      <div className="prose-iam mt-10">
+    <LegalPage title="Conditions d'utilisation" current="/conditions" updated={SITE.lastLegalUpdate}>
         <LegalDraftNotice />
 
         <p>
@@ -84,7 +82,6 @@ export default function TermsPage() {
 
         <h2>Nous joindre</h2>
         <p><Fill v={SITE.email} /></p>
-      </div>
-    </article>
+    </LegalPage>
   );
 }
