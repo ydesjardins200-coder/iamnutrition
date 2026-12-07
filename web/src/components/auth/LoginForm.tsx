@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 
 /** Only accepts an internal path (avoids open redirects). */
 export function safeNext(v: string | null): string | null {
@@ -19,6 +20,7 @@ export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("suivant")) ?? "/app";
+  const plan = chosenPlan(next);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -60,9 +62,10 @@ export function LoginForm() {
   return (
     <div className="auth-in">
       <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Heureux de te retrouver.</h1>
-      <p className="mt-3 text-[17px] text-spruce/70">Connecte-toi pour reprendre là où tu en étais.</p>
+      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Connecte-toi pour continuer vers le paiement." : "Connecte-toi pour reprendre là où tu en étais."}</p>
+      {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ta connexion. Le paiement sécurisé vient juste après." />}
 
-      <form onSubmit={submit} className="mt-9" aria-describedby={error ? errId : undefined}>
+      <form onSubmit={submit} className={plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
         <label htmlFor="email" className="mb-2 block text-sm font-bold text-spruce">Adresse courriel</label>
         <div className="relative">
           <Icon d="M3 5h18v14H3zM3 6l9 7 9-7" />
