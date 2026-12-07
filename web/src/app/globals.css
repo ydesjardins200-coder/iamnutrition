@@ -120,9 +120,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .placeholder { background: #fff3c4; padding: 0 0.3em; border-radius: 4px; font-weight: 600; }
 
 /* ---------- Hero (full-screen carousel) ---------- */
-@keyframes hero-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.hero-in { animation: hero-in 550ms cubic-bezier(.2,.8,.2,1) both; }
-.hero-in-delay { animation-delay: 90ms; }
 
 /* Hero sliders: thin track, large hit area (44px total with the label) */
 .hero-range { -webkit-appearance: none; appearance: none; background: transparent; }
@@ -134,19 +131,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .hero-range:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--citrus); outline-offset: 2px; }
 .hero-range:focus-visible::-moz-range-thumb { outline: 3px solid var(--citrus); outline-offset: 2px; }
 
-/* ---------- "Dans ta poche" section ---------- */
-@keyframes pocket-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-.pocket-in { animation: pocket-in 500ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes pocket-float { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -6px); } }
-.pocket-float { animation: pocket-float 6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .pocket-in { animation: none; opacity: 1; }
-  .pocket-float { animation: none; }
-}
-
 /* ---------- Journey section ---------- */
-.journey-draw { transition: stroke-dashoffset 750ms cubic-bezier(.2,.8,.2,1); }
-@media (prefers-reduced-motion: reduce) { .journey-draw { transition: none; stroke-dashoffset: 0 !important; } }
 
 /* Pricing cards (home): lift on hover, pointer devices only. */
 @media (hover: hover) and (pointer: fine) {
@@ -178,47 +163,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 }
 
 /* Hero: autoplay progress in the navigation bar */
-@keyframes hero-progress { from { width: 0%; } to { width: 100%; } }
-.hero-progress { width: 0%; animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
 
 /* Steps: pulse when a bubble turns green */
-@keyframes journey-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
-.journey-pulse { animation: journey-pulse 900ms ease-out both; }
-@media (prefers-reduced-motion: reduce) { .journey-pulse { animation: none; opacity: 0; } }
 
 /* ---------- Feature mockups (lightbox) ---------- */
 @keyframes fx-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes fx-drop { from { opacity: 0; transform: translateY(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+
 @keyframes fx-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fx-scan { 0%, 100% { top: 6%; } 50% { top: 90%; } }
-@keyframes fx-type { from { max-width: 0; } to { max-width: 6ch; } }
-@keyframes fx-caret { 50% { opacity: 0; } }
-@keyframes fx-fill { from { height: 0; } to { height: 85%; } }
-@keyframes fx-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
 @keyframes fx-draw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
-@keyframes fx-spin { to { transform: rotate(360deg); } }
-@keyframes lb-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+
 .fx-rise { animation: fx-rise 550ms cubic-bezier(.2,.8,.2,1) both; }
-.fx-drop { animation: fx-drop 550ms cubic-bezier(.2,.8,.2,1) both; }
+
 .fx-pop { animation: fx-pop 600ms cubic-bezier(.2,.8,.2,1) both; }
 .fx-fade { animation: fx-fade 500ms ease both; }
-.fx-scan { animation: fx-scan 2.2s ease-in-out infinite; }
-.fx-type { animation: fx-type 900ms steps(6) 300ms both; }
-.fx-caret { animation: fx-caret 1s step-end infinite; }
-.fx-fill { animation: fx-fill 600ms cubic-bezier(.2,.8,.2,1) both; }
-.fx-grow { transform-origin: bottom; animation: fx-grow 600ms cubic-bezier(.2,.8,.2,1) both; }
+
 .fx-draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: fx-draw 1.2s cubic-bezier(.4,.1,.2,1) 200ms forwards; }
-.fx-spin { animation: fx-spin 1s linear infinite; }
-.lb-float { animation: lb-float 6s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .fx-rise, .fx-drop, .fx-pop, .fx-fade, .fx-fill, .fx-grow, .fx-type { animation: none; opacity: 1; }
+  .fx-rise, .fx-pop, .fx-fade { animation: none; opacity: 1; }
   .fx-draw { animation: none; stroke-dashoffset: 0; }
-  .fx-scan, .fx-spin, .fx-caret, .lb-float { animation: none; }
-  .fx-fill { height: 85%; }
+
 }
-@keyframes hero-ring { from { stroke-dashoffset: var(--ring); } to { stroke-dashoffset: 0; } }
-.hero-ring { animation-name: hero-ring; animation-timing-function: linear; animation-fill-mode: forwards; }
 
 /* ---------- /calculateur ---------- */
 @keyframes calc-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
@@ -235,8 +202,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 }
 
 /* ---------- Pricing (home): Premium Floating Glass ---------- */
-.pricing-bg { background: #f4f7f1 url("/images/pricing/fond-mobile.webp") center / cover no-repeat; }
-@media (min-width: 768px) { .pricing-bg { background-image: url("/images/pricing/fond-desktop.webp"); } }
+
 .plan-glass {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -250,25 +216,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 @media (min-width: 1280px) { .plan-best { transform: translateY(-8px); } .plan-best.plan-lift:hover { transform: translateY(-12px); } }
 
 /* ---------- /fonctionnalites ---------- */
-.features-bg { background: #f4f7f1 url("/images/features/fond-mobile.webp") center top / cover no-repeat; }
-@media (min-width: 768px) { .features-bg { background-image: url("/images/features/fond-desktop.webp"); background-size: 100% auto; background-repeat: repeat-y; } }
+
 /* Light sage band with low, discreet waves at the top and bottom. */
-.features-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .32) 18%, rgb(214 235 196 / .32) 82%, rgb(214 235 196 / 0) 100%); }
+
 /* Inner pages: the plain page background, like the home page. */
 .features-v2 { background: var(--paper); }
-.features-tint::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 64px; pointer-events: none;
-  background: url("/backgrounds/vague-fonctionnalites.svg") center / 100% 100% no-repeat; opacity: .5; transform: scaleY(-1);
-}
-
-/* ---------- /professionnels ---------- */
-.pro-bg { background: #f4f7f1 url("/images/pro/fond-mobile.webp") center top / 100% auto repeat-y; }
-@media (min-width: 768px) { .pro-bg { background-image: url("/images/pro/fond-desktop.webp"); } }
-.pro-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .3) 14%, rgb(214 235 196 / .3) 86%, rgb(214 235 196 / 0) 100%); }
-.pro-tint::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 70px; pointer-events: none;
-  background: url("/images/pro/vague.svg") center / 100% 100% no-repeat; opacity: .6; transform: scaleY(-1);
-}
 
 /* ---------- Photo heroes (internal pages) ---------- */
 @keyframes hero-kenburns { from { transform: scale(1); } to { transform: scale(1.08) translate(-1%, -1%); } }
@@ -472,7 +424,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .home-faq { interpolate-size: allow-keywords; }
 .home-faq details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 420ms cubic-bezier(.2,.8,.2,1), opacity 320ms, content-visibility 420ms allow-discrete; }
 .home-faq details[open]::details-content { block-size: auto; opacity: 1; }
+/* Hero entrances in plain CSS: they start at the first paint, without waiting for the scripts. The lead only
+   slides (no fade), so the biggest block of text is on screen at once. --d is the delay. */
+@keyframes line-up { from { transform: translateY(105%); } }
+.line-up { animation: line-up 750ms cubic-bezier(.2,.8,.2,1) var(--d, 0ms) both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(22px); } }
+.fade-up { animation: fade-up 700ms cubic-bezier(.2,.8,.2,1) var(--d, 0ms) both; }
+@keyframes slide-up { from { transform: translateY(14px); } }
+.slide-up { animation: slide-up 700ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes draw-line { from { stroke-dashoffset: 1; } }
+.draw-line { stroke-dasharray: 1; animation: draw-line 900ms cubic-bezier(.2,.8,.2,1) var(--d, 0ms) both; }
 @media (prefers-reduced-motion: reduce) {
+  .line-up, .fade-up, .slide-up, .draw-line { animation: none; }
   .nav-drop, .hero-breathe, .home-sheen::after, .home-nudge, .home-ping, .home-drift, .home-burst, .home-pulse, .home-shimmer, .home-aura::before, .home-aura::after { animation: none; }
   .home-shimmer { background-image: none; }
   .day-pan { transition: none; }
