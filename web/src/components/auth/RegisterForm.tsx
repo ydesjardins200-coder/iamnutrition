@@ -6,8 +6,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { calculatorAnswers, looksLikeMember } from "@/lib/carry";
 import { track } from "@/lib/measure";
+import { SOCIAL } from "@/lib/social";
 import { cleanCode, pendingCode, referralApi } from "@/lib/referrals";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
+import { SocialButtons } from "./SocialButtons";
 import { safeNext } from "./LoginForm";
 
 /**
@@ -93,7 +95,8 @@ export function RegisterForm() {
       <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Une dernière étape avant Premium : ton compte." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur te suivent : rien à retaper." : "Gratuit, sans carte. Tes besoins et ton journal, au même endroit."}</p>
       {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ton compte. Le paiement sécurisé vient juste après." />}
 
-      <form onSubmit={submit} noValidate className={plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
+      <SocialButtons next={next} onward={plan !== null} />
+      <form onSubmit={submit} noValidate className={SOCIAL.length ? "mt-5" : plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
         <label htmlFor="email" className="mb-2 block text-sm font-bold text-spruce">Adresse courriel</label>
         <div className="relative">
           <Icon d="M3 5h18v14H3zM3 6l9 7 9-7" />

@@ -6,7 +6,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { keepNext, takeNext } from "@/lib/carry";
 import { track } from "@/lib/measure";
+import { SOCIAL } from "@/lib/social";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
+import { SocialButtons } from "./SocialButtons";
 
 /** Only accepts an internal path (avoids open redirects). */
 export function safeNext(v: string | null): string | null {
@@ -69,7 +71,8 @@ export function LoginForm() {
       <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Connecte-toi pour continuer vers le paiement." : "Connecte-toi pour reprendre là où tu en étais."}</p>
       {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ta connexion. Le paiement sécurisé vient juste après." />}
 
-      <form onSubmit={submit} className={plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
+      <SocialButtons next={next} onward />
+      <form onSubmit={submit} className={SOCIAL.length ? "mt-5" : plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
         <label htmlFor="email" className="mb-2 block text-sm font-bold text-spruce">Adresse courriel</label>
         <div className="relative">
           <Icon d="M3 5h18v14H3zM3 6l9 7 9-7" />

@@ -29,6 +29,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeBilling Billing { get; } = new();
     public TestShopGateway Shop { get; } = new();
     public FakeTestPayments TestPayments { get; } = new();
+    public FakeExternalIdentity External { get; } = new();
     private readonly string _db = $"iam_test_{Guid.NewGuid():N}";
     private static string Server => Environment.GetEnvironmentVariable("TEST_PG") ?? "Host=localhost;Username=postgres;Password=dev";
     public string ConnectionString => $"{Server};Database={_db}";
@@ -72,6 +73,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.RemoveAll<IamNutrition.Api.Foods.IOpenFoodFacts>();
             s.AddSingleton<IamNutrition.Api.Foods.IOpenFoodFacts>(OpenFoodFacts);
             s.AddSingleton<IEmailService>(Emails);
+            s.RemoveAll<IamNutrition.Api.Auth.IExternalIdentity>();
+            s.AddSingleton<IamNutrition.Api.Auth.IExternalIdentity>(External);
         });
     }
 

@@ -17,17 +17,23 @@ const google = { script: " https://www.googletagmanager.com https://*.googleadse
   img: " https://www.googletagmanager.com https://*.google-analytics.com https://*.g.doubleclick.net https://*.google.com https://*.google.ca",
   connect: " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://pagead2.googlesyndication.com",
   frame: " https://td.doubleclick.net https://www.googletagmanager.com" };
+// Signing in with Google or Apple: their sign-in script and window, only when the provider is configured for this build.
+const withGoogle = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "").trim().length > 0;
+const withApple = (process.env.NEXT_PUBLIC_APPLE_SERVICES_ID ?? "").trim().length > 0;
+const social = { script: `${withGoogle ? " https://accounts.google.com/gsi/client" : ""}${withApple ? " https://appleid.cdn-apple.com" : ""}`,
+  connect: `${withGoogle ? " https://accounts.google.com/gsi/" : ""}${withApple ? " https://appleid.apple.com" : ""}`,
+  frame: `${withGoogle ? " https://accounts.google.com/gsi/" : ""}${withApple ? " https://appleid.apple.com" : ""}` };
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com https://maps.googleapis.com${gtm ? google.script : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com https://maps.googleapis.com${gtm ? google.script : ""}${social.script}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://*.stripe.com https://*.link.com${gtm ? google.img : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://maps.googleapis.com https://link.com https://*.link.com${gtm ? google.connect : ""}`,
+  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://maps.googleapis.com https://link.com https://*.link.com${gtm ? google.connect : ""}${social.connect}`,
   "media-src 'self' blob:",
   "worker-src 'self'",
   "manifest-src 'self'",
-  `frame-src ${stripeJs} https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com${gtm ? google.frame : ""}`,
+  `frame-src ${stripeJs} https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com${gtm ? google.frame : ""}${social.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
