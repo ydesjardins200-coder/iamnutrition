@@ -140,7 +140,7 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit }: { t: Nutriti
       </div>
 
       {/* Call to action */}
-      <div className="relative mt-8 overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_80%_20%,#2f6e48,#12372a_55%,#0b2419)] p-6 text-white shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)] sm:p-10">
+      <div className="relative mt-8 overflow-hidden rounded-[32px] bg-spruce p-6 text-white shadow-[0_34px_60px_-36px_rgba(18,55,42,.7)] sm:p-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_auto_1fr]">
           <div>
             <p className="flex items-center gap-2 font-semibold text-[#9fdc76]"><LeafIcon /> Passe à l&apos;action</p>
@@ -182,7 +182,7 @@ function Num({ v }: { v: number }) { const x = useTween(v, 700); return <>{nf0.f
 
 function Card({ children, className = "", flat = false }: { children: React.ReactNode; className?: string; flat?: boolean }) {
   return (
-    <div className={`rounded-[24px] border border-white/80 p-4 sm:p-5 ${flat ? "bg-white/70" : "bg-white/85"} shadow-[0_18px_36px_-26px_rgba(18,55,42,.55),inset_0_1px_0_#fff] ${className}`}>
+    <div className={`rounded-[24px] border border-line p-4 sm:p-5 ${flat ? "bg-paper/70" : "bg-paper"} ${className}`}>
       {children}
     </div>
   );
