@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { FinalStepSection } from "@/components/FinalStepSection";
-import { HeroCarousel } from "@/components/hero/HeroCarousel";
-import { JourneySection } from "@/components/JourneySection";
-import { PricingSection } from "@/components/PricingSection";
-import { PocketFeaturesSection } from "@/components/PocketFeaturesSection";
+import { DaySection } from "@/components/home/DaySection";
+import { GoalsSection } from "@/components/home/GoalsSection";
+import { FinalCta, HomeFaq, HomePricing, MethodSection } from "@/components/home/HomeClosing";
+import { HomeHero } from "@/components/home/HomeHero";
+import { PillarBar, TrustRow } from "@/components/home/HomeIntro";
+import { HomeMotion } from "@/components/home/HomeMotion";
+import { Pillars } from "@/components/home/Pillars";
 import { SupplementsSection } from "@/components/SupplementsSection";
 import { PLANS } from "@/lib/format";
 import { SITE } from "@/lib/site";
@@ -31,14 +33,21 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <HeroCarousel />
-
-      {/* Below the fold: the browser skips layout and paint until they come near the screen (same HTML for search engines). */}
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_1100px]"><PocketFeaturesSection /></div>
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_1400px]"><JourneySection /></div>
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><SupplementsSection /></div>
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><PricingSection /></div>
-      <div className="[content-visibility:auto] [contain-intrinsic-size:auto_600px]"><FinalStepSection /></div>
+      {/* Order of the page: hero and its four boxes, the three parts of the plan, a day, the shop, goals, method, plans, questions. */}
+      <HomeMotion>
+        <HomeHero />
+        <PillarBar />
+        <TrustRow />
+        <Pillars />
+        <DaySection />
+        {/* Below the fold: the browser skips layout and paint until it comes near the screen (same HTML for search engines). */}
+        <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><SupplementsSection /></div>
+        <GoalsSection />
+        <MethodSection />
+        <HomePricing />
+        <HomeFaq />
+        <FinalCta />
+      </HomeMotion>
     </>
   );
 }
