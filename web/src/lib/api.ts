@@ -515,6 +515,8 @@ export const api = {
   register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
   login: (email: string, password: string) =>
     request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }).then(() => markMember(true)),
+  /** Google or Apple: the one-time code of the provider's window, exchanged by the API, which opens the session. */
+  externalSignIn: (provider: "google" | "apple", code: string) => request<{ created: boolean }>("/auth/external", { method: "POST", body: json({ provider, code }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => { offline.clear(); markMember(false); }),
   /** Without network: the account as last seen on this device, so the app can open. */
   me: () => request<Me>("/me").then((m) => { offline.owner(m.id); offline.saveMe(m); markMember(true); return m; }, (e) => {

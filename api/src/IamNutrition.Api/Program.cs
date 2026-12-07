@@ -83,6 +83,9 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifes
 // ---------- Email ----------
 builder.Services.Configure<IamNutrition.Api.Email.EmailOptions>(config.GetSection("Email"));
 builder.Services.AddHttpClient<IamNutrition.Api.Email.IEmailService, IamNutrition.Api.Email.EmailService>(c => c.Timeout = TimeSpan.FromSeconds(10));
+// Signing in with Google or Apple: off until each provider's keys are set (ExternalAuth__Google__…, ExternalAuth__Apple__…).
+builder.Services.Configure<ExternalAuthOptions>(config.GetSection("ExternalAuth"));
+builder.Services.AddHttpClient<IExternalIdentity, ExternalIdentity>(c => c.Timeout = TimeSpan.FromSeconds(10));
 // Meal photo: Disabled (default), Fake (local tests) or Anthropic (needs MealPhoto__ApiKey).
 builder.Services.Configure<IamNutrition.Api.MealPhoto.MealPhotoOptions>(config.GetSection("MealPhoto"));
 switch ((config["MealPhoto:Provider"] ?? "Disabled").ToLowerInvariant())
@@ -241,6 +244,7 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
         return Results.Json(new { status = "degraded", database = "down" }, statusCode: 503);
     }
 }).AllowAnonymous().ExcludeFromDescription();
+app.MapExternalSignIn(); // before Identity's own /api/auth routes: its "/external" is ours
 app.MapGroup("/api/auth").WithTags("Auth").RequireRateLimiting("auth").MapIdentityApi<AppUser>();
 // Lets the admin check that rate limits see the real visitor (through the site) and not the proxy.
 app.MapGet("/api/meta/rate-key", (HttpContext ctx) => Results.Ok(new { via = ClientKey.Via(ctx, config) })).AllowAnonymous().ExcludeFromDescription();
