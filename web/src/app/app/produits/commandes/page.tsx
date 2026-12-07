@@ -43,6 +43,9 @@ export default function OrdersPage() {
                 </ul>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-sprout px-2.5 py-1 text-[12.5px] font-bold text-[#17683a]"><Ico d={ICONS.check} size={14} />Payée</span>
+                  {o.shippedAt
+                    ? <span className="inline-flex items-center rounded-full bg-sprout px-2.5 py-1 text-[12.5px] font-bold text-[#17683a]">Expédiée le {new Date(o.shippedAt).toLocaleDateString("fr-CA", { day: "numeric", month: "long" })}</span>
+                    : <span className="inline-flex items-center rounded-full bg-[#fcefd6] px-2.5 py-1 text-[12.5px] font-bold text-[#7a4c0c]">En préparation</span>}
                   {o.receiptUrl && <a href={o.receiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold text-leaf underline">Voir le reçu</a>}
                 </div>
               </Card>

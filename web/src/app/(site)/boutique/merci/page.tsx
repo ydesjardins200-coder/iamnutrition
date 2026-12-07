@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Suspense } from "react";
 import { ClearCart } from "@/components/shop/ClearCart";
+import { OrderRecap } from "@/components/shop/OrderRecap";
 
 export const metadata: Metadata = { title: "Merci pour ta commande", robots: { index: false } };
 
@@ -17,11 +18,8 @@ export default function ThankYouPage() {
         </span>
         <p className="mt-6 text-[0.78rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Commande reçue</p>
         <h1 className="mt-2 font-display text-[2rem] font-bold leading-[1.08] sm:text-[2.6rem]">Merci pour ta commande!</h1>
-        <p className="mt-3 max-w-md text-lg text-[#33503f]">Tu recevras un courriel de confirmation avec le détail de ta commande et de la livraison.</p>
-        <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link href="/boutique" className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-leaf-dark px-7 text-base font-semibold text-white transition hover:bg-spruce">Retour à la boutique</Link>
-          <Link href="/" className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-[#c9d6c2] bg-white px-7 text-base font-semibold text-spruce transition hover:border-leaf hover:text-leaf-dark">Accueil</Link>
-        </div>
+        <p className="mt-3 max-w-md text-lg text-[#33503f]">Ton paiement est reçu et ta commande est en préparation.</p>
+        <Suspense fallback={null}><OrderRecap /></Suspense>
       </div>
     </div>
   );

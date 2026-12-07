@@ -16,6 +16,8 @@ public sealed class ShopOptions
     /// <summary>Delivery countries accepted by Stripe (ISO-2).</summary>
     public string[] ShippingCountries { get; set; } = ["CA"];
     public int MaxQuantityPerItem { get; set; } = 10;
+    /// <summary>Where the team is told about each paid order (Shop__OrdersEmail). Empty: nobody is emailed; Admin › Commandes still lists it.</summary>
+    public string? OrdersEmail { get; set; }
 }
 
 public sealed class ShopProduct

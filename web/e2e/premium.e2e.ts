@@ -216,7 +216,7 @@ test("publicités : rien avant l'approbation, puis le conseil s'affiche et compt
   await expect.poll(async () => Number(sql(`select "Clicks" from "Ads" where "Id"='${ad.id}'`))).toBe(1);
 });
 
-test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardées (passerelle Fake)", async ({ page, baseURL }) => {
+test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardées (passerelle Fake)", async ({ page, browser, baseURL }) => {
   const admin = await pwRequest.newContext({ baseURL });
   await loginAdmin(admin);
   const shop = await (await admin.get("/api/admin/shop")).json();
@@ -256,7 +256,26 @@ test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardé
   await expect(page.getByRole("heading", { name: "Mes commandes" })).toBeVisible();
   await expect(page.getByText(`${p.name} × 2`)).toBeVisible();
   await expect(page.getByText(/151,74/)).toBeVisible();
+  await expect(page.getByText("En préparation")).toBeVisible();
   await expectNoOverflow(page);
+
+  // The team sees it in Admin › Commandes with the delivery address, and marks it shipped once the parcel has left.
+  const office = await browser.newContext({ baseURL });
+  await loginAdmin(office.request);
+  const desk = await office.newPage();
+  await desk.goto("/admin/commandes");
+  await expect(desk.getByRole("heading", { name: "Commandes", level: 1 })).toBeVisible();
+  await expect(desk.getByRole("status")).toContainText(/à expédier/);
+  const order = desk.getByRole("region", { name: "À expédier" }).getByRole("listitem").filter({ hasText: /151,74/ }).first();
+  await expect(order).toContainText(`${p.name} × 2`);
+  await expect(order).toContainText("123, rue Principale");
+  await expectNoOverflow(desk);
+  await order.getByRole("button", { name: "Marquer expédiée" }).click();
+  await expect(desk.getByRole("region", { name: "Expédiées" }).getByText(/Expédiée le/).first()).toBeVisible();
+  await office.close();
+  // The member sees it too.
+  await page.reload();
+  await expect(page.getByText(/Expédiée le/)).toBeVisible();
 });
 
 // The API of the end-to-end tests has no Stripe key, so its test mode is off: the answers that turn it on are

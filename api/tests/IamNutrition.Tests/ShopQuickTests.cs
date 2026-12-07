@@ -16,6 +16,13 @@ public sealed class TestShopGateway : IShopGateway
     public List<(string Customer, OrderRow Row)> Orders { get; } = [];
     public Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default) => Task.FromResult(Orders.Where(o => o.Customer == customerId).Select(o => o.Row).ToList());
     public bool Decline { get; set; }
+    /// <summary>Paid orders as the team reads them (Admin › Commandes), with the notes left on them.</summary>
+    public List<ShopOrder> Paid { get; } = [];
+    public Task<List<ShopOrder>> AllOrdersAsync(int limit = 50, CancellationToken ct = default) => Task.FromResult(Paid.OrderByDescending(o => o.At).Take(limit).ToList());
+    public Task<ShopOrder?> OrderAsync(string id, CancellationToken ct = default) => Task.FromResult(Paid.FirstOrDefault(o => o.Id == id));
+    private void Change(string id, Func<ShopOrder, ShopOrder> f) { var i = Paid.FindIndex(o => o.Id == id); if (i >= 0) Paid[i] = f(Paid[i]); }
+    public Task ShippedAsync(string id, DateTimeOffset? at, CancellationToken ct = default) { Change(id, o => o with { ShippedAt = at }); return Task.CompletedTask; }
+    public Task NoticeSentAsync(string id, CancellationToken ct = default) { Change(id, o => o with { NoticeSent = true }); return Task.CompletedTask; }
     /// <summary>5 % of the subtotal and shipping, to see taxes in the total.</summary>
     private static long Tax(PricedCart c) => (c.SubtotalCents + c.ShippingCents) / 20;
 

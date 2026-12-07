@@ -81,6 +81,24 @@ test.describe("Site public", () => {
     await expect(page.getByRole("group", { name: "Durée de l'abonnement" }).getByRole("button", { name: /12 mois/ })).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("merci : la commande payée est rappelée, puis une invitation à essayer l'app", async ({ page }) => {
+    // Stripe's session is answered here: 59,99 $ + 12 $ de livraison + taxes.
+    await page.route("**/api/shop/receipt?session=cs_test_merci", (r) => r.fulfill({ json: { lines: [{ name: "Protéine", qty: 1 }], subtotalCents: 5999, shippingCents: 1200, taxCents: 1078, totalCents: 8277, email: "v•••@exemple.com", receiptUrl: null, confirmationByEmail: false } }));
+    await page.goto("/boutique/merci?session_id=cs_test_merci");
+    await expect(page.getByRole("heading", { name: "Merci pour ta commande!" })).toBeVisible();
+    const recap = page.getByRole("region", { name: "Ta commande" });
+    await expect(recap).toContainText("Protéine");
+    await expect(recap).toContainText("82,77");
+    // No email provider: no promise of a confirmation by email.
+    await expect(page.getByText(/confirmation est en route/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Créer mon compte gratuit" })).toHaveAttribute("href", "/inscription");
+    await expectNoOverflow(page);
+    // A link without its session: the page stands, without the recap.
+    await page.goto("/boutique/merci");
+    await expect(page.getByRole("heading", { name: "Merci pour ta commande!" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Ta commande" })).toHaveCount(0);
+  });
+
   test("l'espace membre exige une connexion", async ({ page }) => {
     await page.goto("/app/journal");
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fjournal/);
