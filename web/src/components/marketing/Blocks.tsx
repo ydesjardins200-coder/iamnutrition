@@ -17,8 +17,8 @@ export const Glass = ({ children, className = "" }: { children: React.ReactNode;
 
 export function Kicker({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5 font-semibold text-leaf">
-      <span className="grid h-10 w-10 place-items-center rounded-2xl border border-white bg-[linear-gradient(135deg,#ffffff,#d6ebc4)] shadow-[0_8px_16px_-10px_rgba(62,142,65,.8),inset_0_1px_0_#fff]">{icon}</span>
+    <span className="inline-flex items-center gap-2.5 text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">
+      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-sprout-2 text-spruce">{icon}</span>
       {label}
     </span>
   );
@@ -31,7 +31,7 @@ export function StatusChip({ s, small = false }: { s: Status; small?: boolean })
 export function Bullet({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-3 text-spruce">
-      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sprout text-leaf"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span>
+      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span>
       <span>{children}</span>
     </li>
   );

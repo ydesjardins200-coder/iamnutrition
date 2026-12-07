@@ -162,7 +162,9 @@ export function HomeFaq() {
 /* ---------- Dernier appel ---------- */
 
 /** Last call: the forest photo drifts slower than the page, the button keeps a soft pulse. */
-export function FinalCta() {
+export function FinalCta({ title = "Ton mieux-être, au complet.", text = "Ton plan est prêt en deux minutes. Gratuit, sans carte de crédit.", cta = { href: "/inscription", label: "Créer mon plan gratuit" }, secondary }: {
+  title?: string; text?: string; cta?: { href: string; label: string }; secondary?: { href: string; label: string };
+}) {
   const root = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll({ target: root, offset: ["start end", "end start"] });
@@ -175,12 +177,15 @@ export function FinalCta() {
             <Image src={ctaPhoto} alt="" fill sizes="(min-width: 1280px) 1180px, 94vw" quality={78} className="object-cover object-[36%_62%] sm:object-[50%_62%]" />
           </motion.div>
           <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(18,55,42,.92)_0%,rgba(18,55,42,.78)_55%,rgba(18,55,42,.35)_100%)] sm:bg-[linear-gradient(90deg,rgba(18,55,42,.9)_0%,rgba(18,55,42,.72)_45%,rgba(18,55,42,0)_80%)]" />
-          <h2 className="font-display text-[2.2rem] font-bold leading-[1.08] sm:text-5xl lg:text-[3.25rem]">Ton mieux-être, au complet.</h2>
-          <p className="max-w-md text-lg leading-relaxed text-sprout-2">Ton plan est prêt en deux minutes. Gratuit, sans carte de crédit.</p>
-          <Link href="/inscription" className="home-pulse group mt-3.5 inline-flex min-h-[54px] items-center gap-2.5 rounded-full bg-sprout px-8 text-base font-bold text-spruce transition hover:bg-white">
-            Créer mon plan gratuit
-            <span className="transition-transform duration-300 group-hover:translate-x-1"><ArrowIcon /></span>
-          </Link>
+          <h2 className="max-w-[16ch] font-display text-[2.2rem] font-bold leading-[1.08] sm:text-5xl lg:text-[3.25rem]">{title}</h2>
+          <p className="max-w-md text-lg leading-relaxed text-sprout-2">{text}</p>
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link href={cta.href} className="home-pulse group inline-flex min-h-[54px] items-center gap-2.5 rounded-full bg-sprout px-8 text-base font-bold text-spruce transition hover:bg-white">
+              {cta.label}
+              <span className="transition-transform duration-300 group-hover:translate-x-1"><ArrowIcon /></span>
+            </Link>
+            {secondary && <Link href={secondary.href} className="inline-flex min-h-11 items-center font-semibold text-white underline-offset-4 hover:underline">{secondary.label}</Link>}
+          </div>
         </div>
       </Rise>
     </div>

@@ -112,7 +112,7 @@ export function CtaBand({ title, text, primary, secondary }: { title: string; te
         <p className="mt-1 text-spruce/75">{text}</p>
       </div>
       <div className="flex flex-wrap gap-3">
-        {secondary && <Link href={secondary.href} className="btn-ghost min-h-12 border-white bg-white/80 !px-5">{secondary.label}</Link>}
+        {secondary && <Link href={secondary.href} className="btn-ghost min-h-12 border-[#c9d6c2] bg-white !px-5">{secondary.label}</Link>}
         <Link href={primary.href} className="btn-primary min-h-12 !px-6">{primary.label}</Link>
       </div>
     </div>

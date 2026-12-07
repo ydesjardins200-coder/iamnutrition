@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Image from "next/image";
+import methode from "@/assets/home/accueil-methode.webp";
+import { FinalCta } from "@/components/home/HomeClosing";
+import { PageHero } from "@/components/marketing/PageHero";
 
 export const metadata: Metadata = {
   title: "À propos",
@@ -17,16 +20,19 @@ export default function AboutPage() {
   return (
     <div className="relative isolate overflow-hidden">
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
-      <section className="mx-auto max-w-[1240px] px-6 pb-12 pt-12 sm:px-8 lg:pt-20">
-        <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">À propos</p>
-        <h1 className="mt-3 max-w-3xl font-display text-[2.3rem] font-extrabold leading-[1.06] text-spruce sm:text-5xl lg:text-6xl">Une méthode de consultation, devenue une app.</h1>
-        <p className="mt-5 max-w-2xl text-lg text-spruce/75">I AM NUTRITION part du travail fait avec des clients en consultation : évaluer, calculer les besoins, bâtir un plan de repas, puis ajuster. On a transformé cette démarche en application pour que tout le monde y ait accès.</p>
-      </section>
+      <PageHero kicker="À propos" lines={["Une méthode", "de consultation,"]} accent="devenue une app."
+        lead="I AM NUTRITION part du travail fait avec des clients en consultation : évaluer, calculer les besoins, bâtir un plan de repas, puis ajuster. On a transformé cette démarche en application pour que tout le monde y ait accès."
+        primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/fonctionnalites", label: "Voir les fonctionnalités" }}
+        visual={
+          <div className="relative mx-auto h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[380px] lg:h-[440px]">
+            <div className="hero-breathe absolute inset-0"><Image src={methode} alt="Des mains portionnent un bol de poulet, de grains et de légumes posé sur une balance de cuisine" fill priority placeholder="blur" sizes="(min-width: 1024px) 590px, 94vw" className="object-cover object-[70%_50%]" /></div>
+          </div>
+        } />
 
       <section className="mx-auto grid max-w-[1240px] gap-4 px-6 sm:px-8 md:grid-cols-3">
         {VALUES.map((v) => (
           <div key={v.title} className="plan-glass rounded-[26px] p-6">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sprout/70 text-spruce">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sprout-2 text-spruce">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={v.icon} /></svg>
             </span>
             <h2 className="mt-4 font-display text-xl font-bold text-spruce">{v.title}</h2>
@@ -36,7 +42,7 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto mt-14 max-w-[1240px] px-6 sm:px-8" aria-labelledby="sources">
-        <div className="rounded-[26px] bg-white/70 p-6 ring-1 ring-white sm:p-8">
+        <div className="rounded-[26px] border border-line bg-surface p-6 sm:p-8">
           <h2 id="sources" className="font-display text-2xl font-bold text-spruce">Nos sources</h2>
           <ul className="mt-4 max-w-3xl space-y-3 text-spruce/80">
             <li>
@@ -49,15 +55,9 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1240px] px-6 pb-8 pt-14 sm:px-8">
-        <div className="flex flex-col items-start gap-6 rounded-[32px] bg-[radial-gradient(circle_at_85%_15%,#2f6e48,#12372a_55%,#0b2419)] p-8 text-white shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)] sm:p-12 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="max-w-xl font-display text-3xl font-bold">Commence par connaître tes besoins.</h2>
-            <p className="mt-2 text-sprout/85">Deux minutes, gratuit, sans compte. Une question? <Link href="/contact" className="underline">Écris-nous</Link>.</p>
-          </div>
-          <Link href="/calculateur" className="btn-light min-h-12 shrink-0 !px-7">Calculer mes besoins</Link>
-        </div>
-      </section>
+      <div className="pt-16 lg:pt-20">
+        <FinalCta title="Commence par connaître tes besoins." text="Deux minutes, gratuit, sans compte." cta={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/contact", label: "Nous écrire" }} />
+      </div>
     </div>
   );
 }
