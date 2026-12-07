@@ -175,8 +175,14 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EmailReminders")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsTester")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastReminderEmailAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");

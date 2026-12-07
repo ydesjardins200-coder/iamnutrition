@@ -276,6 +276,7 @@ app.MapReferrals();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 IamNutrition.Api.Shop.ShopAdminEndpoints.MapShopAdmin(app);
 IamNutrition.Api.Shop.ShopOrders.MapShopOrders(app);
+IamNutrition.Api.Email.EmailReminders.MapEmailReminders(app);
 
 // ---------- Startup: migrations + seed ----------
 using (var scope = app.Services.CreateScope())

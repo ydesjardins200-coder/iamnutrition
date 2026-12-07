@@ -6,6 +6,8 @@ import { FREE_FEATURES } from "@/lib/content";
 import { MacroOrbit } from "../hero/MacroOrbit";
 import { nf0, nf1, useTween } from "../hero/shared";
 import { BrandPhone } from "../phone/BrandPhone";
+import type { CalcInput } from "@/lib/calc";
+import { EmailResults } from "./EmailResults";
 
 const KCAL = { protein: 4, carb: 4, fat: 9 };
 
@@ -14,7 +16,7 @@ const KCAL = { protein: 4, carb: 4, fat: 9 };
  * target, BMR, daily expenditure, exercise, macro ranges, water, fibre. No made-up values.
  * Macro distribution = reference values (proteinRefG, carbG.mid, fatG.mid) in % of the target.
  */
-export function CalculatorSummary({ t, stale, exerciseOn, onEdit }: { t: NutritionTargets; stale: boolean; exerciseOn: boolean; onEdit: () => void }) {
+export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null }: { t: NutritionTargets; stale: boolean; exerciseOn: boolean; onEdit: () => void; answers?: CalcInput | null }) {
   const macros = [
     { key: "protein", label: "Protéines", g: t.proteinRefG, range: t.proteinG, kcal: t.proteinRefG * KCAL.protein, color: "#3e8e41", bg: "bg-[#e3f2df]", fg: "text-[#235c26]", icon: <LeafIcon /> },
     { key: "carb", label: "Glucides", g: t.carbG.mid, range: t.carbG, kcal: t.carbG.mid * KCAL.carb, color: "#e9a23b", bg: "bg-[#fcefd6]", fg: "text-[#7a4c0c]", icon: <GrainIcon /> },
@@ -147,6 +149,7 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit }: { t: Nutriti
             <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">Garde ton bilan et suis tes progrès</h2>
             <p className="mt-3 max-w-lg text-sprout/85">Crée ton compte gratuit pour retrouver tes cibles, tenir ton journal alimentaire et suivre ton poids et tes habitudes. Tes réponses te suivent : rien à retaper.</p>
             <Link href="/inscription" className="btn-light mt-6 min-h-12 !px-6">Commencer gratuitement <Arrow /></Link>
+            {answers && !stale && <EmailResults answers={answers} />}
           </div>
           {/* Phone with the user's real values */}
           <div aria-hidden className="mx-auto hidden [zoom:0.62] sm:block lg:[zoom:0.58]">

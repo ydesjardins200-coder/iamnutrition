@@ -37,6 +37,7 @@ export default function AccountPage() {
       <Group title="Application">
         <ThemeCard />
         <NotificationsCard />
+        <RemindersCard />
         <InstallCard />
       </Group>
       <Group title="Confidentialité">
@@ -228,6 +229,32 @@ function ProsCard() {
 }
 
 /** Light / dark / follow the phone (this device only). */
+/** Reminder emails about a payment or an order left unfinished: on until the member says no. */
+function RemindersCard() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => { api.emailReminders().then((r) => setOn(r.reminders)).catch(() => {}); }, []);
+  if (on === null) return null;
+  async function toggle() {
+    const next = !on;
+    setOn(next); setError(false);
+    try { await api.setEmailReminders(next); } catch { setOn(!next); setError(true); }
+  }
+  return (
+    <Card>
+      <CardTitle icon={ICONS.note} title="Rappels par courriel" sub="Un paiement ou une commande laissés en route : un seul rappel, jamais plus d'un par semaine." />
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <span className="text-sm text-spruce/75">Les courriels de ton compte (mot de passe, reçus) ne sont pas concernés.</span>
+        <button type="button" role="switch" aria-checked={on} aria-label="Rappels par courriel" onClick={toggle}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-leaf-dark" : "bg-spruce/20"}`}>
+          <span aria-hidden className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+        </button>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-[#8a2a20]">Le réglage n&apos;a pas été enregistré. Réessaie.</p>}
+    </Card>
+  );
+}
+
 function ThemeCard() {
   const [choice, setChoice] = useState<ThemeChoice>("auto");
   useEffect(() => setChoice(readTheme()), []);
