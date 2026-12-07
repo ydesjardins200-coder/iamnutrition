@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ICONS, Ico, Sheet, Spinner } from "@/components/app/ui";
 import { api, ApiError, type QuickPreview, type QuickStatus, type ShopItem } from "@/lib/api";
 import { formatMoney, type CartLine } from "@/lib/shop";
+import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { useCart } from "./CartProvider";
 
 interface QuickCtx {
@@ -80,6 +81,16 @@ export function QuickBuyProvider({ children }: { children: React.ReactNode }) {
         api.shopQuickPreview(items).then(setPreview).catch(() => {});
       } else setError(e instanceof ApiError ? e.message : "La commande n'a pas pu être passée. Réessaie.");
     } finally { setBusy(false); }
+  }
+
+  /** Test mode: Stripe's test card and a test address saved on the member, so the order is one confirmation away. */
+  async function fillTest() {
+    setBusy(true); setError(null);
+    try {
+      await api.testCard();
+      setStatus(await api.shopQuick());
+    } catch { setError("La carte de test n'a pas pu être enregistrée. Réessaie dans un instant."); }
+    finally { setBusy(false); }
   }
 
   const setQty = (id: string, qty: number) => {
@@ -162,6 +173,15 @@ export function QuickBuyProvider({ children }: { children: React.ReactNode }) {
                 </p>
                 {error && <p className="error mt-3" role="alert">{error}</p>}
                 <button type="button" onClick={checkout} disabled={busy} className="btn-primary mt-4 min-h-[54px] w-full text-base disabled:opacity-50">{busy ? "Ouverture du paiement…" : "Passer à la caisse"}</button>
+                {status.testMode && (
+                  <TestModeBox className="mt-4">
+                    <p className="mt-1 text-sm">Enregistre la carte de test Visa 4242 et une adresse de test, puis confirme la commande en un clic.</p>
+                    <button type="button" onClick={fillTest} disabled={busy} className="app-press mt-3 min-h-11 w-full rounded-full bg-[#5c3a0a] px-4 text-sm font-bold text-white disabled:opacity-50">
+                      Remplir avec la carte et l&apos;adresse de test
+                    </button>
+                    <CopyTestCard />
+                  </TestModeBox>
+                )}
               </>
             )}
           </div>

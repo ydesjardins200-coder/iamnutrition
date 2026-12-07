@@ -147,6 +147,7 @@ builder.Services.AddSingleton<IStripeClient>(sp =>
     return new StripeClient(o.IsConfigured ? o.SecretKey : "sk_test_not_configured");
 });
 builder.Services.AddSingleton<IBillingGateway, StripeBillingGateway>();
+builder.Services.AddSingleton<ITestPayments, StripeTestPayments>();
 // One-click purchase. "Fake" (end-to-end tests, demos) is honored only while Stripe has no key: it never replaces a real payment.
 if (string.Equals(config["Shop:Gateway"], "Fake", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(config["Stripe:SecretKey"]))
     builder.Services.AddSingleton<IamNutrition.Api.Shop.IShopGateway, IamNutrition.Api.Shop.FakeShopGateway>();

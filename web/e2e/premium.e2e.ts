@@ -258,3 +258,52 @@ test("produits : achat en 1 clic, confirmation avec l'adresse et la carte gardé
   await expect(page.getByText(/151,74/)).toBeVisible();
   await expectNoOverflow(page);
 });
+
+// The API of the end-to-end tests has no Stripe key, so its test mode is off: the answers that turn it on are
+// simulated here (the routes themselves, and the live-key refusal, are covered by the API tests).
+test("mode test Stripe : s'abonner et remplir la caisse avec la carte de test (réponses simulées)", async ({ page, baseURL }) => {
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  const shop = await (await admin.get("/api/admin/shop")).json();
+  const p = shop.products.find((x: { id: string }) => x.id === "proteine");
+  expect((await admin.put("/api/admin/shop/products/proteine", { data: { name: p.name, brand: p.brand, format: p.format, imageUrl: p.imageUrl, isActive: true, priceCents: 5999 } })).ok()).toBeTruthy();
+  expect((await admin.put("/api/admin/shop/settings", { data: { shippingCents: 1200, freeShippingFromCents: 20000 } })).ok()).toBeTruthy();
+  await member(page.request, "modetest");
+
+  // Without a test key: nothing about test mode.
+  await page.goto("/app/abonnement");
+  await expect(page.getByRole("heading", { name: "Passe à Premium" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Mode test" })).toHaveCount(0);
+
+  // Subscription: one touch on the test card.
+  let premium = false;
+  const status = () => ({ premium, status: premium ? "active" : "none", plan: premium ? "monthly" : null, currentPeriodEnd: premium ? "2027-01-07T00:00:00Z" : null, cancelAtPeriodEnd: false, testMode: true });
+  await page.route("**/api/billing/status", (r) => r.fulfill({ json: status() }));
+  let asked: string | null = null;
+  await page.route("**/api/billing/test/subscribe", (r) => { asked = r.request().postDataJSON().plan; premium = true; return r.fulfill({ json: status() }); });
+  await page.reload();
+  const box = page.getByRole("region", { name: "Mode test" });
+  await expect(box.getByText(/aucun vrai paiement/i)).toBeVisible();
+  await expect(box.getByText("4242 4242 4242 4242")).toBeVisible();
+  await expectNoOverflow(page);
+  await box.getByRole("button", { name: "1 mois · carte de test" }).click();
+  await expect(page.getByText("Merci! Ton abonnement Premium est actif.")).toBeVisible();
+  expect(asked).toBe("monthly");
+  await expect(page.getByRole("region", { name: "Mode test" })).toHaveCount(0); // Premium now: nothing left to pay
+
+  // Shop: the test card and address, then the usual one-click confirmation.
+  let ready = false;
+  const address = { name: "Testeur I AM", line1: "123, rue du Test", line2: null, city: "Montréal", state: "QC", postalCode: "H2X 1Y4", country: "CA" };
+  await page.route("**/api/shop/quick", (r) => r.fulfill({ json: ready ? { ready, card: { brand: "visa", last4: "4242" }, shipping: address, testMode: true } : { ready, card: null, shipping: null, testMode: true } }));
+  await page.route("**/api/billing/test/card", (r) => { ready = true; return r.fulfill({ status: 204 }); });
+  await page.route("**/api/shop/quick/preview", (r) => r.fulfill({ json: { subtotalCents: 5999, shippingCents: 1200, taxCents: 1078, totalCents: 8277 } }));
+  await page.goto("/app/produits");
+  await page.getByRole("button", { name: `Acheter ${p.name}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Première commande\?/)).toBeVisible();
+  await expectNoOverflow(page);
+  await dialog.getByRole("button", { name: "Remplir avec la carte et l'adresse de test" }).click();
+  await expect(dialog.getByText("123, rue du Test")).toBeVisible();
+  await expect(dialog.getByText(/se terminant par 4242/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Confirmer et payer 82,77/ })).toBeVisible();
+});

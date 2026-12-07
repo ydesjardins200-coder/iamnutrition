@@ -188,7 +188,8 @@ export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; p
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
-export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
+/** testMode: the API runs on a Stripe test key (no real money): the test-card shortcuts may be shown. */
+export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; testMode?: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
 export interface ExerciseInfo { code: string; label: string; met: number }
@@ -198,6 +199,8 @@ export interface QuickStatus {
   ready: boolean;
   card: { brand: string; last4: string } | null;
   shipping: { name: string; line1: string; line2: string | null; city: string; state: string | null; postalCode: string; country: string } | null;
+  /** The API runs on a Stripe test key: the test card and address may be offered. */
+  testMode?: boolean;
 }
 export interface ShopOrder { id: string; at: string; totalCents: number; lines: { name: string; qty: number }[]; number: string | null; receiptUrl: string | null }
 export interface QuickPreview { subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number }
@@ -537,6 +540,10 @@ export const api = {
 
   billingStatus: () => request<BillingStatus>("/billing/status"),
   checkout: (plan: Plan) => request<{ url: string }>("/billing/checkout", { method: "POST", body: json({ plan }) }),
+  /** Test mode only (404 with a live Stripe key): Premium paid with Stripe's test card, without the hosted payment page. */
+  testSubscribe: (plan: Plan) => request<BillingStatus>("/billing/test/subscribe", { method: "POST", body: json({ plan }) }),
+  /** Test mode only: saves Stripe's test Visa (4242) and a test delivery address, so the one-click purchase is ready. */
+  testCard: () => request<void>("/billing/test/card", { method: "POST" }),
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
   shopCheckout: (items: ShopItem[], from?: "app") =>
     request<{ url: string }>("/shop/checkout", { method: "POST", body: json({ items, from }) }),

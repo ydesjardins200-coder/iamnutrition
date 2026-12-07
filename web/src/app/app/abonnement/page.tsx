@@ -6,7 +6,8 @@ import { Suspense, useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { PlanCards } from "@/components/PlanCards";
-import { api, type BillingStatus } from "@/lib/api";
+import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
+import { api, type BillingStatus, type Plan } from "@/lib/api";
 import { PLANS } from "@/lib/format";
 import { PREMIUM_LIST } from "@/lib/content";
 
@@ -25,7 +26,10 @@ function Subscription() {
   const { me, reload } = useMe();
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const justPaid = params.get("succes") === "1";
+  const [testing, setTesting] = useState<Plan | null>(null);
+  const [testPaid, setTestPaid] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
+  const justPaid = params.get("succes") === "1" || testPaid;
 
   useEffect(() => {
     let tries = 0;
@@ -40,6 +44,17 @@ function Subscription() {
     load().catch(() => setError("Impossible de charger ton abonnement."));
     return () => clearTimeout(timer);
   }, [justPaid, reload]);
+
+  /** Test mode: Premium paid with Stripe's test card, without the hosted payment page. */
+  async function testSubscribe(plan: Plan) {
+    setTesting(plan); setTestError(null);
+    try {
+      setStatus(await api.testSubscribe(plan));
+      setTestPaid(true);
+      reload();
+    } catch { setTestError("L'abonnement de test n'a pas fonctionné. Réessaie dans un instant."); }
+    finally { setTesting(null); }
+  }
 
   async function portal() {
     setError(null);
@@ -108,6 +123,21 @@ function Subscription() {
             {INCLUDED.map(([x, ready]) => <li key={x} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm text-spruce/80 ring-1 ring-spruce/10">{ready && <Ico d={ICONS.check} size={14} className="text-leaf" />}{x}{!ready && <span className="text-[#7a4c0c]">· bientôt</span>}</li>)}
           </ul>
           <div className="mt-5"><PlanCards glass /></div>
+          {status.testMode && (
+            <TestModeBox className="mt-4">
+              <p className="mt-1 text-sm">S&apos;abonner en un geste avec la carte de test Visa 4242, sans passer par la page de paiement :</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {PLANS.map((p) => (
+                  <button key={p.id} type="button" disabled={testing !== null} onClick={() => testSubscribe(p.id)}
+                    className="app-press min-h-11 rounded-full bg-[#5c3a0a] px-4 text-sm font-bold text-white disabled:opacity-50">
+                    {testing === p.id ? "Un instant…" : `${p.label} · carte de test`}
+                  </button>
+                ))}
+              </div>
+              {testError && <p role="alert" className="mt-2 text-sm font-semibold text-[#8a2a20]">{testError}</p>}
+              <CopyTestCard />
+            </TestModeBox>
+          )}
           <p className="mt-3 text-sm text-spruce/60">Prix en dollars canadiens, taxes en sus. <Link href="/tarifs" className="underline">Comparer les forfaits</Link></p>
         </section>
       )}
