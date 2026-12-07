@@ -54,6 +54,31 @@ test.describe("Site public", () => {
     await expectNoOverflow(page);
   });
 
+  test("forfait choisi sans compte : l'inscription garde le forfait et mène à son paiement", async ({ page }) => {
+    await page.goto("/tarifs");
+    await page.getByRole("button", { name: /Choisir 12 mois/ }).click();
+    await expect(page).toHaveURL(/\/inscription\?suivant=%2Fapp%2Fabonnement%2Fpaiement%3Fforfait%3Dyearly$/);
+    // The sign-up page says what was chosen and what comes next.
+    const choice = page.getByRole("region", { name: "Ton choix" });
+    await expect(choice).toContainText("Premium · 12 mois");
+    await expect(choice).toContainText("79,99");
+    await expect(choice).toContainText("Étape 1 de 2");
+    await expect(page.getByText("Gratuit, sans carte.")).toHaveCount(0);
+    await expectNoOverflow(page);
+    // Already a member: the login page keeps the same choice.
+    await page.getByRole("link", { name: /Me connecter/ }).click();
+    await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fabonnement%2Fpaiement%3Fforfait%3Dyearly$/);
+    await expect(page.getByRole("region", { name: "Ton choix" })).toContainText("Premium · 12 mois");
+    await page.goBack();
+    // Signing up leads straight to the payment page, the plan still selected.
+    await page.getByLabel("Adresse courriel").fill(`e2e-forfait-${Date.now()}@test.local`);
+    await page.getByLabel("Mot de passe", { exact: true }).fill("Password123");
+    await page.getByRole("button", { name: "Créer mon compte et continuer" }).click();
+    await expect(page).toHaveURL(/\/app\/abonnement\/paiement\?forfait=yearly$/);
+    await expect(page.getByRole("heading", { name: "Passe à Premium" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Durée de l'abonnement" }).getByRole("button", { name: /12 mois/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("l'espace membre exige une connexion", async ({ page }) => {
     await page.goto("/app/journal");
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fjournal/);

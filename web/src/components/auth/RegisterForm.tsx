@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { cleanCode, pendingCode, referralApi } from "@/lib/referrals";
+import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 import { safeNext } from "./LoginForm";
 
 /**
@@ -21,6 +22,8 @@ export function RegisterForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("suivant")) ?? "/app/profil";
+  // Came from "Choisir 12 mois": the page says so, and the payment follows the sign-up.
+  const plan = chosenPlan(next);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -75,9 +78,10 @@ export function RegisterForm() {
   return (
     <div className="auth-in">
       <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Crée ton compte.</h1>
-      <p className="mt-3 text-[17px] text-spruce/70">Gratuit, sans carte. Tes besoins et ton journal, au même endroit.</p>
+      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Une dernière étape avant Premium : ton compte." : "Gratuit, sans carte. Tes besoins et ton journal, au même endroit."}</p>
+      {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ton compte. Le paiement sécurisé vient juste après." />}
 
-      <form onSubmit={submit} noValidate className="mt-9" aria-describedby={error ? errId : undefined}>
+      <form onSubmit={submit} noValidate className={plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
         <label htmlFor="email" className="mb-2 block text-sm font-bold text-spruce">Adresse courriel</label>
         <div className="relative">
           <Icon d="M3 5h18v14H3zM3 6l9 7 9-7" />
@@ -128,7 +132,7 @@ export function RegisterForm() {
 
         <button type="submit" disabled={busy} aria-busy={busy}
           className="mt-6 flex min-h-[54px] w-full items-center justify-center gap-2 home-sheen rounded-full bg-leaf-dark text-[15px] font-bold text-white transition hover:bg-spruce disabled:cursor-wait disabled:opacity-70 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-leaf">
-          {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden />Création en cours…</> : <>Créer mon compte <Arrow /></>}
+          {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden />Création en cours…</> : <>{plan ? "Créer mon compte et continuer" : "Créer mon compte"} <Arrow /></>}
         </button>
         <p className="mt-4 text-center text-xs leading-relaxed text-spruce/60">
           En créant un compte, tu acceptes les <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link> et la <Link href="/confidentialite" className="underline">politique de confidentialité</Link>.

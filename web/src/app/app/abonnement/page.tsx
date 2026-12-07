@@ -73,6 +73,12 @@ function Subscription() {
       <PageHead title="Abonnement" />
       {justPaid && status.premium && <p role="status" className="mb-4 rounded-2xl bg-sprout px-4 py-3 font-semibold text-[#235c26]">Merci! Ton abonnement Premium est actif.</p>}
       {justPaid && !status.premium && <p role="status" className="mb-4 rounded-2xl bg-white px-4 py-3 text-spruce/70">Confirmation du paiement en cours…</p>}
+      {/* Paid right after signing up (a plan chosen on the site): the profile is the next thing to do. */}
+      {justPaid && !me.hasProfile && (
+        <Link href="/app/profil" className="app-press mb-4 flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-leaf-dark px-5 py-3 font-bold text-white hover:bg-spruce">
+          Prochaine étape : crée ton profil pour calculer tes besoins<Ico d={ICONS.chevR} size={20} />
+        </Link>
+      )}
 
       <section className={`app-rise rounded-[28px] p-5 sm:p-7 ${status.premium || staff ? "bg-spruce text-white" : "bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)]"}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
