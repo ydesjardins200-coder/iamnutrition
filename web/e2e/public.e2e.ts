@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/calculateur", "/connexion", "/inscription"]) {
+  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
       expect(res?.status()).toBeLessThan(400);
@@ -28,6 +28,29 @@ test.describe("Site public", () => {
     // Plans: the Premium price follows the period.
     await page.getByRole("group", { name: "Durée de l'abonnement" }).getByRole("button", { name: "12 mois" }).click();
     await expect(page.getByText("Facturé 79,99 $ tous les 12 mois")).toBeVisible();
+    await expectNoOverflow(page);
+  });
+
+  test("boutique : filtre par marque, ajout au panier, quantité", async ({ page }) => {
+    await page.goto("/boutique");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Nos suppléments");
+    // The brand chips come from the products; the count follows.
+    const filters = page.getByRole("group", { name: "Filtrer par marque" });
+    await filters.getByRole("button", { name: "XPN" }).click();
+    await expect(filters.getByText(/^\d+ produits?$/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Créatine" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "GREENS" })).toHaveCount(0);
+    // Adding opens the cart; back on the card, the button became a quantity control.
+    await page.getByRole("button", { name: "Ajouter Créatine au panier" }).click();
+    const cart = page.getByRole("dialog");
+    await expect(cart.getByText("Créatine")).toBeVisible();
+    await page.keyboard.press("Escape");
+    const qty = page.getByRole("group", { name: "Quantité de Créatine" });
+    await qty.getByRole("button", { name: "Ajouter un Créatine" }).click();
+    await expect(qty).toContainText("2");
+    await qty.getByRole("button", { name: "Retirer un Créatine" }).click();
+    await qty.getByRole("button", { name: "Retirer un Créatine" }).click();
+    await expect(page.getByRole("button", { name: "Ajouter Créatine au panier" })).toBeVisible();
     await expectNoOverflow(page);
   });
 
