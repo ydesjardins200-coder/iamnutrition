@@ -18,16 +18,12 @@ const BOXES = [
  * Phone: cards to swipe. They rise one after the other; on hover the tile lifts and its icon tips.
  */
 export function PillarBar() {
-  const item = (i: number) => ({
-    initial: { opacity: 0, y: 34 },
-    animate: { opacity: 1, y: 0 },
-    transition: { type: "spring" as const, stiffness: 150, damping: 18, delay: 0.75 + i * 0.1 },
-  });
+  const item = (i: number) => ({ style: { "--d": `${650 + i * 90}ms` } as React.CSSProperties });
   return (
     <div className="relative z-10 mx-auto w-full max-w-[1240px] lg:px-8 xl:-mt-[5.5rem]">
       <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] sm:px-8 lg:grid lg:grid-cols-[1fr_1fr_1fr_250px] lg:gap-0 lg:overflow-visible lg:rounded-[28px] lg:border lg:border-line lg:bg-surface lg:p-4 lg:shadow-[0_30px_60px_-36px_rgba(18,55,42,.5)] [&::-webkit-scrollbar]:hidden">
         {BOXES.map((b, i) => (
-          <motion.li key={b.kicker} {...item(i)} className={`w-[240px] shrink-0 snap-start lg:w-auto ${i < 2 ? "lg:border-r lg:border-line" : ""}`}>
+          <li key={b.kicker} {...item(i)} className={`fade-up w-[240px] shrink-0 snap-start lg:w-auto ${i < 2 ? "lg:border-r lg:border-line" : ""}`}>
             <a href={b.href} className="group flex h-full flex-col gap-2 rounded-[20px] border border-line bg-surface p-4 transition-colors lg:grid lg:grid-cols-[56px_1fr] lg:items-center lg:gap-3.5 lg:rounded-2xl lg:border-0 lg:px-4 lg:py-2 lg:hover:bg-sprout-2/60">
               <span className="flex items-center gap-3 lg:contents">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-sprout-2 text-spruce transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:-rotate-6 group-hover:bg-sprout lg:h-14 lg:w-14 lg:rounded-2xl">
@@ -41,9 +37,9 @@ export function PillarBar() {
                 <span className="text-sm leading-snug text-[#44604f]">{b.text}</span>
               </span>
             </a>
-          </motion.li>
+          </li>
         ))}
-        <motion.li {...item(3)} className="w-[240px] shrink-0 snap-start lg:w-auto">
+        <li {...item(3)} className="fade-up w-[240px] shrink-0 snap-start lg:w-auto">
           <Link href="/inscription" className="home-sheen group flex h-full flex-col justify-center gap-1.5 rounded-[20px] bg-spruce px-[18px] py-4 text-white transition-colors hover:bg-spruce-2 lg:rounded-[18px] lg:py-3">
             <span className="self-start rounded-full bg-sprout px-2.5 py-0.5 text-xs font-bold text-spruce">Gratuit</span>
             <span className="mt-1 font-display text-lg font-bold leading-tight">Commence gratuitement</span>
@@ -52,7 +48,7 @@ export function PillarBar() {
               <span className="home-nudge"><ArrowIcon size={16} /></span>
             </span>
           </Link>
-        </motion.li>
+        </li>
       </ul>
     </div>
   );

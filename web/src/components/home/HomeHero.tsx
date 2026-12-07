@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import photo from "@/assets/home/accueil-hero.webp";
 import { usePrefersReducedMotion } from "../hero/shared";
-import { ArrowIcon, EASE } from "./fx";
+import { ArrowIcon } from "./fx";
 
 const WORDS = ["Mange.", "Bouge.", "Complète."];
 const TICKS = ["Méthode I AM NUTRITION", "Données de Santé Canada", "Téléphone et ordi"];
@@ -14,7 +14,7 @@ const TICKS = ["Méthode I AM NUTRITION", "Données de Santé Canada", "Téléph
 /**
  * Home hero: the photo fills the screen from the right, the text sits on the pale wall at its left.
  * Under 1280 px the photo is a rounded card under the floating menu.
- * Motion: words come in one by one, the underline draws itself, the photo breathes (slow zoom) and
+ * Motion: words come in one by one, the underline draws itself (plain CSS, at the first paint), the photo breathes (slow zoom) and
  * follows the scroll, three small notes float over the plate, the shoulder and the jar and lean with the pointer.
  */
 export function HomeHero() {
@@ -32,12 +32,6 @@ export function HomeHero() {
     my.set(((e.clientY - r.top) / r.height - 0.5) * 2);
   };
 
-  const enter = (i: number) => ({
-    initial: { opacity: 0, y: 24 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.7, delay: 0.1 + i * 0.09, ease: EASE },
-  });
-
   return (
     <section ref={root} onPointerMove={onMove} className="relative isolate overflow-hidden bg-paper pt-[5.25rem] lg:pt-24 xl:pt-0">
       {/* Photo: a rounded card on phones and tablets, the whole right side from 1280 px. Its left edge melts into the page. */}
@@ -53,27 +47,27 @@ export function HomeHero() {
 
       <div className="relative mx-auto flex w-full max-w-[1240px] items-center px-5 pb-10 pt-7 sm:px-8 xl:min-h-[clamp(660px,54vw,820px)] xl:pb-40 xl:pt-32">
         <div className="flex w-full flex-col gap-5 xl:w-[min(540px,46%)] xl:gap-[22px]">
-          <motion.p {...enter(0)} className="text-[0.78rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Mieux-être, version complète</motion.p>
+          <p className="fade-up text-[0.78rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Mieux-être, version complète</p>
           <h1 className="font-display text-[2.45rem] font-bold leading-[1.03] sm:text-[3.25rem] lg:text-[3.75rem] xl:text-[4.3rem]">
             {WORDS.map((w, i) => (
               <span key={w} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-                <motion.span className="inline-block" initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ duration: 0.75, delay: 0.15 + i * 0.13, ease: EASE }}>{w}&nbsp;</motion.span>
+                <span className="line-up inline-block" style={{ "--d": `${100 + i * 130}ms` } as React.CSSProperties}>{w}&nbsp;</span>
               </span>
             ))}
             <span className="relative block w-fit text-leaf-dark">
               <span className="inline-block overflow-hidden pb-[0.12em] align-bottom">
-                <motion.span className="inline-block" initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ duration: 0.75, delay: 0.56, ease: EASE }}>Un seul plan.</motion.span>
+                <span className="line-up inline-block" style={{ "--d": "500ms" } as React.CSSProperties}>Un seul plan.</span>
               </span>
               <svg aria-hidden viewBox="0 0 300 14" preserveAspectRatio="none" className="absolute -bottom-1 left-0 h-[0.16em] w-full text-leaf" fill="none">
-                <motion.path d="M3 9c48-6 96-7 146-5 50 1 100 3 148 1" stroke="currentColor" strokeWidth="5" strokeLinecap="round"
-                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, delay: 1.05, ease: EASE }} />
+                <path className="draw-line" pathLength={1} d="M3 9c48-6 96-7 146-5 50 1 100 3 148 1" stroke="currentColor" strokeWidth="5" strokeLinecap="round"
+                  style={{ "--d": "1000ms" } as React.CSSProperties} />
               </svg>
             </span>
           </h1>
-          <motion.p {...enter(5)} className="max-w-[30em] text-[1.06rem] leading-relaxed text-[#33503f] sm:text-lg">
+          <p className="slide-up max-w-[30em] text-[1.06rem] leading-relaxed text-[#33503f] sm:text-lg">
             Le seul plan d&apos;ici où ton assiette, ton entraînement et tes suppléments se parlent. Pas trois applis : une.
-          </motion.p>
-          <motion.div {...enter(6)} className="mt-1 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          </p>
+          <div className="fade-up mt-1 flex flex-col gap-3 sm:flex-row sm:flex-wrap" style={{ "--d": "550ms" } as React.CSSProperties}>
             <Link href="/inscription" className="home-sheen group inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-full bg-leaf-dark px-7 text-base font-semibold text-white shadow-[0_16px_34px_-14px_rgba(47,114,50,.9)] transition hover:bg-spruce">
               Créer mon plan gratuit
               <span className="transition-transform duration-300 group-hover:translate-x-1"><ArrowIcon /></span>
@@ -81,15 +75,15 @@ export function HomeHero() {
             <a href="#journee" className="inline-flex min-h-[54px] items-center justify-center rounded-full border border-[#c9d6c2] bg-white px-7 text-base font-semibold text-spruce transition hover:border-leaf hover:text-leaf-dark">
               Voir comment ça marche
             </a>
-          </motion.div>
-          <motion.ul {...enter(7)} className="flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] font-medium text-[#33503f]">
+          </div>
+          <ul className="fade-up flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] font-medium text-[#33503f]" style={{ "--d": "650ms" } as React.CSSProperties}>
             {TICKS.map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="text-leaf-dark"><path d="M5 12l5 5L20 7" /></svg>
                 {t}
               </li>
             ))}
-          </motion.ul>
+          </ul>
         </div>
       </div>
     </section>
