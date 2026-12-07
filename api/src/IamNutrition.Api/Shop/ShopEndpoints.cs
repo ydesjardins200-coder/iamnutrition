@@ -12,7 +12,8 @@ public static class ShopEndpoints
 {
     /// <param name="From">"app" = started in the member's app: Stripe comes back to /app/produits.</param>
     public sealed record CheckoutRequest(List<CartItem>? Items, string? From = null);
-    public sealed record QuickStatus(bool Ready, QuickCard? Card, QuickAddress? Shipping);
+    /// <summary>TestMode: the Stripe key is a test key (the app may offer the test card and address).</summary>
+    public sealed record QuickStatus(bool Ready, QuickCard? Card, QuickAddress? Shipping, bool TestMode = false);
     public sealed record QuickRequest(List<CartItem>? Items, long? ExpectedTotalCents = null, string? RequestKey = null);
     public sealed record QuickPreview(long SubtotalCents, long ShippingCents, long TaxCents, long TotalCents);
     public sealed record QuickDone(string? Number, long TotalCents, string? ReceiptUrl);
@@ -117,13 +118,14 @@ public static class ShopEndpoints
 
         q.MapGet("/", async (HttpContext http, AppDbContext db, ShopCatalog catalog, IShopGateway gateway, IOptions<StripeOptions> stripeOpt, CancellationToken ct) =>
         {
+            var test = stripeOpt.Value.IsTestMode;
             if (!PayReady(stripeOpt.Value, gateway)) return Results.Ok(new QuickStatus(false, null, null));
             try
             {
                 var (_, p, ready) = await QuickAsync(http, db, gateway, await catalog.OptionsAsync(), ct);
-                return Results.Ok(ready ? new QuickStatus(true, p.Card, p.Shipping) : new QuickStatus(false, null, null));
+                return Results.Ok(ready ? new QuickStatus(true, p.Card, p.Shipping, test) : new QuickStatus(false, null, null, test));
             }
-            catch (StripeException) { return Results.Ok(new QuickStatus(false, null, null)); } // Stripe down: the regular checkout stays available
+            catch (StripeException) { return Results.Ok(new QuickStatus(false, null, null, test)); } // Stripe down: the regular checkout stays available
         });
 
         // What the member is about to pay, taxes included, before confirming.

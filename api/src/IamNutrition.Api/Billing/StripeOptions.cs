@@ -9,6 +9,8 @@ public sealed class StripeOptions
     public StripePrices Prices { get; set; } = new();
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(SecretKey);
+    /// <summary>A Stripe test key (sandbox): no real money moves. Opens the test-only payment shortcuts (<see cref="ITestPayments"/>).</summary>
+    public bool IsTestMode => SecretKey.StartsWith("sk_test_", StringComparison.Ordinal) || SecretKey.StartsWith("rk_test_", StringComparison.Ordinal);
 }
 
 public sealed class StripePrices

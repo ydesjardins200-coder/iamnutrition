@@ -12,7 +12,8 @@ public static class BillingEndpoints
 {
     public sealed record CheckoutRequest(string Plan);
     public sealed record UrlResponse(string Url);
-    public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd);
+    /// <summary>TestMode: the Stripe key is a test key, the app may show the test-card shortcuts.</summary>
+    public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, bool TestMode = false);
 
     public static void MapBilling(this IEndpointRouteBuilder app)
     {
@@ -22,9 +23,7 @@ public static class BillingEndpoints
         {
             var userId = http.User.UserId();
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
-            return sub is null
-                ? new BillingStatus(false, "none", null, null, false)
-                : new BillingStatus(sub.IsPremium(clock.GetUtcNow()), sub.Status, opt.Value.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd);
+            return Status(sub, opt.Value, clock.GetUtcNow());
         }).RequireAuthorization();
 
         g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe) =>
@@ -75,7 +74,47 @@ public static class BillingEndpoints
         }).RequireAuthorization();
 
         g.MapPost("/webhook", HandleWebhookAsync).AllowAnonymous().ExcludeFromDescription();
+
+        // ----- Test mode only (Stripe test key): the paid parts of the app without typing a card. 404 with a live key. -----
+        var t = g.MapGroup("/test").RequireAuthorization();
+
+        // Stripe's test Visa (4242) and a test delivery address on the member's Stripe customer: the one-click purchase works right away.
+        t.MapPost("/card", async (HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ITestPayments test, CancellationToken ct) =>
+        {
+            if (!opt.Value.IsTestMode) return Results.NotFound();
+            try
+            {
+                var sub = await GetOrCreateCustomerAsync(db, stripe, http.User.UserId(), http.User.Identity?.Name);
+                await test.UseTestCardAsync(sub.StripeCustomerId, ct);
+                return Results.NoContent();
+            }
+            catch (StripeException) { return Results.Problem("Stripe n'a pas accepté la carte de test. Réessaie dans un instant.", statusCode: 502); }
+        });
+
+        // Premium in one touch, paid with the test card (no hosted payment page).
+        t.MapPost("/subscribe", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ITestPayments test, TimeProvider clock, CancellationToken ct) =>
+        {
+            var o = opt.Value;
+            if (!o.IsTestMode) return Results.NotFound();
+            var priceId = o.Prices.ForPlan(req.Plan);
+            if (priceId is null) return Results.Problem("Forfait inconnu ou non configuré.", statusCode: 400);
+            var userId = http.User.UserId();
+            try
+            {
+                var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
+                if (sub.IsPremium(clock.GetUtcNow())) return Results.Problem("Abonnement déjà actif.", statusCode: 409);
+                var card = await test.UseTestCardAsync(sub.StripeCustomerId, ct);
+                // The webhook brings the same state a moment later; copying it now shows Premium without waiting.
+                await SyncAsync(db, await test.SubscribeAsync(sub.StripeCustomerId, card, priceId, userId, o.AutomaticTax, ct));
+            }
+            catch (StripeException) { return Results.Problem("Stripe n'a pas pu créer l'abonnement de test. Réessaie dans un instant.", statusCode: 502); }
+            return Results.Ok(Status(await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId), o, clock.GetUtcNow()));
+        });
     }
+
+    private static BillingStatus Status(Subscription? sub, StripeOptions o, DateTimeOffset now) => sub is null
+        ? new BillingStatus(false, "none", null, null, false, o.IsTestMode)
+        : new BillingStatus(sub.IsPremium(now), sub.Status, o.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, o.IsTestMode);
 
     private static string WebUrl(IConfiguration config) => (config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/');
 
