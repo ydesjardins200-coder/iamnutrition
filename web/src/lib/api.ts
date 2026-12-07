@@ -205,7 +205,9 @@ export interface QuickStatus {
   /** The API runs on a Stripe test key: the test card and address may be offered. */
   testMode?: boolean;
 }
-export interface ShopOrder { id: string; at: string; totalCents: number; lines: { name: string; qty: number }[]; number: string | null; receiptUrl: string | null }
+export interface ShopOrder { id: string; at: string; totalCents: number; lines: { name: string; qty: number }[]; number: string | null; receiptUrl: string | null; shippedAt?: string | null }
+/** The order just paid, as the thank-you page shows it again (the email partly hidden). */
+export interface ShopReceipt { lines: { name: string; qty: number }[]; subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number; email: string | null; receiptUrl: string | null; confirmationByEmail: boolean }
 export interface QuickPreview { subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number }
 
 export class ApiError extends Error {
@@ -553,6 +555,8 @@ export const api = {
   /** One-time purchase of supplements (logged in or guest). unitPriceCents: price shown, checked by the API. */
   shopCheckout: (items: ShopItem[], from?: "app", elements = false) =>
     request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
+  /** Public: the order just paid, by the session Stripe put in the return address (404 when it is not one of ours). */
+  shopReceipt: (session: string) => request<ShopReceipt>(`/shop/receipt?session=${encodeURIComponent(session)}`),
   /** The member's paid shop orders, newest first (read from Stripe). */
   shopOrders: () => request<ShopOrder[]>("/shop/orders"),
   /** One-click purchase: the card and the address Stripe kept from a previous order (never stored by us). */
@@ -714,7 +718,16 @@ export const recipesApi = {
 export interface AdminShopProduct { id: string; name: string; brand: string; format: string | null; priceCents: number | null; imageUrl: string | null; isActive: boolean; position: number }
 export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
 export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position">;
+/** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
+export interface AdminShopOrder {
+  id: string; at: string; number: string | null; customerName: string | null; email: string | null;
+  shipping: { name: string; line1: string; line2: string | null; city: string; state: string | null; postalCode: string; country: string } | null;
+  lines: { name: string; qty: number }[]; subtotalCents: number; shippingCents: number; taxCents: number; totalCents: number;
+  receiptUrl: string | null; shippedAt: string | null; noticeSent: boolean;
+}
 export const shopAdminApi = {
+  orders: () => request<AdminShopOrder[]>("/admin/shop/orders"),
+  shipped: (id: string, shipped: boolean) => request<AdminShopOrder>(`/admin/shop/orders/${encodeURIComponent(id)}/shipped`, { method: "PUT", body: json({ shipped }) }),
   get: () => request<AdminShop>("/admin/shop"),
   create: (p: ShopProductEdit) => request<AdminShopProduct>("/admin/shop/products", { method: "POST", body: json(p) }),
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),

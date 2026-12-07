@@ -17,7 +17,14 @@ public sealed record QuickOrder(string Id, string? Number, long TotalCents, stri
 public sealed record OrderLine(string Name, long Qty);
 
 /// <summary>One past shop order of a member, read from Stripe (we keep no copy).</summary>
-public sealed record OrderRow(string Id, DateTimeOffset At, long TotalCents, List<OrderLine> Lines, string? Number, string? ReceiptUrl);
+public sealed record OrderRow(string Id, DateTimeOffset At, long TotalCents, List<OrderLine> Lines, string? Number, string? ReceiptUrl, DateTimeOffset? ShippedAt = null);
+
+/// <summary>
+/// One paid shop order as the team needs it to ship (Admin › Commandes) and as the confirmation email shows it: read
+/// from Stripe, never copied. ShippedAt and NoticeSent are notes we leave on Stripe's own record (metadata).
+/// </summary>
+public sealed record ShopOrder(string Id, DateTimeOffset At, string? Number, string? CustomerName, string? Email, QuickAddress? Shipping,
+    List<OrderLine> Lines, long SubtotalCents, long ShippingCents, long TaxCents, long TotalCents, string? ReceiptUrl, DateTimeOffset? ShippedAt, bool NoticeSent);
 
 /// <summary>The card was refused, or the bank asks the member to confirm: the order is cancelled, nothing is charged.</summary>
 public sealed class PaymentDeclinedException(string message) : Exception(message);
@@ -41,6 +48,14 @@ public interface IShopGateway
     Task<QuickOrder> ChargeAsync(string customerId, QuickProfile profile, PricedCart cart, bool automaticTax, long expectedTotalCents, string requestKey, CancellationToken ct = default);
     /// <summary>The member's paid shop orders, newest first: the ones paid at the checkout and the one-click ones.</summary>
     Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default);
+    /// <summary>Every paid shop order, newest first, with what is needed to ship it (admin only).</summary>
+    Task<List<ShopOrder>> AllOrdersAsync(int limit = 50, CancellationToken ct = default);
+    /// <summary>One paid shop order by its Stripe id (a checkout session cs_… or a one-click invoice in_…); null if it is not one.</summary>
+    Task<ShopOrder?> OrderAsync(string id, CancellationToken ct = default);
+    /// <summary>Notes the shipping date on the order (null: not shipped after all).</summary>
+    Task ShippedAsync(string id, DateTimeOffset? at, CancellationToken ct = default);
+    /// <summary>Notes that the confirmation was emailed, so a repeated webhook does not send it twice.</summary>
+    Task NoticeSentAsync(string id, CancellationToken ct = default);
 }
 
 public sealed class StripeShopGateway(IStripeClient stripe) : IShopGateway
@@ -162,15 +177,99 @@ public sealed class StripeShopGateway(IStripeClient stripe) : IShopGateway
         foreach (var s in sessions.Data.Where(s => s.Mode == "payment" && s.PaymentStatus == "paid" && IsShop(s.Metadata)))
             rows.Add(new OrderRow(s.Id, Utc(s.Created), s.AmountTotal ?? 0,
                 s.LineItems?.Data.Select(l => new OrderLine(l.Description ?? "Produit", l.Quantity ?? 1)).ToList() ?? [],
-                null, s.PaymentIntent?.LatestCharge?.ReceiptUrl));
+                null, s.PaymentIntent?.LatestCharge?.ReceiptUrl, Shipped(s.PaymentIntent?.Metadata)));
         // One click: an invoice of its own, one line per product ("Nom × 2").
         var invoices = await new InvoiceService(stripe).ListAsync(new InvoiceListOptions { Customer = customerId, Status = "paid", Limit = 30 }, cancellationToken: ct);
         foreach (var i in invoices.Data.Where(i => IsShop(i.Metadata)))
             rows.Add(new OrderRow(i.Id, Utc(i.Created), i.Total,
                 i.Lines?.Data.Select(l => new OrderLine(l.Description ?? "Produit", 1)).ToList() ?? [], // the quantity is already in the description
-                i.Number, i.HostedInvoiceUrl));
+                i.Number, i.HostedInvoiceUrl, Shipped(i.Metadata)));
         return rows.OrderByDescending(r => r.At).ToList();
     }
+
+    // ----- For the team (Admin › Commandes) and the confirmation email -----
+
+    private const string ShippedKey = "expedie", NoticeKey = "avis";
+    private static readonly string[] SessionExpand = ["line_items", "payment_intent.latest_charge"];
+
+    private static QuickAddress? To(string? name, Address? a) => a is { Line1.Length: > 0 }
+        ? new QuickAddress(name ?? "", a.Line1, string.IsNullOrWhiteSpace(a.Line2) ? null : a.Line2, a.City ?? "", a.State, a.PostalCode ?? "", a.Country ?? "") : null;
+    private static DateTimeOffset? Shipped(Dictionary<string, string>? m) =>
+        m is not null && m.TryGetValue(ShippedKey, out var v) && DateTimeOffset.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var d) ? d : null;
+    private static bool Noticed(Dictionary<string, string>? m) => m is not null && m.TryGetValue(NoticeKey, out var v) && v == "1";
+
+    private static ShopOrder From(Stripe.Checkout.Session s)
+    {
+        var to = s.CollectedInformation?.ShippingDetails;
+        return new ShopOrder(s.Id, Utc(s.Created), null, to?.Name ?? s.CustomerDetails?.Name, s.CustomerDetails?.Email, To(to?.Name ?? s.CustomerDetails?.Name, to?.Address),
+            s.LineItems?.Data.Select(l => new OrderLine(l.Description ?? "Produit", l.Quantity ?? 1)).ToList() ?? [],
+            s.AmountSubtotal ?? 0, s.TotalDetails?.AmountShipping ?? 0, s.TotalDetails?.AmountTax ?? 0, s.AmountTotal ?? 0,
+            s.PaymentIntent?.LatestCharge?.ReceiptUrl, Shipped(s.PaymentIntent?.Metadata), Noticed(s.PaymentIntent?.Metadata));
+    }
+
+    private static ShopOrder From(Invoice i)
+    {
+        // One-click: the quantity is already in each line's description. The tax is what is left of the total.
+        var lines = i.Lines?.Data ?? [];
+        var subtotal = lines.Sum(l => l.Amount);
+        var shipping = i.ShippingCost?.AmountSubtotal ?? 0;
+        return new ShopOrder(i.Id, Utc(i.Created), i.Number, i.ShippingDetails?.Name ?? i.CustomerName, i.CustomerEmail, To(i.ShippingDetails?.Name ?? i.CustomerName, i.ShippingDetails?.Address),
+            lines.Select(l => new OrderLine(l.Description ?? "Produit", 1)).ToList(),
+            subtotal, shipping, Math.Max(0, i.Total - subtotal - shipping), i.Total, i.HostedInvoiceUrl, Shipped(i.Metadata), Noticed(i.Metadata));
+    }
+
+    private static bool Paid(Stripe.Checkout.Session s) => s.Mode == "payment" && s.PaymentStatus == "paid" && IsShop(s.Metadata);
+
+    public async Task<List<ShopOrder>> AllOrdersAsync(int limit = 50, CancellationToken ct = default)
+    {
+        var sessions = await new Stripe.Checkout.SessionService(stripe).ListAsync(new Stripe.Checkout.SessionListOptions
+        {
+            Status = "complete", Limit = limit, Expand = ["data.line_items", "data.payment_intent.latest_charge"],
+        }, cancellationToken: ct);
+        var invoices = await new InvoiceService(stripe).ListAsync(new InvoiceListOptions { Status = "paid", Limit = 100 }, cancellationToken: ct);
+        return sessions.Data.Where(Paid).Select(From)
+            .Concat(invoices.Data.Where(i => IsShop(i.Metadata)).Select(From))
+            .OrderByDescending(o => o.At).Take(limit).ToList();
+    }
+
+    public async Task<ShopOrder?> OrderAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            if (id.StartsWith("cs_", StringComparison.Ordinal))
+            {
+                var s = await new Stripe.Checkout.SessionService(stripe).GetAsync(id, new Stripe.Checkout.SessionGetOptions { Expand = [.. SessionExpand] }, cancellationToken: ct);
+                return Paid(s) ? From(s) : null;
+            }
+            if (id.StartsWith("in_", StringComparison.Ordinal))
+            {
+                var i = await new InvoiceService(stripe).GetAsync(id, cancellationToken: ct);
+                return i.Status == "paid" && IsShop(i.Metadata) ? From(i) : null;
+            }
+            return null;
+        }
+        catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
+    }
+
+    /// <summary>
+    /// Writes one note on the order's own Stripe record (an empty value removes it): the payment of a checkout
+    /// session (a payment stays editable once paid), or the one-click invoice.
+    /// </summary>
+    private async Task NoteAsync(string id, string key, string value, CancellationToken ct)
+    {
+        var meta = new Dictionary<string, string> { [key] = value };
+        if (id.StartsWith("cs_", StringComparison.Ordinal))
+        {
+            var s = await new Stripe.Checkout.SessionService(stripe).GetAsync(id, cancellationToken: ct);
+            if (s.PaymentIntentId is { } pi && Paid(s)) await new PaymentIntentService(stripe).UpdateAsync(pi, new PaymentIntentUpdateOptions { Metadata = meta }, cancellationToken: ct);
+        }
+        else if (id.StartsWith("in_", StringComparison.Ordinal))
+            await new InvoiceService(stripe).UpdateAsync(id, new InvoiceUpdateOptions { Metadata = meta }, cancellationToken: ct);
+    }
+
+    public Task ShippedAsync(string id, DateTimeOffset? at, CancellationToken ct = default) =>
+        NoteAsync(id, ShippedKey, at?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "", ct);
+    public Task NoticeSentAsync(string id, CancellationToken ct = default) => NoteAsync(id, NoticeKey, "1", ct);
 }
 
 /// <summary>
@@ -194,8 +293,35 @@ public sealed class FakeShopGateway : IShopGateway
         return new QuickOrder($"in_fake_{requestKey}", "TEST-0001", total, null);
     }
     private readonly List<(string Customer, OrderRow Row)> _orders = [];
+    private readonly Dictionary<string, DateTimeOffset> _shipped = [];
+    private readonly HashSet<string> _noticed = [];
+    private ShopOrder Full(OrderRow r)
+    {
+        // What the fake charged: the same tax rule as TaxAsync, shipping read back from the total.
+        var tax = (long)Math.Round(r.TotalCents - r.TotalCents / 1.14975m, MidpointRounding.AwayFromZero);
+        return new ShopOrder(r.Id, r.At, r.Number, "Julie Test", "julie.test@exemple.com", new QuickAddress("Julie Test", "123, rue Principale", null, "Montréal", "QC", "H2X 1Y4", "CA"),
+            r.Lines, r.TotalCents - tax, 0, tax, r.TotalCents, r.ReceiptUrl, _shipped.TryGetValue(r.Id, out var at) ? at : null, _noticed.Contains(r.Id));
+    }
+    public Task<List<ShopOrder>> AllOrdersAsync(int limit = 50, CancellationToken ct = default)
+    {
+        lock (_keys) return Task.FromResult(_orders.Select(o => Full(o.Row)).OrderByDescending(o => o.At).Take(limit).ToList());
+    }
+    public Task<ShopOrder?> OrderAsync(string id, CancellationToken ct = default)
+    {
+        lock (_keys) return Task.FromResult(_orders.Where(o => o.Row.Id == id).Select(o => Full(o.Row)).FirstOrDefault());
+    }
+    public Task ShippedAsync(string id, DateTimeOffset? at, CancellationToken ct = default)
+    {
+        lock (_keys) { if (at is { } d) _shipped[id] = d; else _shipped.Remove(id); }
+        return Task.CompletedTask;
+    }
+    public Task NoticeSentAsync(string id, CancellationToken ct = default)
+    {
+        lock (_keys) _noticed.Add(id);
+        return Task.CompletedTask;
+    }
     public Task<List<OrderRow>> OrdersAsync(string customerId, CancellationToken ct = default)
     {
-        lock (_keys) return Task.FromResult(_orders.Where(o => o.Customer == customerId).Select(o => o.Row).OrderByDescending(r => r.At).ToList());
+        lock (_keys) return Task.FromResult(_orders.Where(o => o.Customer == customerId).Select(o => o.Row with { ShippedAt = _shipped.TryGetValue(o.Row.Id, out var at) ? at : null }).OrderByDescending(r => r.At).ToList());
     }
 }

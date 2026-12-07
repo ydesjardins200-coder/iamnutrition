@@ -156,8 +156,11 @@ public static class BillingEndpoints
         return sub;
     }
 
-    internal static async Task<IResult> HandleWebhookAsync(HttpRequest request, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ILoggerFactory lf)
+    internal static async Task<IResult> HandleWebhookAsync(HttpRequest request, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ILoggerFactory lf,
+        IamNutrition.Api.Shop.IShopGateway shopGateway, IamNutrition.Api.Email.IEmailService email, IOptions<IamNutrition.Api.Shop.ShopOptions> shop, IConfiguration config)
     {
+        // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
+        Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
         var log = lf.CreateLogger("Billing.Webhook");
         if (string.IsNullOrWhiteSpace(opt.Value.WebhookSecret))
         {
@@ -187,11 +190,13 @@ public static class BillingEndpoints
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
                     inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
                     inv.Id, inv.Subtotal, evt.Created);
+                if (inv.Metadata is { } om && om.TryGetValue("kind", out var ok) && ok == "shop") await NotifyShopAsync(inv.Id);
                 break;
             // …and shop orders paid at the checkout (no invoice for those).
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
+                await NotifyShopAsync(shopSession.Id);
                 break;
             case EventTypes.CustomerSubscriptionCreated:
             case EventTypes.CustomerSubscriptionUpdated:
