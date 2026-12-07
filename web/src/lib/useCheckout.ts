@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, ApiError, type Plan } from "./api";
+import { stripeSetup } from "./stripeKey";
 
 /**
- * Stripe Checkout for a Premium plan. Not logged in → sign-up (then back to /tarifs);
+ * Payment for a Premium plan. With a publishable key: the payment page inside the app (/app/abonnement/paiement).
+ * Without: Stripe's hosted page (a redirect). Not logged in → sign-up (then back to /tarifs);
  * subscription already active → Abonnement page; API unavailable → readable message.
  */
 export function useCheckout() {
@@ -16,7 +18,15 @@ export function useCheckout() {
   async function choose(plan: Plan) {
     setBusy(plan); setError(null);
     try {
-      window.location.href = (await api.checkout(plan)).url;
+      if ((await stripeSetup()).key) {
+        // Who is asking first, so a visitor goes to sign-up and a subscriber to their subscription, as with the hosted page.
+        if ((await api.billingStatus()).premium) { router.push("/app/abonnement"); return; }
+        router.push(`/app/abonnement/paiement?forfait=${plan}`);
+        return;
+      }
+      const { url } = await api.checkout(plan);
+      if (!url) throw new Error("no url");
+      window.location.href = url;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) { router.push(`/inscription?suivant=${encodeURIComponent("/tarifs#forfaits")}`); return; }
       if (err instanceof ApiError && err.status === 409) { router.push("/app/abonnement"); return; }

@@ -4,6 +4,14 @@ public sealed class StripeOptions
 {
     public string SecretKey { get; set; } = "";
     public string WebhookSecret { get; set; } = "";
+    /// <summary>
+    /// Publishable key (pk_…, not a secret): lets the app show Stripe's payment page inside our own pages instead of
+    /// redirecting. Optional: the site can also carry it (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY). Without any, the hosted page is used.
+    /// </summary>
+    public string PublishableKey { get; set; } = "";
+    /// <summary>The publishable key, only when it is of the same kind (test or live) as the secret key: a mixed pair cannot pay.</summary>
+    public string? UsablePublishableKey =>
+        IsConfigured && PublishableKey.StartsWith(IsTestMode ? "pk_test_" : "pk_live_", StringComparison.Ordinal) ? PublishableKey : null;
     /// <summary>Enables Stripe Tax (GST/QST). Requires Stripe Tax to be configured in the dashboard.</summary>
     public bool AutomaticTax { get; set; }
     public StripePrices Prices { get; set; } = new();

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ICONS, Ico, Sheet, Spinner } from "@/components/app/ui";
 import { api, ApiError, type QuickPreview, type QuickStatus, type ShopItem } from "@/lib/api";
 import { formatMoney, type CartLine } from "@/lib/shop";
+import { shopCheckoutUrl } from "@/lib/shopCheckout";
 import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { useCart } from "./CartProvider";
 
@@ -60,7 +61,7 @@ export function QuickBuyProvider({ children }: { children: React.ReactNode }) {
 
   async function checkout() {
     setBusy(true); setError(null);
-    try { window.location.href = (await api.shopCheckout(items, "app")).url; }
+    try { window.location.href = await shopCheckoutUrl(items, "app"); }
     catch (e) {
       setError(e instanceof ApiError && e.status === 409 ? "Les prix ont changé. Rafraîchis la page pour voir les prix à jour." : "Le paiement en ligne n'est pas encore disponible. Réessaie bientôt.");
       setBusy(false);

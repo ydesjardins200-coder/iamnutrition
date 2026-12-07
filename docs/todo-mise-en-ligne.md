@@ -41,6 +41,14 @@ Rien de tout ça n'empêche de travailler : sans clé, la fonction concernée re
 | `Stripe__Prices__Yearly` | `price_…` (79,99 $) |
 | `Stripe__AutomaticTax` | `false` |
 
+Paiement dans l'app, sans redirection (page de paiement de Stripe intégrée à nos pages) : il faut la clé **publique** (`pk_…`, pas un secret), à un seul des deux endroits :
+- [ ] Netlify : `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (puis redéployer le site), **ou** Railway : `Stripe__PublishableKey`
+- [ ] Elle doit être du même genre que la clé secrète (`pk_test_` avec `sk_test_`, `pk_live_` avec `sk_live_`) : sinon l'app revient à la page hébergée par Stripe
+- [ ] Stripe › Réglages › Image de marque : logo, couleur du bouton (vert `#2f7232`) et police, pour que la page de paiement ressemble à l'app
+- Sans clé publique, rien ne casse : le paiement passe par la page hébergée par Stripe (redirection)
+
+Pendant les tests (clé `sk_test_`) : l'app affiche des boutons « carte de test » (abonnement en un geste, carte et adresse de test pour la boutique). Ils disparaissent d'eux-mêmes avec une clé réelle.
+
 Boutique de suppléments : plus de variables Railway. Tout se règle dans l'app, **Admin › Boutique** :
 - [ ] le prix de chaque produit (vide = « Prix à venir », pas achetable), son format et sa photo (pot sur fond transparent)
 - [ ] les frais de livraison (vide = boutique fermée) et le montant pour la livraison gratuite

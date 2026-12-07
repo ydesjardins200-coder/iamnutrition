@@ -307,3 +307,61 @@ test("mode test Stripe : s'abonner et remplir la caisse avec la carte de test (r
   await expect(dialog.getByText(/se terminant par 4242/)).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Confirmer et payer 82,77/ })).toBeVisible();
 });
+
+// Stripe.js comes from js.stripe.com and needs a real key: here it is replaced by a stand-in that asks our API for
+// the session like the real one and draws a placeholder. What is checked is our side: the pages, the routing,
+// the request for an embedded session, and that the security policy lets Stripe in.
+test("paiement intégré : l'abonnement et la caisse se paient dans l'app, sans redirection (Stripe.js simulé)", async ({ page, baseURL }) => {
+  const admin = await pwRequest.newContext({ baseURL });
+  await loginAdmin(admin);
+  const shop = await (await admin.get("/api/admin/shop")).json();
+  const p = shop.products.find((x: { id: string }) => x.id === "proteine");
+  expect((await admin.put("/api/admin/shop/products/proteine", { data: { name: p.name, brand: p.brand, format: p.format, imageUrl: p.imageUrl, isActive: true, priceCents: 5999 } })).ok()).toBeTruthy();
+  expect((await admin.put("/api/admin/shop/settings", { data: { shippingCents: 1200, freeShippingFromCents: 20000 } })).ok()).toBeTruthy();
+  await member(page.request, "integre");
+
+  const csp = (await page.request.get("/")).headers()["content-security-policy"] ?? "";
+  for (const part of ["script-src 'self' 'unsafe-inline' https://js.stripe.com", "frame-src https://js.stripe.com", "https://api.stripe.com", "frame-ancestors 'none'"]) expect(csp).toContain(part);
+
+  await page.route("**/api/billing/config", (r) => r.fulfill({ json: { publishableKey: "pk_test_e2e", testMode: true } }));
+  await page.route("https://js.stripe.com/**", (r) => r.fulfill({
+    contentType: "application/javascript",
+    body: `window.Stripe = function (key) { return {
+      _registerWrapper() {}, registerAppInfo() {},
+      async createEmbeddedCheckoutPage(o) {
+        const secret = await o.fetchClientSecret();
+        return { mount(el) { (typeof el === "string" ? document.querySelector(el) : el).innerHTML = "<p>Page de paiement Stripe (simulée) · " + key + " · " + secret + "</p>"; }, unmount() {}, destroy() {} };
+      } }; };
+      window.Stripe.version = 3;`,
+  }));
+  const asked: Record<string, unknown>[] = [];
+  await page.route("**/api/billing/checkout", (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { url: null, clientSecret: "cs_test_abonnement" } }); });
+  await page.route("**/api/shop/checkout", (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { url: null, clientSecret: "cs_test_boutique" } }); });
+
+  // Subscription: the plan, then the payment page inside the app.
+  await page.goto("/app/abonnement");
+  await page.getByRole("button", { name: /Choisir 1 mois/ }).click();
+  await expect(page).toHaveURL(/\/app\/abonnement\/paiement\?forfait=monthly/);
+  await expect(page.getByRole("heading", { name: "Paiement" })).toBeVisible();
+  await expect(page.getByText("Premium · 1 mois · 9,99 $, taxes en sus")).toBeVisible();
+  await expect(page.getByTestId("paiement-stripe")).toContainText("Page de paiement Stripe (simulée) · pk_test_e2e · cs_test_abonnement");
+  await expect(page.getByRole("region", { name: "Mode test" })).toContainText("4242 4242 4242 4242");
+  await expectNoOverflow(page);
+  expect(asked.at(-1)).toMatchObject({ plan: "monthly", embedded: true });
+  await page.getByRole("link", { name: "Abonnement" }).first().click();
+  await expect(page).toHaveURL(/\/app\/abonnement$/);
+
+  // An unknown plan in the address: a readable message, no payment page.
+  await page.goto("/app/abonnement/paiement?forfait=hebdo");
+  await expect(page.getByText(/Ce forfait n'existe pas/)).toBeVisible();
+
+  // Shop: the first order goes to our own checkout page.
+  await page.goto("/app/produits");
+  await page.getByRole("button", { name: `Acheter ${p.name}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Passer à la caisse" }).click();
+  await expect(page).toHaveURL(/\/app\/produits\/caisse$/);
+  await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
+  await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique");
+  await expectNoOverflow(page);
+  expect(asked.at(-1)).toMatchObject({ from: "app", embedded: true, items: [{ id: "proteine", qty: 1, unitPriceCents: 5999 }] });
+});
