@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, ApiError, type Plan } from "./api";
+import { track } from "./measure";
 import { stripeSetup } from "./stripeKey";
 
 /**
@@ -17,6 +18,7 @@ export function useCheckout() {
 
   async function choose(plan: Plan) {
     setBusy(plan); setError(null);
+    track("select_plan", { forfait: plan });
     try {
       if ((await stripeSetup()).key) {
         // Who is asking first, so a visitor goes to sign-up and a subscriber to their subscription, as with the hosted page.

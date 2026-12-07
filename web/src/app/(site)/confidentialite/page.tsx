@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fill, LegalDraftNotice } from "@/components/LegalNotice";
 import { LegalPage } from "@/components/marketing/LegalPage";
 import { SITE } from "@/lib/site";
+import { MEASURE_ON } from "@/lib/measure";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -45,10 +46,19 @@ export default function PrivacyPage() {
           abonnement (forfait, date de renouvellement).
         </p>
         <h3>Les témoins (cookies)</h3>
-        <p>
-          Nous utilisons un seul témoin essentiel, qui garde ta session ouverte. Nous n&apos;utilisons aucun témoin publicitaire ni de pistage
-          par des tiers. Si nous ajoutons un outil de mesure d&apos;audience, nous te demanderons ton consentement d&apos;abord.
-        </p>
+        {MEASURE_ON ? (
+          <p>
+            Un témoin essentiel garde ta session ouverte. Les autres sont éteints par défaut : avec ton accord seulement (le bandeau du site, ou
+            le lien « Témoins » au bas des pages pour changer d&apos;idée), des outils de Google mesurent les pages vues du site public et les
+            étapes d&apos;un achat, et, si tu l&apos;acceptes aussi, l&apos;effet de nos annonces. Ces outils ne reçoivent ni ton nom ni ton courriel, et
+            ne sont jamais chargés dans ton espace membre, là où se trouvent tes données de santé.
+          </p>
+        ) : (
+          <p>
+            Nous utilisons un seul témoin essentiel, qui garde ta session ouverte. Nous n&apos;utilisons aucun témoin publicitaire ni de pistage
+            par des tiers. Si nous ajoutons un outil de mesure d&apos;audience, nous te demanderons ton consentement d&apos;abord.
+          </p>
+        )}
         <h3>Ce qui reste sur ton appareil</h3>
         <p>
           Pour que tu puisses voir ta journée et noter un repas sans Internet, l&apos;application garde sur ton appareil, dans ton navigateur

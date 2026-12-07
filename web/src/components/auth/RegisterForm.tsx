@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { calculatorAnswers, looksLikeMember } from "@/lib/carry";
+import { track } from "@/lib/measure";
 import { cleanCode, pendingCode, referralApi } from "@/lib/referrals";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 import { safeNext } from "./LoginForm";
@@ -68,6 +69,7 @@ export function RegisterForm() {
     try {
       await api.register(email.trim(), password);
       await api.login(email.trim(), password);
+      track("sign_up", { method: "email", avec_forfait: plan !== null, depuis_calculateur: fromCalc });
       // The code never blocks the sign-up: if it is refused, it can be entered again in Compte.
       if (code.length >= 4) await referralApi.apply(code).then(() => pendingCode.clear()).catch(() => {});
       router.replace(next);

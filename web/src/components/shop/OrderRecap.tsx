@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type ShopReceipt } from "@/lib/api";
 import { looksLikeMember } from "@/lib/carry";
+import { item, trackPurchase } from "@/lib/measure";
 import { formatMoney } from "@/lib/shop";
 
 /**
@@ -20,7 +21,12 @@ export function OrderRecap() {
   useEffect(() => {
     if (!session) return;
     let on = true;
-    api.shopReceipt(session).then((r) => { if (on) setOrder(r); }).catch(() => { /* the page stands without the recap */ });
+    api.shopReceipt(session).then((r) => {
+      if (!on) return;
+      setOrder(r);
+      // Counted once (only if the visitor accepted measurement): the products and the amounts, never the buyer.
+      trackPurchase(session, r.totalCents, r.lines.map((l) => item(l.name, l.name, 0, l.qty)), { taxCents: r.taxCents, shippingCents: r.shippingCents });
+    }).catch(() => { /* the page stands without the recap */ });
     return () => { on = false; };
   }, [session]);
 

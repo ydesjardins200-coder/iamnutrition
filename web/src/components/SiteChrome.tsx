@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SITE } from "@/lib/site";
 import { BrandLogo } from "./BrandLogo";
+import { ConsentLink } from "./Measure";
 
 export function Logo({ className = "", light = false, height = 40 }: { className?: string; light?: boolean; height?: number }) {
   return (
@@ -45,7 +46,7 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-col gap-2.5 border-t border-line pt-6 text-[0.85rem] leading-relaxed text-[#44604f]">
           <p className="max-w-[70em]">I AM NUTRITION donne de l&apos;information générale sur l&apos;alimentation et l&apos;activité physique. Les recommandations de l&apos;application ne remplacent pas l&apos;avis d&apos;un professionnel de la santé.</p>
-          <p>© {new Date().getFullYear()} {SITE.name}. Tous droits réservés.</p>
+          <p>© {new Date().getFullYear()} {SITE.name}. Tous droits réservés. <ConsentLink className="ml-2 min-h-11 underline hover:text-spruce" /></p>
         </div>
       </div>
     </footer>

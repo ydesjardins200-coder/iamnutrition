@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ErrorNote, Spinner } from "@/components/app/ui";
 import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { api, ApiError } from "@/lib/api";
+import { item, trackCheckout } from "@/lib/measure";
 import { cents, usePayPage } from "@/lib/payPage";
 import { cartTotals, formatMoney, useShopCatalog } from "@/lib/shop";
 import { pendingCheckout, type PendingCheckout } from "@/lib/shopCheckout";
@@ -60,6 +61,14 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
   const ready = page.state === "ready";
   const known = page.session?.email ?? null;
   useEffect(() => { if (ready && askEmail === null) setAskEmail(!known); }, [ready, known, askEmail]);
+
+  // Measured once the payment fields are shown (only if the visitor accepted measurement).
+  useEffect(() => {
+    if (!ready || !order) return;
+    trackCheckout(order.items.reduce((sum, i) => sum + i.unitPriceCents * i.qty, 0), order.items.map((i) => item(i.id, catalog.products.find((p) => p.id === i.id)?.name ?? i.id, i.unitPriceCents, i.qty)));
+    // Once per order shown: the catalog only gives the names.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, order]);
 
   async function checkEmail(): Promise<boolean> {
     if (!askEmail || !page.actions) return true;

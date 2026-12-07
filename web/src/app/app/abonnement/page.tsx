@@ -11,6 +11,7 @@ import { api, type BillingStatus, type Plan } from "@/lib/api";
 import { PLANS } from "@/lib/format";
 import { PREMIUM_LIST } from "@/lib/content";
 import { WANTED, forgetWanted, keepWanted, wanted, type Wanted } from "@/lib/carry";
+import { item, trackPurchase } from "@/lib/measure";
 
 const STATUS: Record<string, [string, string]> = {
   active: ["Actif", "bg-[#e3f2df] text-[#235c26]"], trialing: ["Essai", "bg-[#e3f2df] text-[#235c26]"],
@@ -49,6 +50,14 @@ function Subscription() {
     load().catch(() => setError("Impossible de charger ton abonnement."));
     return () => clearTimeout(timer);
   }, [justPaid, reload]);
+
+  // Back from a real payment, Premium confirmed: counted once (only if the visitor accepted measurement).
+  const paidSession = params.get("succes") === "1" ? params.get("session_id") : null;
+  const paidPlan = status?.premium ? status.plan : null;
+  useEffect(() => {
+    const p = PLANS.find((x) => x.id === paidPlan);
+    if (paidSession && p) trackPurchase(paidSession, p.cents, [item(`premium_${p.id}`, `Premium · ${p.label}`, p.cents)]);
+  }, [paidSession, paidPlan]);
 
   /** Test mode: Premium paid with Stripe's test card, without the hosted payment page. */
   async function testSubscribe(plan: Plan) {

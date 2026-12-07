@@ -63,7 +63,7 @@ public static class ShopEndpoints
             // A member pays as their Stripe customer: the card and the delivery address stay there for the next order (one click).
             var customerId = member ? (await BillingEndpoints.GetOrCreateCustomerAsync(db, stripe, http.User.UserId(), http.User.Identity?.Name)).StripeCustomerId : null;
             var inApp = member && req.From == "app";
-            var thanks = inApp ? $"{webUrl}/app/produits?merci=1" : $"{webUrl}/boutique/merci?session_id={{CHECKOUT_SESSION_ID}}";
+            var thanks = inApp ? $"{webUrl}/app/produits?merci=1&session_id={{CHECKOUT_SESSION_ID}}" : $"{webUrl}/boutique/merci?session_id={{CHECKOUT_SESSION_ID}}";
             var inPage = req.Elements || req.Embedded;
             var session = await new SessionService(stripe).CreateAsync(new SessionCreateOptions
             {
