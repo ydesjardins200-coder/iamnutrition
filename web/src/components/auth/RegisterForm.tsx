@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { calculatorAnswers, looksLikeMember } from "@/lib/carry";
 import { cleanCode, pendingCode, referralApi } from "@/lib/referrals";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 import { safeNext } from "./LoginForm";
@@ -24,6 +25,15 @@ export function RegisterForm() {
   const next = safeNext(params.get("suivant")) ?? "/app/profil";
   // Came from "Choisir 12 mois": the page says so, and the payment follows the sign-up.
   const plan = chosenPlan(next);
+  const [fromCalc, setFromCalc] = useState(false);
+  useEffect(() => setFromCalc(calculatorAnswers() !== null), []);
+  // Already logged in (a "Commencer gratuitement" button touched by a member): to their space, or on to the payment.
+  useEffect(() => {
+    if (!looksLikeMember()) return;
+    let alive = true;
+    api.me().then(() => { if (alive) router.replace(next === "/app/profil" ? "/app" : next); }).catch(() => {});
+    return () => { alive = false; };
+  }, [router, next]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -78,7 +88,7 @@ export function RegisterForm() {
   return (
     <div className="auth-in">
       <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Crée ton compte.</h1>
-      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Une dernière étape avant Premium : ton compte." : "Gratuit, sans carte. Tes besoins et ton journal, au même endroit."}</p>
+      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Une dernière étape avant Premium : ton compte." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur te suivent : rien à retaper." : "Gratuit, sans carte. Tes besoins et ton journal, au même endroit."}</p>
       {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ton compte. Le paiement sécurisé vient juste après." />}
 
       <form onSubmit={submit} noValidate className={plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>

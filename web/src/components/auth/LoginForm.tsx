@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { keepNext, takeNext } from "@/lib/carry";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 
 /** Only accepts an internal path (avoids open redirects). */
@@ -43,6 +44,7 @@ export function LoginForm() {
     setBusy(true); setError(null);
     try {
       await api.login(email.trim(), password);
+      takeNext(); // logged in the usual way: no destination left waiting for a password reset
       router.replace(next);
       router.refresh();
     } catch (err) {
@@ -85,7 +87,7 @@ export function LoginForm() {
             </svg>
           </button>
         </div>
-        <Link href="/mot-de-passe-oublie" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-[#216b38] underline underline-offset-2 hover:text-spruce">Mot de passe oublié?</Link>
+        <Link href="/mot-de-passe-oublie" onClick={() => { if (next !== "/app") keepNext(next); }} className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-[#216b38] underline underline-offset-2 hover:text-spruce">Mot de passe oublié?</Link>
 
         {error && <p id={errId} role="alert" className="mt-2 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
 

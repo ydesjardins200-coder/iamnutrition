@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { looksLikeMember } from "@/lib/carry";
 import { BrandLogo } from "./BrandLogo";
 import { CartButton } from "./shop/CartDrawer";
 
@@ -34,6 +35,9 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   useEffect(() => { setOpen(false); }, [pathname]);
+  // A member logged in on this browser (a hint kept at login): their space, not "Se connecter" nor the sign-up.
+  const [member, setMember] = useState(false);
+  useEffect(() => { setMember(looksLikeMember()); }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -60,10 +64,12 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2 lg:gap-2.5">
-          <Link href="/connexion" className={`${link} px-2 max-[359px]:hidden lg:px-3`}>Se connecter</Link>
+          {member
+            ? <Link href="/app" className={`${link} px-2 max-[359px]:hidden lg:hidden`}>Mon espace</Link>
+            : <Link href="/connexion" className={`${link} px-2 max-[359px]:hidden lg:px-3`}>Se connecter</Link>}
           <CartButton />
-          <Link href="/inscription" className="home-sheen hidden min-h-12 items-center rounded-full bg-leaf-dark px-6 text-[0.94rem] font-semibold text-white transition-colors hover:bg-spruce lg:inline-flex">
-            <span className="xl:hidden">Commencer</span><span className="hidden xl:inline">Commencer gratuitement</span>
+          <Link href={member ? "/app" : "/inscription"} className="home-sheen hidden min-h-12 items-center rounded-full bg-leaf-dark px-6 text-[0.94rem] font-semibold text-white transition-colors hover:bg-spruce lg:inline-flex">
+            {member ? "Mon espace" : <><span className="xl:hidden">Commencer</span><span className="hidden xl:inline">Commencer gratuitement</span></>}
           </Link>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="menu-site" aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
             className="grid h-11 w-11 place-items-center rounded-full bg-spruce text-white lg:hidden">
@@ -79,12 +85,12 @@ export function SiteHeader() {
             <motion.div id="menu-site" initial={{ opacity: 0, y: -10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
               className="absolute inset-x-0 top-[calc(100%+10px)] flex origin-top flex-col gap-1 rounded-[26px] border border-line bg-surface p-3 text-spruce shadow-[0_24px_50px_-24px_rgba(18,55,42,.6)] lg:hidden">
-              {[...NAV, { href: "/connexion", label: "Se connecter" }].map((n, i) => (
+              {(member ? NAV : [...NAV, { href: "/connexion", label: "Se connecter" }]).map((n, i) => (
                 <motion.div key={n.href} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, delay: 0.04 * i }}>
                   <Link href={n.href} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-2xl px-4 text-base font-medium hover:bg-sprout-2">{n.label}</Link>
                 </motion.div>
               ))}
-              <Link href="/inscription" onClick={() => setOpen(false)} className="mt-2 inline-flex min-h-[52px] items-center justify-center rounded-full bg-leaf-dark text-base font-semibold text-white">Commencer gratuitement</Link>
+              <Link href={member ? "/app" : "/inscription"} onClick={() => setOpen(false)} className="mt-2 inline-flex min-h-[52px] items-center justify-center rounded-full bg-leaf-dark text-base font-semibold text-white">{member ? "Ouvrir mon espace" : "Commencer gratuitement"}</Link>
             </motion.div>
           )}
         </AnimatePresence>

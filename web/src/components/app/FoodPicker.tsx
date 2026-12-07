@@ -12,6 +12,7 @@ import { api, defaultQuantity, favoritesApi, myFoodsApi, can, photoApi, textApi,
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
+import { upgradeHref } from "@/lib/carry";
 
 export const GROUP = { Protein: "Protéines", Carb: "Glucides", Fat: "Lipides" } as const;
 
@@ -113,7 +114,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
             <Ico d={ICONS.sparkle} size={18} className="shrink-0 text-[#a6dc8c] transition-transform group-hover:rotate-12" />
           </button>
         ) : (
-          <Link href="/app/abonnement" className="app-press mt-3 flex w-full items-center gap-3 rounded-[20px] border border-dashed border-spruce/20 bg-white/70 p-3 pr-4">
+          <Link href={upgradeHref("phrase", "/app/journal?ajouter=1&mode=phrase")} className="app-press mt-3 flex w-full items-center gap-3 rounded-[20px] border border-dashed border-spruce/20 bg-white/70 p-3 pr-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.mic} size={21} /></span>
             <span className="min-w-0 flex-1"><span className="block font-bold">Dis-le en une phrase</span><span className="block text-[13px] text-spruce/60">Avec Premium : parle, on note tout.</span></span>
             <Ico d={ICONS.lock} size={17} className="shrink-0 text-spruce/45" />

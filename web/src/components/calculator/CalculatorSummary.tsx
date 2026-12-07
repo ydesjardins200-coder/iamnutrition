@@ -145,7 +145,7 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit }: { t: Nutriti
           <div>
             <p className="flex items-center gap-2 font-semibold text-[#9fdc76]"><LeafIcon /> Passe à l&apos;action</p>
             <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">Garde ton bilan et suis tes progrès</h2>
-            <p className="mt-3 max-w-lg text-sprout/85">Crée ton compte gratuit pour retrouver tes cibles, tenir ton journal alimentaire et suivre ton poids et tes habitudes.</p>
+            <p className="mt-3 max-w-lg text-sprout/85">Crée ton compte gratuit pour retrouver tes cibles, tenir ton journal alimentaire et suivre ton poids et tes habitudes. Tes réponses te suivent : rien à retaper.</p>
             <Link href="/inscription" className="btn-light mt-6 min-h-12 !px-6">Commencer gratuitement <Arrow /></Link>
           </div>
           {/* Phone with the user's real values */}

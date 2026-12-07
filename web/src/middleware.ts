@@ -20,6 +20,7 @@ export function middleware(req: NextRequest) {
   if (!req.cookies.has("iam_session")) {
     const url = req.nextUrl.clone();
     url.pathname = "/connexion";
+    url.search = ""; // the page's own parameters travel inside "suivant", not next to it
     url.searchParams.set("suivant", req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(url);
   }

@@ -7,6 +7,7 @@ import { ICONS, Ico, Ring, nf0, useCountUp } from "./app/ui";
 import { BodyForm, emptyBody, type BodyPart, type BodyValues } from "./BodyForm";
 import { useMe } from "./MeProvider";
 import { api, type NutritionTargets } from "@/lib/api";
+import { calculatorAnswers, forgetCalculatorAnswers } from "@/lib/carry";
 import { healthApi, type HealthQuestion } from "@/lib/health";
 import { AvisLegal, YesNo } from "./AvisLegal";
 
@@ -41,6 +42,14 @@ export function Onboarding() {
   useEffect(() => { healthApi.questions().then(setQuestions).catch(() => setQuestions([])); }, []);
   const [special, setSpecial] = useState(false);
   const [body, setBody] = useState<BodyValues>(emptyBody);
+  // Came from the site's calculator: the same answers, already filled in (to check, not to retype).
+  const [carried, setCarried] = useState<{ metric: boolean } | null>(null);
+  useEffect(() => {
+    const a = calculatorAnswers();
+    if (!a) return;
+    setBody({ sex: a.sex, heightCm: a.heightCm, weightKg: a.weightKg, activityLevel: a.activityLevel, goal: a.goal, exercises: a.exercises });
+    setCarried({ metric: !a.imperial });
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [targets, setTargets] = useState<NutritionTargets | null>(null);
@@ -64,6 +73,7 @@ export function Onboarding() {
     try {
       const { goalAdjustmentPct: _pace, ...profileBody } = body; void _pace;
       await api.saveProfile({ firstName, lastName: null, birthDate, ...profileBody });
+      forgetCalculatorAnswers();
       await healthApi.acceptDisclaimer();
       if (questions?.length) await healthApi.save(answers);
       // The reveal: the member's numbers, then the dashboard.
@@ -148,7 +158,10 @@ export function Onboarding() {
             </label>
           </>
         ) : (
-          <BodyForm value={body} onChange={setBody} parts={s.parts} />
+          <>
+            {carried && <p role="note" className="flex items-start gap-2 rounded-xl bg-sprout-2 px-3.5 py-2.5 text-sm text-spruce"><Ico d={ICONS.check} size={17} className="mt-0.5 shrink-0 text-leaf-dark" />Repris de ton calcul sur le site. Change ce qu&apos;il faut, puis continue.</p>}
+            <BodyForm value={body} onChange={setBody} parts={s.parts} metric={carried?.metric ?? false} />
+          </>
         )}
       </div>
 

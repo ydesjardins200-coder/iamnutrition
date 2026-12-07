@@ -12,6 +12,7 @@ import { DURATION_LABEL, DURATION_WEEKS, GOAL_ICON, TONE, rangeText, stableText 
 import { PhotoCard } from "@/components/app/PhotoCard";
 import { ApiError, api, can, planApi, templateApi, type MealPlan, type PlanProgram, type ProgramDuration, type TemplateDetail, type UnitSystem } from "@/lib/api";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
+import { upgradeHref } from "@/lib/carry";
 
 /** Grocery list of the scaled template: GET /api/plan-templates/{id}/grocery (other routes unused, read only). */
 const P = planApi("/plan-templates");
@@ -123,7 +124,7 @@ export default function TemplateDetailPage() {
               </>
             ) : (
               <>
-                <Link href="/app/abonnement" className="btn-primary min-h-12 w-full justify-center text-base"><Ico d={ICONS.lock} size={18} />Débloquer avec Premium</Link>
+                <Link href={upgradeHref("plan-type", `/app/plans-types/${id}`)} className="btn-primary min-h-12 w-full justify-center text-base"><Ico d={ICONS.lock} size={18} />Débloquer avec Premium</Link>
                 <p className="mt-2 text-xs text-spruce/60">Avec Premium, ce plan s&apos;ajuste à tes cibles et s&apos;affiche dans ton journal chaque jour.</p>
               </>
             )}

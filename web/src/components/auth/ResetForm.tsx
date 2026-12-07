@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { takeNext } from "@/lib/carry";
+import { safeNext } from "./LoginForm";
 import { RULES } from "./RegisterForm";
 
 /** New password from the emailed link (?courriel=…&code=…), then automatic sign-in. */
@@ -36,7 +38,8 @@ export function ResetForm() {
     try {
       await api.resetPassword(email, code, password);
       await api.login(email, password).catch(() => {});
-      router.replace("/app");
+      // Back to what was under way when the password was forgotten (a payment, the checkout), else the app.
+      router.replace(safeNext(takeNext()) ?? "/app");
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError && err.status === 429 ? "Trop de tentatives. Patiente quelques minutes." : err instanceof Error ? err.message : "La modification n'a pas fonctionné.");

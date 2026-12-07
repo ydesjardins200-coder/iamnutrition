@@ -7,6 +7,7 @@ import { addDays, fromISO, shortDate, todayISO } from "@/lib/day";
 import { unitLabel } from "@/lib/format";
 import { MICRO_INFO } from "@/lib/micronutrients";
 import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
+import { upgradeHref } from "@/lib/carry";
 
 /**
  * Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday).
@@ -121,7 +122,7 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
           <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-spruce/20 bg-white/70 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-leaf-dark"><Ico d={ICONS.lock} size={20} /></span>
             <p className="min-w-[200px] flex-1 text-sm text-spruce/75">Avec Premium, vois si tu manges assez de fer, de calcium, de vitamine D et des autres, et quels aliments ajouter quand il t&apos;en manque.</p>
-            <Link href="/app/abonnement" className="btn-primary min-h-11 !px-5">Voir Premium</Link>
+            <Link href={upgradeHref("vitamines", "/app/progres")} className="btn-primary min-h-11 !px-5">Voir Premium</Link>
           </div>
         </div>
       )}

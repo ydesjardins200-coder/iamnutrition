@@ -70,7 +70,9 @@ test.describe("Site public", () => {
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fabonnement%2Fpaiement%3Fforfait%3Dyearly$/);
     await expect(page.getByRole("region", { name: "Ton choix" })).toContainText("Premium · 12 mois");
     await page.goBack();
-    // Signing up leads straight to the payment page, the plan still selected.
+    // Signing up leads straight to the payment page, the plan still selected. (This API has no Stripe key: the
+    // request for a payment is left unanswered so the page stays as it opens.)
+    await page.route("**/api/billing/checkout", () => {});
     await page.getByLabel("Adresse courriel").fill(`e2e-forfait-${Date.now()}@test.local`);
     await page.getByLabel("Mot de passe", { exact: true }).fill("Password123");
     await page.getByRole("button", { name: "Créer mon compte et continuer" }).click();
@@ -82,6 +84,10 @@ test.describe("Site public", () => {
   test("l'espace membre exige une connexion", async ({ page }) => {
     await page.goto("/app/journal");
     await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fjournal/);
+    // A payment page reached without a session keeps its chosen duration through the login.
+    await page.goto("/app/abonnement/paiement?forfait=monthly");
+    await expect(page).toHaveURL(/\/connexion\?suivant=%2Fapp%2Fabonnement%2Fpaiement%3Fforfait%3Dmonthly$/);
+    await expect(page.getByRole("region", { name: "Ton choix" })).toContainText("Premium · 1 mois");
   });
 
   test("en-têtes de sécurité", async ({ request }) => {
