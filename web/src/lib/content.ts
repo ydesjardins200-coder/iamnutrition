@@ -3,6 +3,7 @@
 export const FREE_FEATURES = [
   "Calcul de tes calories, protéines, glucides, lipides, eau et fibres",
   "Journal alimentaire : recherche, scan du code-barres, tes aliments et recettes",
+  "Exercices expliqués et séance du jour",
   "Suivi du poids, de l'eau et des habitudes",
   "Bilan de la semaine et rappels sur ton téléphone",
 ];
@@ -11,6 +12,8 @@ export const FREE_FEATURES = [
 export const PREMIUM_LIST: { label: string; soon?: boolean }[] = [
   { label: "Plan de repas hebdomadaire personnalisé, avec liste d'épicerie" },
   { label: "Plans types préparés par I AM NUTRITION, ajustés à tes cibles" },
+  { label: "Programmes d'entraînement de l'équipe" },
+  { label: "Vitamines et minéraux dans ton bilan de la semaine" },
   { label: "Analyses avancées de tes progrès", soon: true },
   { label: "Recettes exclusives", soon: true },
   { label: "Coaching personnalisé par IA", soon: true },

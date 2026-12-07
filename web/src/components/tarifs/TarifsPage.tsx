@@ -26,6 +26,8 @@ const BILLING: Record<string, string> = { monthly: "Facturé 9,99 $ chaque mois"
 const PREMIUM: { label: string; status: Status; icon: string }[] = [
   { label: "Plan de repas hebdomadaire et liste d'épicerie", status: "dispo", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
   { label: "Plans types préparés par I AM NUTRITION, ajustés à tes cibles", status: "dispo", icon: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 12h3M8 16h6" },
+  { label: "Programmes d'entraînement de l'équipe", status: "dispo", icon: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" },
+  { label: "Vitamines et minéraux dans ton bilan de la semaine", status: "dispo", icon: "M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7ZM7 10l7 7" },
   { label: "Analyses avancées de tes progrès", status: "dev", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { label: "Recettes exclusives", status: "dev", icon: "M5 11h14a7 7 0 0 1-14 0ZM9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3" },
   { label: "Coaching personnalisé par IA", status: "venir", icon: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z" },

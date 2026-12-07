@@ -456,3 +456,52 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
    Measured with Lighthouse: /60 gave 3.8:1 on white, text-leaf 4.1:1. Icons using these classes just get a bit darker. */
 :is(.text-spruce\/45, .text-spruce\/50, .text-spruce\/55, .text-spruce\/60, .text-spruce\/65) { color: color-mix(in oklab, var(--spruce) 70%, transparent); }
 :root:not([data-theme="dark"]) .text-leaf { color: var(--leaf-dark); }
+
+/* ---------- Home page (2026 redesign): loops and small effects. All of them stop under "reduce motion". ---------- */
+@keyframes nav-drop { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
+.nav-drop { animation: nav-drop 600ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes hero-breathe { from { transform: scale(1); } to { transform: scale(1.05); } }
+.hero-breathe { transform-origin: 72% 45%; animation: hero-breathe 18s ease-in-out both alternate infinite; }
+/* A band of light that crosses a button every few seconds. */
+.home-sheen { position: relative; overflow: hidden; }
+.home-sheen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .32) 50%, transparent 65%);
+  animation: home-sheen 5.5s ease-in-out infinite;
+}
+@keyframes home-sheen { 0%, 60% { transform: translateX(-130%); } 85%, 100% { transform: translateX(130%); } }
+@keyframes home-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+.home-nudge { display: inline-flex; animation: home-nudge 1.6s ease-in-out infinite; }
+@keyframes home-ping { 0% { transform: scale(1); opacity: .7; } 75%, 100% { transform: scale(2.4); opacity: 0; } }
+.home-ping { animation: home-ping 2.4s cubic-bezier(.2,.8,.2,1) infinite; }
+@keyframes home-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(60px, 40px) scale(1.25); } }
+.home-drift { animation: home-drift 14s ease-in-out infinite alternate; }
+@keyframes home-burst { from { box-shadow: 0 0 0 0 rgb(214 235 196 / .9); } to { box-shadow: 0 0 0 16px rgb(214 235 196 / 0); } }
+.home-burst { animation: home-burst 900ms ease-out 150ms both; }
+@keyframes home-pulse { 0% { box-shadow: 0 0 0 0 rgb(214 235 196 / .55); } 70%, 100% { box-shadow: 0 0 0 18px rgb(214 235 196 / 0); } }
+.home-pulse { animation: home-pulse 2.6s ease-out infinite; }
+@keyframes home-shimmer { 0%, 55% { background-position: 160% 0; } 100% { background-position: -80% 0; } }
+.home-shimmer {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .75) 50%, transparent 70%);
+  background-size: 220% 100%; background-repeat: no-repeat; animation: home-shimmer 4.5s ease-in-out infinite;
+}
+/* Premium card: a ring of light that turns slowly around it (plain ring where @property is not supported). */
+@property --aura { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes home-aura { to { --aura: 360deg; } }
+.home-aura::before, .home-aura::after {
+  content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 28px;
+  background: conic-gradient(from var(--aura), #3e8e41, #d6ebc4 18%, #12372a 40%, #3e8e41 62%, #d6ebc4 82%, #3e8e41);
+  animation: home-aura 7s linear infinite;
+}
+.home-aura::after { inset: 6px; filter: blur(22px); opacity: .55; }
+/* "Une journée" photo strip on phones: wider than the screen, it slides to the object of the moment (--x). */
+.day-pan { transform: translateX(clamp(calc(100vw - 820px), calc(50vw - var(--x)), 0px)); transition: transform 900ms cubic-bezier(.2,.8,.2,1); }
+/* Questions: the answer opens smoothly where the browser can animate to an automatic height. */
+.home-faq { interpolate-size: allow-keywords; }
+.home-faq details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 420ms cubic-bezier(.2,.8,.2,1), opacity 320ms, content-visibility 420ms allow-discrete; }
+.home-faq details[open]::details-content { block-size: auto; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-drop, .hero-breathe, .home-sheen::after, .home-nudge, .home-ping, .home-drift, .home-burst, .home-pulse, .home-shimmer, .home-aura::before, .home-aura::after { animation: none; }
+  .home-shimmer { background-image: none; }
+  .day-pan { transition: none; }
+}
