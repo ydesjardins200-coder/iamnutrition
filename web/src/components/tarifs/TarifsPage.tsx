@@ -7,11 +7,10 @@ import bowl from "@/assets/heroes/tarifs-bol.jpg";
 import { FREE_FEATURES } from "@/lib/content";
 import { PLANS } from "@/lib/format";
 import { useCheckout } from "@/lib/useCheckout";
-import { usePrefersReducedMotion } from "../hero/shared";
 import { Arrow, Reveal, StatusChip, type Status } from "../marketing/Blocks";
+import { PageHero } from "../marketing/PageHero";
 import { StickyCta } from "../marketing/PhotoHero";
 import { LogScreen } from "../phone/PocketScreens";
-import { motion } from "motion/react";
 
 /*
  * /tarifs V2: choose a plan quickly and with confidence.
@@ -60,44 +59,26 @@ const FAQ = [
 ];
 
 export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
-  const reduced = usePrefersReducedMotion();
-  const item = (i: number) => ({
-    initial: reduced ? false : { opacity: 0, y: 18 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6, delay: 0.1 + i * 0.08, ease: [0.2, 0.8, 0.2, 1] as const },
-  });
-
   return (
     <div className="tarifs-v2 relative isolate overflow-hidden">
       <StickyCta text="Gratuit pour commencer." primary={{ href: "/inscription", label: "Commencer gratuitement" }} secondary={{ href: "#forfaits", label: "Voir les forfaits" }} />
 
-      {/* ---------- Hero (light, food photo secondary) ---------- */}
-      <section className="relative">
-        <motion.div aria-hidden initial={reduced ? false : { opacity: 0, x: 40, scale: 1.04 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
-          className="absolute inset-y-0 right-0 hidden w-[48%] lg:block">
-          <Image src={bowl} alt="" fill priority placeholder="blur" sizes="48vw" className="object-cover object-[50%_45%]" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,#f4f7f1_0%,rgba(244,247,241,.75)_16%,rgba(244,247,241,0)_42%),linear-gradient(0deg,#f4f7f1_0%,rgba(244,247,241,0)_30%),linear-gradient(180deg,#f4f7f1_0%,rgba(244,247,241,0)_18%)]" />
-        </motion.div>
-        <div className="relative mx-auto max-w-[1240px] px-6 pb-12 pt-12 sm:px-8 lg:min-h-[520px] lg:pb-16 lg:pt-20">
-          <motion.p {...item(0)} className="text-sm font-semibold text-leaf">Tarifs</motion.p>
-          <motion.h1 {...item(1)} className="mt-3 max-w-[16ch] font-display text-[2.6rem] font-extrabold leading-[1.02] text-spruce sm:text-6xl xl:text-[4.2rem]">Une meilleure version de toi, à ton rythme.</motion.h1>
-          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Commence gratuitement et passe à Premium quand tu veux. Un seul Premium, trois durées : seule la durée change.</motion.p>
-          <motion.div {...item(3)} className="mt-8 flex flex-wrap gap-3">
-            <a href="#forfaits" className="btn-primary min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Voir les forfaits <Arrow /></a>
-            <Link href="/calculateur" className="btn-ghost min-h-12 border-white bg-white/80 !px-6">Calculer mes besoins</Link>
-          </motion.div>
-          <motion.ul {...item(4)} className="mt-10 grid max-w-xl grid-cols-2 gap-4 sm:grid-cols-4">
-            {[["Gratuit pour commencer", "M5 19c0-8 5.5-13 14-14-.5 8.5-5.5 13.5-14 14ZM5 19c3-4 6-7 10-9"], ["Annulable en tout temps", "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"], ["Paiement sécurisé par Stripe", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"], ["Sur téléphone et ordinateur", "M7 2.5h10v19H7zM11 18.5h2"]].map(([t, d]) => (
-              <li key={t} className="flex flex-col items-start gap-2 text-sm text-spruce">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white bg-white/80 text-leaf shadow-[0_8px_16px_-12px_rgba(18,55,42,.6)]">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
-                </span>{t}
-              </li>
-            ))}
-          </motion.ul>
-          {notice && <div className="mt-6 max-w-lg">{notice}</div>}
-        </div>
-      </section>
+      {/* ---------- Hero ---------- */}
+      <PageHero kicker="Tarifs" lines={["Une meilleure", "version de toi,"]} accent="à ton rythme."
+        lead="Commence gratuitement et passe à Premium quand tu veux. Un seul Premium, trois durées : seule la durée change."
+        primary={{ href: "#forfaits", label: "Voir les forfaits" }} secondary={{ href: "/calculateur", label: "Calculer mes besoins" }}
+        ticks={["Gratuit pour commencer", "Annulable en tout temps", "Paiement sécurisé par Stripe"]}
+        visual={
+          <div className="relative mx-auto h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[380px] lg:h-[440px]">
+            <div className="hero-breathe absolute inset-0"><Image src={bowl} alt="Bol de saumon, avocat et légumes" fill priority placeholder="blur" sizes="(min-width: 1024px) 590px, 94vw" className="object-cover object-[50%_45%]" /></div>
+            <div className="hero-bob absolute bottom-5 left-5 flex items-center gap-3 rounded-2xl border border-white/70 bg-white/90 py-2.5 pl-2.5 pr-4 shadow-[0_18px_40px_-18px_rgba(18,55,42,.55)] backdrop-blur-md">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-sprout-2 font-display text-sm font-bold text-spruce">0 $</span>
+              <span className="flex flex-col leading-tight"><span className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-leaf-dark">Gratuit</span><span className="text-[0.88rem] font-semibold text-spruce">Sans carte de crédit</span></span>
+            </div>
+          </div>
+        }>
+        {notice && <div className="max-w-lg">{notice}</div>}
+      </PageHero>
 
       {/* ---------- 4 plans ---------- */}
       <section id="forfaits" aria-labelledby="forfaits-titre" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pt-8 sm:px-8">
@@ -116,7 +97,7 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
             <ul className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               {PREMIUM.map((p) => (
                 <li key={p.label} className="flex items-start gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout/70 text-spruce">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-spruce">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={p.icon} /></svg>
                   </span>
                   <span><span className="block font-semibold text-spruce">{p.label}</span><span className="mt-1 block"><StatusChip s={p.status} /></span></span>
@@ -165,7 +146,7 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
           <div className="plan-glass grid items-center gap-8 overflow-hidden rounded-[30px] p-6 sm:grid-cols-[auto_1fr] sm:p-10 lg:gap-14">
             <div className="mx-auto hidden rotate-[-4deg] drop-shadow-[0_30px_40px_rgba(18,55,42,.22)] sm:block sm:[zoom:0.6] lg:-mb-24 lg:[zoom:0.72]"><LogScreen /></div>
             <div>
-              <p className="text-sm font-semibold text-leaf">Prêt à commencer?</p>
+              <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Prêt à commencer?</p>
               <h2 className="mt-2 font-display text-3xl font-bold leading-tight text-spruce sm:text-[2.4rem]">Calcule tes besoins et découvre I AM NUTRITION.</h2>
               <p className="mt-3 max-w-lg text-lg text-spruce/75">Deux minutes, gratuit, sans compte. Tu passeras à Premium quand tu seras prêt.</p>
               <Link href="/calculateur" className="btn-primary mt-7 min-h-12 !px-6 text-base">Calculer mes besoins gratuitement <Arrow /></Link>
@@ -177,7 +158,7 @@ export function TarifsPage({ notice }: { notice?: React.ReactNode }) {
       {/* ---------- FAQ ---------- */}
       <section id="faq" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pb-8 pt-20 sm:px-8 lg:pt-28" aria-labelledby="faq-tarifs">
         <Reveal>
-          <p className="text-sm font-semibold text-leaf">Questions fréquentes</p>
+          <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Questions fréquentes</p>
           <h2 id="faq-tarifs" className="mt-2 font-display text-3xl font-bold text-spruce sm:text-[2.6rem]">Tout ce que tu dois savoir.</h2>
           <FaqGrid />
           <p className="mt-5 text-sm text-spruce/65">

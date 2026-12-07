@@ -249,16 +249,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 .pricing-bg { background: #f4f7f1 url("/images/pricing/fond-mobile.webp") center / cover no-repeat; }
 @media (min-width: 768px) { .pricing-bg { background-image: url("/images/pricing/fond-desktop.webp"); } }
 .plan-glass {
-  background: rgb(255 255 255 / .66);
-  border: 1px solid rgb(255 255 255 / .8);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .95), 0 26px 50px -32px rgb(18 55 42 / .45), 0 2px 6px rgb(18 55 42 / .04);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
-  backdrop-filter: blur(18px) saturate(130%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 50px -40px rgb(18 55 42 / .5);
 }
 .plan-best {
-  background: radial-gradient(120% 80% at 80% 0%, #2a6448 0%, #12372a 55%, #0d2a1f 100%);
-  border: 1px solid rgb(214 235 196 / .35);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 6px rgb(214 235 196 / .18), 0 34px 60px -28px rgb(18 55 42 / .75);
+  background: var(--spruce);
+  border: 1px solid var(--spruce);
+  box-shadow: 0 0 0 5px rgb(214 235 196 / .55), 0 34px 60px -30px rgb(18 55 42 / .7);
 }
 @media (min-width: 1280px) { .plan-best { transform: translateY(-8px); } .plan-best.plan-lift:hover { transform: translateY(-12px); } }
 
@@ -267,15 +265,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 @media (min-width: 768px) { .features-bg { background-image: url("/images/features/fond-desktop.webp"); background-size: 100% auto; background-repeat: repeat-y; } }
 /* Light sage band with low, discreet waves at the top and bottom. */
 .features-tint { background: linear-gradient(180deg, rgb(214 235 196 / 0) 0%, rgb(214 235 196 / .32) 18%, rgb(214 235 196 / .32) 82%, rgb(214 235 196 / 0) 100%); }
-/* V2: continuous light background, soft sage halos, no repeated bands. */
-.features-v2 {
-  background:
-    radial-gradient(900px 600px at 88% 6%, rgb(214 235 196 / .75), transparent 70%),
-    radial-gradient(700px 520px at 6% 34%, rgb(214 235 196 / .45), transparent 70%),
-    radial-gradient(800px 600px at 92% 62%, rgb(214 235 196 / .4), transparent 70%),
-    radial-gradient(700px 520px at 10% 88%, rgb(214 235 196 / .4), transparent 70%),
-    #f4f7f1;
-}
+/* Inner pages: the plain page background, like the home page. */
+.features-v2 { background: var(--paper); }
 .features-tint::before {
   content: ""; position: absolute; inset: 0 0 auto; height: 64px; pointer-events: none;
   background: url("/backgrounds/vague-fonctionnalites.svg") center / 100% 100% no-repeat; opacity: .5; transform: scaleY(-1);
@@ -308,12 +299,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
 
 /* ---------- /tarifs V2 ---------- */
 .tarifs-v2 { background: #f4f7f1; }
-.tarifs-v2::before {
-  content: ""; position: absolute; inset: 520px 0 0; z-index: -1; pointer-events: none;
-  background: url("/images/pricing/vagues.svg") top / 100% 1400px no-repeat, url("/images/pricing/fond-desktop.webp") top / 100% auto repeat-y;
-  opacity: .9;
-}
-
 /* Interactive phone demos: larger touch area for the small buttons on touch screens, without changing the visual. */
 @media (pointer: coarse) {
   .phone-ui button:not([class~="absolute"]):not([class~="fixed"]) { position: relative; }

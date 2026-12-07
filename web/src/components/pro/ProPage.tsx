@@ -1,11 +1,10 @@
 "use client";
 
-import { motion } from "motion/react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { PageHero } from "../marketing/PageHero";
 import { StickyCta } from "../marketing/PhotoHero";
 import { Arrow, Bullet, Glass, Reveal, StatusChip } from "../marketing/Blocks";
-import { usePrefersReducedMotion } from "../hero/shared";
 import { PlanScreen } from "../phone/PocketScreens";
 import { ProAccessForm } from "./ProAccessForm";
 import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./ProScreens";
@@ -43,43 +42,17 @@ const FAQ = [
 ] as const;
 
 export function ProPage() {
-  const reduced = usePrefersReducedMotion();
-  const item = (i: number) => ({
-    initial: reduced ? false : { opacity: 0, y: 18 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6, delay: 0.1 + i * 0.08, ease: [0.2, 0.8, 0.2, 1] as const },
-  });
-
   return (
     <div className="relative isolate overflow-hidden">
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
       <StickyCta text="Le portail pro est ouvert sur demande." primary={{ href: "#acces", label: "Demander un accès pro" }} />
 
       {/* ---------------- Hero ---------------- */}
-      <section className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-6 pb-14 pt-10 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:pb-20 lg:pt-16">
-        <div>
-          <motion.p {...item(0)} className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Pour les professionnels</motion.p>
-          <motion.h1 {...item(1)} className="mt-3 font-display text-[2.5rem] font-extrabold leading-[1.03] text-spruce sm:text-[3.4rem] xl:text-[3.9rem]">
-            Un outil complet pour mieux accompagner tes clients.
-          </motion.h1>
-          <motion.p {...item(2)} className="mt-5 max-w-lg text-lg text-spruce/80">Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est ouvert sur demande : on active ton accès après vérification.</motion.p>
-          <motion.div {...item(3)} className="mt-6"><StatusChip s="dispo" /></motion.div>
-          <motion.div {...item(4)} className="mt-6 flex flex-wrap items-center gap-4">
-            <a href="#acces" className="btn-primary min-h-12 !px-6 text-base shadow-[0_14px_30px_-12px_rgba(62,142,65,.8)]">Demander un accès pro <Arrow /></a>
-            <a href="#parcours" className="inline-flex min-h-12 items-center font-semibold text-spruce underline-offset-4 hover:underline">Voir l&apos;aperçu du portail</a>
-          </motion.div>
-          <motion.ul {...item(5)} className="mt-9 grid max-w-lg grid-cols-3 gap-3 text-center text-[13px] leading-snug text-spruce">
-            {[["Même calcul que la méthode d'origine", "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2"], ["1 100+ aliments de Santé Canada", "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"], ["Pensé pour la Loi 25", "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"]].map(([t, d]) => (
-              <li key={t} className="flex flex-col items-center gap-2">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white bg-white/80 text-leaf shadow-[0_8px_16px_-12px_rgba(18,55,42,.6)]"><Svg d={d} /></span>{t}
-              </li>
-            ))}
-          </motion.ul>
-        </div>
-        <motion.div initial={reduced ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
-          <Laptop active={1}><HeroDashboard /></Laptop>
-        </motion.div>
-      </section>
+      <PageHero wideVisual kicker="Pour les professionnels" lines={["Un outil complet", "pour mieux accompagner"]} accent="tes clients."
+        lead="Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est ouvert sur demande : on active ton accès après vérification."
+        primary={{ href: "#acces", label: "Demander un accès pro" }} secondary={{ href: "#parcours", label: "Voir l'aperçu du portail" }}
+        ticks={["Même moteur de calcul que l'app", "1 100+ aliments de Santé Canada", "Pensé pour la Loi 25"]}
+        visual={<Laptop active={1}><HeroDashboard /></Laptop>} />
 
       {/* ---------------- Journey + central demo ---------------- */}
       <Journey />
@@ -87,7 +60,7 @@ export function ProPage() {
       {/* ---------------- Pro + client ---------------- */}
       <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:py-28">
         <Reveal>
-          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Une expérience connectée</p>
+          <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Une expérience connectée</p>
           <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Toi et tes clients, sur la même plateforme.</h2>
           <p className="mt-4 max-w-md text-lg text-spruce/75">Tu bâtis le plan dans le portail; ton client le retrouve dans l&apos;app I AM NUTRITION. Avec son consentement, tu suis son journal, ses pesées et ses habitudes.</p>
           <div className="mt-4"><StatusChip s="dispo" /></div>
@@ -115,7 +88,7 @@ export function ProPage() {
             <li key={t.title}>
               <Reveal delay={i % 3} className="h-full">
                 <Glass className="flex h-full gap-4 p-5">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout/70 text-spruce"><Svg d={t.icon} /></span>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-spruce"><Svg d={t.icon} /></span>
                   <div>
                     <h3 className="font-semibold text-spruce">{t.title}</h3>
                     <p className="mt-1 text-sm text-spruce/70">{t.text}</p>
@@ -131,7 +104,7 @@ export function ProPage() {
       {/* ---------------- Form + FAQ ---------------- */}
       <section id="acces" className="relative mx-auto grid max-w-[1240px] scroll-mt-24 gap-10 px-6 pb-20 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:pb-28">
         <Reveal>
-          <div className="overflow-hidden rounded-[32px] bg-[radial-gradient(circle_at_85%_10%,#2f6e48,#12372a_55%,#0b2419)] p-1.5 shadow-[0_40px_80px_-40px_rgba(6,24,17,.8)]">
+          <div className="overflow-hidden rounded-[32px] bg-spruce p-1.5 shadow-[0_34px_60px_-36px_rgba(18,55,42,.7)]">
             <div className="px-6 pb-5 pt-7 text-white sm:px-8">
               <h2 className="font-display text-3xl font-bold sm:text-[2.4rem]">Demande ton accès pro.</h2>
               <p className="mt-2 max-w-md text-sprout/85">Trois champs, aucun engagement. Utilise le courriel de ton compte : on t&apos;écrit dès que ton accès est activé.</p>
@@ -141,7 +114,7 @@ export function ProPage() {
         </Reveal>
         <Reveal delay={1}>
           <h2 className="font-display text-2xl font-bold text-spruce sm:text-3xl">Questions fréquentes</h2>
-          <div className="mt-5 divide-y divide-spruce/10 rounded-[22px] bg-white/70 px-5 ring-1 ring-white">
+          <div className="mt-5 divide-y divide-spruce/10 rounded-[22px] border border-line bg-surface px-5">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group py-4">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-spruce [&::-webkit-details-marker]:hidden">
@@ -168,10 +141,10 @@ function Journey() {
     e.preventDefault(); setStep(next); refs.current[next]?.focus();
   };
   return (
-    <section id="parcours" className="relative scroll-mt-24 bg-white/45 py-20 lg:py-28">
+    <section id="parcours" className="relative scroll-mt-24 bg-sprout-2 py-20 lg:py-28">
       <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
         <Reveal className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Un parcours simple</p>
+          <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Un parcours simple</p>
           <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Tout ce qu&apos;il te faut, au même endroit.</h2>
           <p className="mt-4 text-lg text-spruce/75">De l&apos;évaluation au suivi, chaque étape a sa place dans le portail. Choisis une étape pour la voir.</p>
         </Reveal>

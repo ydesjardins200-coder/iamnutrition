@@ -29,7 +29,7 @@ export default function ContactPage() {
     <div className="relative isolate overflow-hidden">
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
       <section className="mx-auto max-w-[1240px] px-6 pb-10 pt-12 sm:px-8 lg:pt-20">
-        <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Contact</p>
+        <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Contact</p>
         <h1 className="mt-3 font-display text-[2.4rem] font-extrabold leading-[1.05] text-spruce sm:text-5xl lg:text-6xl">Nous joindre</h1>
         <p className="mt-4 max-w-xl text-lg text-spruce/75">
           {ready ? <>Écris-nous à <a href={`mailto:${SITE.email}`} className="font-semibold text-spruce underline">{SITE.email}</a>. On répond en général dans un jour ouvrable.</> : "Choisis le sujet qui te concerne. Notre adresse courriel sera ajoutée ici sous peu."}
@@ -38,7 +38,7 @@ export default function ContactPage() {
       <section className="mx-auto grid max-w-[1240px] gap-4 px-6 pb-16 sm:px-8 md:grid-cols-3">
         {topics.map((t) => (
           <div key={t.title} className="plan-glass flex flex-col rounded-[26px] p-6">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sprout/70 text-spruce">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sprout-2 text-spruce">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={t.icon} /></svg>
             </span>
             <h2 className="mt-4 font-display text-xl font-bold text-spruce">{t.title}</h2>

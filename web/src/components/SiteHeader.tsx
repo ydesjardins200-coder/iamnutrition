@@ -9,7 +9,7 @@ import { CartButton } from "./shop/CartDrawer";
 
 const NAV = [
   { href: "/fonctionnalites", label: "Nutrition" },
-  { href: "/#exercice", label: "Exercice" },
+  { href: "/fonctionnalites#exercice", label: "Exercice" },
   { href: "/#supplements", label: "Produits" },
   { href: "/professionnels", label: "Pour les pros" },
   { href: "/tarifs", label: "Tarifs" },

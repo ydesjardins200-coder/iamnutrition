@@ -13,7 +13,7 @@ export function Logo({ className = "", light = false, height = 40 }: { className
 export { SiteHeader } from "./SiteHeader";
 
 const FOOTER = [
-  { title: "L'app", links: [["/fonctionnalites", "Nutrition"], ["/#exercice", "Exercice"], ["/#supplements", "Produits"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
+  { title: "L'app", links: [["/fonctionnalites", "Nutrition"], ["/fonctionnalites#exercice", "Exercice"], ["/#supplements", "Produits"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
   { title: "L'équipe", links: [["/a-propos", "À propos"], ["/professionnels", "Pour les pros"], ["/professionnels#acces", "Demander un accès pro"], ["/contact", "Contact"]] },
   { title: "Légal", links: [["/conditions", "Conditions d'utilisation"], ["/confidentialite", "Confidentialité"], ["/avis-legal", "Avis légal"]] },
 ];
