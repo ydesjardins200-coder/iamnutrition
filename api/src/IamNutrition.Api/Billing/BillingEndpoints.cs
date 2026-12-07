@@ -10,8 +10,12 @@ namespace IamNutrition.Api.Billing;
 
 public static class BillingEndpoints
 {
-    public sealed record CheckoutRequest(string Plan);
+    /// <summary>Embedded: the payment page is shown inside the app (no redirect); the answer then carries a client secret instead of a URL.</summary>
+    public sealed record CheckoutRequest(string Plan, bool Embedded = false);
     public sealed record UrlResponse(string Url);
+    /// <summary>Url for the page hosted by Stripe, ClientSecret for the page embedded in ours: one or the other.</summary>
+    public sealed record CheckoutResponse(string? Url, string? ClientSecret);
+    public sealed record BillingConfig(string? PublishableKey, bool TestMode);
     /// <summary>TestMode: the Stripe key is a test key, the app may show the test-card shortcuts.</summary>
     public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, bool TestMode = false);
 
@@ -25,6 +29,9 @@ public static class BillingEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId);
             return Status(sub, opt.Value, clock.GetUtcNow());
         }).RequireAuthorization();
+
+        // What the browser needs to show Stripe's payment page inside the app (nothing secret here).
+        g.MapGet("/config", (IOptions<StripeOptions> opt) => new BillingConfig(opt.Value.UsablePublishableKey, opt.Value.IsTestMode)).AllowAnonymous();
 
         g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe) =>
         {
@@ -44,8 +51,11 @@ public static class BillingEndpoints
                 Customer = sub.StripeCustomerId,
                 ClientReferenceId = userId.ToString(),
                 LineItems = [new() { Price = priceId, Quantity = 1 }],
-                SuccessUrl = $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
-                CancelUrl = $"{webUrl}/tarifs?annule=1",
+                // Embedded in our page: one return address. Hosted by Stripe: where to come back after paying, or giving up.
+                UiMode = req.Embedded ? EmbeddedPage : null,
+                ReturnUrl = req.Embedded ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
+                SuccessUrl = req.Embedded ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
+                CancelUrl = req.Embedded ? null : $"{webUrl}/tarifs?annule=1",
                 AllowPromotionCodes = true,
                 Locale = "fr-CA",
                 AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
@@ -56,7 +66,7 @@ public static class BillingEndpoints
                     Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
                 },
             });
-            return Results.Ok(new UrlResponse(session.Url));
+            return Results.Ok(new CheckoutResponse(session.Url, session.ClientSecret));
         }).RequireAuthorization();
 
         g.MapPost("/portal", async (HttpContext http, AppDbContext db, IConfiguration config, IStripeClient stripe) =>
@@ -115,6 +125,9 @@ public static class BillingEndpoints
     private static BillingStatus Status(Subscription? sub, StripeOptions o, DateTimeOffset now) => sub is null
         ? new BillingStatus(false, "none", null, null, false, o.IsTestMode)
         : new BillingStatus(sub.IsPremium(now), sub.Status, o.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, o.IsTestMode);
+
+    /// <summary>Checkout Session ui_mode for the full payment page shown inside our own page.</summary>
+    internal const string EmbeddedPage = "embedded_page";
 
     private static string WebUrl(IConfiguration config) => (config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/');
 

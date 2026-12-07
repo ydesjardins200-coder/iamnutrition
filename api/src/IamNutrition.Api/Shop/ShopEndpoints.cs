@@ -11,7 +11,8 @@ namespace IamNutrition.Api.Shop;
 public static class ShopEndpoints
 {
     /// <param name="From">"app" = started in the member's app: Stripe comes back to /app/produits.</param>
-    public sealed record CheckoutRequest(List<CartItem>? Items, string? From = null);
+    /// <summary>Embedded: the payment page is shown inside our pages (no redirect), see <see cref="BillingEndpoints.CheckoutResponse"/>.</summary>
+    public sealed record CheckoutRequest(List<CartItem>? Items, string? From = null, bool Embedded = false);
     /// <summary>TestMode: the Stripe key is a test key (the app may offer the test card and address).</summary>
     public sealed record QuickStatus(bool Ready, QuickCard? Card, QuickAddress? Shipping, bool TestMode = false);
     public sealed record QuickRequest(List<CartItem>? Items, long? ExpectedTotalCents = null, string? RequestKey = null);
@@ -62,6 +63,7 @@ public static class ShopEndpoints
             // A member pays as their Stripe customer: the card and the delivery address stay there for the next order (one click).
             var customerId = member ? (await BillingEndpoints.GetOrCreateCustomerAsync(db, stripe, http.User.UserId(), http.User.Identity?.Name)).StripeCustomerId : null;
             var inApp = member && req.From == "app";
+            var thanks = inApp ? $"{webUrl}/app/produits?merci=1" : $"{webUrl}/boutique/merci?session_id={{CHECKOUT_SESSION_ID}}";
             var session = await new SessionService(stripe).CreateAsync(new SessionCreateOptions
             {
                 Mode = "payment",
@@ -95,11 +97,13 @@ public static class ShopEndpoints
                 ],
                 PhoneNumberCollection = new SessionPhoneNumberCollectionOptions { Enabled = true },
                 AutomaticTax = s.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
-                SuccessUrl = inApp ? $"{webUrl}/app/produits?merci=1" : $"{webUrl}/boutique/merci?session_id={{CHECKOUT_SESSION_ID}}",
-                CancelUrl = inApp ? $"{webUrl}/app/produits" : $"{webUrl}/#supplements",
+                UiMode = req.Embedded ? BillingEndpoints.EmbeddedPage : null,
+                ReturnUrl = req.Embedded ? thanks : null,
+                SuccessUrl = req.Embedded ? null : thanks,
+                CancelUrl = req.Embedded ? null : inApp ? $"{webUrl}/app/produits" : $"{webUrl}/#supplements",
                 Metadata = new Dictionary<string, string> { ["kind"] = "shop" },
             });
-            return Results.Ok(new BillingEndpoints.UrlResponse(session.Url));
+            return Results.Ok(new BillingEndpoints.CheckoutResponse(session.Url, session.ClientSecret));
         }).AllowAnonymous();
 
         // "Mes commandes": read from Stripe each time (we keep no copy of the orders).

@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { shopCheckoutUrl } from "@/lib/shopCheckout";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
 import { usePrefersReducedMotion } from "../hero/shared";
@@ -44,7 +45,7 @@ export function CartDrawer() {
     try {
       const items = lines.filter((l) => catalog.products.some((p) => p.id === l.id))
         .map((l) => ({ id: l.id, qty: l.qty, unitPriceCents: catalog.products.find((p) => p.id === l.id)?.priceCents ?? 0 }));
-      window.location.href = (await api.shopCheckout(items)).url;
+      window.location.href = await shopCheckoutUrl(items);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409
         ? "Les prix ont changé. Rafraîchis la page pour voir les prix à jour."

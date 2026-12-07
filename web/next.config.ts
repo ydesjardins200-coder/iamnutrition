@@ -6,17 +6,20 @@ const apiUrl = (process.env.API_URL ?? "http://localhost:5080").replace(/\/$/, "
 const dev = process.env.NODE_ENV !== "production";
 
 // Content Security Policy: only our own scripts, styles, images and API. Next.js needs inline scripts and styles.
+// The one outside party is Stripe, for the payment page shown inside ours (Stripe.js, its frames, Link):
+// the list is the one Stripe documents (docs.stripe.com/security/guide#content-security-policy).
+const stripeJs = "https://js.stripe.com https://*.js.stripe.com";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://*.stripe.com https://*.link.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com",
   "media-src 'self' blob:",
   "worker-src 'self'",
   "manifest-src 'self'",
-  "frame-src 'none'",
+  `frame-src ${stripeJs} https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -30,7 +33,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Camera: barcode scan and meal photo; microphone: « Dis-le en une phrase » (dictation). Our own pages only.
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  // payment: Apple Pay and Google Pay in Stripe's payment page.
+  { key: "Permissions-Policy", value: 'camera=(self), microphone=(self), geolocation=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com"), usb=(), interest-cohort=()' },
   ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]),
 ];
 

@@ -66,6 +66,30 @@ public sealed class TestPaymentsTests(ApiFactory factory) : IClassFixture<ApiFac
     public void Test_mode_is_only_a_stripe_test_key(string key, bool expected) =>
         Assert.Equal(expected, new StripeOptions { SecretKey = key }.IsTestMode);
 
+    [Theory]
+    [InlineData("sk_test_abc", "pk_test_abc", "pk_test_abc")]
+    [InlineData("sk_live_abc", "pk_live_abc", "pk_live_abc")]
+    [InlineData("sk_live_abc", "pk_test_abc", null)] // a mixed pair cannot pay: the hosted page is used instead
+    [InlineData("sk_test_abc", "pk_live_abc", null)]
+    [InlineData("sk_test_abc", "", null)]
+    [InlineData("", "pk_test_abc", null)]
+    [InlineData("sk_test_abc", "sk_test_abc", null)] // a secret key pasted in the wrong place is never handed to the browser
+    public void The_publishable_key_is_given_only_with_a_secret_key_of_the_same_kind(string secret, string publishable, string? expected) =>
+        Assert.Equal(expected, new StripeOptions { SecretKey = secret, PublishableKey = publishable }.UsablePublishableKey);
+
+    [Fact]
+    public async Task The_payment_setup_is_public_and_holds_nothing_secret()
+    {
+        var anonymous = await factory.NewClient().GetFromJsonAsync<JsonElement>("/api/billing/config");
+        Assert.Equal(JsonValueKind.Null, anonymous.GetProperty("publishableKey").ValueKind); // none set in the tests
+        Assert.True(anonymous.GetProperty("testMode").GetBoolean());
+        var withKey = factory.WithWebHostBuilder(b => b.UseSetting("Stripe:PublishableKey", "pk_test_for_the_browser"));
+        var raw = await withKey.CreateClient().GetStringAsync("/api/billing/config");
+        Assert.Contains("pk_test_for_the_browser", raw);
+        Assert.DoesNotContain("sk_test", raw);
+        Assert.DoesNotContain("whsec", raw);
+    }
+
     [Fact]
     public async Task With_a_test_key_one_touch_starts_premium_on_the_test_card()
     {
