@@ -15,9 +15,9 @@ const A = ({ c, className, children }: { c: Cta; className: string; children: Re
  * small green kicker, big title whose lines rise one after the other, an accent line underlined by a stroke that
  * draws itself, lead, two rounded buttons, ticks. `visual` sits at the right (under the text on phones).
  */
-export function PageHero({ kicker, lines, accent, lead, primary, secondary, ticks, visual, children, wideVisual = false }: {
-  kicker: string; lines: string[]; accent?: string; lead: string; primary: Cta; secondary?: Cta; ticks?: string[];
-  visual?: React.ReactNode; children?: React.ReactNode; wideVisual?: boolean;
+export function PageHero({ kicker, lines, accent, lead, primary, secondary, ticks, visual, children, wideVisual = false, compact = false }: {
+  kicker: string; lines: string[]; accent?: string; lead: string; primary?: Cta; secondary?: Cta; ticks?: string[];
+  visual?: React.ReactNode; children?: React.ReactNode; wideVisual?: boolean; compact?: boolean;
 }) {
   const enter = (i: number) => ({
     initial: { opacity: 0, y: 22 },
@@ -27,7 +27,7 @@ export function PageHero({ kicker, lines, accent, lead, primary, secondary, tick
   const n = lines.length;
 
   return (
-    <section className={`mx-auto grid w-full max-w-[1240px] items-center gap-10 px-5 pb-12 pt-8 sm:px-8 lg:gap-12 lg:pb-20 lg:pt-14 ${visual ? (wideVisual ? "lg:grid-cols-[0.9fr_1.1fr]" : "lg:grid-cols-2") : ""}`}>
+    <section className={`mx-auto grid w-full max-w-[1240px] items-center gap-10 px-5 pt-8 sm:px-8 lg:gap-12 ${compact ? "pb-8 lg:pb-10 lg:pt-8" : "pb-12 lg:pb-20 lg:pt-14"} ${visual ? (wideVisual ? "lg:grid-cols-[0.9fr_1.1fr]" : "lg:grid-cols-2") : ""}`}>
       <div className="flex flex-col gap-5">
         <motion.p {...enter(0)} className="text-[0.78rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">{kicker}</motion.p>
         <h1 className={`font-display text-[2.3rem] font-bold leading-[1.04] sm:text-[3.1rem] xl:text-[3.75rem] ${visual ? "" : "max-w-[18ch]"}`}>
@@ -49,14 +49,16 @@ export function PageHero({ kicker, lines, accent, lead, primary, secondary, tick
           )}
         </h1>
         <motion.p {...enter(4)} className="max-w-[32em] text-[1.06rem] leading-relaxed text-[#33503f] sm:text-lg">{lead}</motion.p>
+        {primary && (
         <motion.div {...enter(5)} className="mt-1 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <A c={primary} className="home-sheen group inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-full bg-leaf-dark px-7 text-base font-semibold text-white shadow-[0_16px_34px_-14px_rgba(47,114,50,.9)] transition hover:bg-spruce">
-            {primary.label}<span className="transition-transform duration-300 group-hover:translate-x-1"><ArrowIcon /></span>
-          </A>
-          {secondary && (
-            <A c={secondary} className="inline-flex min-h-[54px] items-center justify-center rounded-full border border-[#c9d6c2] bg-white px-7 text-base font-semibold text-spruce transition hover:border-leaf hover:text-leaf-dark">{secondary.label}</A>
-          )}
-        </motion.div>
+            <A c={primary} className="home-sheen group inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-full bg-leaf-dark px-7 text-base font-semibold text-white shadow-[0_16px_34px_-14px_rgba(47,114,50,.9)] transition hover:bg-spruce">
+              {primary.label}<span className="transition-transform duration-300 group-hover:translate-x-1"><ArrowIcon /></span>
+            </A>
+            {secondary && (
+              <A c={secondary} className="inline-flex min-h-[54px] items-center justify-center rounded-full border border-[#c9d6c2] bg-white px-7 text-base font-semibold text-spruce transition hover:border-leaf hover:text-leaf-dark">{secondary.label}</A>
+            )}
+          </motion.div>
+        )}
         {ticks && (
           <motion.ul {...enter(6)} className="flex flex-wrap gap-x-5 gap-y-2 text-[0.92rem] font-medium text-[#33503f]">
             {ticks.map((t) => (

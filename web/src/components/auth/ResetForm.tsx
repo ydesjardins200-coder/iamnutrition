@@ -24,7 +24,7 @@ export function ResetForm() {
     <div className="auth-in">
       <h1 className="font-display text-[2.4rem] font-bold leading-[1.05] text-spruce">Lien incomplet</h1>
       <p className="mt-4 text-[17px] text-spruce/75">Ouvre le lien reçu par courriel en entier, ou demande un nouveau lien.</p>
-      <Link href="/mot-de-passe-oublie" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-spruce font-bold text-white">Demander un nouveau lien</Link>
+      <Link href="/mot-de-passe-oublie" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-leaf-dark font-bold text-white transition hover:bg-spruce">Demander un nouveau lien</Link>
     </div>
   );
 
@@ -70,7 +70,7 @@ export function ResetForm() {
             {error} {/expiré|invalide/i.test(error) && <Link href="/mot-de-passe-oublie" className="font-semibold underline">Demander un nouveau lien</Link>}
           </div>
         )}
-        <button type="submit" disabled={busy} className="mt-6 flex min-h-[54px] w-full items-center justify-center rounded-full bg-spruce text-[15px] font-bold text-white transition hover:bg-[#1b583b] disabled:opacity-70">
+        <button type="submit" disabled={busy} className="mt-6 flex min-h-[54px] w-full items-center justify-center home-sheen rounded-full bg-leaf-dark text-[15px] font-bold text-white transition hover:bg-spruce disabled:opacity-70">
           {busy ? "Enregistrement…" : "Enregistrer et me connecter"}
         </button>
       </form>

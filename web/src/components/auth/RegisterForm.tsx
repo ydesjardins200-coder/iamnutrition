@@ -127,7 +127,7 @@ export function RegisterForm() {
         {error && <p id={errId} role="alert" className="mt-4 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
 
         <button type="submit" disabled={busy} aria-busy={busy}
-          className="mt-6 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full bg-spruce text-[15px] font-bold text-white transition hover:bg-[#1b583b] disabled:cursor-wait disabled:opacity-70 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-leaf">
+          className="mt-6 flex min-h-[54px] w-full items-center justify-center gap-2 home-sheen rounded-full bg-leaf-dark text-[15px] font-bold text-white transition hover:bg-spruce disabled:cursor-wait disabled:opacity-70 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-leaf">
           {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden />Création en cours…</> : <>Créer mon compte <Arrow /></>}
         </button>
         <p className="mt-4 text-center text-xs leading-relaxed text-spruce/60">

@@ -27,8 +27,8 @@ export function ForgotForm() {
       <p className="mt-4 text-[17px] text-spruce/75">Si un compte existe pour <strong>{email.trim()}</strong>, tu vas recevoir un lien pour choisir un nouveau mot de passe. Il est valide pendant 2 heures.</p>
       <p className="mt-3 text-sm text-spruce/60">Rien reçu après quelques minutes? Regarde dans tes courriels indésirables, ou recommence.</p>
       <div className="mt-8 flex flex-col gap-3">
-        <Link href="/connexion" className="flex min-h-[54px] items-center justify-center rounded-full bg-spruce font-bold text-white transition hover:bg-[#1b583b]">Retour à la connexion</Link>
-        <button type="button" onClick={() => setState("idle")} className="flex min-h-[54px] items-center justify-center rounded-full border border-[#dae5db] font-bold text-spruce transition hover:border-leaf">Recommencer</button>
+        <Link href="/connexion" className="flex min-h-[54px] items-center justify-center rounded-full bg-leaf-dark font-bold text-white transition hover:bg-spruce">Retour à la connexion</Link>
+        <button type="button" onClick={() => setState("idle")} className="flex min-h-[54px] items-center justify-center rounded-full border border-[#c9d6c2] font-bold text-spruce transition hover:border-leaf">Recommencer</button>
       </div>
     </div>
   );
@@ -42,7 +42,7 @@ export function ForgotForm() {
         <input id="email" type="email" autoComplete="email" inputMode="email" required placeholder="ton@courriel.com" value={email} onChange={(e) => setEmail(e.target.value)}
           className="h-[52px] w-full rounded-[14px] border border-[#d9e4dc] bg-white px-4 text-base text-spruce outline-none transition placeholder:text-spruce/40 focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
         {error && <p role="alert" className="mt-4 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
-        <button type="submit" disabled={state === "busy"} className="mt-6 flex min-h-[54px] w-full items-center justify-center rounded-full bg-spruce text-[15px] font-bold text-white transition hover:bg-[#1b583b] disabled:opacity-70">
+        <button type="submit" disabled={state === "busy"} className="mt-6 flex min-h-[54px] w-full items-center justify-center home-sheen rounded-full bg-leaf-dark text-[15px] font-bold text-white transition hover:bg-spruce disabled:opacity-70">
           {state === "busy" ? "Envoi…" : "M'envoyer le lien"}
         </button>
       </form>

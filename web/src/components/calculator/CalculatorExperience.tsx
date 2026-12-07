@@ -169,8 +169,8 @@ export function CalculatorExperience() {
               <li key={s.n} className="relative flex justify-center xl:justify-start">
                 <button type="button" onClick={() => setStep(i)} aria-current={on ? "step" : undefined}
                   className={`group flex items-center gap-3 rounded-full py-1 pr-3 text-left transition xl:pointer-events-none ${on ? "" : "hover:opacity-100"}`}>
-                  <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-lg font-bold ring-4 ring-white/80 transition-colors sm:h-14 sm:w-14 ${
-                    on || done ? "bg-[radial-gradient(circle_at_35%_30%,#6fc06f,#3e8e41_50%,#1f5a2a)] text-white shadow-[0_10px_20px_-8px_rgba(18,55,42,.6)]" : "bg-white text-spruce"}`}>
+                  <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-lg font-bold ring-4 ring-paper transition-colors sm:h-14 sm:w-14 ${
+                    on ? "bg-spruce text-white shadow-[0_12px_22px_-12px_rgba(18,55,42,.7)]" : done ? "bg-leaf-dark text-white" : "border border-line bg-surface text-spruce"}`}>
                     {done && !on ? <Check /> : s.n}
                   </span>
                   <span className="hidden sm:block">
@@ -344,7 +344,7 @@ export function CalculatorExperience() {
 
       {/* ---------- Orientation (minors, pregnancy, medical condition) ---------- */}
       {blocked && (
-        <div className="mx-auto mt-8 max-w-3xl rounded-[28px] border border-white/70 bg-white/80 p-6 shadow-[0_24px_50px_-30px_rgba(18,55,42,.5)] backdrop-blur sm:p-8" role="status">
+        <div className="mx-auto mt-8 max-w-3xl rounded-[28px] border border-line bg-surface p-6 shadow-[0_24px_50px_-40px_rgba(18,55,42,.5)] sm:p-8" role="status">
           <h2 className="font-display text-2xl font-bold text-spruce">Parlons-en avec un professionnel</h2>
           <p className="mt-2 text-spruce/80">
             {minor
@@ -383,7 +383,7 @@ function Panel({ hidden, icon, title, lead, children }: { hidden: boolean; icon:
     <section className={`calc-panel relative flex-col gap-4 rounded-[28px] p-5 sm:p-6 ${hidden ? "hidden xl:flex" : "flex"}`}>
       <span aria-hidden className="glass-3d-surface absolute inset-0 -z-10 rounded-[28px] [--glass-a:.72]" />
       <header className="flex items-start gap-3.5">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white bg-[linear-gradient(135deg,#ffffff,#d6ebc4)] text-leaf shadow-[0_8px_16px_-10px_rgba(62,142,65,.8),inset_0_1px_0_#fff]">{icon}</span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-spruce">{icon}</span>
         <div>
           <h2 className="font-display text-xl font-bold leading-tight text-spruce">{title}</h2>
           <p className="mt-0.5 text-sm text-spruce/70">{lead}</p>

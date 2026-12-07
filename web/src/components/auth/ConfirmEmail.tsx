@@ -24,12 +24,12 @@ export function ConfirmEmail() {
       {state === "ok" && <>
         <h1 className="font-display text-[2.4rem] font-bold leading-[1.05] text-spruce">Courriel confirmé</h1>
         <p className="mt-4 text-[17px] text-spruce/75">Merci! Ton adresse est confirmée.</p>
-        <Link href="/app" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-spruce font-bold text-white">Aller à mon espace</Link>
+        <Link href="/app" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-leaf-dark font-bold text-white transition hover:bg-spruce">Aller à mon espace</Link>
       </>}
       {state === "error" && <>
         <h1 className="font-display text-[2.4rem] font-bold leading-[1.05] text-spruce">Lien invalide ou expiré</h1>
         <p className="mt-4 text-[17px] text-spruce/75">Connecte-toi, puis demande un nouveau lien dans Compte.</p>
-        <Link href="/app/compte" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-spruce font-bold text-white">Aller à Compte</Link>
+        <Link href="/app/compte" className="mt-8 flex min-h-[54px] items-center justify-center rounded-full bg-leaf-dark font-bold text-white transition hover:bg-spruce">Aller à Compte</Link>
       </>}
     </div>
   );
