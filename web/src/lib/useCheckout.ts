@@ -6,7 +6,7 @@ import { api, ApiError, type Plan } from "./api";
 import { stripeSetup } from "./stripeKey";
 
 /**
- * Payment for a Premium plan. With a publishable key: the payment page inside the app (/app/abonnement/paiement).
+ * Payment for a Premium plan. With a publishable key: our own payment page in the app (/app/abonnement/paiement).
  * Without: Stripe's hosted page (a redirect). Not logged in → sign-up (then back to /tarifs);
  * subscription already active → Abonnement page; API unavailable → readable message.
  */

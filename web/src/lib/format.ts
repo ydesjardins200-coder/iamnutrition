@@ -26,8 +26,9 @@ export const cmToFeetInches = (cm: number) => {
 };
 export const feetInchesToCm = (feet: number, inches: number) => feet * 30.48 + inches * 2.54;
 
-export const PLANS: { id: Plan; label: string; price: string; perMonth: string; badge?: string }[] = [
-  { id: "monthly", label: "1 mois", price: "9,99 $", perMonth: "9,99 $/mois" },
-  { id: "six_months", label: "6 mois", price: "49,99 $", perMonth: "8,33 $/mois" },
-  { id: "yearly", label: "12 mois", price: "79,99 $", perMonth: "6,67 $/mois", badge: "Meilleur choix" },
+/** months and cents: the same prices as numbers, for the payment page (Stripe stays the authority on what is charged). */
+export const PLANS: { id: Plan; label: string; price: string; perMonth: string; badge?: string; months: number; cents: number }[] = [
+  { id: "monthly", label: "1 mois", price: "9,99 $", perMonth: "9,99 $/mois", months: 1, cents: 999 },
+  { id: "six_months", label: "6 mois", price: "49,99 $", perMonth: "8,33 $/mois", months: 6, cents: 4999 },
+  { id: "yearly", label: "12 mois", price: "79,99 $", perMonth: "6,67 $/mois", badge: "Meilleur choix", months: 12, cents: 7999 },
 ];

@@ -6,16 +6,17 @@ const apiUrl = (process.env.API_URL ?? "http://localhost:5080").replace(/\/$/, "
 const dev = process.env.NODE_ENV !== "production";
 
 // Content Security Policy: only our own scripts, styles, images and API. Next.js needs inline scripts and styles.
-// The one outside party is Stripe, for the payment page shown inside ours (Stripe.js, its frames, Link):
-// the list is the one Stripe documents (docs.stripe.com/security/guide#content-security-policy).
+// The one outside party is Stripe, for the payment fields shown inside our pages (Stripe.js, its frames, Link):
+// the list is the one Stripe documents (docs.stripe.com/security/guide#content-security-policy). It includes
+// maps.googleapis.com, which Stripe's address field uses to complete a delivery address as it is typed.
 const stripeJs = "https://js.stripe.com https://*.js.stripe.com";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com https://maps.googleapis.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.stripe.com https://*.link.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com",
+  "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://maps.googleapis.com https://link.com https://*.link.com",
   "media-src 'self' blob:",
   "worker-src 'self'",
   "manifest-src 'self'",

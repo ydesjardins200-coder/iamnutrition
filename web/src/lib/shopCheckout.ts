@@ -5,8 +5,8 @@ const KEY = "iam_caisse_v1";
 export interface PendingCheckout { items: ShopItem[]; from?: "app" }
 
 /**
- * Starts the payment of a shop order. With a publishable key: our own checkout page, with Stripe's payment page
- * inside it (the cart lines wait in sessionStorage for that page: ids, quantities and prices, nothing personal).
+ * Starts the payment of a shop order. With a publishable key: our own checkout page, with Stripe's fields in it
+ * (the cart lines wait in sessionStorage for that page: ids, quantities and prices, nothing personal).
  * Without: the page hosted by Stripe. Returns the address to go to.
  */
 export async function shopCheckoutUrl(items: ShopItem[], from?: "app"): Promise<string> {

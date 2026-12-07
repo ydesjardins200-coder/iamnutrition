@@ -10,10 +10,13 @@ namespace IamNutrition.Api.Billing;
 
 public static class BillingEndpoints
 {
-    /// <summary>Embedded: the payment page is shown inside the app (no redirect); the answer then carries a client secret instead of a URL.</summary>
-    public sealed record CheckoutRequest(string Plan, bool Embedded = false);
+    /// <summary>
+    /// Elements: our own payment page, Stripe only draws the card fields in it. Embedded: Stripe's whole page inside ours
+    /// (kept for a site not yet updated). Both answer with a client secret instead of a URL (no redirect).
+    /// </summary>
+    public sealed record CheckoutRequest(string Plan, bool Embedded = false, bool Elements = false);
     public sealed record UrlResponse(string Url);
-    /// <summary>Url for the page hosted by Stripe, ClientSecret for the page embedded in ours: one or the other.</summary>
+    /// <summary>Url for the page hosted by Stripe, ClientSecret for a payment shown inside our pages: one or the other.</summary>
     public sealed record CheckoutResponse(string? Url, string? ClientSecret);
     public sealed record BillingConfig(string? PublishableKey, bool TestMode);
     /// <summary>TestMode: the Stripe key is a test key, the app may show the test-card shortcuts.</summary>
@@ -45,17 +48,18 @@ public static class BillingEndpoints
                 return Results.Problem("Abonnement déjà actif. Utilisez le portail pour changer de forfait.", statusCode: 409);
 
             var webUrl = WebUrl(config);
+            var inPage = req.Elements || req.Embedded;
             var session = await new SessionService(stripe).CreateAsync(new SessionCreateOptions
             {
                 Mode = "subscription",
                 Customer = sub.StripeCustomerId,
                 ClientReferenceId = userId.ToString(),
                 LineItems = [new() { Price = priceId, Quantity = 1 }],
-                // Embedded in our page: one return address. Hosted by Stripe: where to come back after paying, or giving up.
-                UiMode = req.Embedded ? EmbeddedPage : null,
-                ReturnUrl = req.Embedded ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
-                SuccessUrl = req.Embedded ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
-                CancelUrl = req.Embedded ? null : $"{webUrl}/tarifs?annule=1",
+                // Inside our page: one return address. Hosted by Stripe: where to come back after paying, or giving up.
+                UiMode = UiMode(req.Elements, req.Embedded),
+                ReturnUrl = inPage ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
+                SuccessUrl = inPage ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
+                CancelUrl = inPage ? null : $"{webUrl}/tarifs?annule=1",
                 AllowPromotionCodes = true,
                 Locale = "fr-CA",
                 AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
@@ -128,6 +132,11 @@ public static class BillingEndpoints
 
     /// <summary>Checkout Session ui_mode for the full payment page shown inside our own page.</summary>
     internal const string EmbeddedPage = "embedded_page";
+    /// <summary>Checkout Session ui_mode for our own payment page, built with Stripe's Elements (card fields, wallets, address).</summary>
+    internal const string ElementsPage = "elements";
+
+    /// <summary>The ui_mode of a session: our own page first, then Stripe's page inside ours, else the page hosted by Stripe (null).</summary>
+    public static string? UiMode(bool elements, bool embedded) => elements ? ElementsPage : embedded ? EmbeddedPage : null;
 
     private static string WebUrl(IConfiguration config) => (config["App:WebUrl"] ?? "http://localhost:3000").TrimEnd('/');
 

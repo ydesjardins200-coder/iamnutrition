@@ -18,12 +18,12 @@ export function TestModeBox({ children, className = "" }: { children: React.Reac
   );
 }
 
-/** For the Stripe payment page itself, which we cannot pre-fill: the test card number, one touch to copy it. */
+/** For Stripe's card fields, which we cannot pre-fill: the test card number, one touch to copy it. */
 export function CopyTestCard() {
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-3 text-[13px] leading-snug">
-      <p>Sur la page de paiement de Stripe, entre la carte <span className="whitespace-nowrap font-bold tabular-nums">{TEST_CARD}</span>, une date future et 3 chiffres.</p>
+      <p>Au paiement, entre la carte <span className="whitespace-nowrap font-bold tabular-nums">{TEST_CARD}</span>, une date future et 3 chiffres.</p>
       <button type="button" className="mt-1 min-h-11 font-bold underline"
         onClick={async () => { try { await navigator.clipboard.writeText(TEST_CARD.replaceAll(" ", "")); setCopied(true); } catch { /* the number is on screen */ } }}>
         {copied ? "Numéro copié" : "Copier le numéro"}
