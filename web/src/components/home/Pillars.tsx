@@ -34,7 +34,7 @@ export function Pillars() {
           <Card i={2} id="produits" kicker="Complète" title="Les suppléments qui ont du sens"
             text="Une sélection choisie par l'équipe, à commander sans quitter l'app. Ton professionnel peut aussi te recommander les siens."
             points={["Boutique intégrée", "Recommandations de ton pro, s'il y a lieu", "Vitamines et minéraux suivis (Premium)"]}
-            link={{ href: "#supplements", label: "Voir les produits" }} Scene={CompleteScene} />
+            link={{ href: "/boutique", label: "Voir la boutique" }} Scene={CompleteScene} />
           <Knot className="left-1/3" />
           <Knot className="left-2/3" delay="1.2s" />
         </div>
