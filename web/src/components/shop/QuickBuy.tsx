@@ -7,6 +7,7 @@ import { formatMoney, type CartLine } from "@/lib/shop";
 import { shopCheckoutUrl } from "@/lib/shopCheckout";
 import { CopyTestCard, TestModeBox } from "@/components/billing/TestMode";
 import { useCart } from "./CartProvider";
+import { item, trackPurchase } from "@/lib/measure";
 
 interface QuickCtx {
   /** Opens the confirmation for these lines. fromCart: the cart is emptied once paid. */
@@ -72,7 +73,9 @@ export function QuickBuyProvider({ children }: { children: React.ReactNode }) {
     if (!preview) return;
     setBusy(true); setError(null);
     try {
-      setDone(await api.shopQuickBuy(items, preview.totalCents, key.current));
+      const paid = await api.shopQuickBuy(items, preview.totalCents, key.current);
+      setDone(paid);
+      trackPurchase(paid.number ?? key.current, paid.totalCents, items.map((i) => item(i.id, i.id, i.unitPriceCents, i.qty)), { taxCents: preview.taxCents, shippingCents: preview.shippingCents });
       if (fromCart) clear();
     } catch (e) {
       key.current = newKey();
@@ -110,7 +113,7 @@ export function QuickBuyProvider({ children }: { children: React.ReactNode }) {
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sprout text-leaf"><Ico d={ICONS.check} size={28} /></span>
             <p className="mt-4 font-display text-xl font-bold">Merci pour ta commande!</p>
             <p className="mt-1 text-sm text-spruce/70">
-              {formatMoney(done.totalCents)} payés{done.number ? ` · Facture ${done.number}` : ""}. Tu recevras la confirmation par courriel.
+              {formatMoney(done.totalCents)} payés{done.number ? ` · Facture ${done.number}` : ""}. Ta commande est en préparation : tu la retrouves dans Mes commandes.
             </p>
             {done.receiptUrl && <a href={done.receiptUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost mt-4 min-h-11 w-full">Voir ma facture</a>}
             <button type="button" data-autofocus onClick={() => setLines(null)} className="btn-primary mt-2 min-h-12 w-full">Fermer</button>

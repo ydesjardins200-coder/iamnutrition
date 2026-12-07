@@ -10,6 +10,7 @@ import { api, ApiError, type Plan } from "@/lib/api";
 import { WANTED, wanted as wantedFunction, type Wanted } from "@/lib/carry";
 import { PREMIUM_LIST } from "@/lib/content";
 import { PLANS } from "@/lib/format";
+import { item, trackCheckout } from "@/lib/measure";
 import { cents, usePayPage } from "@/lib/payPage";
 import { formatMoney } from "@/lib/shop";
 import { stripeSetup } from "@/lib/stripeKey";
@@ -68,6 +69,14 @@ export function PremiumCheckout() {
     if (r.url) { window.location.href = r.url; return new Promise<string>(() => {}); }
     throw new Error("no client secret");
   }, (e) => (e instanceof ApiError && e.status === 409 ? "Tu as déjà un abonnement actif. Tu peux le gérer dans Abonnement." : null));
+
+  // Measured once per duration shown with its payment fields (only if the visitor accepted measurement).
+  const shown = page.state === "ready";
+  useEffect(() => {
+    if (!shown) return;
+    const p = PLANS.find((x) => x.id === planId)!;
+    trackCheckout(p.cents, [item(`premium_${p.id}`, `Premium · ${p.label}`, p.cents)]);
+  }, [shown, planId]);
 
   function choose(id: Plan) {
     if (id === planId || paying) return;

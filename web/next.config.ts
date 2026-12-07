@@ -10,17 +10,24 @@ const dev = process.env.NODE_ENV !== "production";
 // the list is the one Stripe documents (docs.stripe.com/security/guide#content-security-policy). It includes
 // maps.googleapis.com, which Stripe's address field uses to complete a delivery address as it is typed.
 const stripeJs = "https://js.stripe.com https://*.js.stripe.com";
+// Audience measurement (Google Tag Manager, Analytics, Ads): allowed only when a container is configured for this
+// build. It still loads only after the visitor's consent, and never in the member's app (see src/lib/measure.ts).
+const gtm = /^GTM-[A-Z0-9]+$/.test((process.env.NEXT_PUBLIC_GTM_ID ?? "").trim());
+const google = { script: " https://www.googletagmanager.com https://*.googleadservices.com https://*.google.com https://googleads.g.doubleclick.net",
+  img: " https://www.googletagmanager.com https://*.google-analytics.com https://*.g.doubleclick.net https://*.google.com https://*.google.ca",
+  connect: " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://pagead2.googlesyndication.com",
+  frame: " https://td.doubleclick.net https://www.googletagmanager.com" };
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com https://maps.googleapis.com`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${stripeJs} https://checkout.stripe.com https://maps.googleapis.com${gtm ? google.script : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.stripe.com https://*.link.com",
+  `img-src 'self' data: blob: https://*.stripe.com https://*.link.com${gtm ? google.img : ""}`,
   "font-src 'self' data:",
-  "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://maps.googleapis.com https://link.com https://*.link.com",
+  `connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://maps.googleapis.com https://link.com https://*.link.com${gtm ? google.connect : ""}`,
   "media-src 'self' blob:",
   "worker-src 'self'",
   "manifest-src 'self'",
-  `frame-src ${stripeJs} https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com`,
+  `frame-src ${stripeJs} https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com${gtm ? google.frame : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

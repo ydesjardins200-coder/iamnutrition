@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActivityLevel, Goal, NutritionTargets, Sex } from "@/lib/api";
 import { keepCalculatorAnswers } from "@/lib/carry";
+import { track } from "@/lib/measure";
 import { calcWithFallback } from "@/lib/calc";
 import { cmToFeetInches, feetInchesToCm, kgToLb, lbToKg } from "@/lib/format";
 import { CalculatorSummary } from "./CalculatorSummary";
@@ -145,6 +146,7 @@ export function CalculatorExperience() {
       });
       setResult(t);
       setStale(false);
+      track("calculator_result"); // the fact only: none of the answers nor the result
       // For the first profile, if this visitor signs up: the same answers, not typed twice (kept in this tab only).
       keepCalculatorAnswers({ sex: f.sex!, heightCm: f.heightCm!, weightKg: f.weightKg!, activityLevel: f.level!, goal: f.goal, imperial: f.imperial,
         exercises: f.exerciseOn && f.minutes > 0 ? [{ activityCode: sportCode, minutesPerDay: f.minutes }] : [] });

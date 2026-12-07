@@ -9,7 +9,8 @@ import { useMe } from "@/components/MeProvider";
 import { CartButton } from "@/components/shop/CartDrawer";
 import { useCart } from "@/components/shop/CartProvider";
 import { useQuickBuy } from "@/components/shop/QuickBuy";
-import { linkApi, type SharedSupplement } from "@/lib/api";
+import { api, linkApi, type SharedSupplement } from "@/lib/api";
+import { item, trackPurchase } from "@/lib/measure";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR, photoPending, type Product } from "@/lib/supplements";
 
@@ -24,8 +25,12 @@ export default function ProductsPage() {
   const [thanks, setThanks] = useState(false);
   // Back from the checkout: the order is paid, the cart is done.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("merci") !== "1") return;
+    const back = new URLSearchParams(window.location.search);
+    if (back.get("merci") !== "1") return;
     clear(); setThanks(true);
+    // Counted once, with the order's amounts (only if the member accepted measurement).
+    const session = back.get("session_id");
+    if (session) api.shopReceipt(session).then((r) => trackPurchase(session, r.totalCents, r.lines.map((l) => item(l.name, l.name, 0, l.qty)), { taxCents: r.taxCents, shippingCents: r.shippingCents })).catch(() => {});
     window.history.replaceState(null, "", "/app/produits");
     const t = setTimeout(() => setThanks(false), 6000);
     return () => clearTimeout(t);

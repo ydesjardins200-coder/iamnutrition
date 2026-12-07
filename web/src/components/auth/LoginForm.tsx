@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { keepNext, takeNext } from "@/lib/carry";
+import { track } from "@/lib/measure";
 import { ChosenPlan, chosenPlan } from "./ChosenPlan";
 
 /** Only accepts an internal path (avoids open redirects). */
@@ -44,6 +45,7 @@ export function LoginForm() {
     setBusy(true); setError(null);
     try {
       await api.login(email.trim(), password);
+      track("login", { method: "email" });
       takeNext(); // logged in the usual way: no destination left waiting for a password reset
       router.replace(next);
       router.refresh();
