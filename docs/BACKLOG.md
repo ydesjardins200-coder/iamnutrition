@@ -13,7 +13,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | No | Tâche | Qui | État | Notes |
 |---|---|---|---|---|
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
-| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | À faire | Des comptes seulement, testeurs exclus, aucune donnée de santé. |
+| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. « Caisse ouverte » compte Premium et la boutique ensemble : rien ne les distingue dans nos données. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Libre | À faire | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Libre | À faire | Réutilise le moteur tel quel : aucune nouvelle règle. Textes à faire valider par Yan. |
@@ -22,6 +22,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Libre | À faire | Manuel pour l'instant. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | À faire | Demande l'accès au bac à sable Stripe. À tester avant d'adopter. |
+| B-17 | Recherche d'aliments : classer aussi selon ce que les membres notent le plus | Libre | À faire, quand il y aura des données | Un compte par aliment, sans donnée personnelle. Réglerait « lait », où le lait 2 % arrive après le lait de poule. |
 
 Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
 
@@ -102,6 +103,8 @@ Autres questions ouvertes :
 - [ ] Rythme personnalisé : le calculateur du site permet de choisir un rythme (perte ou prise plus ou moins rapide), mais le profil du membre garde toujours le rythme recommandé, donc la cible peut changer après l'inscription. Le profil doit-il garder le rythme choisi? (Constat de ChatGPT, PR #136; règle à valider par Dom.)
 - [ ] Case « enceinte, allaitement ou condition médicale » à la première étape du profil : la personne a un compte mais ne peut pas aller plus loin. Voulu pour des raisons légales; lui laisser le journal sans cibles, ou la diriger vers un pro de la plateforme?
 - [ ] Les trois programmes d'entraînement d'exemple affichent « Programme exemple, à valider par Dom avant le lancement » aux membres. À retirer quand Dom les aura corrigés (réponse 5). Le programme gratuit « Départ · 2 semaines » serait alors la bonne offre du jour 1.
+- [ ] Aliments proposés à un premier ajout (« Pour commencer », huit par repas) : choisis par Claude dans la liste des aliments de tous les jours de Dom. À faire valider par Dom (`FoodSearchRanking.Starters`).
+- [ ] Région d'hébergement : `docs/efvp.md` dit que l'API et la base sont dans l'est des États-Unis; Railway affiche `us-west2` pour le service de l'API. À vérifier dans Railway et à corriger dans l'évaluation (Loi 25) avant de la faire relire.
 - [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
 - [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
 - [ ] Fiche détaillée par produit (description, ingrédients, mode d'emploi) : un texte par produit, validé, sans allégation santé.

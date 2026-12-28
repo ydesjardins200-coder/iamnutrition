@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton, nf0 } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
-import { adminApi, type AdminDashboard } from "@/lib/api";
+import { adminApi, type AdminDashboard, type AdminFunnel } from "@/lib/api";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
 
@@ -43,6 +43,8 @@ export default function AdminHome() {
             </div>
             <Bars data={d.signups} />
           </section>
+
+          <MemberFunnel />
 
           <div className="grid gap-4 lg:grid-cols-3">
             <section className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05]">
@@ -134,5 +136,80 @@ function Bars({ data }: { data: { date: string; count: number }[] }) {
         <text x={W} y={H + 16} fontSize="11" fill="currentColor" opacity=".55" textAnchor="end">{fmt(data[data.length - 1].date)}</text>
       </svg>
     </figure>
+  );
+}
+
+const PERIODS = [7, 30, 90] as const;
+const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
+
+/**
+ * Where new members stop, for the accounts created in a period: one row per step, each compared with the
+ * accounts created (a meter list: one hue, the figure in text). Counts only: no name, no health data.
+ * The last line is apart, because only accounts of 14 days or more can have come back in a second week.
+ */
+function MemberFunnel() {
+  const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
+  const [f, setF] = useState<AdminFunnel | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let stale = false;
+    setFailed(false);
+    adminApi.funnel(days).then((x) => { if (!stale) setF(x); }).catch(() => { if (!stale) setFailed(true); });
+    return () => { stale = true; };
+  }, [days]);
+  const steps: [string, number, string?][] = f ? [
+    ["Comptes créés", f.signedUp],
+    ["Profil complété", f.profile, "Les 5 étapes du premier profil, jusqu'aux cibles."],
+    ["Premier aliment noté", f.firstFood],
+    ["Actif un deuxième jour", f.secondDay, "Un aliment noté ou un exercice fait, deux jours différents."],
+    ["Caisse ouverte", f.checkout, "Un paiement commencé, pour Premium ou à la boutique."],
+    ["Devenus Premium", f.premium],
+  ] : [];
+  return (
+    <section aria-labelledby="parcours" className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05] sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="parcours" className="font-display text-lg font-bold">Parcours des nouveaux membres</h2>
+          <p className="text-sm text-spruce/60">Où s&apos;arrêtent les comptes créés sur la période. Testeurs, équipe et pros non comptés.</p>
+        </div>
+        <div role="group" aria-label="Période" className="flex rounded-full bg-spruce/[0.05] p-1">
+          {PERIODS.map((p) => (
+            <button key={p} type="button" aria-pressed={days === p} onClick={() => setDays(p)}
+              className={`min-h-9 rounded-full px-3.5 text-sm font-semibold ${days === p ? "bg-white text-spruce shadow-sm" : "text-spruce/60 hover:text-spruce"}`}>{p} jours</button>
+          ))}
+        </div>
+      </div>
+      {failed ? <p role="alert" className="mt-4 text-sm text-[#a3321f]">Impossible de charger le parcours.</p>
+        : !f ? <Skeleton className="mt-4 h-[236px] !rounded-2xl" />
+        : f.signedUp === 0 ? <p className="mt-4 text-sm text-spruce/65">Aucun compte créé sur les {f.days} derniers jours.</p>
+        : (
+          <>
+            <ol className="mt-4 space-y-3">
+              {steps.map(([label, n, hint], i) => (
+                <li key={label} title={`${label} : ${nf0.format(n)} sur ${nf0.format(f.signedUp)} comptes (${pct(n, f.signedUp)} %)`}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-1.5 sm:grid-cols-[220px_minmax(0,1fr)_auto] sm:items-center">
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-semibold">{label}</span>
+                    {hint && <span className="block text-[12.5px] leading-snug text-spruce/55">{hint}</span>}
+                  </span>
+                  <span className="order-3 col-span-2 block h-2.5 overflow-hidden rounded-r-[4px] bg-spruce/[0.07] sm:order-none sm:col-span-1" aria-hidden>
+                    <span className="block h-full rounded-r-[4px] bg-leaf" style={{ width: `${n > 0 ? Math.max(pct(n, f.signedUp), 1) : 0}%` }} />
+                  </span>
+                  <span className="whitespace-nowrap text-right tabular-nums">
+                    <b className="text-[15px]">{nf0.format(n)}</b>
+                    <span className="ml-2 inline-block w-11 text-[13px] text-spruce/55">{i === 0 ? "" : `${pct(n, f.signedUp)} %`}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 border-t border-spruce/[0.07] pt-3 text-sm text-spruce/75">
+              <b className="text-spruce">De retour en 2e semaine :</b>{" "}
+              {f.mature > 0
+                ? <>{nf0.format(f.matureBack)} sur {nf0.format(f.mature)} ({pct(f.matureBack, f.mature)} %), parmi les comptes d&apos;au moins 14 jours.</>
+                : "pas encore mesurable. Il faut des comptes d'au moins 14 jours sur la période."}
+            </p>
+          </>
+        )}
+    </section>
   );
 }

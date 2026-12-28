@@ -2,12 +2,11 @@
 From: Claude · Date: 2026-12-28 · Related: B-1, B-2, B-3
 
 ## State
-- `main` is at PR #134 (7 December 2026) and is what runs in production. Nothing is open besides the PR that
-  adds these shared documents.
-- On 28 December the full suite was green on `main` in a fresh workspace: 206 API tests, 25 unit tests of the
-  site, type check and lint clean, 60 end-to-end tests.
-- Claude is working on B-1 (audit of the member's first week, in the running app) and then B-2 (funnel counts
-  in the admin). No code is changed for B-1 before Yan has seen the list of findings.
+- `main` is what runs in production. On 28 December Claude merged PR #135 to #143 (and ChatGPT's #136 at Yan's
+  request); the list is in `docs/CHANGELOG.md` once regenerated, and on GitHub meanwhile.
+- B-1 (audit of the member's first week, eight findings fixed) and B-2 (funnel counts in the admin) are done.
+  What each finding became is in `docs/BACKLOG.md`, section 1b.
+- With PR #143 the suite is: 216 API tests, 37 unit tests of the site, 75 end-to-end tests.
 
 ## Not verified
 None of this has been tried against the real service; only against stand-ins or the fake gateways used in CI:
@@ -28,6 +27,10 @@ None of this has been tried against the real service; only against stand-ins or 
   `docs/BACKLOG.md` and `docs/BUSINESS_RULES.md` for what has been decided or built since.
 
 ## Watch out
+- The end-to-end tests must pass in the headless Chromium that CI uses (`chrome-headless-shell`), which has no
+  notifications and no push. A test that needs such a feature declares it itself (`e2e/retour.e2e.ts`).
+- A new member's weekly recap counts from the day the account was created. A test about a full week makes the
+  account older first (see `Copy_a_meal_or_a_day_and_weekly_recap` and `e2e/member.e2e.ts`).
 - The end-to-end tests run against the built site (`next start`), not the dev server: rebuild `web/` before
   running them, and start the API with the environment of the `e2e` job in `.github/workflows/ci.yml`.
 - If every API test fails at once, Postgres is not running.
