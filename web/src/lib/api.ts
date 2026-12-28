@@ -53,10 +53,14 @@ export interface Me {
   id: string; email: string; roles: string[]; premium: boolean; hasProfile: boolean; emailConfirmed: boolean; firstName?: string | null;
   /** What this member can use (Admin › Forfaits): Free features, or everything with Premium. */
   features?: Record<string, boolean>;
+  /** Features whose provider is switched off on the server (no key yet): hidden, never shown as a lock. */
+  off?: string[];
 }
 export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "micronutrients";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
+/** Is the feature switched on at all? A feature that is off is hidden for everyone: a lock would sell something that does not work. */
+export const offered = (me: Pick<Me, "off">, code: FeatureCode | "label") => !me.off?.includes(code);
 
 export interface Food {
   id: number; name: string; group: FoodGroup; unit: FoodUnit; portion: number;

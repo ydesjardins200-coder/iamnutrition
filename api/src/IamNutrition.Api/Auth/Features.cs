@@ -35,6 +35,23 @@ public static class Features
     ];
 
     public static string Policy(string code) => $"feature:{code}";
+
+    /// <summary>The label photo shares the meal photo's setting but has its own reader: its own code here.</summary>
+    public const string Label = "label";
+
+    /// <summary>
+    /// Features this server cannot offer right now because their provider is switched off (no key configured).
+    /// The app hides them instead of showing a lock: a lock sends a free member to pay for something that would not work.
+    /// </summary>
+    public static string[] Off(bool mealPhoto, bool label, bool sentence, bool recipeIdeas)
+    {
+        var off = new List<string>(4);
+        if (!mealPhoto) off.Add(MealPhoto);
+        if (!label) off.Add(Label);
+        if (!sentence) off.Add(Sentence);
+        if (!recipeIdeas) off.Add(RecipeIdeas);
+        return [.. off];
+    }
 }
 
 public sealed record FeatureState(string Code, bool Premium, int? DailyLimit);

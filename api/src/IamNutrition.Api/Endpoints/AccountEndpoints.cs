@@ -10,7 +10,9 @@ namespace IamNutrition.Api.Endpoints;
 
 public static class AccountEndpoints
 {
-    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed, string? FirstName = null, Dictionary<string, bool>? Features = null);
+    public sealed record MeDto(Guid Id, string? Email, string[] Roles, bool Premium, bool HasProfile, bool EmailConfirmed, string? FirstName = null, Dictionary<string, bool>? Features = null,
+        // Features whose provider is switched off on this server: hidden by the app, whatever the plan.
+        string[]? Off = null);
     public sealed record RoleRequest(string Role);
     public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public sealed record DeleteAccountRequest(string Password);
@@ -19,7 +21,8 @@ public static class AccountEndpoints
 
     public static void MapAccount(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/me", async (HttpContext http, UserManager<AppUser> users, AppDbContext db, FeatureStore features, TimeProvider clock) =>
+        app.MapGet("/api/me", async (HttpContext http, UserManager<AppUser> users, AppDbContext db, FeatureStore features, TimeProvider clock,
+            MealPhoto.IMealPhotoAnalyzer photo, MealPhoto.INutritionLabelReader label, MealPhoto.IMealTextParser sentence, MealPhoto.IRecipeIdeas ideas) =>
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
@@ -29,7 +32,8 @@ public static class AccountEndpoints
             var firstName = await db.Profiles.Where(p => p.UserId == user.Id).Select(p => p.FirstName).FirstOrDefaultAsync();
             // What this member can use right now (Free features, or everything with Premium).
             var can = (await features.AllAsync()).ToDictionary(x => x.Key, x => premium || !x.Value.Premium);
-            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName, can));
+            return Results.Ok(new MeDto(user.Id, user.Email, roles, premium, firstName is not null, user.EmailConfirmed, string.IsNullOrWhiteSpace(firstName) ? null : firstName, can,
+                Features.Off(photo.Enabled, label.Enabled, sentence.Enabled, ideas.Enabled)));
         }).WithTags("Account").RequireAuthorization();
 
         // Sends the confirmation email again (signed-in user, for their own address only).

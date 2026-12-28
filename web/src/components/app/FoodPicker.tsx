@@ -8,7 +8,7 @@ import { MealPhoto } from "./MealPhoto";
 import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
 import { useOffline } from "./Offline";
-import { api, defaultQuantity, favoritesApi, myFoodsApi, can, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
+import { api, defaultQuantity, favoritesApi, myFoodsApi, can, offered, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
@@ -30,10 +30,12 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);
   const canPhoto = can(me, "meal-photo"), canText = can(me, "sentence");
-  const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && canPhoto);
+  // Switched off on the server (no key yet): neither the feature nor its lock is shown.
+  const photoOn = offered(me, "meal-photo"), labelOn = offered(me, "label"), textOn = offered(me, "sentence");
+  const [photoMode, setPhotoMode] = useState(start === "photo" && !!onAddMany && canPhoto && photoOn);
   const [text, setText] = useState<TextStatus | null>(null);
-  const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && canText);
-  const [labelMode, setLabelMode] = useState(start === "etiquette" && canPhoto);
+  const [textMode, setTextMode] = useState(start === "phrase" && !!onAddMany && canText && textOn);
+  const [labelMode, setLabelMode] = useState(start === "etiquette" && canPhoto && labelOn);
   const [q, setQ] = useState("");
   const { down } = useOffline();
   const [results, setResults] = useState<Food[] | null>(null);
@@ -93,16 +95,16 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
       </label>
       <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
         className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
-      {photo?.enabled && onAddMany && (
+      {photo?.enabled && photoOn && onAddMany && (
         <button type="button" onClick={() => setPhotoMode(true)} aria-label="Photo du repas" title="Photo du repas"
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
       )}
-      {photo?.enabled && (
+      {photo?.enabled && labelOn && (
         <button type="button" onClick={() => setLabelMode(true)} aria-label="Photo de l'étiquette (valeur nutritive)" title="Photo de l'étiquette"
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.form} size={22} /></button>
       )}
       </div>
-      {onAddMany && !q && (canText ? text?.enabled : true) && (
+      {onAddMany && !q && textOn && (canText ? text?.enabled : true) && (
         canText ? (
           <button type="button" onClick={() => setTextMode(true)}
             className="app-press group mt-3 flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_70%,#2f7a4f)] p-3 pr-4 text-left text-white shadow-[0_14px_30px_-20px_rgba(18,55,42,.8)]">

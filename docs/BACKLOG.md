@@ -12,7 +12,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 
 | No | Tâche | Qui | État | Notes |
 |---|---|---|---|---|
-| B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | En cours | Dans l'app qui roule, téléphone et ordinateur. La liste des constats va à Yan avant les corrections. |
+| B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | En cours | Audit fait le 28 décembre sur téléphone, membre gratuit. Constats et avancement : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | À faire | Des comptes seulement, testeurs exclus, aucune donnée de santé. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Libre | À faire | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
@@ -33,6 +33,27 @@ Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
 | B-14 | Bilan de santé qui change les conseils | Dom : sens de « plus bilan », règles par cas (réponse 3). À faire valider par l'avocat. |
 | B-15 | Version Pro sur un 2e backend, 2 bases Postgres liées | Yan : configuration à faire ensemble |
 | B-16 | Témoignages sur le site | Yan ou Dom : de vrais témoignages |
+
+## 1b. Constats de l'audit B-1 (28 décembre 2026)
+
+Parcours fait dans l'app qui roule, sur téléphone, comme nouveau membre gratuit : inscription, profil, premier
+aliment, jour 2, un jour manqué, dimanche soir, lundi suivant. Non couvert : ordinateur, semaine d'un membre
+Premium, app installée (l'invitation aux rappels ne s'affiche pas dans un navigateur de test), production.
+
+| No | Constat | État |
+|---|---|---|
+| 1 | Photo du repas, Étiquette et « Dis-le en une phrase » étaient offertes avec un cadenas Premium même quand le fournisseur d'IA est éteint (cas de la production tant que l'étape 7 de Yan n'est pas faite) : un membre pouvait payer pour une fonction qui ne marche pas. | Corrigé : fonctions cachées tant que le fournisseur est éteint (`off` dans `/api/me`). |
+| 2 | Rien ne ramène le membre au jour 2 : courriels éteints, rappels seulement dans l'app installée, carte d'installation tout en bas d'Aujourd'hui. | À faire, après la fusion de la PR #136 (même fichier : `Onboarding.tsx`). |
+| 3 | Aujourd'hui ignore l'heure : à 19 h 30, « Commence par ton déjeuner » et le déjeuner « À venir »; après le souper, « Prochain repas : le déjeuner ». | À faire |
+| 4 | Aucun mot de retour après une absence : la série disparaît sans rien dire, la page est celle d'un nouveau membre. | À faire |
+| 5 | « Nouveau · Ta semaine est prête » s'affiche sans rien de noté; la page dit ensuite « Ta semaine commence ici ». | À faire |
+| 6 | La recherche d'aliments classe par longueur du nom : « poulet » donne le poulet au beurre et le Général Tao d'abord, la poitrine en 10e; « lait » donne des laitues avant les laits courants; « pomme » donne les frites d'abord. | À faire |
+| 7 | La première fenêtre « Ajouter un aliment » est vide pour un membre sans aliments récents. | À faire |
+| 8 | Progrès, au jour 1 : « 0 / 7 jours notés » et « 0 / 28 habitudes », en comptant les six jours d'avant l'inscription. | À faire |
+
+Ce qui tient bien : de l'inscription au premier badge, aucune requête en erreur, aucune erreur de script, aucun
+débordement horizontal sur les 16 pages ouvertes; les fonctions verrouillées nomment ce qu'on voulait et y
+ramènent après le paiement.
 
 ## 2. À faire par Yan (dans l'ordre, étape par étape)
 
@@ -78,6 +99,9 @@ Autres questions ouvertes :
 - [ ] Tarif des publicités commanditées et facturation des annonceurs.
 - [ ] Retirer complètement « Que cuisiner ? » ainsi que l'API et les données du frigo?
 - [ ] Le membre qui utilise un code promo reçoit-il un rabais? (pas prévu pour l'instant)
+- [ ] Rythme personnalisé : le calculateur du site permet de choisir un rythme (perte ou prise plus ou moins rapide), mais le profil du membre garde toujours le rythme recommandé, donc la cible peut changer après l'inscription. Le profil doit-il garder le rythme choisi? (Constat de ChatGPT, PR #136; règle à valider par Dom.)
+- [ ] Case « enceinte, allaitement ou condition médicale » à la première étape du profil : la personne a un compte mais ne peut pas aller plus loin. Voulu pour des raisons légales; lui laisser le journal sans cibles, ou la diriger vers un pro de la plateforme?
+- [ ] Les trois programmes d'entraînement d'exemple affichent « Programme exemple, à valider par Dom avant le lancement » aux membres. À retirer quand Dom les aura corrigés (réponse 5). Le programme gratuit « Départ · 2 semaines » serait alors la bonne offre du jour 1.
 - [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
 - [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
 - [ ] Fiche détaillée par produit (description, ingrédients, mode d'emploi) : un texte par produit, validé, sans allégation santé.

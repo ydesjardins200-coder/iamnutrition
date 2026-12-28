@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, can } from "@/lib/api";
+import { api, can, offered } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
 import { OfflineBar } from "./app/Offline";
 import { ICONS, Ico, Sheet } from "./app/ui";
@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Ico d={n.icon} size={21} />{n.label}
             </Link>
           ) : (
-            <button key={i} type="button" onClick={() => setQuick(true)} aria-label="Ajouter : aliment, scan, photo, étiquette, exercice, pesée" aria-haspopup="dialog"
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label={`Ajouter : aliment, scan, ${offered(me, "meal-photo") ? "photo, " : ""}${offered(me, "label") ? "étiquette, " : ""}exercice, pesée`} aria-haspopup="dialog"
               className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
               <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
                 <Ico d={ICONS.plus} size={26} />
@@ -134,26 +134,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <Sheet open={quick} onClose={() => setQuick(false)} title="Ajouter">
-        <QuickAdd photo={can(me, "meal-photo")} sentence={can(me, "sentence")} onPick={() => setQuick(false)} />
+        <QuickAdd photo={can(me, "meal-photo")} sentence={can(me, "sentence")} onPick={() => setQuick(false)}
+          hide={{ photo: !offered(me, "meal-photo"), label: !offered(me, "label"), sentence: !offered(me, "sentence") }} />
       </Sheet>
     </div>
   );
 }
 
-/** The "+" menu: everything you can add, one tap away (food first, the most frequent). */
-function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boolean; onPick: () => void }) {
-  const items: { href: string; label: string; sub: string; icon: string; tint: string; lock?: boolean }[] = [
+/**
+ * The "+" menu: everything you can add, one tap away (food first, the most frequent).
+ * hide: features switched off on the server. They are left out, not locked: a lock leads to paying for them.
+ */
+function QuickAdd({ photo, sentence, onPick, hide }: { photo: boolean; sentence: boolean; onPick: () => void; hide: { photo: boolean; label: boolean; sentence: boolean } }) {
+  const all: { href: string; label: string; sub: string; icon: string; tint: string; lock?: boolean; off?: boolean }[] = [
     { href: "/app/journal?ajouter=1", label: "Aliment", sub: "Chercher et ajouter", icon: ICONS.search, tint: "from-[#eaf4e1] to-[#f7fbf3] text-leaf-dark" },
     { href: "/app/journal?ajouter=1&mode=scan", label: "Scanner", sub: "Code-barres", icon: ICONS.barcode, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]" },
-    { href: photo ? "/app/journal?ajouter=1&mode=photo" : upgradeHref("photo", "/app/journal?ajouter=1&mode=photo"), label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo },
-    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : upgradeHref("etiquette", "/app/journal?ajouter=1&mode=etiquette"), label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=photo" : upgradeHref("photo", "/app/journal?ajouter=1&mode=photo"), label: "Photo du repas", sub: "L'IA reconnaît ton assiette", icon: ICONS.camera, tint: "from-[#f1e6f4] to-[#fbf7fc] text-[#6d4a77]", lock: !photo, off: hide.photo },
+    { href: photo ? "/app/journal?ajouter=1&mode=etiquette" : upgradeHref("etiquette", "/app/journal?ajouter=1&mode=etiquette"), label: "Étiquette", sub: "Photo de la valeur nutritive", icon: ICONS.form, tint: "from-[#fdf1dc] to-[#fffaf1] text-[#8a5410]", lock: !photo, off: hide.label },
     { href: "/app/entrainement?ajouter=1", label: "Exercice", sub: "Noter ton entraînement", icon: ICONS.dumbbell, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/progres?pesee=1", label: "Pesée", sub: "Ton poids du jour", icon: ICONS.scale, tint: "from-[#e3f0fa] to-[#f5f9fd] text-[#1d4f7a]" },
     { href: "/app/recettes", label: "Recettes", sub: "Nos recettes et les tiennes", icon: ICONS.book, tint: "from-[#fbe7e1] to-[#fef7f4] text-[#8a3a26]" },
   ];
+  const items = all.filter((x) => !x.off);
   return (
     <ul className="grid grid-cols-2 gap-3 pb-2">
-      <li className="app-rise col-span-2">
+      {!hide.sentence && <li className="app-rise col-span-2">
         <Link href={sentence ? "/app/journal?ajouter=1&mode=phrase" : upgradeHref("phrase", "/app/journal?ajouter=1&mode=phrase")} onClick={onPick}
           className="app-press relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_65%,#2f7a4f)] p-4 text-white shadow-[0_18px_36px_-24px_rgba(18,55,42,.9)]">
           <span aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-[#a6dc8c]/25 blur-2xl" />
@@ -164,7 +169,7 @@ function QuickAdd({ photo, sentence, onPick }: { photo: boolean; sentence: boole
           </span>
           {sentence ? <Ico d={ICONS.sparkle} size={20} className="relative shrink-0 text-[#a6dc8c]" /> : <span className="relative shrink-0 rounded-full bg-citrus px-2 py-0.5 text-[10.5px] font-bold text-[#3a2204]">Premium</span>}
         </Link>
-      </li>
+      </li>}
       {items.map((x, i) => (
         <li key={x.label} className="app-rise" style={{ animationDelay: `${(i + 1) * 0.035}s` }}>
           <Link href={x.href} onClick={onPick}
