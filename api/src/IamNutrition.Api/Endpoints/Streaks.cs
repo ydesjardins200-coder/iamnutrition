@@ -9,7 +9,8 @@ public static class Streaks
     /// <param name="Count">Logged days in the streak (frozen days not counted).</param>
     /// <param name="FrozenYesterday">Yesterday was missed and forgiven: log today to keep the streak.</param>
     /// <param name="FreezeUsedThisWeek">The freeze of the current week is spent.</param>
-    public sealed record Info(int Count, bool FrozenYesterday, bool FreezeUsedThisWeek);
+    /// <param name="DaysSinceActive">Days since the last active day: 0 today, 1 yesterday; null when nothing was ever logged.</param>
+    public sealed record Info(int Count, bool FrozenYesterday, bool FreezeUsedThisWeek, int? DaysSinceActive = null);
 
     /// <summary>Monday of the date's week.</summary>
     public static DateOnly WeekOf(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
@@ -22,7 +23,7 @@ public static class Streaks
         var missed = day.DayNumber - l.DayNumber - 1; // full days without an entry before today
         var frozenYesterday = missed == 1 && weeks.Add(WeekOf(day.AddDays(-1)));
         var alive = missed <= 0 || frozenYesterday;
-        return new Info(alive ? run : 0, frozenYesterday, weeks.Contains(WeekOf(day)));
+        return new Info(alive ? run : 0, frozenYesterday, weeks.Contains(WeekOf(day)), day.DayNumber - l.DayNumber);
     }
 
     /// <summary>Longest streak ever, same rule (one forgiven gap of a single day per week).</summary>

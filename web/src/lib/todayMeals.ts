@@ -36,3 +36,14 @@ export function dayLine(empty: Record<MainMeal, boolean>, hour: number, sessionT
   if (m.next) return m.ahead.length === 1 && m.missed.length === 0 ? `Plus que le ${NAME[m.next]} pour boucler ta journée.` : `Prochain repas : le ${NAME[m.next]}.`;
   return `Pour un bilan juste, note aussi ton ${m.missed.map((x) => NAME[x]).join(" et ton ")}.`;
 }
+
+/**
+ * A word of welcome for a member who comes back after an absence: the streak is gone (two days missed, or one
+ * when the week's forgiven day was already used) and nothing is logged yet today. Null otherwise: a new member
+ * who never logged anything is not "back", and a protected streak has its own message.
+ */
+export function welcomeBack(streak: number, daysSinceActive: number | null | undefined): string | null {
+  if (streak > 0 || daysSinceActive == null || daysSinceActive < 2) return null;
+  const when = daysSinceActive === 2 ? "avant-hier" : daysSinceActive > 31 ? "il y a plus d'un mois" : `il y a ${daysSinceActive} jours`;
+  return `Ta dernière journée notée, c'était ${when}. On repart d'aujourd'hui : un repas noté ou un peu de mouvement, et ta série redémarre.`;
+}

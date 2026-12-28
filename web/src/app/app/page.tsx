@@ -18,7 +18,7 @@ import { addDays, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
 import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
 import { storyEnd, storyReady } from "@/lib/storyImage";
-import { dayLine, mealMoment, type MainMeal } from "@/lib/todayMeals";
+import { dayLine, mealMoment, welcomeBack, type MainMeal } from "@/lib/todayMeals";
 import { BadgeMedal, CHEER } from "@/components/app/Badges";
 
 export default function TodayPage() {
@@ -64,6 +64,8 @@ export default function TodayPage() {
   const move = moveOf(training);
   // The meal the page points to follows the hour: supper in the evening, not the first empty meal of the day.
   const sub = dayLine(emptyMeals(d), hour, move.state === "todo");
+  // Back after an absence (streak lost): one line of welcome, no reproach. Hidden as soon as something is logged today.
+  const back = welcomeBack(d.streak, d.daysSinceActive);
 
   return (
     <div className="relative isolate">
@@ -92,6 +94,13 @@ export default function TodayPage() {
         </p>
       )}
 
+      {back && (
+        <p role="status" className="app-rise mb-5 flex items-start gap-3 rounded-2xl bg-sprout-2 px-4 py-3 text-sm text-spruce">
+          <Ico d={ICONS.redo} size={18} className="mt-0.5 shrink-0 text-leaf-dark" />
+          <span><strong>Bon retour, {d.firstName}.</strong> {back}</span>
+        </p>
+      )}
+
       {t?.lowKcalAlert && (
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
@@ -108,6 +117,9 @@ export default function TodayPage() {
         </div>
       </div>
 
+      {/* What brings a member back tomorrow: the reminders, or the install card when they cannot be offered here. */}
+      <NotificationsPrompt fallback={<InstallCard dismissible />} />
+
       {storyReady() && <StoryCard />}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
@@ -119,8 +131,6 @@ export default function TodayPage() {
       {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
       <ProRecommendations />
       <AdSpace slot="Today" className="mt-4" />
-      <InstallCard dismissible />
-      <NotificationsPrompt />
       <Celebrate d={d} />
 
       {!me.premium && (

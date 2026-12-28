@@ -139,6 +139,8 @@ export interface Dashboard {
   latestWeightKg: number | null; weightChange30dKg: number | null; streak: number;
   /** Weekly streak freeze: yesterday was missed and forgiven (log today to keep the streak); this week's freeze is spent. */
   streakFrozenYesterday?: boolean; streakFreezeUsed?: boolean;
+  /** Days since the last day with a meal or an exercise: 0 today, null when nothing was ever logged. */
+  daysSinceActive?: number | null;
 }
 
 export type PlanKind = "Weekly" | "SingleDay";
