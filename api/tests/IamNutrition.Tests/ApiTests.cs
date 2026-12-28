@@ -819,6 +819,40 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Me_lists_the_features_whose_provider_is_switched_off()
+    {
+        // The rule itself: one code per provider that is off, the label reader under its own code.
+        Assert.Empty(Features.Off(mealPhoto: true, label: true, sentence: true, recipeIdeas: true));
+        Assert.Equal(["meal-photo", "label", "sentence", "recipe-ideas"], Features.Off(false, false, false, false));
+        Assert.Equal(["sentence"], Features.Off(true, true, false, true));
+
+        // This test server has its providers on (fakes): nothing is off.
+        var c = await SignedInAsync();
+        Assert.Empty((await c.GetFromJsonAsync<JsonElement>("/api/me")).GetProperty("off").EnumerateArray());
+
+        // A server without a key, like production before the key is set: the app is told, for a free member too,
+        // so that it hides these features instead of locking them behind a payment.
+        using var noKey = factory.WithWebHostBuilder(b => b.ConfigureTestServices(x =>
+        {
+            x.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
+            x.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.DisabledMealPhotoAnalyzer>();
+            x.RemoveAll<IamNutrition.Api.MealPhoto.INutritionLabelReader>();
+            x.AddSingleton<IamNutrition.Api.MealPhoto.INutritionLabelReader, IamNutrition.Api.MealPhoto.DisabledNutritionLabelReader>();
+            x.RemoveAll<IamNutrition.Api.MealPhoto.IMealTextParser>();
+            x.AddSingleton<IamNutrition.Api.MealPhoto.IMealTextParser, IamNutrition.Api.MealPhoto.DisabledMealTextParser>();
+            x.RemoveAll<IamNutrition.Api.MealPhoto.IRecipeIdeas>();
+            x.AddSingleton<IamNutrition.Api.MealPhoto.IRecipeIdeas, IamNutrition.Api.MealPhoto.DisabledRecipeIdeas>();
+        }));
+        var free = noKey.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var email = $"u{Guid.NewGuid():N}@test.local";
+        (await free.PostAsJsonAsync("/api/auth/register", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        (await free.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        var me = await free.GetFromJsonAsync<JsonElement>("/api/me");
+        Assert.False(me.GetProperty("premium").GetBoolean());
+        Assert.Equal(["meal-photo", "label", "sentence", "recipe-ideas"], me.GetProperty("off").EnumerateArray().Select(x => x.GetString()).ToArray());
+    }
+
+    [Fact]
     public async Task Admin_moves_a_feature_between_free_and_premium()
     {
         var admin = await SignedInAsync("admin@test.local", "AdminPass123");
