@@ -33,8 +33,15 @@ test("retour après une absence : un mot de bienvenue, qui s'efface dès qu'on n
   await expect(page.getByText(/Bon retour/)).toHaveCount(0);
 });
 
-test("rappels : offerts aussi dans un onglet du navigateur, au-dessus des habitudes; « Plus tard » les range", async ({ page, context }) => {
-  await context.grantPermissions(["notifications"]);
+test("rappels : offerts aussi dans un onglet du navigateur, au-dessus des habitudes; « Plus tard » les range", async ({ page }) => {
+  // A browser tab that can receive reminders and has not been asked yet (Chrome on Android, a computer). Declared
+  // here rather than left to the test browser: the headless one used in CI has no notifications at all.
+  await page.addInitScript(() => {
+    class TestNotification { static permission = "default"; static requestPermission = async () => "default"; }
+    Object.defineProperty(window, "Notification", { value: TestNotification, configurable: true, writable: true });
+    if (!("PushManager" in window)) Object.defineProperty(window, "PushManager", { value: class {}, configurable: true });
+    if (!("serviceWorker" in navigator)) Object.defineProperty(navigator, "serviceWorker", { value: { getRegistration: async () => undefined }, configurable: true });
+  });
   await member(page.request, "rappels");
   // This API has no push keys: answer as a server that has them.
   await page.route("**/api/notifications", async (route) => {
