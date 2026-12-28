@@ -1,6 +1,7 @@
 import { json, request } from "./api";
 
-export interface ReferralTotals { subscriptionCents: number; shopCents: number; owedCents: number; paidCents: number }
+/** owedCents is negative when a refund came after the payout: taken off the next one. refundedCents: commission taken back. */
+export interface ReferralTotals { subscriptionCents: number; shopCents: number; owedCents: number; paidCents: number; refundedCents: number }
 export interface ProPromo { code: string; link: string; isActive: boolean; members: number; earned: ReferralTotals; subscriptionRatePct: number; shopRatePct: number }
 export interface MyReferral { code: string | null; proName: string | null; since: string | null }
 export interface AdminReferralRow { proUserId: string; proName: string; email: string | null; code: string; isActive: boolean; members: number; earned: ReferralTotals }

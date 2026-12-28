@@ -33,7 +33,7 @@ public static class AdminBillingEndpoints
             catch (StripeException) { return Results.Problem("Stripe ne répond pas pour le moment.", statusCode: 502); }
         });
 
-        g.MapPost("/refund", async (Guid id, RefundRequest r, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IBillingGateway billing, CancellationToken ct) =>
+        g.MapPost("/refund", async (Guid id, RefundRequest r, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IBillingGateway billing, TimeProvider clock, ILoggerFactory lf, CancellationToken ct) =>
         {
             if (!opt.Value.IsConfigured) return Results.Problem("Stripe n'est pas configuré.", statusCode: 503);
             if (Reason(r.Reason) is not { } reason) return Results.Problem("Écris la raison (de 5 à 200 caractères) : elle va au journal des actions.", statusCode: 400);
@@ -48,6 +48,9 @@ public static class AdminBillingEndpoints
                 var after = await billing.RefundAsync(sub.StripeCustomerId, r.PaymentId, r.AmountCents, reason, r.RequestId.ToString("N"), ct);
                 var refunded = after.RefundedCents - (before?.RefundedCents ?? 0);
                 await AdminEndpoints.AuditAsync(db, http, "billing.refund", user.Email ?? "", $"{Money(refunded)} sur {Money(after.AmountCents)} · {reason}");
+                // The pro's commission follows at once. Stripe's notice does the same a moment later, so a failure here is not lost.
+                try { await ReferralEndpoints.SyncRefundAsync(db, billing, after.Id, clock, ct); }
+                catch (StripeException e) { lf.CreateLogger("Billing.Refund").LogWarning("Ristourne non ajustée tout de suite : {Type}", e.GetType().Name); }
                 if (r.CancelNow && sub.StripeSubscriptionId is { Length: > 0 } sid && sub.Status != "canceled")
                 {
                     // The refund is done and logged: a failure here must not read as "refund refused".

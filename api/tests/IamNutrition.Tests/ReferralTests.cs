@@ -146,4 +146,72 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.False(await db.Referrals.AnyAsync(r => r.UserId == memberId));
         Assert.Equal(3, await db.ReferralEarnings.CountAsync(e => e.UserId == null && e.CommissionCents > 0));
     }
+
+    private static object Refunded(string type, string charge) => new
+    {
+        id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type, livemode = false, pending_webhooks = 1,
+        data = new { @object = type == "charge.refunded" ? (object)new { id = charge, @object = "charge" } : new { id = "re_1", @object = "refund", charge } },
+    };
+
+    [Fact]
+    public async Task A_refund_takes_the_commission_back_in_proportion_even_after_the_payout()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 20, shopRatePct = 10 })).EnsureSuccessStatusCode();
+        var (pro, proId, _) = await AccountAsync("Marc Gagnon");
+        var (member, memberId, customer) = await AccountAsync();
+        var code = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("code").GetString();
+        (await member.PostAsJsonAsync("/api/account/promo", new { code })).EnsureSuccessStatusCode();
+        async Task<(long Sub, long Shop, long Owed, long Paid, long Back)> EarnedAsync()
+        {
+            var e = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned");
+            long C(string n) => e.GetProperty(n).GetInt64();
+            return (C("subscriptionCents"), C("shopCents"), C("owedCents"), C("paidCents"), C("refundedCents"));
+        }
+        async Task RefundAsync(string charge, long total, string type = "charge.refunded")
+        {
+            factory.Billing.SetRefunded(charge, total);
+            (await WebhookAsync(Refunded(type, charge))).EnsureSuccessStatusCode();
+        }
+
+        // Subscription 79,99 $ before taxes (91,97 $ charged): 16,00 $. Shop 100,00 $ (126,97 $ with shipping and taxes): 10,00 $.
+        var (inv, cs, chSub, chShop) = ($"in_{Guid.NewGuid():N}", $"cs_{Guid.NewGuid():N}", $"ch_{Guid.NewGuid():N}", $"ch_{Guid.NewGuid():N}");
+        (await WebhookAsync(InvoicePaid(inv, customer, 7999))).EnsureSuccessStatusCode();
+        (await WebhookAsync(ShopSession(cs, customer, 10000))).EnsureSuccessStatusCode();
+        factory.Billing.AddPayment(customer, chSub, 9197); factory.Billing.Sources[chSub] = inv;
+        factory.Billing.AddPayment(customer, chShop, 12697); factory.Billing.Sources[chShop] = cs;
+        Assert.Equal((1600, 1000, 2600, 0, 0), await EarnedAsync());
+
+        // Half the subscription refunded, the notice sent twice at once: 8,00 $ taken back, once. Then the rest.
+        factory.Billing.SetRefunded(chSub, 4599);
+        foreach (var r in await Task.WhenAll(WebhookAsync(Refunded("charge.refunded", chSub)), WebhookAsync(Refunded("charge.refunded", chSub)))) r.EnsureSuccessStatusCode();
+        Assert.Equal((800, 1000, 1800, 0, 800), await EarnedAsync());
+        await RefundAsync(chSub, 9197);
+        Assert.Equal((0, 1000, 1000, 0, 1600), await EarnedAsync());
+
+        // Paid out, then the shop order is refunded: what was paid stays paid, the pro owes it on the next payout.
+        (await admin.PostAsync($"/api/admin/referrals/{proId}/paid", null)).EnsureSuccessStatusCode();
+        await RefundAsync(chShop, 12697);
+        Assert.Equal((0, 0, -1000, 1000, 2600), await EarnedAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/referrals/{proId}/paid", null)).StatusCode);
+        // The bank refuses that refund: the commission comes back.
+        await RefundAsync(chShop, 0, "refund.failed");
+        Assert.Equal((0, 1000, 0, 1000, 1600), await EarnedAsync());
+
+        // A payment without a commission, or unknown to us: nothing, and Stripe gets its "ok".
+        factory.Billing.AddPayment(customer, "ch_sans", 5000); factory.Billing.Sources["ch_sans"] = "in_sans_ristourne";
+        await RefundAsync("ch_sans", 5000);
+        (await WebhookAsync(Refunded("charge.refunded", "ch_inconnu"))).EnsureSuccessStatusCode();
+        Assert.Equal((0, 1000, 0, 1000, 1600), await EarnedAsync());
+
+        // Refunded from Admin › Membres: applied at once, and Stripe's notice afterwards changes nothing.
+        (await admin.PostAsJsonAsync($"/api/admin/members/{memberId}/billing/refund", new { paymentId = chShop, amountCents = (long?)null, reason = "Commande perdue", cancelNow = false, requestId = Guid.NewGuid() })).EnsureSuccessStatusCode();
+        Assert.Equal((0, 0, -1000, 1000, 2600), await EarnedAsync());
+        (await WebhookAsync(Refunded("charge.refunded", chShop))).EnsureSuccessStatusCode();
+        Assert.Equal((0, 0, -1000, 1000, 2600), await EarnedAsync());
+
+        // Back to no commission for the other tests.
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode();
+    }
 }

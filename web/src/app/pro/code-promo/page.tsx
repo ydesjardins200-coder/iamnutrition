@@ -64,14 +64,14 @@ export default function ProPromoPage() {
             <CardTitle icon={ICONS.pro} title="Ce que ton code a apporté" />
             <dl className="mt-4 grid grid-cols-2 gap-3">
               <Stat label="Membres inscrits" value={String(p.members)} />
-              <Stat label="Ristourne à recevoir" value={formatMoney(p.earned.owedCents)} strong />
+              <Stat label={p.earned.owedCents < 0 ? "À déduire du prochain versement" : "Ristourne à recevoir"} value={formatMoney(Math.abs(p.earned.owedCents))} strong />
               <Stat label="Sur les abonnements" value={formatMoney(p.earned.subscriptionCents)} />
               <Stat label="Sur la boutique" value={formatMoney(p.earned.shopCents)} />
               <Stat label="Déjà versée" value={formatMoney(p.earned.paidCents)} />
             </dl>
             <p className="mt-4 text-[13px] text-spruce/60">
               {p.subscriptionRatePct > 0 || p.shopRatePct > 0
-                ? <>Taux en vigueur : {pct(p.subscriptionRatePct)} sur les abonnements, {pct(p.shopRatePct)} sur la boutique, avant taxes et livraison.</>
+                ? <>Taux en vigueur : {pct(p.subscriptionRatePct)} sur les abonnements, {pct(p.shopRatePct)} sur la boutique, avant taxes et livraison. Si un membre est remboursé, la ristourne de ce paiement est retirée en proportion.</>
                 : <>Les taux de ristourne seront annoncés bientôt. Les inscriptions avec ton code comptent déjà.</>}
             </p>
             <p className="mt-2 flex items-start gap-2 text-[13px] text-spruce/60"><Ico d={ICONS.shield} size={16} className="mt-0.5 shrink-0" />Par respect de la vie privée, tu vois des totaux seulement. Pour suivre un client, invite-le depuis son dossier : il doit donner son consentement.</p>

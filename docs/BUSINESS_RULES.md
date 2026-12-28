@@ -55,7 +55,9 @@ the subscription page, which names the feature and returns there after payment.
 
 - A pro has a promo code and a sign-up link. A member who signs up with it is counted for that pro.
 - Two commission rates, set by the admin: subscriptions and shop. Both are 0 by default, so nothing is credited
-  until Yan sets them. A refunded payment does not remove the commission yet (manual).
+  until Yan sets them.
+- A refund takes the commission back in proportion, whether it is made in the admin or in Stripe. If the pro was
+  already paid, the amount is taken off the next payout. The lines are never edited: a refund adds a negative one.
 - The member gets no discount from the code for now (open question).
 
 ## Shop

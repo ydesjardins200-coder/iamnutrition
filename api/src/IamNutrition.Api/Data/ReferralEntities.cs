@@ -27,7 +27,10 @@ public sealed class Referral
 
 public enum ReferralKind { Subscription, Shop }
 
-/// <summary>One commission line: a payment by a referred member, at the rate of that day.</summary>
+/// <summary>
+/// One commission line: a payment by a referred member, at the rate of that day. Lines are never edited: a refund adds a
+/// negative line (<see cref="ReversesId"/>), so a commission already paid out is taken off the next payout.
+/// </summary>
 public sealed class ReferralEarning
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -35,7 +38,9 @@ public sealed class ReferralEarning
     /// <summary>Null once the member deleted their account (the line stays for the accounting).</summary>
     public Guid? UserId { get; set; }
     public ReferralKind Kind { get; set; }
-    /// <summary>Stripe invoice or checkout session: the same payment never counts twice.</summary>
+    /// <summary>For a correction after a refund: the line it corrects. Null for a commission.</summary>
+    public Guid? ReversesId { get; set; }
+    /// <summary>Stripe invoice or checkout session: the same payment never counts twice. Unique to itself for a correction.</summary>
     public string SourceId { get; set; } = "";
     /// <summary>What the member paid before taxes and shipping, in cents.</summary>
     public long BaseCents { get; set; }
