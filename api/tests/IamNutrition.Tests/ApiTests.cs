@@ -819,6 +819,53 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Weekly_recap_of_a_first_week_counts_from_the_members_first_day()
+    {
+        // The day of an instant, as a member in Quebec lives it (winter and summer time).
+        Assert.Equal(new DateOnly(2026, 12, 22), RecapEndpoints.FirstDay(new DateTimeOffset(2026, 12, 23, 0, 30, 0, TimeSpan.Zero)));
+        Assert.Equal(new DateOnly(2026, 6, 30), RecapEndpoints.FirstDay(new DateTimeOffset(2026, 7, 1, 3, 30, 0, TimeSpan.Zero)));
+
+        var email = $"w{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        (await c.PutAsJsonAsync("/api/profile", new { firstName = "W", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var joined = RecapEndpoints.FirstDay(DateTimeOffset.UtcNow); // today, or yesterday in the evening in Quebec
+        var days = today.DayNumber - joined.DayNumber + 1;
+
+        // A brand-new member: the week counts from the first day, not seven days that came before the account.
+        var first = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(joined.ToString("yyyy-MM-dd"), first.GetProperty("since").GetString());
+        Assert.Equal(days, first.GetProperty("daysSelected").GetInt32());
+        Assert.Equal(0, first.GetProperty("daysLogged").GetInt32());
+        var perDay = first.GetProperty("habitsPossible").GetInt32() / days;
+        Assert.InRange(perDay, 3, 6);
+
+        // Something logged on an earlier day of the week still counts: the first day moves back to it.
+        var food = (await c.GetFromJsonAsync<JsonElement>("/api/foods?q=pomme&take=1"))[0].GetProperty("id").GetInt32();
+        var before = today.AddDays(-3);
+        (await c.PostAsJsonAsync("/api/journal", new { date = before.ToString("yyyy-MM-dd"), meal = "Lunch", foodId = food, quantity = 1 })).EnsureSuccessStatusCode();
+        var moved = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(before.ToString("yyyy-MM-dd"), moved.GetProperty("since").GetString());
+        Assert.Equal(4, moved.GetProperty("daysSelected").GetInt32());
+        Assert.Equal(1, moved.GetProperty("daysLogged").GetInt32());
+        Assert.Equal(perDay * 4, moved.GetProperty("habitsPossible").GetInt32());
+        // Days picked by the member: one from before the first day is left out.
+        var picked = await c.GetFromJsonAsync<JsonElement>($"/api/recap/week?days={today.AddDays(-6):yyyy-MM-dd},{before:yyyy-MM-dd},{today:yyyy-MM-dd}");
+        Assert.Equal(2, picked.GetProperty("daysSelected").GetInt32());
+
+        // A member who has been there for more than a week: the seven days, as before.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.CreatedAt, DateTimeOffset.UtcNow.AddDays(-30)));
+        }
+        var old = await c.GetFromJsonAsync<JsonElement>("/api/recap/week");
+        Assert.Equal(JsonValueKind.Null, old.GetProperty("since").ValueKind);
+        Assert.Equal(7, old.GetProperty("daysSelected").GetInt32());
+        Assert.Equal(perDay * 7, old.GetProperty("habitsPossible").GetInt32());
+    }
+
+    [Fact]
     public async Task Food_search_puts_everyday_foods_first_and_proposes_starters()
     {
         var c = await SignedInAsync();
@@ -1709,7 +1756,14 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Copy_a_meal_or_a_day_and_weekly_recap()
     {
-        var c = await SignedInAsync();
+        var email = $"r{Guid.NewGuid():N}@test.local";
+        var c = await SignedInAsync(email);
+        // A member of more than a week: the recap covers the seven days (a first week has its own test).
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.CreatedAt, DateTimeOffset.UtcNow.AddDays(-30)));
+        }
         (await c.PutAsJsonAsync("/api/profile", new { firstName = "R", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         string d(DateOnly x) => x.ToString("yyyy-MM-dd");

@@ -9,6 +9,9 @@ import { MICRO_INFO } from "@/lib/micronutrients";
 import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
 import { upgradeHref } from "@/lib/carry";
 
+/** The days of the week that count: all seven, or from the member's first day in a first week. */
+const countable = (r: WeekRecap) => Array.from({ length: 7 }, (_, i) => addDays(r.from, i)).filter((d) => !r.since || d >= r.since);
+
 /**
  * Weekly recap (last 7 days). compact = banner on the Today page (Sunday and Monday).
  * On the full card, each day is a button: touching it takes that day out of the averages (or puts it back),
@@ -31,14 +34,15 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
 
   function pick(next: Set<string> | null) {
     if (!r) return;
-    const sel = next && next.size < 7 ? next : null;
+    const sel = next && next.size < countable(r).length ? next : null;
     setPicked(sel);
     setFailed(false);
     const n = ++ask.current; // only the last answer counts when several days are touched quickly
     api.weekRecap(r.to, sel ? [...sel] : undefined).then((x) => { if (ask.current === n) setR(x); }).catch(() => { if (ask.current === n) setFailed(true); });
   }
   function toggle(d: string) {
-    const all = Array.from({ length: 7 }, (_, i) => addDays(r!.from, i));
+    const all = countable(r!);
+    if (!all.includes(d)) return; // a day before the member arrived
     const next = new Set(picked ?? all);
     if (next.has(d)) { if (next.size === 1) return; next.delete(d); } else next.add(d);
     pick(next);
@@ -50,13 +54,15 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-leaf-dark"><Ico d={ICONS.progress} size={22} /></span>
       <div className="min-w-[220px] flex-1">
         <h2 className="font-display text-lg font-bold">Ton bilan de la semaine est prêt</h2>
-        <p className="mt-0.5 text-sm text-spruce/75">{r.daysLogged} jour{r.daysLogged > 1 ? "s" : ""} noté{r.daysLogged > 1 ? "s" : ""} sur 7. {r.tip}</p>
+        <p className="mt-0.5 text-sm text-spruce/75">{r.daysLogged} jour{r.daysLogged > 1 ? "s" : ""} noté{r.daysLogged > 1 ? "s" : ""} sur {r.since ? r.daysSelected : 7}. {r.tip}</p>
       </div>
       <Link href="/app/progres#bilan" className="app-press inline-flex min-h-11 items-center gap-1 rounded-full bg-spruce px-5 text-sm font-bold text-white hover:bg-spruce-2">Voir le bilan<Ico d={ICONS.chevR} size={16} /></Link>
     </section>
   );
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(r.from, i));
+  // A first week counts from the member's first day: the days before it stay on the strip, but outside the count.
+  const mine = countable(r);
   const rows: { label: string; value: string; target?: string; pct: number; note?: string; color: string }[] = [];
   if (r.avgKcal !== null && r.targetKcal) rows.push({ label: "Calories, moyenne par jour", value: `${nf0.format(r.avgKcal)} kcal`, target: `cible ${nf0.format(r.targetKcal)}`, pct: r.avgKcal / r.targetKcal, note: `${r.daysOnTarget} jour${r.daysOnTarget > 1 ? "s" : ""} dans la cible`, color: "#3e8e41" });
   if (r.avgProteinG !== null && r.targetProteinG) rows.push({ label: "Protéines, moyenne par jour", value: `${nf0.format(r.avgProteinG)} g`, target: `cible ${nf0.format(r.targetProteinG)} g`, pct: r.avgProteinG / r.targetProteinG, note: `${r.daysProteinOk} jour${r.daysProteinOk > 1 ? "s" : ""} atteinte`, color: "#2f7232" });
@@ -67,8 +73,8 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
     <section aria-labelledby="bilan" className="app-rise mb-4 scroll-mt-24 overflow-hidden rounded-[28px] bg-white shadow-[0_1px_2px_rgba(18,55,42,.06),0_8px_24px_-16px_rgba(18,55,42,.28)]">
       <div className="bg-spruce px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="bilan" className="font-display text-xl font-bold">{picked ? `Bilan de ${picked.size} jour${picked.size > 1 ? "s" : ""} sur 7` : "Bilan des 7 derniers jours"}</h2>
-          <span className="text-sm text-[#c9e3b8]">{shortDate(r.from)} au {shortDate(r.to)}</span>
+          <h2 id="bilan" className="font-display text-xl font-bold">{picked ? `Bilan de ${picked.size} jour${picked.size > 1 ? "s" : ""} sur ${mine.length}` : mine.length === 7 ? "Bilan des 7 derniers jours" : mine.length === 1 ? "Bilan de ta première journée" : `Bilan de tes ${mine.length} premiers jours`}</h2>
+          <span className="text-sm text-[#c9e3b8]">{mine.length === 1 ? shortDate(r.to) : `${shortDate(mine[0])} au ${shortDate(r.to)}`}</span>
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -78,13 +84,14 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
           <ol className="flex gap-0.5" aria-label="Jours comptés dans le bilan">
             {days.map((d) => {
               const on = logged?.has(d) ?? false;
-              const counted = picked ? picked.has(d) : true;
+              const before = !mine.includes(d);
+              const counted = !before && (picked ? picked.has(d) : true);
               return (
                 <li key={d}>
-                  <button type="button" aria-pressed={counted} onClick={() => toggle(d)}
-                    aria-label={`${fromISO(d).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric" })}, ${on ? "noté" : "non noté"}`}
-                    className="app-press flex min-h-14 w-10 flex-col items-center justify-center gap-1 rounded-xl">
-                    <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${!counted ? "border border-dashed border-white/45 text-white/70" : on ? "bg-[#a6dc8c] text-spruce" : "bg-white/10 text-white/60"}`}>
+                  <button type="button" aria-pressed={counted} aria-disabled={before || undefined} onClick={() => toggle(d)}
+                    aria-label={`${fromISO(d).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric" })}, ${before ? "avant ton inscription" : on ? "noté" : "non noté"}`}
+                    className={`flex min-h-14 w-10 flex-col items-center justify-center gap-1 rounded-xl ${before ? "cursor-default opacity-45" : "app-press"}`}>
+                    <span className={`grid h-9 w-9 place-items-center rounded-full text-xs font-bold ${before ? "text-white/60" : !counted ? "border border-dashed border-white/45 text-white/70" : on ? "bg-[#a6dc8c] text-spruce" : "bg-white/10 text-white/60"}`}>
                       {on ? <Ico d={ICONS.check} size={15} /> : fromISO(d).getDate()}
                     </span>
                     <span className="text-[11px] text-white/60" aria-hidden>{fromISO(d).toLocaleDateString("fr-CA", { weekday: "narrow" }).toUpperCase()}</span>
@@ -97,6 +104,8 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
         <p className="mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-sm text-[#c9e3b8]" aria-live="polite">
           {failed ? "Le calcul n'a pas fonctionné. Vérifie ta connexion." : picked
             ? <>Moyennes calculées sur {picked.size === 1 ? "le jour choisi" : `les ${picked.size} jours choisis`}.<button type="button" onClick={() => pick(null)} className="min-h-11 font-bold text-white underline">Toute la semaine</button></>
+            : mine.length === 1 ? "Ton bilan commence aujourd'hui. Il s'étoffe à chaque jour noté."
+            : mine.length < 7 ? "Compté depuis ton arrivée. Touche un jour pour l'enlever du calcul."
             : "Touche un jour pour l'enlever du calcul."}
         </p>
       </div>
