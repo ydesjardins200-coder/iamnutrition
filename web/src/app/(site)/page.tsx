@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { DaySection } from "@/components/home/DaySection";
-import { GoalsSection } from "@/components/home/GoalsSection";
-import { FinalCta, HomeFaq, HomePricing, MethodSection } from "@/components/home/HomeClosing";
-import { HomeHero } from "@/components/home/HomeHero";
-import { PillarBar, TrustRow } from "@/components/home/HomeIntro";
+import { HomeFaq, HomePricing } from "@/components/home/HomeClosing";
+import { HomeV5 } from "@/components/home/v5/HomeV5";
 import { HomeMotion } from "@/components/home/HomeMotion";
-import { Pillars } from "@/components/home/Pillars";
 import { Testimonials } from "@/components/home/Testimonials";
 import { SupplementsSection } from "@/components/SupplementsSection";
 import { PLANS } from "@/lib/format";
@@ -34,21 +31,12 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      {/* Order of the page: hero and its four boxes, the three parts of the plan, a day, the shop, goals, method, plans, questions. */}
       <HomeMotion>
-        <HomeHero />
-        <PillarBar />
-        <TrustRow />
-        <Pillars />
-        <DaySection />
-        {/* Below the fold: the browser skips layout and paint until it comes near the screen (same HTML for search engines). */}
-        <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><SupplementsSection /></div>
-        <GoalsSection />
-        <MethodSection />
-        <Testimonials />
-        <HomePricing />
-        <HomeFaq />
-        <FinalCta />
+        <HomeV5
+          shop={<><DaySection /><SupplementsSection /></>}
+          plans={<><Testimonials /><HomePricing /></>}
+          faq={<HomeFaq />}
+        />
       </HomeMotion>
     </>
   );

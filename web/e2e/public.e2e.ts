@@ -11,15 +11,15 @@ test.describe("Site public", () => {
     });
   }
 
-  test("accueil : menu flottant, 4 boîtes, journée, forfaits", async ({ page }) => {
+  test("accueil : menu flottant, objectifs, journée, forfaits", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Un seul plan.");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Ton objectif,\s*dans ton\s*assiette\./);
     // Floating menu: the links fold behind the round button, Escape closes it.
     await page.getByRole("button", { name: "Ouvrir le menu" }).click();
     await expect(page.locator("#menu-site").getByRole("link", { name: "Tarifs" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#menu-site")).toHaveCount(0);
-    // The fourth box is the free start.
+    // Keep direct access to free registration.
     await expect(page.getByRole("link", { name: /Commence gratuitement/ }).first()).toHaveAttribute("href", "/inscription");
     // The day: one card at a time on a phone, picked with the time tabs.
     await page.getByRole("group", { name: "Moments de la journée" }).getByRole("button", { name: "17 h" }).click();
