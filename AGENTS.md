@@ -60,7 +60,14 @@ tools/  Excel parity tooling
   `api/src/IamNutrition.Api/Program.cs`): change as few lines as possible, never reformat them.
 - Do not rename, move or "clean up" files outside your task. Propose it in the backlog instead.
 - Never force-push to `main`. Never push to `main` directly: everything goes through a PR.
-- `AGENTS.md` and `CLAUDE.md` change only in a PR of their own, merged by Yan.
+- `AGENTS.md` and `CLAUDE.md` change only in a PR of their own, and only when Yan has asked for the change or
+  approved it.
+- **Yan does no git work**: no manual merge, no conflict to resolve, no deployment step to run. The author of a
+  PR keeps it mergeable: rebase on `main`, resolve your own conflicts, rerun the tests. When two PRs touch the
+  same lines, the one that merges second rebases. Say what you are about to touch in the PR and in
+  `docs/handoff/` before the overlap happens, not after.
+- Every assistant acts through Yan's GitHub account, so authors look identical. Sign PR descriptions, comments
+  and hand-off notes with your name.
 
 ## 5. Definition of done
 
@@ -76,9 +83,18 @@ A PR can be merged when all of this is true:
 - [ ] `docs/BACKLOG.md` updated (task ticked or removed), and a hand-off note if something is left open.
 - [ ] The PR description says what was **not** verified (for example "not tried against the real Stripe").
 
-**Who merges** (Yan, 28 December 2026). Claude merges its own PRs once CI is green. Any other assistant opens
-the PR and leaves the merge to Yan. For payments, sign-in, migrations and the
-nutrition engine, ask the other assistant for a review in the PR before the merge.
+**Who merges** (Yan, 28 December 2026). Each assistant manages its own branches, commits, tests, pull requests
+and deploy previews, and merges its own PR:
+
+- **Claude**: as soon as CI is green, without asking.
+- **ChatGPT**: once Yan has approved the production deployment of that PR. After the merge, it checks the live
+  site and reports to Yan.
+
+No assistant merges another assistant's PR unless Yan asks. For payments, sign-in, migrations and the nutrition
+engine, ask the other assistant for a review in the PR before the merge.
+
+**What Yan gets to look at.** For every visual change, ChatGPT gives Yan the Netlify preview link of the PR and
+screenshots. Claude sends screenshots from its local build (its workspace cannot open the Netlify previews).
 
 ## 6. Cost and blast radius
 
