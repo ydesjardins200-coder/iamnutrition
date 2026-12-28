@@ -109,7 +109,8 @@ test.describe("Site public", () => {
       await page.getByRole("button", { name: /Suivant/ }).click();
       await page.getByRole("button", { name: /Suivant/ }).click();
       await page.getByRole("button", { name: /Calculer mes besoins/ }).first().click();
-      await expect(page.getByRole("heading", { name: "Garde ton bilan et suis tes progrès" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Suis tes progrès au quotidien" })).toBeVisible();
+      await expect(page.getByText(/Ton profil utilisera le rythme recommandé/)).toHaveCount(0);
     };
     // This API cannot send emails: the offer does not show.
     await calculate();

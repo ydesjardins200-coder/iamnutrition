@@ -8,21 +8,22 @@ import { nf0, nf1, useTween } from "../hero/shared";
 import { BrandPhone } from "../phone/BrandPhone";
 import type { CalcInput } from "@/lib/calc";
 import { EmailResults } from "./EmailResults";
+import { referenceShares } from "./referenceShares";
 
 const KCAL = { protein: 4, carb: 4, fat: 9 };
 
 /**
  * Summary after a valid calculation. Every value comes from the engine (NutritionTargets):
  * target, BMR, daily expenditure, exercise, macro ranges, water, fibre. No made-up values.
- * Macro distribution = reference values (proteinRefG, carbG.mid, fatG.mid) in % of the target.
+ * Match the ring: share of the energy from the three references, independent of the daily target.
  */
-export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null }: { t: NutritionTargets; stale: boolean; exerciseOn: boolean; onEdit: () => void; answers?: CalcInput | null }) {
+export function CalculatorSummary({ t, stale, exerciseOn, onEdit, customPace = false, answers = null }: { t: NutritionTargets; stale: boolean; exerciseOn: boolean; onEdit: () => void; customPace?: boolean; answers?: CalcInput | null }) {
   const macros = [
     { key: "protein", label: "Protéines", g: t.proteinRefG, range: t.proteinG, kcal: t.proteinRefG * KCAL.protein, color: "#3e8e41", bg: "bg-[#e3f2df]", fg: "text-[#235c26]", icon: <LeafIcon /> },
     { key: "carb", label: "Glucides", g: t.carbG.mid, range: t.carbG, kcal: t.carbG.mid * KCAL.carb, color: "#e9a23b", bg: "bg-[#fcefd6]", fg: "text-[#7a4c0c]", icon: <GrainIcon /> },
     { key: "fat", label: "Lipides", g: t.fatG.mid, range: t.fatG, kcal: t.fatG.mid * KCAL.fat, color: "#7d5a86", bg: "bg-[#efe6f2]", fg: "text-[#5a3b65]", icon: <DropIcon /> },
   ];
-  const pct = (kcal: number) => Math.round((kcal / t.targetKcal) * 100);
+  const shares = referenceShares(macros.map((m) => m.kcal));
   const adj = t.goalAdjustmentPct;
   const cups = Math.round(t.waterCups);
 
@@ -60,7 +61,7 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null
             </p>
             <dl className="mt-5 space-y-2 border-t border-spruce/10 pt-4 text-sm">
               <Row label="Métabolisme de base" value={`${nf0.format(t.bmrKcal)} kcal`} />
-              <Row label={`× niveau d'activité (${nf1.format(t.activityFactor)})`} value={`${nf0.format(t.bmrKcal * t.activityFactor)} kcal`} />
+              <Row label={`× niveau d'activité (${t.activityFactor.toLocaleString("fr-CA", { maximumFractionDigits: 3 })})`} value={`${nf0.format(t.bmrKcal * t.activityFactor)} kcal`} />
               {t.exerciseKcal > 0 && <Row label="+ exercice" value={`${nf0.format(t.exerciseKcal)} kcal`} />}
               <Row label="Dépense quotidienne" value={`${nf0.format(t.maintenanceKcal)} kcal`} strong />
             </dl>
@@ -68,24 +69,25 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null
 
           {/* Macros */}
           <Card className="col-span-2 lg:col-span-5">
-            <h3 className="font-semibold text-spruce">Répartition des macronutriments</h3>
+            <h3 className="font-semibold text-spruce">Répartition indicative des macros</h3>
             <div className="mt-3 flex flex-col items-center gap-5 sm:flex-row">
               <div className="shrink-0 rounded-full bg-[radial-gradient(circle_at_40%_30%,rgba(255,255,255,.9),rgba(255,255,255,.35)_70%)] p-2.5 shadow-[inset_0_2px_8px_rgba(18,55,42,.14),0_20px_30px_-18px_rgba(18,55,42,.5)]">
                 <MacroOrbit kcal={t.targetKcal} proteinG={t.proteinRefG} carbG={t.carbG.mid} fatG={t.fatG.mid} size={180} caption="kcal par jour" />
               </div>
               <ul className="w-full space-y-3">
-                {macros.map((m) => (
+                {macros.map((m, i) => (
                   <li key={m.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3">
                     <span className="h-3 w-3 rounded-full" style={{ background: m.color }} />
                     <span>
                       <span className="block font-semibold text-spruce">{m.label}</span>
                       <span className="block text-sm tabular-nums text-spruce/70">{nf0.format(m.g)} g · {nf0.format(m.kcal)} kcal</span>
                     </span>
-                    <span className="font-display text-lg font-bold tabular-nums text-spruce">{pct(m.kcal)} %</span>
+                    <span className="font-display text-lg font-bold tabular-nums text-spruce">{shares[i]} %</span>
                   </li>
                 ))}
               </ul>
             </div>
+            <p className="mt-3 text-sm leading-snug text-spruce/75">Les pourcentages comparent les trois repères entre eux. Leur total en calories peut différer de ta cible.</p>
           </Card>
 
           {/* Water */}
@@ -146,8 +148,11 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null
         <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_auto_1fr]">
           <div>
             <p className="flex items-center gap-2 font-semibold text-[#9fdc76]"><LeafIcon /> Passe à l&apos;action</p>
-            <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">Garde ton bilan et suis tes progrès</h2>
-            <p className="mt-3 max-w-lg text-sprout/85">Crée ton compte gratuit pour retrouver tes cibles, tenir ton journal alimentaire et suivre ton poids et tes habitudes. Tes réponses te suivent : rien à retaper.</p>
+            <h2 className="mt-2 font-display text-3xl font-bold leading-tight sm:text-4xl">Suis tes progrès au quotidien</h2>
+            <p className="mt-3 max-w-lg text-sprout/85">Crée ton compte gratuit pour tenir ton journal alimentaire et suivre ton poids et tes habitudes.</p>
+            {customPace && !stale && (
+              <p className="mt-3 text-sm leading-relaxed text-white">Tu as essayé un rythme personnalisé. Ton profil utilisera le rythme recommandé pour ton objectif. Ta cible de calories pourrait changer.</p>
+            )}
             <Link href="/inscription" className="btn-light mt-6 min-h-12 !px-6">Commencer gratuitement <Arrow /></Link>
             {answers && !stale && <EmailResults answers={answers} />}
           </div>
@@ -158,10 +163,10 @@ export function CalculatorSummary({ t, stale, exerciseOn, onEdit, answers = null
                 <div className="font-display text-2xl font-bold">{nf0.format(t.targetKcal)} kcal</div>
                 <div className="text-[10px] text-sprout/80">cible quotidienne</div>
               </div>
-              {macros.map((m) => (
+              {macros.map((m, i) => (
                 <div key={m.key} className="rounded-xl bg-white px-3 py-2 ring-1 ring-spruce/5">
                   <div className="flex justify-between text-[11px]"><span className="font-semibold">{m.label}</span><span className="tabular-nums">{nf0.format(m.g)} g</span></div>
-                  <div className="mt-1 h-1.5 rounded-full bg-spruce/10"><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct(m.kcal) * 1.6)}%`, background: m.color }} /></div>
+                  <div className="mt-1 h-1.5 rounded-full bg-spruce/10"><div className="h-full rounded-full" style={{ width: `${Math.min(100, shares[i] * 1.6)}%`, background: m.color }} /></div>
                 </div>
               ))}
               <div className="rounded-xl bg-[#e1f0f8] px-3 py-2 text-[11px] font-semibold text-[#1d5a80]">Eau : {nf1.format(t.waterL)} L</div>
