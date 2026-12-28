@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription"]) {
+  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
+    "/guides/calories-par-jour", "/guides/proteines-par-jour", "/guides/calculer-ses-macros"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
       expect(res?.status()).toBeLessThan(400);

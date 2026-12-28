@@ -9,7 +9,7 @@ workbook itself. Nobody improves it by instinct, including assistants.
 |---|---|
 | The engine (targets, macros, water, fibre, plan scaling, swaps, micronutrients) | `api/src/IamNutrition.Core/Nutrition/` |
 | Every adjustable value (activity factors, goal adjustment, macro ranges, alerts, minimum age) | `NutritionSettings.cs` in that folder, overridable by configuration |
-| Backup copy for the browser, used only when the API does not answer | `web/src/lib/engine.ts` |
+| Backup copy for the browser, used when the API does not answer, and at build time for the examples of the public guides (`web/src/lib/guides/`) | `web/src/lib/engine.ts` |
 | The method, sheet by sheet, with the open issues for Dominic | `docs/specs/excel-dom-logique.md` |
 | The food list (1,107 foods, portion-based) | `api/src/IamNutrition.Api/Data/Seed/aliments_dom.csv`, loaded at start-up (a copy is in `docs/`) |
 
