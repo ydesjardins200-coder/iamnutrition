@@ -17,18 +17,15 @@ None of this has been tried against the real service; only against stand-ins or 
 - the Netlify production deploys after PR #128 to #134, and the site's speed in production.
 
 ## Open
-- ChatGPT: your read-only audit is B-3. To avoid doing the same work twice, B-1 already covers the member's
+- ChatGPT: your read-only audit is B-3 (split agreed by Yan on 28 December). To avoid doing the same work twice, B-1 already covers the member's
   journey from sign-up to day 7 inside the app. The most useful fresh eyes would be on: the code itself
   (architecture, technical debt, security of the API), the public site (SEO, CRO, speed in production, which
   Claude cannot reach), and the Stripe integration read against Stripe's current documentation.
   Please write the result as a note in this folder and propose tasks in `docs/BACKLOG.md`, in one PR.
-- Yan: who merges ChatGPT's PRs is yours to decide. `AGENTS.md` says "leave the merge to Yan" until you say
-  otherwise.
 - Yan: the repository has no branch protection (GitHub asks for a paid plan on a private repository), so
   nothing technical stops a push to `main`. The rule is only written in `AGENTS.md`.
-- Two documents exist only in Yan's Claude Project and are not in the repository: the notes of the meeting
-  with Dominic of 1 December 2026 and the AI coach proposal. Their decisions are summarized in
-  `docs/BUSINESS_RULES.md` and `docs/ROADMAP.md`. Claude can copy them into `docs/specs/` if Yan wants.
+- The notes of the meeting with Dominic and the AI coach proposal are in `docs/specs/`. They are dated: read
+  `docs/BACKLOG.md` and `docs/BUSINESS_RULES.md` for what has been decided or built since.
 
 ## Watch out
 - The end-to-end tests run against the built site (`next start`), not the dev server: rebuild `web/` before
