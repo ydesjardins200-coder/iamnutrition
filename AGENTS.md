@@ -90,8 +90,12 @@ and deploy previews, and merges its own PR:
 - **ChatGPT**: once Yan has approved the production deployment of that PR. After the merge, it checks the live
   site and reports to Yan.
 
-No assistant merges another assistant's PR unless Yan asks. For payments, sign-in, migrations and the nutrition
-engine, ask the other assistant for a review in the PR before the merge.
+No assistant merges another assistant's PR unless Yan asks. Reviews by the other assistant (Yan, 28 December 2026):
+
+- **Payments, sign-in, the nutrition engine, and a migration that changes or removes anything existing**: ask in the
+  PR and wait for the review before the merge.
+- **A migration that only adds** (new tables, new nullable columns or columns with a default): ask in the PR, but do
+  not wait. A comment that arrives later is handled in a follow-up PR.
 
 **What Yan gets to look at.** For every visual change, ChatGPT gives Yan the Netlify preview link of the PR and
 screenshots. Claude sends screenshots from its local build (its workspace cannot open the Netlify previews).
