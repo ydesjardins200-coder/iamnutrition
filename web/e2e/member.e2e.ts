@@ -50,14 +50,14 @@ test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", as
 test("calculateur puis inscription : les réponses sont reprises dans le premier profil", async ({ page }) => {
   // The calculator's form as a visitor would have filled it (it keeps it for the tab), then the calculation itself.
   // (Put in place before the page's own scripts run, so the form opens with them.)
-  await page.addInitScript(() => { if (location.pathname === "/calculateur") sessionStorage.setItem("iam_calc_form_v1", JSON.stringify({ age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: null, special: false })); });
+  await page.addInitScript(() => { if (location.pathname === "/calculateur") sessionStorage.setItem("iam_calc_form_v1", JSON.stringify({ age: "34", sex: "F", weightKg: 80, heightCm: 172, imperial: false, level: "Active", exerciseOn: false, goal: "Lose", pace: -0.1, special: false })); });
   await page.goto("/calculateur");
   await expect(page.getByRole("spinbutton", { name: "Âge" })).toHaveValue("34"); // the saved answers are back in the form
   await page.getByRole("button", { name: /Suivant/ }).click();
   await page.getByRole("button", { name: /Suivant/ }).click();
   await page.getByRole("button", { name: /Calculer mes besoins/ }).first().click();
-  const cta = page.locator("div", { has: page.getByRole("heading", { name: "Garde ton bilan et suis tes progrès" }) }).last();
-  await expect(cta).toContainText("rien à retaper");
+  const cta = page.locator("div", { has: page.getByRole("heading", { name: "Suis tes progrès au quotidien" }) }).last();
+  await expect(cta).toContainText("Ton profil utilisera le rythme recommandé");
   await cta.getByRole("link", { name: /Commencer gratuitement/ }).click();
 
   await expect(page).toHaveURL(/\/inscription$/);
@@ -83,6 +83,8 @@ test("calculateur puis inscription : les réponses sont reprises dans le premier
   await expect(page.getByLabel("Taille (cm)")).toHaveValue("172");
   await expectNoOverflow(page);
   await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("note").filter({ hasText: "Ton profil utilise le rythme recommandé" })).toBeVisible();
+  await expectNoOverflow(page);
   await page.getByRole("button", { name: "Continuer" }).click();
   await page.getByRole("button", { name: "Voir mes besoins" }).click();
   await expect(page.getByRole("dialog", { name: "Maude, voici ton plan." })).toBeVisible();
