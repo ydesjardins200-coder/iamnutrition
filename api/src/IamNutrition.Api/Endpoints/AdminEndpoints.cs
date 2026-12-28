@@ -19,7 +19,7 @@ public static class AdminEndpoints
     public sealed record AiStats(int PhotosToday, int SentencesToday, int RecipesToday, int Photos30, int Sentences30, int Recipes30, decimal Cost30Usd = 0);
     public sealed record DayCount(DateOnly Date, int Count);
     /// <summary>Testers = tester accounts, left out of Users, Profiles, Active and Signups.</summary>
-    public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups, int Testers = 0);
+    public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups, int Testers = 0, int OpenErrors = 0);
 
     /// <summary>
     /// How far the accounts created in the last <c>Days</c> days went. Counts only (Law 25): no name, no health data.
@@ -101,7 +101,8 @@ public static class AdminEndpoints
             var byDay = created.GroupBy(c => DateOnly.FromDateTime(c.UtcDateTime)).ToDictionary(x => x.Key, x => x.Count());
             var signups = Enumerable.Range(0, 30).Select(i => start.AddDays(i)).Select(day => new DayCount(day, byDay.GetValueOrDefault(day))).ToList();
 
-            return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups, testers));
+            return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups, testers,
+                await db.ErrorReports.CountAsync(x => x.ResolvedAt == null && x.LastAt >= now.AddDays(-IamNutrition.Api.Errors.ErrorLogWriter.KeepDays), ct)));
         });
 
         // Where new members stop: account, profile, first food, a second day, a payment opened, Premium, back in week 2.

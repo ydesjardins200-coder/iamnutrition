@@ -53,6 +53,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The commit Netlify builds: an error report says which version of the site broke.
+  env: { NEXT_PUBLIC_RELEASE: (process.env.COMMIT_REF ?? "").slice(0, 7) },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },

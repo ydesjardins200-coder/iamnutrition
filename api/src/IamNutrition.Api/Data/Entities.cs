@@ -570,3 +570,29 @@ public sealed class ShopSettingsRow
     public long? FreeShippingFromCents { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>
+/// One distinct error of the site or the API, with how often it happened. No personal data (Law 25): no account, no
+/// address, no message typed by anyone; see <see cref="IamNutrition.Api.Errors.ErrorScrubber"/>. Deleted 90 days after the last time.
+/// </summary>
+public sealed class ErrorReport
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Fingerprint { get; set; } = "";
+    /// <summary>web · api</summary>
+    public string Source { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Message { get; set; } = "";
+    /// <summary>The page or the route, identifiers replaced by ":id".</summary>
+    public string Location { get; set; } = "";
+    /// <summary>Places in our own code, one per line, from the last time.</summary>
+    public string Frames { get; set; } = "";
+    public string? Version { get; set; }
+    public string? Browser { get; set; }
+    public int Count { get; set; }
+    public DateTimeOffset FirstAt { get; set; }
+    public DateTimeOffset LastAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    /// <summary>It came back after being marked as fixed.</summary>
+    public bool Reopened { get; set; }
+}

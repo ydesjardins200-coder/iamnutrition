@@ -120,7 +120,7 @@ public sealed class ReminderRunner(AppDbContext db, Notifier notifier, Nutrition
 }
 
 /// <summary>Runs the reminders every minute.</summary>
-public sealed class ReminderScheduler(IServiceScopeFactory scopes, IOptions<PushOptions> options, ILogger<ReminderScheduler> log) : BackgroundService
+public sealed class ReminderScheduler(IServiceScopeFactory scopes, IOptions<PushOptions> options, ILogger<ReminderScheduler> log, IamNutrition.Api.Errors.ErrorLog errors) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -136,6 +136,7 @@ public sealed class ReminderScheduler(IServiceScopeFactory scopes, IOptions<Push
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 log.LogWarning("Rappels : erreur {Error}", e.GetType().Name);
+                errors.Add(e, "Rappels (chaque minute)");
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }

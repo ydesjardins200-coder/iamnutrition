@@ -657,6 +657,11 @@ export const api = {
 
 // ---------- Administration (admin role; plan types also for the "content" role) ----------
 export type StaffRole = "admin" | "content" | "pro";
+/** One distinct error and how often it happened. Technical facts only, nobody's name. */
+export interface ErrorReport {
+  id: string; source: "web" | "api"; kind: string; message: string; location: string; frames: string[]; version: string | null; browser: string | null;
+  count: number; firstAt: string; lastAt: string; reopened: boolean; resolvedAt: string | null;
+}
 /**
  * How far the accounts created in the last `days` days went (counts only; testers, team and pros left out).
  * Each count is out of signedUp, except matureBack, out of mature: the accounts of 14 days or more.
@@ -671,6 +676,8 @@ export interface AdminDashboard {
   testers: number;
   ai: { photosToday: number; sentencesToday: number; recipesToday: number; photos30: number; sentences30: number; recipes30: number; cost30Usd: number };
   pros: number; pendingProRequests: number;
+  /** Errors of the site or the API not marked as fixed (Admin › Erreurs). */
+  openErrors?: number;
   signups: { date: string; count: number }[];
 }
 export interface TeamMember { email: string; roles: StaffRole[]; emailConfirmed: boolean; createdAt: string; isMe: boolean }
@@ -711,6 +718,8 @@ export const adminApi = {
   markTester: (id: string, isTester: boolean) => request<void>(`/admin/members/${id}/tester`, { method: "PUT", body: json({ isTester }) }),
   deleteTesters: () => request<{ deleted: number; kept: number }>("/admin/testers", { method: "DELETE" }),
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
+  errors: () => request<ErrorReport[]>("/admin/errors"),
+  resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),

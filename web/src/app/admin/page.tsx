@@ -62,7 +62,9 @@ export default function AdminHome() {
                 <Row k="Paiement en retard" v={d.premium.pastDue} warn />
                 <Row k="Se désabonnent à la fin de la période" v={d.premium.canceling} warn />
                 <Row k="Désabonnés (30 jours)" v={d.premium.canceled30} warn />
+                <Row k="Erreurs à régler" v={d.openErrors ?? 0} warn />
               </dl>
+              {(d.openErrors ?? 0) > 0 && <Link href="/admin/erreurs" className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-leaf hover:underline">Voir les erreurs</Link>}
               <p className="mt-3 text-[13px] text-spruce/55">Remboursements, factures et codes promo : dans le tableau de bord Stripe.</p>
             </section>
             <section className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05]">
