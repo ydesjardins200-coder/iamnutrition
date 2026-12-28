@@ -6,7 +6,7 @@ import { AdSpace } from "@/components/app/AdSpace";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
 import { FoodStack } from "@/components/app/FoodVisual";
@@ -17,7 +17,8 @@ import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type M
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
 import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
-import { storyReady } from "@/lib/storyImage";
+import { storyEnd, storyReady } from "@/lib/storyImage";
+import { dayLine, mealMoment, type MainMeal } from "@/lib/todayMeals";
 import { BadgeMedal, CHEER } from "@/components/app/Badges";
 
 export default function TodayPage() {
@@ -58,14 +59,11 @@ export default function TodayPage() {
     await load();
   };
 
-  const m = moment(new Date().getHours());
-  const main = d.meals.filter((x) => x.meal !== "Snack");
-  const left = main.filter((x) => x.entries.length === 0);
+  const hour = new Date().getHours();
+  const m = moment(hour);
   const move = moveOf(training);
-  const sub = main.every((x) => x.entries.length === 0) ? "Commence par ton déjeuner, on s'occupe du reste."
-    : left.length === 0 ? (move.state === "todo" ? "Tes trois repas sont notés. Il reste ta séance." : "Tes trois repas sont notés. Belle journée!")
-    : left.length === 1 ? `Plus que le ${MEAL_LABEL[left[0].meal].toLowerCase()} pour boucler ta journée.`
-    : `Prochain repas : le ${MEAL_LABEL[left[0].meal].toLowerCase()}.`;
+  // The meal the page points to follows the hour: supper in the evening, not the first empty meal of the day.
+  const sub = dayLine(emptyMeals(d), hour, move.state === "todo");
 
   return (
     <div className="relative isolate">
@@ -106,7 +104,7 @@ export default function TodayPage() {
         </div>
         <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
           <SessionCard training={training} move={move} onWalk={walk} />
-          <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} />
+          <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         </div>
       </div>
 
@@ -130,6 +128,12 @@ export default function TodayPage() {
       )}
     </div>
   );
+}
+
+/** Which of the three main meals have nothing logged today. */
+function emptyMeals(d: Dashboard): Record<MainMeal, boolean> {
+  const empty = (meal: MainMeal) => (d.meals.find((x) => x.meal === meal)?.entries.length ?? 0) === 0;
+  return { Breakfast: empty("Breakfast"), Lunch: empty("Lunch"), Dinner: empty("Dinner") };
 }
 
 type Moment = "matin" | "midi" | "soir";
@@ -352,9 +356,15 @@ function CoachCard({ date, d, move }: { date: string; d: Dashboard; move: Move }
 }
 
 /** Meals as cards in a row (scrolls on a phone). The next empty meal is highlighted with the protein to aim for. */
-function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void }) {
+function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
   const main = d.meals.filter((x) => x.meal !== "Snack");
-  const next = main.find((x) => x.entries.length === 0)?.meal;
+  const next = mealMoment(emptyMeals(d), hour).next;
+  // On a phone the cards scroll sideways: bring the meal of the hour into view (supper is the third card).
+  const rail = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const ul = rail.current, card = ul?.querySelector<HTMLElement>("[data-next]");
+    if (ul && card && ul.scrollWidth > ul.clientWidth) ul.scrollLeft = Math.max(0, card.offsetLeft - ul.offsetLeft - 16);
+  }, [next]);
   const t = d.targets;
   const emptyMain = main.filter((x) => x.entries.length === 0).length;
   const aim = t && emptyMain > 0 ? Math.max(0, Math.round((t.proteinRefG - d.consumed.proteinG) / emptyMain)) : 0;
@@ -364,7 +374,7 @@ function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalD
         <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Ta journée</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
       </div>
-      <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+      <ul ref={rail} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
         {d.meals.map((m, i) => {
           const prev = yesterday?.meals.find((x) => x.meal === m.meal);
           const label = MEAL_LABEL[m.meal];
@@ -372,7 +382,7 @@ function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalD
           const isNext = m.meal === next;
           const cls = "app-rise flex min-h-[156px] w-[150px] shrink-0 snap-start flex-col rounded-[24px] p-4 lg:w-auto";
           return (
-            <li key={m.meal} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
+            <li key={m.meal} data-next={isNext ? "" : undefined} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
               <p className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isNext ? "text-[#b6e59e]" : "text-spruce/60"}`}>{label}</p>
               {isNext && <p className="mt-0.5 text-[12px] font-semibold text-white/70">À venir</p>}
               {m.entries.length > 0 ? (
@@ -409,8 +419,14 @@ function MealsRail({ d, yesterday, onSame }: { d: Dashboard; yesterday: JournalD
   );
 }
 
-/** Sunday evening to Tuesday: the week as a story to watch and share. */
+/**
+ * Sunday evening to Tuesday: the week as a story to watch and share. Only when that week has at least one
+ * day logged: "Ta semaine est prête" over an empty week was a promise the story could not keep.
+ */
 function StoryCard() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { api.weekStory(storyEnd()).then((s) => setReady(s.daysLogged > 0)).catch(() => {}); }, []);
+  if (!ready) return null;
   return (
     <Link href="/app/semaine" className="app-rise app-press relative mt-4 flex items-center gap-4 overflow-hidden rounded-[28px] bg-[#5e3f68] p-5 text-white lg:mt-5">
       <span aria-hidden className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#7d5a86]" />

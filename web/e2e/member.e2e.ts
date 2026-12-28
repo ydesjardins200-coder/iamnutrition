@@ -299,7 +299,7 @@ test("aujourd'hui : anneaux, journée en cartes et célébration à la cible de 
   await member(page.request, "celebre");
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/(Bon matin|Bon après-midi|Bonsoir), Julie\./);
-  await expect(page.getByText("Commence par ton déjeuner, on s'occupe du reste.")).toBeVisible();
+  await expect(page.getByText(/(Commence par ton déjeuner|Note ton dîner|Note ton souper), on s'occupe du reste\./)).toBeVisible(); // follows the hour
   await expect(page.getByRole("region", { name: "Défi protéines" })).toBeVisible();
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
