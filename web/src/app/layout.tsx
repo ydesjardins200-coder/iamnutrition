@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SITE } from "@/lib/site";
 import { Measure } from "@/components/Measure";
+import { ErrorWatch } from "@/components/ErrorWatch";
 import { PwaRegister } from "@/components/Pwa";
 import { THEME_BOOT } from "@/lib/theme";
 
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr-CA" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
-      <body className="min-h-dvh">{children}<PwaRegister /><Measure /></body>
+      <body className="min-h-dvh">{children}<ErrorWatch /><PwaRegister /><Measure /></body>
     </html>
   );
 }

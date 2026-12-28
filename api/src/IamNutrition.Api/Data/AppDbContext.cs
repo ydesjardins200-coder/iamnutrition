@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
     public DbSet<FoodSearchMiss> FoodSearchMisses => Set<FoodSearchMiss>();
+    public DbSet<ErrorReport> ErrorReports => Set<ErrorReport>();
     public DbSet<StoredImage> Images => Set<StoredImage>();
     public DbSet<ShopProductRow> ShopProducts => Set<ShopProductRow>();
     public DbSet<ShopSettingsRow> ShopSettings => Set<ShopSettingsRow>();
@@ -62,6 +63,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<FeatureSetting>(e => { e.HasKey(x => x.Code); e.Property(x => x.Code).HasMaxLength(40); });
         b.Entity<FoodSearchMiss>(e => { e.HasKey(x => x.Term); e.Property(x => x.Term).HasMaxLength(80); e.HasIndex(x => x.Count); });
         b.Entity<CoachMessage>(e => { e.HasKey(x => x.Key); e.Property(x => x.Key).HasMaxLength(40); e.Property(x => x.Text).HasMaxLength(300); });
+        b.Entity<ErrorReport>(e =>
+        {
+            e.HasIndex(x => x.Fingerprint).IsUnique(); e.HasIndex(x => x.LastAt);
+            e.Property(x => x.Fingerprint).HasMaxLength(32); e.Property(x => x.Source).HasMaxLength(8); e.Property(x => x.Kind).HasMaxLength(120);
+            e.Property(x => x.Message).HasMaxLength(240); e.Property(x => x.Location).HasMaxLength(160); e.Property(x => x.Frames).HasMaxLength(1000);
+            e.Property(x => x.Version).HasMaxLength(7); e.Property(x => x.Browser).HasMaxLength(40);
+        });
         b.Entity<AdminAuditEntry>(e =>
         {
             e.HasIndex(x => x.At);

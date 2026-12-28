@@ -11,6 +11,7 @@ import { SpaceSwitch } from "../SpaceSwitch";
 const DASH = "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z";
 const BELL = "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0";
 const LOG = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
+const ALERT = "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z";
 const BOX = "M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8";
 
 /**
@@ -41,6 +42,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       { href: "/admin/equipe", label: "Équipe et accès", icon: ICONS.shield, active: path.startsWith("/admin/equipe") },
       { href: "/admin/demandes", label: "Demandes pro", icon: ICONS.note, active: path.startsWith("/admin/demandes") },
       { href: "/admin/journal", label: "Journal des actions", icon: LOG, active: path.startsWith("/admin/journal") },
+      { href: "/admin/erreurs", label: "Erreurs", icon: ALERT, active: path.startsWith("/admin/erreurs") },
     ] : []),
   ];
   async function logout() { await api.logout().catch(() => {}); router.replace("/"); router.refresh(); }

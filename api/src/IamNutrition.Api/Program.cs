@@ -181,12 +181,20 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("forms", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx, config),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:FormsPer10Min", 5), Window = TimeSpan.FromMinutes(10) }));
+    // Errors reported by browsers: a page that breaks in a loop is worth a few lines, not thousands.
+    o.AddPolicy("errors", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey.Of(ctx, config),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:ErrorsPer10Min", 30), Window = TimeSpan.FromMinutes(10) }));
     // Sign-in, sign-up, password reset (credential stuffing): per IP and per minute, on top of the account lockout.
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey.Of(ctx, config),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimits:AuthPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
 });
 builder.Services.AddProblemDetails();
+// Error log (Admin › Erreurs): what broke in the API or in a browser, without personal data.
+builder.Services.AddSingleton<IamNutrition.Api.Errors.ErrorLog>();
+builder.Services.AddHostedService<IamNutrition.Api.Errors.ErrorLogWriter>();
+builder.Services.AddExceptionHandler<IamNutrition.Api.Errors.ErrorLogHandler>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o => o.SupportNonNullableReferenceTypes());
 
@@ -281,6 +289,7 @@ IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 IamNutrition.Api.Shop.ShopAdminEndpoints.MapShopAdmin(app);
 IamNutrition.Api.Shop.ShopOrders.MapShopOrders(app);
 IamNutrition.Api.Email.EmailReminders.MapEmailReminders(app);
+IamNutrition.Api.Errors.ErrorEndpoints.MapErrors(app);
 
 // ---------- Startup: migrations + seed ----------
 using (var scope = app.Services.CreateScope())
