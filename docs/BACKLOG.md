@@ -1,0 +1,125 @@
+# À faire : I AM NUTRITION
+
+Mis à jour le 28 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
+tenue à jour par Claude dans le projet Claude de Yan (`specs/todo.md`).
+
+Ce qui est déjà fait : `docs/CHANGELOG.md`. Les règles de travail : `AGENTS.md`.
+
+## 1. Travail des assistants
+
+Avant de commencer une tâche : regarder les PR ouvertes, puis ouvrir une PR brouillon dont le titre commence par
+le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md`, section 3).
+
+| No | Tâche | Qui | État | Notes |
+|---|---|---|---|---|
+| B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | En cours | Dans l'app qui roule, téléphone et ordinateur. La liste des constats va à Yan avant les corrections. |
+| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | À faire | Des comptes seulement, testeurs exclus, aucune donnée de santé. |
+| B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
+| B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Libre | À faire | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
+| B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Libre | À faire | Réutilise le moteur tel quel : aucune nouvelle règle. Textes à faire valider par Yan. |
+| B-6 | Journal des erreurs en production, visible dans l'admin | Libre | À faire | Maison, sans donnée personnelle (Loi 25). Aujourd'hui, une page brisée chez un membre est invisible pour nous. |
+| B-7 | Mettre à jour `docs/specs/plan-projet.md` | Libre | À faire | En retard depuis la PR #100. |
+| B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
+| B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Libre | À faire | Manuel pour l'instant. |
+| B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | À faire | Demande l'accès au bac à sable Stripe. À tester avant d'adopter. |
+
+Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
+
+| No | Tâche | Attend |
+|---|---|---|
+| B-11 | Programme de départ gratuit en nutrition : un plan d'une journée | Dom : le contenu (réponse 6) |
+| B-12 | Calories d'entraînement ajoutées aux cibles du jour | Dom : au complet ou en partie, règle contre le double comptage (réponse 1). Change une règle de l'Excel. |
+| B-13 | Suggestions de produits selon les carences | Dom : le tableau carence → produit (réponse 8) |
+| B-14 | Bilan de santé qui change les conseils | Dom : sens de « plus bilan », règles par cas (réponse 3). À faire valider par l'avocat. |
+| B-15 | Version Pro sur un 2e backend, 2 bases Postgres liées | Yan : configuration à faire ensemble |
+| B-16 | Témoignages sur le site | Yan ou Dom : de vrais témoignages |
+
+## 2. À faire par Yan (dans l'ordre, étape par étape)
+
+1. [x] Railway, service de l'API : `Stripe__SecretKey`. Fait le 7 décembre.
+2. [ ] Tests Stripe en bac à sable : abonnement (bouton « carte de test », puis la vraie page avec la carte 4242); annulation par le portail; fiche du membre dans Admin › Membres (paiement, remboursement de 1 $, annulation); webhook en 200 dans Stripe.
+3. [ ] Clé publique `pk_test_…` dans Netlify (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), redéployer, puis essayer la caisse maison avec la carte 4242 : Premium (changer de durée, payer, carte refusée `4000 0000 0000 9995`), la boutique sur le site sans compte, la boutique dans l'app. Sur ordinateur et sur téléphone, en clair et en sombre.
+   - 3b. [ ] Stripe › Réglages › Domaines des moyens de paiement : ajouter `iamnutrition.netlify.app` (puis le vrai domaine). Sans ça, Apple Pay et Google Pay ne s'affichent pas à la caisse maison.
+   - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
+   - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
+4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
+5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
+6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
+7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
+8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
+9. [x] Nouvel accueil vu et fusionné (PR #122, 7 décembre).
+10. [ ] Admin › Boutique : inscrire les prix, les formats et les photos des produits. La page Boutique affiche « Prix à venir » et « Photo à venir » d'ici là.
+11. [ ] Regarder le site refait sur ordinateur et téléphone (accueil, Fonctionnalités, Tarifs, Professionnels, À propos, Boutique, calculateur, inscription, connexion, pages légales) et noter ce qui cloche.
+12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
+13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
+
+### Avant les vrais paiements (Stripe en mode réel)
+- [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
+- [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).
+- [ ] Taxes : inscription TPS/TVQ, « taxes en sus » sur les prix, catégorie fiscale du produit, puis `Stripe__AutomaticTax=true`. Retester ensuite la caisse maison (lignes TPS et TVQ, adresse de facturation de l'abonnement).
+- [ ] Remplacer l'adresse Netlify par le domaine dans le portail client (retour, confidentialité, conditions) et le webhook si l'API change d'adresse.
+
+## 3. En attente de Yan et Dom
+
+Réponses de Dom du 3 décembre 2026 :
+1. Calories d'entraînement ajoutées aux cibles du jour : **oui**. À préciser : au complet ou en partie (combien), et comment éviter de compter deux fois la routine déjà dans le profil. (Question envoyée le 7 décembre.)
+2. Vitamines et minéraux : **Premium au minimum**. Fait (PR #118).
+3. Le bilan de santé change les conseils : **« oui, plus bilan »**. À préciser : ce que « plus bilan » veut dire, et les règles pour chaque cas (diabète, cœur, etc.). (Question envoyée le 7 décembre.)
+4. Sans plan d'entraînement : **30 minutes, de marche idéalement**. Fait (PR #118).
+5. Programmes d'exercice d'exemple : **il corrige les 3 exemples et fournit les siens** (Admin › Entraînement, rôle « Contenu »).
+6. Programme de départ gratuit en nutrition : **un plan d'une journée**. À préciser : un par objectif ou un seul pour tous, et où le membre gratuit le trouve (les plans de repas sont Premium aujourd'hui).
+7. Avis légal relu par un avocat : **non, à faire**.
+8. Tableau carence → produit : **à faire ensemble à la rencontre**; prix des produits.
+
+Autres questions ouvertes :
+- [ ] Taux de ristourne des pros : sur les abonnements, sur la boutique, ou les deux? (les deux sont prêts, chacun avec son taux)
+- [ ] Liste exacte des fonctions par forfait (Gratuit / Premium / Pro) et prix des ajouts (Plans 5 $, Recettes 10 $ à confirmer).
+- [ ] Sens de « entrer données partielles ».
+- [ ] Tarif des publicités commanditées et facturation des annonceurs.
+- [ ] Retirer complètement « Que cuisiner ? » ainsi que l'API et les données du frigo?
+- [ ] Le membre qui utilise un code promo reçoit-il un rabais? (pas prévu pour l'instant)
+- [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
+- [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
+- [ ] Fiche détaillée par produit (description, ingrédients, mode d'emploi) : un texte par produit, validé, sans allégation santé.
+
+## 4. Référence : ce qui est branché, et ce qui dort
+
+### Stripe : bac à sable, branché le 7 décembre 2026
+Compte « IAM nutrition sandbox » (`acct_1Ujey1BMJMjRnKuv`), mode test seulement. Aucun de ces identifiants n'est un secret.
+- Produit « I AM NUTRITION Premium » : `prod_VlaDo7lILcYb7J`.
+- Prix en CAD : 9,99 $ par mois `price_1Uk34cBMJMjRnKuvdNssudlc`; 49,99 $ aux 6 mois `price_1Uk34pBMJMjRnKuvr2ty136X`; 79,99 $ par an `price_1Uk34wBMJMjRnKuvuuFcb4Ed`. Taxes : `tax_behavior` non précisé (le site dit « taxes en sus »; à fixer avant d'activer Stripe Tax, ne se change qu'une fois).
+- Webhook `we_1Uk36IBMJMjRnKuvmIiXvxZT` vers `https://iamnutrition-production.up.railway.app/api/billing/webhook`, version d'API `2026-09-30.endive` (celle de Stripe.net 53), 8 événements : `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`, `customer.subscription.created/updated/deleted/paused/resumed`.
+- Portail client `bpc_1Uk3LXBMJMjRnKuvSAqThH6K` : annulation à la fin de la période (avec raison), carte, factures, changement entre les 3 prix avec prorata.
+- Railway, service de l'API : `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__Prices__Monthly`, `Stripe__Prices__SixMonths`, `Stripe__Prices__Yearly`, `Stripe__AutomaticTax=false`.
+- Clé publique (`pk_test_…`) pour la caisse maison : Netlify `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (puis redéployer) ou Railway `Stripe__PublishableKey`. Sans elle, le paiement passe par la page hébergée par Stripe.
+- **Pas encore vérifié avec le vrai Stripe** : les boutons « carte de test » (PR #120), la caisse maison dans un navigateur (PR #128; seule la création des sessions en mode `elements` a été validée dans le bac à sable) et la lecture des commandes (PR #131, testée avec une passerelle simulée).
+
+### Caisse maison (PR #128)
+Maquette validée par Yan : https://claude.ai/artifact/ExEnkvUVDPYUVeEJP6d4df
+- Pages : `/app/abonnement/paiement`, `/app/produits/caisse`, `/boutique/caisse`. Barre du haut minimale (logo, « Paiement sécurisé », aide), sans le menu de l'app ni celui du site.
+- Premium : la durée se choisit sur la page (12 mois présélectionné, économie affichée); le total, les taxes et la date de renouvellement viennent de la session Stripe.
+- Boutique : paiement express en premier, courriel (visiteurs seulement), adresse de livraison, carte; résumé avec la barre de livraison gratuite. Sans compte obligatoire.
+- Téléphone : résumé replié en haut avec le total, bouton « Payer » collé au bas.
+- Technique : sessions Checkout en mode `elements` (`elements: true` aux routes `/api/billing/checkout` et `/api/shop/checkout`), Stripe.js `initCheckoutElementsSdk`. L'ancien mode (`embedded`) reste accepté par l'API.
+- Choix : pas de champ de code promo; pas de numéro de téléphone demandé (à remettre si le transporteur l'exige); délai de livraison non affiché tant qu'il n'est pas confirmé.
+- Taxes : rien n'est perçu tant que `Stripe__AutomaticTax=false`; la caisse affiche alors le prix sans ligne de taxe.
+- L'adresse de livraison se complète pendant la frappe (service de Google, par Stripe) : à mentionner dans la politique de confidentialité.
+
+### En veille : à activer par des variables seulement
+Décision de Yan : Resend ne sera activé que lorsque le domaine sera en place et que tout le reste sera fait.
+
+**Courriels (Resend)** : aujourd'hui aucun courriel ne part en production (ni bienvenue, ni mot de passe oublié, ni invitation de pro).
+- Railway : `Email__Provider=resend`, `Email__ApiKey`, `Email__From` (domaine vérifié chez Resend), `Email__ReplyTo` (facultatif).
+- Partent alors d'eux-mêmes : bienvenue, mot de passe oublié, invitations et accès pro, confirmation de commande à l'acheteur, bilan du calculateur par courriel.
+- `Shop__OrdersEmail` : adresse de l'équipe avertie à chaque commande payée. Sans elle, les commandes restent visibles dans Admin › Commandes.
+- `Email__PostalAddress` : nom et adresse postale de l'entreprise, exigés par la loi anti-pourriel au bas des relances (paiement Premium ou commande laissés en route). Sans elle, aucune relance ne part. Relances : membres seulement, une par semaine au plus, coupées dans Compte ou par le lien du courriel (`/desabonnement`).
+
+**Mesure d'audience (GTM)** : Netlify `NEXT_PUBLIC_GTM_ID=GTM-…`, puis redéployer. Le bandeau de consentement apparaît alors; rien n'est mesuré sans accord, et jamais dans l'app, le portail pro ni l'admin. Événements : `sign_up`, `login`, `select_plan`, `calculator_result`, `calculator_email`, `begin_checkout`, `purchase`.
+
+**Connexion avec Google ou Apple** :
+- Google Cloud : identifiant client OAuth (origine JavaScript autorisée = l'adresse du site). Railway : `ExternalAuth__Google__ClientId`, `ExternalAuth__Google__ClientSecret`. Netlify : `NEXT_PUBLIC_GOOGLE_CLIENT_ID`.
+- Apple (compte développeur payant) : Services ID avec le domaine et l'adresse de retour `<site>/connexion`, clé .p8. Railway : `ExternalAuth__Apple__ServicesId`, `__TeamId`, `__KeyId`, `__PrivateKey`. Netlify : `NEXT_PUBLIC_APPLE_SERVICES_ID`.
+- Les boutons sont en texte : ajouter les logos officiels de Google et d'Apple avant de les montrer au public.
+- Pas vérifié avec les vrais fournisseurs.
+
+Toutes les autres variables de mise en ligne : `docs/todo-mise-en-ligne.md`.

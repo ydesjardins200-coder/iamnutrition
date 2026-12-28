@@ -52,6 +52,8 @@ API_URL=http://localhost:5080 npm run dev
 | `API_URL` | Public URL of the Railway API. The front end proxies `/api/*` to it (same-origin session cookie) |
 
 ## Docs
+- **[Shared rules for AI assistants](AGENTS.md)**: read first
+- [À faire](docs/BACKLOG.md) · [Roadmap](docs/ROADMAP.md) · [Business rules](docs/BUSINESS_RULES.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Nutrition engine](docs/NUTRITION_ENGINE.md) · [Changelog](docs/CHANGELOG.md) · [Hand-off notes](docs/handoff/README.md)
 - [Mise en ligne : variables et réglages à faire](docs/todo-mise-en-ligne.md)
 - [Project plan](docs/specs/plan-projet.md)
 - [Logic extracted from Dom's Excel](docs/specs/excel-dom-logique.md)
