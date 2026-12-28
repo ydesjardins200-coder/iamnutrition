@@ -3,15 +3,16 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { chooseCalculatorGoal } from "@/lib/carry";
 import { usePrefersReducedMotion } from "../hero/shared";
 import { EASE, Heading, Rise, useOnScreen } from "./fx";
 
 /** Example week for each goal (made-up figures, marked "Exemple" on the card). */
 const GOALS = [
-  { id: "lose", label: "Perdre du poids", weight: "−0,6 kg", streak: "12 jours", onTarget: "5 j sur 7", bars: [78, 88, 54, 82, 92, 46, 80], hit: [1, 1, 0, 1, 1, 0, 1] },
-  { id: "keep", label: "Maintenir", weight: "+0,1 kg", streak: "23 jours", onTarget: "6 j sur 7", bars: [84, 80, 86, 62, 88, 82, 85], hit: [1, 1, 1, 0, 1, 1, 1] },
-  { id: "gain", label: "Prendre de la masse", weight: "+0,3 kg", streak: "9 jours", onTarget: "4 j sur 7", bars: [90, 58, 94, 86, 52, 96, 60], hit: [1, 0, 1, 1, 0, 1, 0] },
-];
+  { id: "Lose", label: "Perdre du poids", weight: "−0,6 kg", streak: "12 jours", onTarget: "5 j sur 7", bars: [78, 88, 54, 82, 92, 46, 80], hit: [1, 1, 0, 1, 1, 0, 1] },
+  { id: "Maintain", label: "Maintenir", weight: "+0,1 kg", streak: "23 jours", onTarget: "6 j sur 7", bars: [84, 80, 86, 62, 88, 82, 85], hit: [1, 1, 1, 0, 1, 1, 1] },
+  { id: "Gain", label: "Prendre de la masse", weight: "+0,3 kg", streak: "9 jours", onTarget: "4 j sur 7", bars: [90, 58, 94, 86, 52, 96, 60], hit: [1, 0, 1, 1, 0, 1, 0] },
+] as const;
 const DAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
 /**
@@ -50,7 +51,8 @@ export function GoalsSection() {
           </Rise>
           <Rise i={4}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <Link href="/calculateur" className="home-sheen inline-flex min-h-[52px] items-center rounded-full bg-leaf-dark px-7 text-base font-semibold text-white transition hover:bg-spruce">Calculer mes besoins</Link>
+              <Link href="/calculateur" onNavigate={() => { if (chosen) chooseCalculatorGoal(g.id); }}
+                className="home-sheen inline-flex min-h-[52px] items-center rounded-full bg-leaf-dark px-7 text-base font-semibold text-white transition hover:bg-spruce">Calculer mes besoins</Link>
               <span className="text-sm text-[#44604f]">Deux minutes, sans compte.</span>
             </div>
           </Rise>

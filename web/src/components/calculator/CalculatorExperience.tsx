@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActivityLevel, Goal, NutritionTargets, Sex } from "@/lib/api";
-import { keepCalculatorAnswers } from "@/lib/carry";
+import { SETTINGS } from "@/lib/engine";
+import { CALCULATOR_FORM, keepCalculatorAnswers } from "@/lib/carry";
 import { track } from "@/lib/measure";
 import { calcWithFallback, type CalcInput } from "@/lib/calc";
 import { cmToFeetInches, feetInchesToCm, kgToLb, lbToKg } from "@/lib/format";
@@ -74,7 +75,6 @@ const EMPTY: Form = {
   exerciseOn: false, sport: "run", sportLevel: 0, minutes: 30, goal: "Maintain", pace: null, special: false,
 };
 
-const STORAGE = "iam_calc_form_v1";
 const STEPS = [
   { n: "01", title: "Nutrition", sub: "Tes informations de base" },
   { n: "02", title: "Activité physique", sub: "Ton mode de vie et ton exercice" },
@@ -89,6 +89,7 @@ const STEPS = [
  */
 export function CalculatorExperience() {
   const [f, setF] = useState<Form>(EMPTY);
+  const [restored, setRestored] = useState(false);
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<NutritionTargets | null>(null);
   const [stale, setStale] = useState(false);
@@ -102,9 +103,13 @@ export function CalculatorExperience() {
 
   // Temporary save for the tab (sessionStorage: cleared when the tab closes).
   useEffect(() => {
-    try { const raw = sessionStorage.getItem(STORAGE); if (raw) setF({ ...EMPTY, ...(JSON.parse(raw) as Partial<Form>) }); } catch { /* ignore */ }
+    try { const raw = sessionStorage.getItem(CALCULATOR_FORM); if (raw) setF({ ...EMPTY, ...(JSON.parse(raw) as Partial<Form>) }); } catch { /* ignore */ }
+    setRestored(true);
   }, []);
-  useEffect(() => { try { sessionStorage.setItem(STORAGE, JSON.stringify(f)); } catch { /* ignore */ } }, [f]);
+  useEffect(() => {
+    if (!restored) return;
+    try { sessionStorage.setItem(CALCULATOR_FORM, JSON.stringify(f)); } catch { /* ignore */ }
+  }, [f, restored]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setF((x) => ({ ...x, [k]: v })); if (result) setStale(true); };
 
@@ -153,7 +158,7 @@ export function CalculatorExperience() {
       track("calculator_result"); // the fact only: none of the answers nor the result
       // For the first profile, if this visitor signs up: the same answers, not typed twice (kept in this tab only).
       keepCalculatorAnswers({ sex: f.sex!, heightCm: f.heightCm!, weightKg: f.weightKg!, activityLevel: f.level!, goal: f.goal, imperial: f.imperial,
-        exercises: f.exerciseOn && f.minutes > 0 ? [{ activityCode: sportCode, minutesPerDay: f.minutes }] : [] });
+        exercises: input.exercises ?? [], customPace: hasCustomPace(input) });
       requestAnimationFrame(() => summaryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Le calcul n'a pas pu être fait. Réessaie.");
@@ -329,12 +334,13 @@ export function CalculatorExperience() {
         {/* Mobile / tablet navigation */}
         <div className="mt-5 flex items-center gap-3 xl:hidden">
           {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="btn-ghost min-h-12 flex-1 bg-white/70">Précédent</button>}
+          {/* Keep distinct buttons so a Next click cannot become a submit during React reconciliation. */}
           {step < 2 ? (
-            <button type="button" onClick={() => { if (stepValid[step]) setStep(step + 1); else setTouched(true); }} className="btn-primary min-h-12 flex-[2]">
+            <button key="next" type="button" onClick={() => { if (stepValid[step]) setStep(step + 1); else setTouched(true); }} className="btn-primary min-h-12 flex-[2]">
               Suivant <Arrow />
             </button>
           ) : (
-            <button type="submit" disabled={busy} className="btn-primary min-h-12 flex-[2]">{busy ? "Calcul…" : "Calculer mes besoins"} {!busy && <Arrow />}</button>
+            <button key="calculate" type="submit" disabled={busy} className="btn-primary min-h-12 flex-[2]">{busy ? "Calcul…" : "Calculer mes besoins"} {!busy && <Arrow />}</button>
           )}
         </div>
         {touched && step < 2 && !stepValid[step] && <p className="mt-2 text-center text-sm font-medium text-[#b23a2b] xl:hidden" role="alert">Complète les champs de cette étape pour continuer.</p>}
@@ -368,19 +374,23 @@ export function CalculatorExperience() {
       {/* ---------- Summary ---------- */}
       <div ref={summaryRef} className="scroll-mt-24">
         {result && !blocked && (
-          <CalculatorSummary t={result} stale={stale} answers={asked} exerciseOn={f.exerciseOn && f.minutes > 0}
+          <CalculatorSummary t={result} stale={stale} answers={asked} customPace={asked !== null && hasCustomPace(asked)} exerciseOn={f.exerciseOn && f.minutes > 0}
             onEdit={() => formTop.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
         )}
       </div>
 
       {!result && !blocked && (
         <p className="mx-auto mt-6 max-w-xl text-center text-sm text-spruce/70">
-          Ton bilan apparaîtra ici après le calcul. Aucune donnée n&apos;est enregistrée tant que tu ne crées pas de compte.{" "}
+          Ton bilan apparaîtra ici après le calcul. Cet onglet garde tes réponses en mémoire pour t’éviter de les retaper.{" "}
           <Link href="/confidentialite" className="underline">Confidentialité</Link>
         </p>
       )}
     </>
   );
+}
+
+function hasCustomPace(input: CalcInput) {
+  return input.goalAdjustmentPct != null && input.goalAdjustmentPct !== SETTINGS.goalAdjustmentPct[input.goal];
 }
 
 /* ---------------------------- UI pieces ---------------------------- */

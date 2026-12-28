@@ -43,12 +43,12 @@ export function Onboarding() {
   const [special, setSpecial] = useState(false);
   const [body, setBody] = useState<BodyValues>(emptyBody);
   // Came from the site's calculator: the same answers, already filled in (to check, not to retype).
-  const [carried, setCarried] = useState<{ metric: boolean } | null>(null);
+  const [carried, setCarried] = useState<{ metric: boolean; customPace: boolean; goal: BodyValues["goal"] } | null>(null);
   useEffect(() => {
     const a = calculatorAnswers();
     if (!a) return;
     setBody({ sex: a.sex, heightCm: a.heightCm, weightKg: a.weightKg, activityLevel: a.activityLevel, goal: a.goal, exercises: a.exercises });
-    setCarried({ metric: !a.imperial });
+    setCarried({ metric: !a.imperial, customPace: !!a.customPace, goal: a.goal });
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,6 +161,11 @@ export function Onboarding() {
           <>
             {carried && <p role="note" className="flex items-start gap-2 rounded-xl bg-sprout-2 px-3.5 py-2.5 text-sm text-spruce"><Ico d={ICONS.check} size={17} className="mt-0.5 shrink-0 text-leaf-dark" />Repris de ton calcul sur le site. Change ce qu&apos;il faut, puis continue.</p>}
             <BodyForm value={body} onChange={setBody} parts={s.parts} metric={carried?.metric ?? false} />
+            {s.parts?.includes("goal") && carried?.customPace && body.goal === carried.goal && (
+              <p role="note" className="rounded-2xl bg-paper p-4 text-sm leading-relaxed text-spruce">
+                <strong>Ton profil utilise le rythme recommandé.</strong> Tu avais essayé un autre rythme dans le calculateur. Ta cible de calories peut donc changer.
+              </p>
+            )}
           </>
         )}
       </div>

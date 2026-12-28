@@ -8,8 +8,22 @@ import type { ActivityLevel, Exercise, Goal, Sex } from "./api";
 
 // ---------- The calculator's answers → the first profile ----------
 
+export const CALCULATOR_FORM = "iam_calc_form_v1";
+
+/** Only the explicit goal CTA updates this tab's draft. Keep the pace if the goal hasn't changed. */
+export function chooseCalculatorGoal(goal: Goal) {
+  try {
+    const raw = sessionStorage.getItem(CALCULATOR_FORM);
+    let saved;
+    try { saved = raw && JSON.parse(raw); } catch { /* replace a corrupt draft */ }
+    const draft = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    if (draft.goal === goal) return;
+    sessionStorage.setItem(CALCULATOR_FORM, JSON.stringify({ ...draft, goal, pace: null }));
+  } catch { /* Storage may be disabled. The calculator still opens. */ }
+}
+
 const CALC = "iam_calc_profil_v1";
-export interface CalcAnswers { sex: Sex; heightCm: number; weightKg: number; activityLevel: ActivityLevel; goal: Goal; imperial: boolean; exercises: Exercise[] }
+export interface CalcAnswers { sex: Sex; heightCm: number; weightKg: number; activityLevel: ActivityLevel; goal: Goal; imperial: boolean; exercises: Exercise[]; customPace?: boolean }
 
 /** Called by the calculator once it has shown a result: these answers are complete and valid. */
 export function keepCalculatorAnswers(a: CalcAnswers) {
@@ -22,7 +36,7 @@ export function calculatorAnswers(): CalcAnswers | null {
     if (!a || (a.sex !== "F" && a.sex !== "M") || typeof a.activityLevel !== "string" || typeof a.goal !== "string") return null;
     if (typeof a.heightCm !== "number" || a.heightCm < 100 || a.heightCm > 250 || typeof a.weightKg !== "number" || a.weightKg < 25 || a.weightKg > 350) return null;
     const exercises = (Array.isArray(a.exercises) ? a.exercises : []).filter((e) => typeof e?.activityCode === "string" && typeof e.minutesPerDay === "number" && e.minutesPerDay > 0);
-    return { sex: a.sex, heightCm: a.heightCm, weightKg: a.weightKg, activityLevel: a.activityLevel, goal: a.goal, imperial: a.imperial !== false, exercises };
+    return { sex: a.sex, heightCm: a.heightCm, weightKg: a.weightKg, activityLevel: a.activityLevel, goal: a.goal, imperial: a.imperial !== false, exercises, customPace: a.customPace === true };
   } catch { return null; }
 }
 
