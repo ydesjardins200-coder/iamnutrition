@@ -1,5 +1,6 @@
 import { markMember } from "./carry";
 import { PENDING, isNetworkError, offline, pendingEntry, setNetworkDown, type PendingAdd } from "./offline";
+import type { ProductSheet } from "./server";
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
 
 export type Sex = "M" | "F";
@@ -577,6 +578,7 @@ export const api = {
   /** Public: one email with the results, computed again by the API from these answers. The address is not kept. */
   calcEmail: (email: string, answers: Record<string, unknown>, website: string) => request<void>("/calc/email", { method: "POST", body: json({ email, consent: true, answers, website }) }),
   /** Public: the order just paid, by the session Stripe put in the return address (404 when it is not one of ours). */
+  productSheet: (id: string) => request<ProductSheet>(`/shop/products/${encodeURIComponent(id)}`),
   shopReceipt: (session: string) => request<ShopReceipt>(`/shop/receipt?session=${encodeURIComponent(session)}`),
   /** The member's paid shop orders, newest first (read from Stripe). */
   shopOrders: () => request<ShopOrder[]>("/shop/orders"),
@@ -751,9 +753,11 @@ export const recipesApi = {
 };
 
 /** Admin › Boutique: supplements, prices, shipping (admin role). */
-export interface AdminShopProduct { id: string; name: string; brand: string; format: string | null; priceCents: number | null; imageUrl: string | null; isActive: boolean; position: number }
+export interface AdminShopProduct { id: string; name: string; brand: string; format: string | null; priceCents: number | null; imageUrl: string | null; isActive: boolean; position: number; sheet: AdminSheet }
+/** The product's own page: nothing shows on the site until `on` (which needs a description). */
+export interface AdminSheet { description: string | null; ingredients: string | null; directions: string | null; warnings: string | null; npn: string | null; on: boolean }
 export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
-export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position">;
+export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position" | "sheet">;
 /** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
 export interface AdminShopOrder {
   id: string; at: string; number: string | null; customerName: string | null; email: string | null;
@@ -767,8 +771,22 @@ export const shopAdminApi = {
   get: () => request<AdminShop>("/admin/shop"),
   create: (p: ShopProductEdit) => request<AdminShopProduct>("/admin/shop/products", { method: "POST", body: json(p) }),
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
+  saveSheet: (id: string, s: AdminSheet) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}/sheet`, { method: "PUT", body: json(s) }),
   order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
   settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),
+};
+
+/** Testimonials of the home page. Public list: published ones only. */
+export interface Testimonial { id: string; name: string; detail: string | null; text: string }
+export interface AdminTestimonial extends Testimonial { consent: boolean; isPublished: boolean }
+export type TestimonialEdit = Omit<AdminTestimonial, "id">;
+export const testimonialsApi = {
+  published: () => request<Testimonial[]>("/testimonials"),
+  all: () => request<AdminTestimonial[]>("/admin/testimonials"),
+  create: (t: TestimonialEdit) => request<AdminTestimonial>("/admin/testimonials", { method: "POST", body: json(t) }),
+  save: (id: string, t: TestimonialEdit) => request<AdminTestimonial>(`/admin/testimonials/${id}`, { method: "PUT", body: json(t) }),
+  remove: (id: string) => request<void>(`/admin/testimonials/${id}`, { method: "DELETE" }),
+  order: (ids: string[]) => request<void>("/admin/testimonials/order", { method: "PUT", body: json({ ids }) }),
 };
 
 /** Admin › Notifications: a push notification to all members, Premium or free ones. */

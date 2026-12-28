@@ -2,15 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ICONS, Ico, PageHead, Toast } from "@/components/app/ui";
+import { useCallback, useEffect, useState } from "react";
+import { ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Toast } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { CartButton } from "@/components/shop/CartDrawer";
 import { useCart } from "@/components/shop/CartProvider";
 import { useQuickBuy } from "@/components/shop/QuickBuy";
+import { SheetText } from "@/components/shop/SheetText";
 import { api, linkApi, type SharedSupplement } from "@/lib/api";
 import { item, trackPurchase } from "@/lib/measure";
+import type { ProductSheet } from "@/lib/server";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR, photoPending, type Product } from "@/lib/supplements";
 
@@ -37,6 +39,8 @@ export default function ProductsPage() {
   }, [clear]);
   const [shared, setShared] = useState<SharedSupplement[]>([]);
   useEffect(() => { if (me.hasProfile) linkApi.sharedSupplements().then(setShared).catch(() => {}); }, [me.hasProfile]);
+  const [reading, setReading] = useState<Product | null>(null);
+  const closeSheet = useCallback(() => setReading(null), []);
   if (!me.hasProfile) return <Welcome />;
 
   const brands = [...new Set(catalog.products.map((p) => p.brand))];
@@ -60,30 +64,47 @@ export default function ProductsPage() {
         <section key={brand} aria-label={brand} className="mb-6">
           <h2 className="mb-3 font-display text-xl font-bold">{brand}</h2>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {catalog.products.filter((p) => p.brand === brand).map((p) => <ProductCard key={p.id} p={p} inCart={qty(p.id)} onAdd={() => openWith(p.id)} onBuy={quick && p.priceCents != null ? () => quick.buy([{ id: p.id, qty: 1 }]) : undefined} />)}
+            {catalog.products.filter((p) => p.brand === brand).map((p) => <ProductCard key={p.id} p={p} inCart={qty(p.id)} onRead={p.hasSheet ? () => setReading(p) : undefined} onAdd={() => openWith(p.id)} onBuy={quick && p.priceCents != null ? () => quick.buy([{ id: p.id, qty: 1 }]) : undefined} />)}
           </ul>
         </section>
       ))}
       <p className="mt-2 flex items-start gap-2 text-[13px] text-spruce/60"><Ico d={ICONS.shield} size={16} className="mt-0.5 shrink-0" />Les suppléments ne remplacent pas une alimentation variée. Parle à ton médecin ou à ton pharmacien si tu prends des médicaments, si tu es enceinte ou si tu allaites.</p>
-      {thanks && <Toast>Merci pour ta commande! La confirmation arrive par courriel.</Toast>}
+      <Sheet open={reading !== null} onClose={closeSheet} title={reading?.name ?? ""}>{reading && <SheetContent key={reading.id} id={reading.id} />}</Sheet>
+      {thanks && <Toast>Merci pour ta commande! Elle est dans Mes commandes.</Toast>}
     </>
   );
 }
 
-function ProductCard({ p, inCart, onAdd, onBuy }: { p: Product; inCart: number; onAdd: () => void; onBuy?: () => void }) {
+/** The product's page, read without leaving the app. */
+function SheetContent({ id }: { id: string }) {
+  const [s, setS] = useState<ProductSheet | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { api.productSheet(id).then(setS).catch(() => setFailed(true)); }, [id]);
+  if (failed) return <ErrorNote>La fiche n&apos;a pas pu être chargée. Réessaie dans un instant.</ErrorNote>;
+  if (!s) return <Skeleton className="h-48" />;
+  return (
+    <>
+      <p className="whitespace-pre-line break-words leading-relaxed">{s.description}</p>
+      <SheetText s={s} className="mt-5 border-t border-line pt-5" />
+    </>
+  );
+}
+
+function ProductCard({ p, inCart, onAdd, onBuy, onRead }: { p: Product; inCart: number; onAdd: () => void; onBuy?: () => void; onRead?: () => void }) {
   const pending = photoPending(p);
   return (
     <li className="flex flex-col rounded-[22px] bg-white p-3 ring-1 ring-spruce/[0.06]">
       <div className="relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-[#fdf6e8]">
         {p.imageUrl
           // eslint-disable-next-line @next/next/no-img-element -- photos uploaded in the admin (/api/images)
-          ? <img src={p.imageUrl} alt={p.name} className="h-[85%] w-auto object-contain" />
-          : <Image src={FALLBACK_JAR} alt={pending ? "" : p.name} className={`h-[85%] w-auto object-contain ${pending ? "opacity-40" : ""}`} sizes="200px" />}
+          ? <img src={p.imageUrl} alt={p.name} className="absolute inset-0 m-auto h-[85%] w-auto max-w-[90%] object-contain" />
+          : <Image src={FALLBACK_JAR} alt={pending ? "" : p.name} className={`absolute inset-0 m-auto h-[85%] w-auto max-w-[90%] object-contain ${pending ? "opacity-40" : ""}`} sizes="200px" />}
         {pending && <span className="absolute bottom-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-spruce/70">Photo à venir</span>}
       </div>
       <p className="mt-2 font-semibold leading-tight">{p.name}</p>
       {p.format && <p className="text-[12.5px] text-spruce/60">{p.format}</p>}
       <p className="mt-1 text-sm font-bold">{p.priceCents != null ? formatMoney(p.priceCents) : <span className="font-semibold text-spruce/55">Prix à venir</span>}</p>
+      {onRead && <button type="button" onClick={onRead} aria-label={`Voir la fiche de ${p.name}`} className="min-h-11 self-start text-sm font-semibold text-leaf-dark underline-offset-4 hover:underline">Voir la fiche</button>}
       <div className="mt-auto flex flex-col gap-1.5 pt-2.5">
         {onBuy && <button type="button" onClick={onBuy} aria-label={`Acheter ${p.name}`} className="btn-primary min-h-11 w-full !px-3 text-sm">Acheter</button>}
         <button type="button" onClick={onAdd} aria-label={inCart > 0 ? `${p.name}, dans le panier (${inCart})` : `Ajouter ${p.name} au panier`} className={`${onBuy ? "btn-ghost" : "btn-primary"} min-h-11 w-full !px-3 text-sm`}>

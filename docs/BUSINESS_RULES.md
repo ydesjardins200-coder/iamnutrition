@@ -66,6 +66,15 @@ the subscription page, which names the feature and returns there after payment.
 - No account needed on the public site. Members can buy in one click with the card and address Stripe keeps.
 - Orders are not copied into our database: Stripe holds them; the shipped date is a note on the payment.
 - **No health claim** on a product, anywhere. Supplement timing shown on the home page is marked « exemple ».
+- A product has its own page (`/boutique/{id}`) only when the team wrote a description **and** switched the page on
+  (Admin › Boutique › Modifier). Otherwise: no link, « not found », not in the site map. Ingredients, directions and
+  warnings are copied from the label. No health claim in the description.
+
+## Testimonials
+
+- Real people only, with their written consent, entered in Admin › Témoignages (admin or content role). Publishing
+  requires confirming the consent; withdrawn consent means deleting it. No star rating, nothing invented.
+- The home page shows nothing while none is published.
 
 ## Advertising
 

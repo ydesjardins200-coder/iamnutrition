@@ -15,7 +15,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. « Caisse ouverte » compte Premium et la boutique ensemble : rien ne les distingue dans nos données. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
-| B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | En cours | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
+| B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Libre | À faire | Réutilise le moteur tel quel : aucune nouvelle règle. Textes à faire valider par Yan. |
 | B-6 | Journal des erreurs en production, visible dans l'admin | Claude | Fait | Admin › Erreurs (PR #145) : ce qui brise dans le navigateur, dans l'API et dans les rappels, une ligne par erreur avec un compteur. Aucune donnée personnelle; effacé 90 jours après la dernière fois. Aussi : écrans d'erreur en français, et « Chargement… » ne tourne plus sans fin quand le compte ne se charge pas. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Libre | À faire | En retard depuis la PR #100. |
@@ -33,7 +33,7 @@ Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
 | B-13 | Suggestions de produits selon les carences | Dom : le tableau carence → produit (réponse 8) |
 | B-14 | Bilan de santé qui change les conseils | Dom : sens de « plus bilan », règles par cas (réponse 3). À faire valider par l'avocat. |
 | B-15 | Version Pro sur un 2e backend, 2 bases Postgres liées | Yan : configuration à faire ensemble |
-| B-16 | Témoignages sur le site | Yan ou Dom : de vrais témoignages |
+| B-16 | Témoignages sur le site | Yan ou Dom : de vrais témoignages, à écrire dans Admin › Témoignages |
 
 ## 1b. Constats de l'audit B-1 (28 décembre 2026)
 
@@ -71,6 +71,8 @@ ramènent après le paiement.
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
 9. [x] Nouvel accueil vu et fusionné (PR #122, 7 décembre).
 10. [ ] Admin › Boutique : inscrire les prix, les formats et les photos des produits. La page Boutique affiche « Prix à venir » et « Photo à venir » d'ici là.
+    - 10b. [ ] Au même endroit, plus bas : la fiche de chaque produit (description, puis ingrédients, mode d'emploi et mises en garde recopiés de l'étiquette), et cocher « Afficher la fiche sur le site ».
+    - 10c. [ ] Admin › Témoignages : de vrais témoignages, avec l'accord écrit de chaque personne.
 11. [ ] Regarder le site refait sur ordinateur et téléphone (accueil, Fonctionnalités, Tarifs, Professionnels, À propos, Boutique, calculateur, inscription, connexion, pages légales) et noter ce qui cloche.
 12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
@@ -107,7 +109,7 @@ Autres questions ouvertes :
 - [ ] Région d'hébergement : `docs/efvp.md` dit que l'API et la base sont dans l'est des États-Unis; Railway affiche `us-west2` pour le service de l'API. À vérifier dans Railway et à corriger dans l'évaluation (Loi 25) avant de la faire relire.
 - [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
 - [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
-- [ ] Fiche détaillée par produit (description, ingrédients, mode d'emploi) : un texte par produit, validé, sans allégation santé.
+- [ ] Fiche détaillée par produit : la page est prête, il manque un texte par produit, validé, sans allégation santé (section 2, étape 10b).
 
 ## 4. Référence : ce qui est branché, et ce qui dort
 
