@@ -6,10 +6,19 @@ This file is regenerated from GitHub by `tools/changelog.sh`, on its own, when a
 in a feature PR: two assistants adding a line at the top would conflict every time. The up-to-date list is always
 the merged pull requests on GitHub.
 
-Last regenerated: 2026-12-28, 134 pull requests.
+Last regenerated: 2026-12-28, 143 pull requests.
 
 ## 2026-12
 
+- 2026-12-28 · #143 · B-2 Admin : parcours des nouveaux membres (où ils s'arrêtent)
+- 2026-12-28 · #142 · B-1 Bilan de la première semaine : compté depuis l'arrivée du membre
+- 2026-12-28 · #141 · B-1 Retour du membre : rappels offerts dans le navigateur et plus haut; « Bon retour » après une absence
+- 2026-12-28 · #140 · B-1 Recherche d'aliments : le quotidien d'abord; première fenêtre d'ajout avec des aliments courants
+- 2026-12-28 · #139 · B-1 Aujourd'hui suit l'heure; « Ta semaine est prête » seulement s'il y a une semaine à montrer
+- 2026-12-28 · #138 · B-1 Fonctions d'IA éteintes : cachées au lieu d'être vendues avec un cadenas Premium
+- 2026-12-28 · #137 · Règles de travail : chaque assistant fusionne ses PR, Yan ne fait aucune manipulation git
+- 2026-12-28 · #136 · Calculateur · reprendre l’objectif choisi et attendre la confirmation sur mobile
+- 2026-12-28 · #135 · Mémoire partagée pour travailler à deux assistants (AGENTS.md, à faire, règles, relais)
 - 2026-12-07 · #134 · Connexion avec Google ou Apple (en veille tant que les clés ne sont pas configurées)
 - 2026-12-07 · #133 · Courriels de relance et bilan du calculateur par courriel (en veille jusqu'à Resend)
 - 2026-12-07 · #132 · Mesure d'audience avec consentement (Loi 25), en veille tant qu'aucun conteneur n'est configuré
