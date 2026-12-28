@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { expectNoOverflow, member } from "./helpers";
+
+test("premier ajout : des aliments courants sont proposés, puis la recherche met le quotidien en premier", async ({ page }) => {
+  await member(page.request, "premier");
+
+  // A member with no recent food and no favourite: the sheet is not empty, it proposes usual foods for the meal.
+  await page.goto("/app/journal?repas=Breakfast&ajouter=1");
+  const sheet = page.getByRole("dialog", { name: "Ajouter un aliment" });
+  await expect(sheet.getByText("Pour commencer")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Banane,/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Oeufs brouillés,/ })).toBeVisible();
+  await expect(sheet.getByText("Commence à taper pour chercher")).toHaveCount(0);
+  await expectNoOverflow(page);
+  // Another meal, other foods.
+  await sheet.getByRole("button", { name: "Souper", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: /^Poulet à griller, poitrine, viande, rôtie,/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Oeufs brouillés,/ })).toHaveCount(0);
+
+  // The search: chicken breast in the first three results for "poulet", not after the butter chicken.
+  await sheet.getByPlaceholder(/Poulet, riz brun/).fill("poulet");
+  await expect(sheet.getByText(/^\d+ résultats?$/)).toBeVisible();
+  const rows = sheet.getByRole("list").last().getByRole("listitem");
+  await expect(rows.nth(0)).toContainText("Poulet");
+  const top3 = (await rows.allInnerTexts()).slice(0, 3).join(" | ");
+  expect(top3).toContain("Poitrine, viande, rôtie");
+  expect(top3).not.toContain("Poulet au beurre");
+  // "lait": milks before lettuces.
+  await sheet.getByPlaceholder(/Poulet, riz brun/).fill("lait");
+  await expect(rows.nth(0)).toContainText("Lait");
+  expect((await rows.allInnerTexts()).slice(0, 5).join(" | ")).not.toContain("Laitue");
+
+  // One food logged: the member now has a recent food, so the proposals give way to it.
+  await sheet.getByPlaceholder(/Poulet, riz brun/).fill("banane");
+  await sheet.getByRole("button", { name: /^Banane,/ }).click();
+  await sheet.getByRole("button", { name: /^Ajouter au souper/ }).click();
+  await expect(page.getByRole("dialog", { name: "Ajouter un aliment" })).toHaveCount(0);
+  await page.goto("/app/journal?repas=Breakfast&ajouter=1");
+  const again = page.getByRole("dialog", { name: "Ajouter un aliment" });
+  await expect(again.getByText("Récents", { exact: true }).last()).toBeVisible();
+  await expect(again.getByText("Pour commencer")).toHaveCount(0);
+  await expect(again.getByRole("button", { name: /^Banane,/ })).toBeVisible();
+  await expect(again.getByRole("button", { name: /^Oeufs brouillés,/ })).toHaveCount(0);
+});

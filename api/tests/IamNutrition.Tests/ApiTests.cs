@@ -819,6 +819,37 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Food_search_puts_everyday_foods_first_and_proposes_starters()
+    {
+        var c = await SignedInAsync();
+        async Task<string[]> Names(string q) =>
+            (await c.GetFromJsonAsync<JsonElement>($"/api/foods?q={Uri.EscapeDataString(q)}")).EnumerateArray().Select(f => f.GetProperty("name").GetString()!).ToArray();
+
+        // "poulet": the chicken people eat every day before the butter chicken; the breast in the first three, not tenth.
+        var poulet = await Names("poulet");
+        Assert.Contains("Poulet à griller, poitrine, viande, rôtie", poulet[..3]);
+        Assert.DoesNotContain("Poulet au beurre", poulet[..3]);
+        // "lait": no lettuce before the milks. "pomme": the apple before the fries.
+        Assert.All((await Names("lait"))[..5], n => Assert.StartsWith("Lait ", n));
+        Assert.StartsWith("Pomme avec pelure", (await Names("pomme"))[0]);
+        Assert.Contains("Pain multigrain", (await Names("pain"))[..2]);
+        // Several words and accents still work, and take is respected.
+        Assert.StartsWith("Boeuf haché, ", (await Names("bœuf haché"))[0]);
+        Assert.Equal("Poulet à griller, poitrine, viande, rôtie", (await Names("poitrine de poulet"))[0]);
+        Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/foods?q=riz&take=1")).EnumerateArray());
+
+        // A first entry: usual foods for the meal, each one a real food of the shared list.
+        var breakfast = (await c.GetFromJsonAsync<JsonElement>("/api/foods/starters?meal=Breakfast")).EnumerateArray().Select(f => f.GetProperty("name").GetString()!).ToArray();
+        Assert.Equal(8, breakfast.Length);
+        Assert.Contains("Banane", breakfast);
+        Assert.Contains("Oeufs brouillés", breakfast);
+        var dinner = (await c.GetFromJsonAsync<JsonElement>("/api/foods/starters?meal=Dinner")).EnumerateArray().ToArray();
+        Assert.Equal("Poulet à griller, poitrine, viande, rôtie", dinner[0].GetProperty("name").GetString());
+        Assert.All(dinner, f => Assert.False(f.GetProperty("mine").GetBoolean()));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/foods/starters")).StatusCode);
+    }
+
+    [Fact]
     public async Task Me_lists_the_features_whose_provider_is_switched_off()
     {
         // The rule itself: one code per provider that is off, the label reader under its own code.

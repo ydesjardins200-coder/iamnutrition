@@ -43,12 +43,12 @@ Premium, app installée (l'invitation aux rappels ne s'affiche pas dans un navig
 | No | Constat | État |
 |---|---|---|
 | 1 | Photo du repas, Étiquette et « Dis-le en une phrase » étaient offertes avec un cadenas Premium même quand le fournisseur d'IA est éteint (cas de la production tant que l'étape 7 de Yan n'est pas faite) : un membre pouvait payer pour une fonction qui ne marche pas. | Corrigé : fonctions cachées tant que le fournisseur est éteint (`off` dans `/api/me`). |
-| 2 | Rien ne ramène le membre au jour 2 : courriels éteints, rappels seulement dans l'app installée, carte d'installation tout en bas d'Aujourd'hui. | À faire, après la fusion de la PR #136 (même fichier : `Onboarding.tsx`). |
+| 2 | Rien ne ramène le membre au jour 2 : courriels éteints, rappels seulement dans l'app installée, carte d'installation tout en bas d'Aujourd'hui. | À faire |
 | 3 | Aujourd'hui ignore l'heure : à 19 h 30, « Commence par ton déjeuner » et le déjeuner « À venir »; après le souper, « Prochain repas : le déjeuner ». | Corrigé : la page part du repas de l'heure (déjeuner jusqu'à 11 h, dîner jusqu'à 15 h, souper ensuite) et amène sa carte à l'écran. |
 | 4 | Aucun mot de retour après une absence : la série disparaît sans rien dire, la page est celle d'un nouveau membre. | À faire |
 | 5 | « Nouveau · Ta semaine est prête » s'affiche sans rien de noté; la page dit ensuite « Ta semaine commence ici ». | Corrigé : la carte ne s'affiche que si la semaine a au moins un jour noté. |
-| 6 | La recherche d'aliments classe par longueur du nom : « poulet » donne le poulet au beurre et le Général Tao d'abord, la poitrine en 10e; « lait » donne des laitues avant les laits courants; « pomme » donne les frites d'abord. | À faire |
-| 7 | La première fenêtre « Ajouter un aliment » est vide pour un membre sans aliments récents. | À faire |
+| 6 | La recherche d'aliments classe par longueur du nom : « poulet » donne le poulet au beurre et le Général Tao d'abord, la poitrine en 10e; « lait » donne des laitues avant les laits courants; « pomme » donne les frites d'abord. | Corrigé : les aliments de tous les jours (liste de Dom) d'abord, puis le mot entier. Reste : classer selon ce que les membres notent vraiment, quand il y aura des données (« lait » donne encore le lait écrémé et le lait de poule avant le lait 2 %). |
+| 7 | La première fenêtre « Ajouter un aliment » est vide pour un membre sans aliments récents. | Corrigé : « Pour commencer », huit aliments courants selon le repas, tirés de la liste de Dom; ils disparaissent dès qu'un aliment est noté. |
 | 8 | Progrès, au jour 1 : « 0 / 7 jours notés » et « 0 / 28 habitudes », en comptant les six jours d'avant l'inscription. | À faire |
 
 Ce qui tient bien : de l'inscription au premier badge, aucune requête en erreur, aucune erreur de script, aucun
