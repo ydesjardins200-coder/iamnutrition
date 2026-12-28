@@ -17,7 +17,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Libre | À faire | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Libre | À faire | Réutilise le moteur tel quel : aucune nouvelle règle. Textes à faire valider par Yan. |
-| B-6 | Journal des erreurs en production, visible dans l'admin | Libre | À faire | Maison, sans donnée personnelle (Loi 25). Aujourd'hui, une page brisée chez un membre est invisible pour nous. |
+| B-6 | Journal des erreurs en production, visible dans l'admin | Claude | En cours | Maison, sans donnée personnelle (Loi 25). Aujourd'hui, une page brisée chez un membre est invisible pour nous. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Libre | À faire | En retard depuis la PR #100. |
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Libre | À faire | Manuel pour l'instant. |
