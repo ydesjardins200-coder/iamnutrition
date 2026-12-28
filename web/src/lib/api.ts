@@ -657,6 +657,11 @@ export const api = {
 
 // ---------- Administration (admin role; plan types also for the "content" role) ----------
 export type StaffRole = "admin" | "content" | "pro";
+/**
+ * How far the accounts created in the last `days` days went (counts only; testers, team and pros left out).
+ * Each count is out of signedUp, except matureBack, out of mature: the accounts of 14 days or more.
+ */
+export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number }
 export interface AdminDashboard {
   users: { total: number; last7: number; last30: number };
   profiles: number;
@@ -706,6 +711,7 @@ export const adminApi = {
   markTester: (id: string, isTester: boolean) => request<void>(`/admin/members/${id}/tester`, { method: "PUT", body: json({ isTester }) }),
   deleteTesters: () => request<{ deleted: number; kept: number }>("/admin/testers", { method: "DELETE" }),
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
+  funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
   audit: (take = 200) => request<AuditEntry[]>(`/admin/audit?take=${take}`),

@@ -21,6 +21,13 @@ public static class AdminEndpoints
     /// <summary>Testers = tester accounts, left out of Users, Profiles, Active and Signups.</summary>
     public sealed record Dashboard(CountWindow Users, int Profiles, PremiumStats Premium, ActiveStats Active, AiStats Ai, int Pros, int PendingProRequests, List<DayCount> Signups, int Testers = 0);
 
+    /// <summary>
+    /// How far the accounts created in the last <c>Days</c> days went. Counts only (Law 25): no name, no health data.
+    /// Testers and accounts with a role (team, pros) are left out. Each count is out of <c>SignedUp</c>, except
+    /// <c>MatureBack</c>, which is out of <c>Mature</c>: the accounts old enough (14 days) to have had a second week.
+    /// </summary>
+    public sealed record Funnel(int Days, int SignedUp, int Profile, int FirstFood, int SecondDay, int Checkout, int Premium, int Mature, int MatureBack);
+
     public sealed record TeamMember(string Email, List<string> Roles, bool EmailConfirmed, DateTimeOffset CreatedAt, bool IsMe);
     public sealed record RolesRequest(List<string> Roles);
     public sealed record AuditDto(DateTimeOffset At, string ActorEmail, string Action, string Target, string? Details);
@@ -95,6 +102,41 @@ public static class AdminEndpoints
             var signups = Enumerable.Range(0, 30).Select(i => start.AddDays(i)).Select(day => new DayCount(day, byDay.GetValueOrDefault(day))).ToList();
 
             return Results.Ok(new Dashboard(users, profiles, premium, active, ai30, pros, pending, signups, testers));
+        });
+
+        // Where new members stop: account, profile, first food, a second day, a payment opened, Premium, back in week 2.
+        g.MapGet("/funnel", async (int? days, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var span = days is 7 or 30 or 90 ? days.Value : 30;
+            var now = clock.GetUtcNow();
+            var from = now.AddDays(-span);
+            var cohort = await db.Users.AsNoTracking()
+                .Where(u => !u.IsTester && u.CreatedAt >= from && !db.UserRoles.Any(r => r.UserId == u.Id))
+                .Select(u => new { u.Id, u.CreatedAt }).ToListAsync(ct);
+            var ids = cohort.Select(u => u.Id).ToList();
+            var profiles = await db.Profiles.AsNoTracking().Where(p => p.UserId != null && ids.Contains(p.UserId.Value))
+                .Select(p => new { p.Id, UserId = p.UserId!.Value }).ToListAsync(ct);
+            var pids = profiles.Select(p => p.Id).ToList();
+            // The days each profile was active: a food logged or an exercise done (the same rule as the streak).
+            var food = await db.FoodLog.AsNoTracking().Where(e => pids.Contains(e.ProfileId)).Select(e => new { e.ProfileId, e.Date }).Distinct().ToListAsync(ct);
+            var move = await db.WorkoutLog.AsNoTracking().Where(e => pids.Contains(e.ProfileId)).Select(e => new { e.ProfileId, e.Date }).Distinct().ToListAsync(ct);
+            var active = food.Concat(move).GroupBy(x => x.ProfileId).ToDictionary(x => x.Key, x => x.Select(d => d.Date).ToHashSet());
+            var subs = await db.Subscriptions.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct);
+
+            // Back in the second week: active between the 8th and the 14th day, for accounts that are at least 14 days old.
+            var profileOf = profiles.GroupBy(p => p.UserId).ToDictionary(x => x.Key, x => x.First().Id);
+            var mature = cohort.Where(u => u.CreatedAt <= now.AddDays(-14)).ToList();
+            var back = mature.Count(u =>
+            {
+                if (!profileOf.TryGetValue(u.Id, out var pid) || !active.TryGetValue(pid, out var dates)) return false;
+                var first = RecapEndpoints.FirstDay(u.CreatedAt);
+                return dates.Any(d => d >= first.AddDays(7) && d <= first.AddDays(13));
+            });
+
+            return Results.Ok(new Funnel(span, cohort.Count, profiles.Select(p => p.UserId).Distinct().Count(),
+                food.Select(x => x.ProfileId).Distinct().Count(), active.Values.Count(d => d.Count >= 2),
+                subs.Select(s => s.UserId).Distinct().Count(), subs.Where(s => s.IsPremium(now)).Select(s => s.UserId).Distinct().Count(),
+                mature.Count, back));
         });
 
         // ---------- Team: who has a role ----------
