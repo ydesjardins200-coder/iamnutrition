@@ -32,7 +32,9 @@ public static class TrackingEndpoints
     public sealed record DashboardDto(
         DateOnly Date, string FirstName, UnitSystem UnitSystem, NutritionTargets? Targets,
         NutrientTotals Consumed, List<MealDto> Meals, HabitsDto Habits,
-        double? LatestWeightKg, double? WeightChange30dKg, int Streak, bool StreakFrozenYesterday = false, bool StreakFreezeUsed = false);
+        double? LatestWeightKg, double? WeightChange30dKg, int Streak, bool StreakFrozenYesterday = false, bool StreakFreezeUsed = false,
+        // Days since the last day with a meal or an exercise (0 = today, null = never): for a word of welcome after an absence.
+        int? DaysSinceActive = null);
 
     private const double MaxQuantity = 5000;
     private static readonly DateOnly MinDate = new(2020, 1, 1);
@@ -205,7 +207,7 @@ public static class TrackingEndpoints
             return Results.Ok(new DashboardDto(
                 d, p.FirstName, p.UnitSystem, targets, day.Totals, day.Meals,
                 ToHabits(d, log, targets is null ? 8 : (int)Math.Round(targets.WaterCups), p.FastingHabit),
-                weights.Latest ?? p.WeightKg, weights.ChangeKg, streak.Count, streak.FrozenYesterday, streak.FreezeUsedThisWeek));
+                weights.Latest ?? p.WeightKg, weights.ChangeKg, streak.Count, streak.FrozenYesterday, streak.FreezeUsedThisWeek, streak.DaysSinceActive));
         }).WithTags("Dashboard");
     }
 

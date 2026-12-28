@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLine, mealMoment, mealOfHour } from "./todayMeals";
+import { dayLine, mealMoment, mealOfHour, welcomeBack } from "./todayMeals";
 
 const empty = (b: boolean, l: boolean, d: boolean) => ({ Breakfast: b, Lunch: l, Dinner: d });
 
@@ -46,5 +46,22 @@ describe("dayLine", () => {
   it("three meals logged: the day is done, or the session is left", () => {
     expect(dayLine(empty(false, false, false), 20, false)).toBe("Tes trois repas sont notés. Belle journée!");
     expect(dayLine(empty(false, false, false), 20, true)).toBe("Tes trois repas sont notés. Il reste ta séance.");
+  });
+});
+
+describe("welcomeBack", () => {
+  it("says nothing to a new member, to someone active, or while the streak holds", () => {
+    expect(welcomeBack(0, null)).toBeNull();
+    expect(welcomeBack(0, undefined)).toBeNull();
+    expect(welcomeBack(0, 0)).toBeNull();
+    expect(welcomeBack(3, 1)).toBeNull();
+    expect(welcomeBack(2, 2)).toBeNull(); // yesterday forgiven: the "série protégée" message speaks
+    expect(welcomeBack(0, 1)).toBeNull(); // active yesterday, nothing lost
+  });
+  it("welcomes back once the streak is lost, without blame", () => {
+    expect(welcomeBack(0, 2)).toContain("c'était avant-hier");
+    expect(welcomeBack(0, 5)).toContain("c'était il y a 5 jours");
+    expect(welcomeBack(0, 90)).toContain("c'était il y a plus d'un mois");
+    expect(welcomeBack(0, 5)).toContain("ta série redémarre");
   });
 });

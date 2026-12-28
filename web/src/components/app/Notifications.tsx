@@ -16,6 +16,8 @@ function keyBytes(base64: string) {
 /** This device's push status, and the action that subscribes it (must come from a tap: iPhone requires it). */
 export function usePushDevice(config: NotificationConfig | null) {
   const [state, setState] = useState<DeviceState>("unsupported");
+  /** False until the device has been looked at once (the state above starts as a guess). */
+  const [checked, setChecked] = useState(false);
   const refresh = useCallback(async () => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -25,7 +27,7 @@ export function usePushDevice(config: NotificationConfig | null) {
     const sub = await reg?.pushManager.getSubscription();
     setState(sub && Notification.permission === "granted" ? "on" : "off");
   }, []);
-  useEffect(() => { refresh().catch(() => setState("unsupported")); }, [refresh, config?.devices]);
+  useEffect(() => { refresh().catch(() => setState("unsupported")).finally(() => setChecked(true)); }, [refresh, config?.devices]);
 
   async function enable() {
     if (!config?.publicKey) return "Notifications non offertes.";
@@ -46,7 +48,7 @@ export function usePushDevice(config: NotificationConfig | null) {
     if (sub) { await notificationApi.removeDevice(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
     await refresh();
   }
-  return { state, enable, disable };
+  return { state, checked, enable, disable };
 }
 
 /** Account page: turn notifications on for this device and choose the reminders. */
@@ -121,25 +123,35 @@ export function NotificationsCard() {
   );
 }
 
-/** Today page, in the installed app: one tap to turn the reminders on (hidden 30 days after "Plus tard"). */
-export function NotificationsPrompt() {
+/**
+ * Today page: one tap to turn the reminders on (hidden 30 days after "Plus tard"). Shown wherever the browser can
+ * receive them: the installed app, and a plain tab on Android or on a computer. Reminders are what brings a new
+ * member back the next day, so this is not kept for the installed app only.
+ * fallback: shown instead when there is nothing to offer here (already on, refused, put off, or an iPhone where
+ * the app must be installed first): the install card.
+ */
+export function NotificationsPrompt({ fallback = null }: { fallback?: React.ReactNode }) {
   const [config, setConfig] = useState<NotificationConfig | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [hidden, setHidden] = useState(true);
+  /** "Plus tard" was just tapped: nothing takes this card's place until the next visit. */
+  const [putOff, setPutOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     try { setHidden(Date.now() - Number(localStorage.getItem("iam-notif-dismissed") ?? 0) < 30 * 864e5); } catch { setHidden(false); }
-    notificationApi.config().then(setConfig).catch(() => {});
+    notificationApi.config().then(setConfig).catch(() => {}).finally(() => setLoaded(true));
   }, []);
   const device = usePushDevice(config);
-  const standalone = typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-  if (hidden || !config?.enabled || device.state !== "off" || !standalone) return null;
+  // Nothing until both are known: no card that appears and is replaced by another a moment later.
+  if (!loaded || !device.checked || putOff) return null;
+  if (hidden || !config?.enabled || device.state !== "off") return <>{fallback}</>;
   return (
     <Card className="mt-4">
       <CardTitle icon={ICONS.bell} tone="sky" title="Active tes rappels" sub="Un petit rappel pour noter tes repas et ta pesée. Tu choisis lesquels dans Compte." />
       {error && <p className="mt-2 text-sm text-[#8a2a20]">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={async () => { try { const r = await device.enable(); if (r) setError(r); } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); } }} className="btn-primary min-h-11 !px-5">Activer les rappels</button>
-        <button type="button" onClick={() => { try { localStorage.setItem("iam-notif-dismissed", String(Date.now())); } catch { /* storage unavailable */ } setHidden(true); }} className="min-h-11 rounded-full px-4 text-sm font-semibold text-spruce/60">Plus tard</button>
+        <button type="button" onClick={() => { try { localStorage.setItem("iam-notif-dismissed", String(Date.now())); } catch { /* storage unavailable */ } setPutOff(true); }} className="min-h-11 rounded-full px-4 text-sm font-semibold text-spruce/60">Plus tard</button>
       </div>
     </Card>
   );

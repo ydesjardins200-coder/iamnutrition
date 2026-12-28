@@ -1422,12 +1422,12 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Monday 2026-06-01. Logged Mon, Tue, (Wed missed), Thu, Fri.
         static DateOnly D(int day) => new(2026, 6, day);
         var logged = new HashSet<DateOnly> { D(1), D(2), D(4), D(5) };
-        Assert.Equal(new Streaks.Info(4, false, true), Streaks.Current(logged, D(5)));
+        Assert.Equal(new Streaks.Info(4, false, true, DaysSinceActive: 0), Streaks.Current(logged, D(5)));
         // Saturday, nothing yet: still 4 (counts from Friday). Sunday with Saturday missed too: the week's freeze is spent, the streak ends.
         Assert.Equal(4, Streaks.Current(logged, D(6)).Count);
         Assert.Equal(0, Streaks.Current(logged, D(7)).Count);
         // Thursday morning, nothing yet today: Wednesday is frozen, the streak of 2 holds until tonight.
-        Assert.Equal(new Streaks.Info(2, true, true), Streaks.Current(new HashSet<DateOnly> { D(1), D(2) }, D(4)));
+        Assert.Equal(new Streaks.Info(2, true, true, DaysSinceActive: 2), Streaks.Current(new HashSet<DateOnly> { D(1), D(2) }, D(4)));
         // Two days missed in a row: not forgiven.
         Assert.Equal(0, Streaks.Current(new HashSet<DateOnly> { D(1), D(2) }, D(5)).Count);
         // A missed day in each of two different weeks: both forgiven. Sun May 31 missed (week of May 25), Wed Jun 3 missed.
@@ -1437,6 +1437,11 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(1, Streaks.Current(new HashSet<DateOnly> { D(1), D(3), D(5) }, D(5)).Count);
         Assert.Equal(2, Streaks.Current(new HashSet<DateOnly> { D(1), D(3), D(5) }, D(3)).Count);
         Assert.Equal(new Streaks.Info(0, false, false), Streaks.Current(new HashSet<DateOnly>(), D(5)));
+        // Days since the last active day, for the word of welcome after an absence: null when nothing was ever logged.
+        Assert.Null(Streaks.Current(new HashSet<DateOnly>(), D(5)).DaysSinceActive);
+        Assert.Equal(1, Streaks.Current(logged, D(6)).DaysSinceActive);
+        // The Wednesday after: five days away, streak gone, and a new week whose forgiven day is unused.
+        Assert.Equal(new Streaks.Info(0, false, false, DaysSinceActive: 5), Streaks.Current(logged, D(10)));
     }
 
     [Fact]
