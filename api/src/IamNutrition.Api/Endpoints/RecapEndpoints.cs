@@ -17,7 +17,10 @@ public static partial class RecapEndpoints
         // How many days of the week the averages cover: 7, or fewer when the member picked days.
         int DaysSelected = 7,
         // Vitamins and minerals exist for this week but the member's plan does not include them (Admin › Forfaits): Micros is null.
-        bool MicrosLocked = false);
+        bool MicrosLocked = false,
+        // The member's first day, when it falls inside the week: the days before it are not counted (a new member is
+        // not shown "0 / 7 days" for a week that began before the account existed). Null for a full week.
+        DateOnly? Since = null);
 
     /// <summary>
     /// Carbohydrates by glycemic index (low ≤ 55, medium 56–69, high ≥ 70), as shares of the carbs whose food has a
@@ -97,6 +100,15 @@ public static partial class RecapEndpoints
             // Vitamins and minerals: Premium at least (Dom, December 2026), unless the admin made them free.
             var locked = (await features.AllAsync()).GetValueOrDefault(Features.Micronutrients) is { Premium: true } && !await PremiumHandler.IsPremiumAsync(http.User, db, clock);
             WeekRecap Gate(WeekRecap r) => locked && r.Micros is not null ? r with { Micros = null, MicrosLocked = true } : r;
+            // A first week: only the days since the member arrived count, picked or not.
+            var since = await SinceAsync(db, p, week.From, week.To);
+            if (since is { } first)
+            {
+                if (only.Count == 0) for (var d = first; d <= week.To; d = d.AddDays(1)) only.Add(d);
+                else only.RemoveWhere(d => d < first);
+                if (only.Count == 0) only.Add(week.To);
+                return Results.Ok(Gate(await BuildAsync(db, p, to, engine, clock, settings.Value, only) with { Tip = week.Tip, Since = first }));
+            }
             if (only.Count is 0 or 7) return Results.Ok(Gate(week));
             return Results.Ok(Gate(await BuildAsync(db, p, to, engine, clock, settings.Value, only) with { Tip = week.Tip }));
         }).WithTags("Journal");
@@ -147,6 +159,29 @@ public static partial class RecapEndpoints
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^(sel|poivre|huile|epice|vinaigre|cafe|the|eau|sucre|edulcorant|lait 2|lait 1|lait ecreme)\b")]
     private static partial System.Text.RegularExpressions.Regex Seasoning();
+
+    /// <summary>
+    /// The first day to count in a week that began before the member arrived: the day the account was created
+    /// (in Quebec's time), or an earlier day of that week if something was already logged on it. Null when the
+    /// member was there for the whole week, and for a profile without an account (a pro's client).
+    /// </summary>
+    internal static async Task<DateOnly?> SinceAsync(AppDbContext db, Profile p, DateOnly from, DateOnly to)
+    {
+        if (p.UserId is not { } uid) return null;
+        var created = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => (DateTimeOffset?)u.CreatedAt).FirstOrDefaultAsync();
+        if (created is not { } at) return null;
+        var first = FirstDay(at);
+        if (first <= from) return null;
+        var foods = await db.FoodLog.AsNoTracking().Where(e => e.ProfileId == p.Id && e.Date >= from && e.Date <= to).Select(e => (DateOnly?)e.Date).MinAsync();
+        var habits = await db.HabitLogs.AsNoTracking().Where(h => h.ProfileId == p.Id && h.Date >= from && h.Date <= to).Select(h => (DateOnly?)h.Date).MinAsync();
+        foreach (var logged in new[] { foods, habits }) if (logged is { } d && d < first) first = d;
+        if (first > to) first = to;
+        return first <= from ? null : first;
+    }
+
+    /// <summary>The calendar day of an instant for a member in Quebec (the app's public).</summary>
+    public static DateOnly FirstDay(DateTimeOffset at) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, IamNutrition.Api.Notifications.ReminderRunner.Zone("America/Toronto")).DateTime);
 
     /// <param name="only">The days of the week to keep in the averages (null = the 7 days).</param>
     internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null,

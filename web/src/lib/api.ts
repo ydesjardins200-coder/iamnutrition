@@ -110,6 +110,8 @@ export interface WeekRecap {
   weightStartKg: number | null; weightEndKg: number | null; weightChangeKg: number | null; streak: number; tip: string;
   /** Days of the week the averages cover: 7, or fewer when the member picked days. */
   daysSelected: number;
+  /** A first week: the member's first day, when it falls inside the week (the days before it are not counted). */
+  since?: string | null;
   sodium?: WeekSodium | null;
   micros?: WeekMicros | null;
   /** Vitamins and minerals exist for this week but are not in the member's plan (Premium): micros is null. */

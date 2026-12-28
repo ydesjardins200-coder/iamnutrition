@@ -267,7 +267,9 @@ test("compte : exporter mes données", async ({ page }) => {
 });
 
 test("journal : comme hier, et bilan de la semaine", async ({ page }) => {
-  await member(page.request, "copy");
+  const email = await member(page.request, "copy");
+  // A member of more than a week: the recap covers the seven days (a first week has its own test).
+  sql(`update "AspNetUsers" set "CreatedAt" = now() - interval '30 days' where "Email" = '${email}'`);
   // The browser runs in America/Toronto: "yesterday" must be its yesterday, not the runner's (UTC).
   const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];

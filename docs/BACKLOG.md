@@ -12,7 +12,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 
 | No | Tâche | Qui | État | Notes |
 |---|---|---|---|---|
-| B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | En cours | Audit fait le 28 décembre sur téléphone, membre gratuit. Constats et avancement : section 1b. |
+| B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | À faire | Des comptes seulement, testeurs exclus, aucune donnée de santé. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Libre | À faire | Le contenu vient de Yan ou de Dom. Aucune allégation santé. |
@@ -49,7 +49,7 @@ Premium, app installée (l'invitation aux rappels ne s'affiche pas dans un navig
 | 5 | « Nouveau · Ta semaine est prête » s'affiche sans rien de noté; la page dit ensuite « Ta semaine commence ici ». | Corrigé : la carte ne s'affiche que si la semaine a au moins un jour noté. |
 | 6 | La recherche d'aliments classe par longueur du nom : « poulet » donne le poulet au beurre et le Général Tao d'abord, la poitrine en 10e; « lait » donne des laitues avant les laits courants; « pomme » donne les frites d'abord. | Corrigé : les aliments de tous les jours (liste de Dom) d'abord, puis le mot entier. Reste : classer selon ce que les membres notent vraiment, quand il y aura des données (« lait » donne encore le lait écrémé et le lait de poule avant le lait 2 %). |
 | 7 | La première fenêtre « Ajouter un aliment » est vide pour un membre sans aliments récents. | Corrigé : « Pour commencer », huit aliments courants selon le repas, tirés de la liste de Dom; ils disparaissent dès qu'un aliment est noté. |
-| 8 | Progrès, au jour 1 : « 0 / 7 jours notés » et « 0 / 28 habitudes », en comptant les six jours d'avant l'inscription. | À faire |
+| 8 | Progrès, au jour 1 : « 0 / 7 jours notés » et « 0 / 28 habitudes », en comptant les six jours d'avant l'inscription. | Corrigé : pendant la première semaine, le bilan compte depuis l'arrivée du membre (« Bilan de ta première journée », « 0 / 1 »); les jours d'avant restent affichés, hors du compte. |
 
 Ce qui tient bien : de l'inscription au premier badge, aucune requête en erreur, aucune erreur de script, aucun
 débordement horizontal sur les 16 pages ouvertes; les fonctions verrouillées nomment ce qu'on voulait et y
