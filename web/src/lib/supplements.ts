@@ -18,6 +18,8 @@ export interface Product {
   format: string | null;
   /** Photo uploaded in the admin (/api/images/…). null = the site's own jar. */
   imageUrl: string | null;
+  /** The product has its own page (/boutique/{id}), written and shown by the team. */
+  hasSheet?: boolean;
 }
 
 const p = (id: string, name: string, brand: string): Product => ({ id, name, brand, priceCents: null, format: null, imageUrl: null });

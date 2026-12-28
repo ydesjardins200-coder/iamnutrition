@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton } from "@/components/app/ui";
-import { contentApi, shopAdminApi, type AdminShop, type AdminShopProduct, type ShopProductEdit } from "@/lib/api";
+import { contentApi, shopAdminApi, type AdminSheet, type AdminShop, type AdminShopProduct, type ShopProductEdit } from "@/lib/api";
 import { compressImage } from "@/lib/compressImage";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
@@ -23,6 +24,8 @@ export default function AdminShopPage() {
   const [shop, setShop] = useState<AdminShop | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** Text typed in a product's page and not saved yet: saving the price must not close the panel and lose it. */
+  const [writing, setWriting] = useState(false);
   const load = useCallback(() => shopAdminApi.get().then(setShop).catch(() => setError("Impossible de charger la boutique.")), []);
   useEffect(() => { load(); }, [load]);
 
@@ -54,7 +57,7 @@ export default function AdminShopPage() {
           : <><strong>La boutique est ouverte.</strong> {noPrice > 0 ? `${noPrice} produit${noPrice > 1 ? "s" : ""} sans prix : affiché${noPrice > 1 ? "s" : ""} « Prix à venir », pas achetable${noPrice > 1 ? "s" : ""}.` : "Tous les produits en vente ont un prix."}</>}</span>
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <section aria-labelledby="produits" className="rounded-[24px] bg-white ring-1 ring-spruce/[0.05]">
           <h2 id="produits" className="px-5 pt-4 font-display text-lg font-bold sm:px-6">Produits</h2>
           <ul className="mt-2 divide-y divide-spruce/[0.07]">
@@ -70,7 +73,8 @@ export default function AdminShopPage() {
                   <button type="button" aria-label={`Descendre ${p.name}`} disabled={i === shop.products.length - 1} onClick={() => move(i, 1)} className="grid h-9 w-9 place-items-center rounded-full text-spruce/70 hover:bg-spruce/5 disabled:opacity-25"><Ico d="m6 9 6 6 6-6" size={16} /></button>
                   <button type="button" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} className="min-h-9 rounded-full border border-spruce/12 px-3 text-sm font-semibold">{open === p.id ? "Fermer" : "Modifier"}</button>
                 </div>
-                {open === p.id && <ProductForm key={p.id} initial={p} label={`Enregistrer ${p.name}`} onSave={async (e) => { await shopAdminApi.save(p.id, e); await load(); setOpen(null); }} />}
+                {open === p.id && <ProductForm key={p.id} initial={p} label={`Enregistrer ${p.name}`} onSave={async (e) => { await shopAdminApi.save(p.id, e); await load(); if (!writing) setOpen(null); }} />}
+                {open === p.id && <SheetForm key={`${p.id}-fiche`} p={p} onSaved={load} onWriting={setWriting} />}
               </li>
             ))}
           </ul>
@@ -115,7 +119,7 @@ function ProductForm({ initial, label, onSave }: { initial: ShopProductEdit | Ad
     e.preventDefault();
     if (cents === undefined) { setError("Prix : un montant comme 59,99 (ou vide si le prix n'est pas décidé)."); return; }
     setState("busy"); setError(null);
-    try { await onSave({ ...f, name: f.name.trim(), brand: f.brand.trim(), format: f.format?.trim() || null, priceCents: cents }); }
+    try { await onSave({ ...f, name: f.name.trim(), brand: f.brand.trim(), format: f.format?.trim() || null, priceCents: cents }); setState("idle"); }
     catch (err) { setError(err instanceof Error ? err.message : "L'enregistrement n'a pas fonctionné."); setState("idle"); }
   }
   return (
@@ -140,6 +144,48 @@ function ProductForm({ initial, label, onSave }: { initial: ShopProductEdit | Ad
       </label>
       {error && <p role="alert" className="rounded-xl bg-[#fbeae6] px-3 py-2 text-[13px] text-[#7a2415]">{error}</p>}
       <button type="submit" disabled={state !== "idle"} className="btn-primary min-h-11 !px-5 disabled:opacity-50">{state === "busy" ? "Enregistrement…" : label}</button>
+    </form>
+  );
+}
+
+/** The product's own page on the site. Saved apart from the price and the photo. */
+function SheetForm({ p, onSaved, onWriting }: { p: AdminShopProduct; onSaved: () => Promise<unknown>; onWriting: (v: boolean) => void }) {
+  const [f, setF] = useState<AdminSheet>(p.sheet);
+  const [state, setState] = useState<"idle" | "busy" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const set = (x: Partial<AdminSheet>) => { setF((v) => ({ ...v, ...x })); setState("idle"); onWriting(true); };
+  useEffect(() => () => onWriting(false), [onWriting]);
+  const area = `${input} !h-auto py-2.5 font-normal leading-relaxed`;
+  const live = p.sheet.on && p.isActive;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setState("busy"); setError(null);
+    try { setF((await shopAdminApi.saveSheet(p.id, f)).sheet); onWriting(false); await onSaved(); setState("saved"); }
+    catch (err) { setError(err instanceof Error ? err.message : "L'enregistrement n'a pas fonctionné."); setState("idle"); }
+  }
+  return (
+    <form onSubmit={save} aria-label={`Fiche de ${p.name}`} className="mt-3 space-y-3 rounded-2xl bg-spruce/[0.03] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-display text-base font-bold">Fiche du produit</h3>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${live ? "bg-sprout text-spruce" : "bg-spruce/10 text-spruce/70"}`}>{live ? "Sur le site" : "Cachée"}</span>
+        {live && <Link href={`/boutique/${p.id}`} target="_blank" className="ml-auto inline-flex min-h-11 items-center text-sm font-semibold text-leaf-dark underline-offset-4 hover:underline">Voir la page</Link>}
+      </div>
+      <p className="text-[13px] text-spruce/70">Recopie l&apos;étiquette pour les ingrédients, le mode d&apos;emploi et les mises en garde. Dans la description, aucune promesse de santé : pas de «&nbsp;soigne&nbsp;», «&nbsp;prévient&nbsp;» ou «&nbsp;fait maigrir&nbsp;».</p>
+      <label className="block text-sm font-bold">Description<textarea value={f.description ?? ""} rows={4} maxLength={2000} onChange={(e) => set({ description: e.target.value, ...(e.target.value.trim() ? {} : { on: false }) })} className={area} /></label>
+      <label className="block text-sm font-bold">Ingrédients<textarea value={f.ingredients ?? ""} rows={3} maxLength={2000} onChange={(e) => set({ ingredients: e.target.value })} className={area} /></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-bold">Mode d&apos;emploi<textarea value={f.directions ?? ""} rows={3} maxLength={1000} onChange={(e) => set({ directions: e.target.value })} className={area} /></label>
+        <label className="block text-sm font-bold">Mises en garde<textarea value={f.warnings ?? ""} rows={3} maxLength={1000} onChange={(e) => set({ warnings: e.target.value })} className={area} /></label>
+      </div>
+      <label className="block text-sm font-bold sm:max-w-[240px]">NPN <span className="font-normal text-spruce/60">(8 chiffres, s&apos;il y en a un)</span><input value={f.npn ?? ""} inputMode="numeric" maxLength={11} onChange={(e) => set({ npn: e.target.value })} className={`${input} tabular-nums`} /></label>
+      <label className={`flex items-center gap-3 text-sm font-semibold ${f.description?.trim() ? "cursor-pointer" : "opacity-50"}`}>
+        <input type="checkbox" checked={f.on} disabled={!f.description?.trim()} onChange={(e) => set({ on: e.target.checked })} className="h-5 w-5 accent-[#3e8e41]" />Afficher la fiche sur le site
+      </label>
+      {error && <p role="alert" className="rounded-xl bg-[#fbeae6] px-3 py-2 text-[13px] text-[#7a2415]">{error}</p>}
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={state === "busy"} className="btn-primary min-h-11 !px-5 disabled:opacity-50">{state === "busy" ? "Enregistrement…" : "Enregistrer la fiche"}</button>
+        {state === "saved" && <span role="status" className="text-sm font-semibold text-leaf-dark">Fiche enregistrée</span>}
+      </div>
     </form>
   );
 }

@@ -14,9 +14,14 @@ namespace IamNutrition.Api.Shop;
 /// </summary>
 public static class ShopAdminEndpoints
 {
-    public sealed record PublicProduct(string Id, string Name, string Brand, string? Format, long? PriceCents, string? ImageUrl);
+    public sealed record PublicProduct(string Id, string Name, string Brand, string? Format, long? PriceCents, string? ImageUrl, bool HasSheet = false);
+    /// <summary>The product's own page. Only for a product on sale whose sheet is switched on and written.</summary>
+    public sealed record PublicSheet(string Id, string Name, string Brand, string? Format, long? PriceCents, string? ImageUrl,
+        string Description, string? Ingredients, string? Directions, string? Warnings, string? Npn);
     public sealed record PublicCatalog(List<PublicProduct> Products, long? ShippingCents, long? FreeShippingFromCents, int MaxQty);
-    public sealed record AdminProduct(string Id, string Name, string Brand, string? Format, long? PriceCents, string? ImageUrl, bool IsActive, int Position);
+    public sealed record AdminProduct(string Id, string Name, string Brand, string? Format, long? PriceCents, string? ImageUrl, bool IsActive, int Position, Sheet? Sheet = null);
+    /// <summary>Edited apart from the price and the photo: saving one never touches the other.</summary>
+    public sealed record Sheet(string? Description, string? Ingredients, string? Directions, string? Warnings, string? Npn, bool On);
     public sealed record AdminShop(List<AdminProduct> Products, long? ShippingCents, long? FreeShippingFromCents, bool StripeReady);
     public sealed record ProductEdit(string? Name, string? Brand, string? Format, long? PriceCents, string? ImageUrl, bool IsActive);
     public sealed record SettingsEdit(long? ShippingCents, long? FreeShippingFromCents);
@@ -28,9 +33,14 @@ public static class ShopAdminEndpoints
         {
             var s = await catalog.AllAsync();
             return Results.Ok(new PublicCatalog(
-                s.Products.Where(p => p.IsActive).Select(p => new PublicProduct(p.Id, p.Name, p.Brand, p.Format, p.PriceCents, p.ImageUrl)).ToList(),
+                s.Products.Where(p => p.IsActive).Select(p => new PublicProduct(p.Id, p.Name, p.Brand, p.Format, p.PriceCents, p.ImageUrl, p.HasSheet)).ToList(),
                 s.Settings.ShippingCents, s.Settings.FreeShippingFromCents, o.Value.MaxQuantityPerItem));
         }).AllowAnonymous().WithTags("Shop");
+
+        app.MapGet("/api/shop/products/{id}", async (string id, ShopCatalog catalog) =>
+            (await catalog.AllAsync()).Products.FirstOrDefault(p => p.Id == id) is { IsActive: true, HasSheet: true } p
+                ? Results.Ok(new PublicSheet(p.Id, p.Name, p.Brand, p.Format, p.PriceCents, p.ImageUrl, p.Description!, p.Ingredients, p.Directions, p.Warnings, p.Npn))
+                : Results.NotFound()).AllowAnonymous().WithTags("Shop");
 
         var g = app.MapGroup("/api/admin/shop").WithTags("Admin").RequireAuthorization(Policies.Admin);
 
@@ -78,6 +88,23 @@ public static class ShopAdminEndpoints
             return Results.Ok(after);
         });
 
+        g.MapPut("/products/{id}/sheet", async (string id, Sheet r, HttpContext http, AppDbContext db, ShopCatalog catalog, TimeProvider clock) =>
+        {
+            var s = new Sheet(Clean(r.Description), Clean(r.Ingredients), Clean(r.Directions), Clean(r.Warnings), Clean(r.Npn)?.Replace(" ", ""), r.On);
+            if (s.Description?.Length > 2000 || s.Ingredients?.Length > 2000) return Results.Problem("Description et ingrédients : 2 000 caractères au plus.", statusCode: 400);
+            if (s.Directions?.Length > 1000 || s.Warnings?.Length > 1000) return Results.Problem("Mode d'emploi et mises en garde : 1 000 caractères au plus.", statusCode: 400);
+            if (s.Npn is { } n && (n.Length != 8 || !n.All(char.IsAsciiDigit))) return Results.Problem("NPN : 8 chiffres (vide si le produit n'en a pas).", statusCode: 400);
+            if (s.On && s.Description is null) return Results.Problem("Écris la description avant d'afficher la fiche.", statusCode: 400);
+            var p = await db.ShopProducts.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            var was = p.SheetOn;
+            (p.Description, p.Ingredients, p.Directions, p.Warnings, p.Npn, p.SheetOn, p.UpdatedAt) = (s.Description, s.Ingredients, s.Directions, s.Warnings, s.Npn, s.On, clock.GetUtcNow());
+            await db.SaveChangesAsync();
+            catalog.Invalidate();
+            await AdminEndpoints.AuditAsync(db, http, "shop.product.edit", p.Name, was == s.On ? "fiche" : s.On ? "fiche affichée" : "fiche cachée");
+            return Results.Ok(Row(p));
+        });
+
         // Display order on the site: the ids in the wanted order (the ones left out keep their place after).
         g.MapPut("/order", async (OrderEdit r, AppDbContext db, ShopCatalog catalog) =>
         {
@@ -107,7 +134,8 @@ public static class ShopAdminEndpoints
         });
     }
 
-    private static AdminProduct Row(ShopProductRow p) => new(p.Id, p.Name, p.Brand, p.Format, p.PriceCents, p.ImageUrl, p.IsActive, p.Position);
+    private static AdminProduct Row(ShopProductRow p) => new(p.Id, p.Name, p.Brand, p.Format, p.PriceCents, p.ImageUrl, p.IsActive, p.Position,
+        new Sheet(p.Description, p.Ingredients, p.Directions, p.Warnings, p.Npn, p.SheetOn));
 
     private static string Money(long cents) => (cents / 100m).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',') + " $";
 

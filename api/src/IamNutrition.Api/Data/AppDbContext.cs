@@ -40,6 +40,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
     public DbSet<FoodSearchMiss> FoodSearchMisses => Set<FoodSearchMiss>();
     public DbSet<ErrorReport> ErrorReports => Set<ErrorReport>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
     public DbSet<StoredImage> Images => Set<StoredImage>();
     public DbSet<ShopProductRow> ShopProducts => Set<ShopProductRow>();
     public DbSet<ShopSettingsRow> ShopSettings => Set<ShopSettingsRow>();
@@ -105,9 +106,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<ProfileExercise>(e => e.Property(x => x.ActivityCode).HasMaxLength(40));
 
         b.Entity<StoredImage>(e => e.Property(x => x.ContentType).HasMaxLength(20));
+        b.Entity<Testimonial>(e => { e.Property(x => x.Name).HasMaxLength(60); e.Property(x => x.Detail).HasMaxLength(80); e.Property(x => x.Text).HasMaxLength(500); });
         b.Entity<ShopProductRow>(e =>
         {
             e.ToTable("ShopProducts");
+            e.Ignore(x => x.HasSheet);
+            e.Property(x => x.Description).HasMaxLength(2000); e.Property(x => x.Ingredients).HasMaxLength(2000);
+            e.Property(x => x.Directions).HasMaxLength(1000); e.Property(x => x.Warnings).HasMaxLength(1000); e.Property(x => x.Npn).HasMaxLength(8);
             e.Property(x => x.Id).HasMaxLength(40);
             e.Property(x => x.Name).HasMaxLength(80);
             e.Property(x => x.Brand).HasMaxLength(60);

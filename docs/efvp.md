@@ -15,6 +15,7 @@
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |
 | Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée** |
 | Notifications | adresse d'abonnement du navigateur, préférences | Faible | Rappels |
+| Témoignages (Admin › Témoignages) | nom affiché, précision, texte, date de l'accord | Moyenne | Page d'accueil du site, avec l'accord écrit de la personne (gardé par l'équipe). Accord retiré : le témoignage est supprimé, pas caché. Le nom n'entre pas dans le journal des actions |
 | Journaux techniques | erreurs, statuts | Faible | Exploitation (aucune donnée personnelle par règle) |
 | Journal des erreurs (Admin › Erreurs) | type d'erreur, page, endroit dans notre code, famille de navigateur, nombre de fois | Faible | Réparer ce qui brise. Envoyé sans la session; aucun compte ni adresse IP conservés; nombres, courriels, adresses et textes entre guillemets retirés avant l'écriture; le message des erreurs de l'API n'est pas gardé. Effacé 90 jours après la dernière fois |
 

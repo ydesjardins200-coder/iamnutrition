@@ -6,6 +6,7 @@ import { HomeHero } from "@/components/home/HomeHero";
 import { PillarBar, TrustRow } from "@/components/home/HomeIntro";
 import { HomeMotion } from "@/components/home/HomeMotion";
 import { Pillars } from "@/components/home/Pillars";
+import { Testimonials } from "@/components/home/Testimonials";
 import { SupplementsSection } from "@/components/SupplementsSection";
 import { PLANS } from "@/lib/format";
 import { SITE } from "@/lib/site";
@@ -44,6 +45,7 @@ export default function Home() {
         <div className="[content-visibility:auto] [contain-intrinsic-size:auto_900px]"><SupplementsSection /></div>
         <GoalsSection />
         <MethodSection />
+        <Testimonials />
         <HomePricing />
         <HomeFaq />
         <FinalCta />

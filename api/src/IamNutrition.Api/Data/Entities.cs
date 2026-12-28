@@ -559,6 +559,36 @@ public sealed class ShopProductRow
     public bool IsActive { get; set; } = true;
     public int Position { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    // The product's own page (/boutique/{id}). Text written by the team, never a health claim. The page exists only
+    // when it is switched on AND has a description: until then the site shows nothing about it.
+    public string? Description { get; set; }
+    public string? Ingredients { get; set; }
+    public string? Directions { get; set; }
+    public string? Warnings { get; set; }
+    /// <summary>Natural Product Number of Health Canada: 8 digits.</summary>
+    public string? Npn { get; set; }
+    public bool SheetOn { get; set; }
+    public bool HasSheet => SheetOn && !string.IsNullOrWhiteSpace(Description);
+}
+
+/// <summary>
+/// What a real person said about the service. Shown on the home page only once published, which requires their written
+/// consent (their name is personal data). Withdrawn consent = deleted, not hidden.
+/// </summary>
+public sealed class Testimonial
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    /// <summary>As the person agreed to be named: "Julie T.".</summary>
+    public string Name { get; set; } = "";
+    /// <summary>"Membre depuis 3 mois", "Kinésiologue, Granby".</summary>
+    public string? Detail { get; set; }
+    public string Text { get; set; } = "";
+    /// <summary>When a member of the team confirmed holding the person's written consent.</summary>
+    public DateTimeOffset? ConsentAt { get; set; }
+    public bool IsPublished { get; set; }
+    public int Position { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>Shop settings (single row, Id = 1).</summary>

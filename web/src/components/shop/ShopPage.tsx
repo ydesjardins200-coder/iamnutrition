@@ -153,11 +153,14 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
         </div>
         <div className="flex flex-1 flex-col gap-0.5 px-1.5 pb-1 pt-3 sm:px-2 sm:pt-4">
           <p className="text-[0.7rem] font-bold uppercase tracking-[0.1em] text-leaf-dark sm:text-[0.75rem]">{p.brand}</p>
-          <h3 lang="fr" className="hyphens-auto font-display text-[1.05rem] font-bold leading-tight sm:text-xl">{p.name}</h3>
+          <h3 lang="fr" className="hyphens-auto font-display text-[1.05rem] font-bold leading-tight sm:text-xl">
+            {p.hasSheet ? <Link href={`/boutique/${p.id}`} className="underline-offset-4 hover:underline">{p.name}</Link> : p.name}
+          </h3>
           {p.format && <p className="text-[0.85rem] text-[#44604f]">{p.format}</p>}
           <p className="mt-1.5 text-[1.02rem] font-bold tabular-nums sm:text-lg">
             {p.priceCents != null ? formatMoney(p.priceCents) : <span className="text-[0.92rem] font-semibold text-[#44604f]">Prix à venir</span>}
           </p>
+          {p.hasSheet && <Link href={`/boutique/${p.id}`} aria-label={`Voir la fiche de ${p.name}`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[0.9rem] font-semibold text-leaf-dark underline-offset-4 hover:underline">Voir la fiche <ArrowIcon size={14} /></Link>}
           <div className="mt-auto pt-3">
             {inCart > 0 ? (
               <div className="flex min-h-11 items-center justify-between rounded-full border border-spruce bg-surface p-1" role="group" aria-label={`Quantité de ${p.name}`}>
@@ -177,7 +180,7 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
   );
 }
 
-function ProductImage({ p, className, eager = false }: { p: Product; className: string; eager?: boolean }) {
+export function ProductImage({ p, className, eager = false }: { p: Product; className: string; eager?: boolean }) {
   const cls = `w-auto max-w-full object-contain ${className}`;
   // eslint-disable-next-line @next/next/no-img-element -- photos uploaded in the admin (/api/images)
   if (p.imageUrl) return <img src={p.imageUrl} alt={`${p.name}, ${p.brand}`} loading={eager ? "eager" : "lazy"} className={cls} />;
