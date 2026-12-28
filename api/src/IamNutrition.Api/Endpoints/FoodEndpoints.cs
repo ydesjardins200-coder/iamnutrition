@@ -13,6 +13,8 @@ public static partial class FoodEndpoints
         double? ServingQuantity = null, string? ServingLabel = null, double? SodiumMg = null, double? SatFatG = null, double? SugarG = null, int? GlycemicIndex = null, string? ImageUrl = null);
 
     private const int MaxFavorites = 300;
+    /// <summary>Matches read for the ranking of one search.</summary>
+    private const int MaxRanked = 600;
 
     public sealed record ComputeItem(int FoodId, double Quantity);
 
@@ -34,8 +36,8 @@ public static partial class FoodEndpoints
     {
         var g = app.MapGroup("/api/foods").WithTags("Foods").RequireAuthorization();
 
-        // Accent-insensitive search; every word must appear. Results that start with the query come first.
-        g.MapGet("/", async (string? q, FoodGroup? group, int? take, HttpContext http, AppDbContext db) =>
+        // Accent-insensitive search; every word must appear. Order: FoodSearchRanking (everyday foods before the rest).
+        g.MapGet("/", async (string? q, FoodGroup? group, int? take, HttpContext http, AppDbContext db, NutritionEngine engine) =>
         {
             var n = Math.Clamp(take ?? 20, 1, 50);
             var pid = await CallerProfileIdAsync(db, http);
@@ -44,16 +46,31 @@ public static partial class FoodEndpoints
             var norm = TextNormalizer.Normalize(q);
             foreach (var word in norm.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 query = query.Where(f => f.NormalizedName.Contains(word));
-            var list = await query
-                .OrderBy(f => norm.Length > 0 && f.NormalizedName.StartsWith(norm) ? 0 : 1)
-                .ThenBy(f => f.OwnerProfileId == null ? 1 : 0)
-                // Dominic's list before restaurant food and treats (USDA) when both match as well.
-                .ThenBy(f => f.Source == ExtraFoodSeeder.Source ? 1 : 0)
-                .ThenBy(f => f.Name.Length).ThenBy(f => f.Name)
-                .Take(n)
-                .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe",
-                    f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null, f.SodiumMg, f.SatFatG, f.SugarG, f.GlycemicIndex, f.ImageUrl))
-                .ToListAsync();
+            List<FoodDto> list;
+            if (norm.Length == 0)
+            {
+                // No query: the first foods by name, as before.
+                list = await query
+                    .OrderBy(f => f.OwnerProfileId == null ? 1 : 0)
+                    .ThenBy(f => f.Source == ExtraFoodSeeder.Source ? 1 : 0)
+                    .ThenBy(f => f.Name.Length).ThenBy(f => f.Name)
+                    .Take(n)
+                    .Select(f => new FoodDto(f.Id, f.Name, f.Group, f.Unit, f.Portion, f.Kcal, f.ProteinG, f.CarbG, f.FatG, f.FibreG, f.OwnerProfileId != null, f.Source == "recipe",
+                        f.ServingQuantity > 0 ? f.ServingQuantity : null, f.ServingQuantity > 0 ? f.ServingLabel : null, f.SodiumMg, f.SatFatG, f.SugarG, f.GlycemicIndex, f.ImageUrl))
+                    .ToListAsync();
+            }
+            else
+            {
+                // A light copy of the matches (the database holds a few thousand foods), ranked here, then the best ones in full.
+                var matches = await query
+                    .OrderBy(f => f.NormalizedName.StartsWith(norm) ? 0 : 1).ThenBy(f => f.Name.Length).ThenBy(f => f.Id)
+                    .Take(MaxRanked)
+                    .Select(f => new FoodSearchRanking.Candidate(f.Id, f.NormalizedName, f.Name, f.OwnerProfileId != null, f.Source == ExtraFoodSeeder.Source))
+                    .ToListAsync();
+                var ids = FoodSearchRanking.Rank(matches, norm, engine.Settings.EverydayFoods, n);
+                var rows = await db.Foods.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id);
+                list = ids.Where(rows.ContainsKey).Select(id => ToDto(rows[id])).ToList();
+            }
             // Nothing found: count the term (no user) so the team knows what to add (Admin › Aliments).
             if (list.Count == 0 && group is null && norm.Length is >= 3 and <= 80 && pid is not null)
             {
@@ -65,6 +82,27 @@ public static partial class FoodEndpoints
                     try { await db.SaveChangesAsync(); } catch (DbUpdateException) { /* same term saved at the same time */ }
                 }
             }
+            return Results.Ok(list);
+        });
+
+        // Usual foods for a meal, for a member who has no recent food yet (the same for everyone: shared foods only).
+        g.MapGet("/starters", async (MealType? meal, AppDbContext db, Microsoft.Extensions.Caching.Memory.IMemoryCache cache) =>
+        {
+            var m = meal ?? MealType.Breakfast;
+            var list = await Microsoft.Extensions.Caching.Memory.CacheExtensions.GetOrCreateAsync(cache, $"food-starters:{m}", async e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);
+                var found = new List<FoodDto>();
+                foreach (var prefix in FoodSearchRanking.Starters[m])
+                {
+                    var f = await db.Foods.AsNoTracking()
+                        .Where(x => x.IsActive && x.OwnerProfileId == null && x.NormalizedName.StartsWith(prefix))
+                        .OrderBy(x => x.Source == ExtraFoodSeeder.Source ? 1 : 0).ThenBy(x => x.Name.Length).ThenBy(x => x.Name)
+                        .FirstOrDefaultAsync();
+                    if (f is not null && found.All(x => x.Id != f.Id)) found.Add(ToDto(f));
+                }
+                return found;
+            });
             return Results.Ok(list);
         });
 

@@ -47,7 +47,19 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const [mine, setMine] = useState<Food[] | null>(null);
   const [favs, setFavs] = useState<Food[]>([]);
 
-  useEffect(() => { api.recentFoods().then(setRecent).catch(() => {}); favoritesApi.list().then(setFavs).catch(() => {}); }, []);
+  // A first entry: no recent food, no favourite. Usual foods for the meal are proposed instead of an empty sheet.
+  const [loaded, setLoaded] = useState(false);
+  const [starters, setStarters] = useState<Food[]>([]);
+  useEffect(() => {
+    Promise.allSettled([api.recentFoods().then(setRecent), favoritesApi.list().then(setFavs)]).then(() => setLoaded(true));
+  }, []);
+  const firstEntry = loaded && recent.length === 0 && favs.length === 0;
+  useEffect(() => {
+    if (!firstEntry) return;
+    let stale = false;
+    api.starterFoods(meal).then((l) => { if (!stale) setStarters(l); }).catch(() => {});
+    return () => { stale = true; };
+  }, [firstEntry, meal]);
   const isFav = (id: number) => favs.some((f) => f.id === id);
   async function toggleFav(f: Food) {
     const on = isFav(f.id);
@@ -73,17 +85,19 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: defaultQuantity(f) }); }} />;
 
+  // The proposals show only while nothing is typed: once a search is on its way, they would be stale rows to tap by mistake.
+  const proposing = firstEntry && starters.length > 0 && !q.trim();
   // Favorites first: in search results, and above recent foods when nothing is typed.
   const favFirst = (l: Food[]) => [...l.filter((f) => isFav(f.id)), ...l.filter((f) => !isFav(f.id))];
   const idle = [...favs, ...recent.map((r) => r.food).filter((f) => !isFav(f.id))];
   const base = filter === "recent" ? recent.map((r) => r.food)
     : filter === "favorites" ? (results ? results.filter((f) => isFav(f.id)) : favs)
     : filter === "mine" ? (results ? results.filter((f) => f.mine) : mine ?? [])
-    : results ? favFirst(results) : idle;
+    : results ? favFirst(results) : idle.length ? idle : proposing ? starters : idle;
   const list = filter === "Protein" || filter === "Carb" || filter === "Fat" ? base.filter((f) => f.group === filter) : base;
   const heading = results && filter !== "recent" ? `${list.length} résultat${list.length > 1 ? "s" : ""}`
     : filter === "mine" ? "Mes aliments" : filter === "favorites" ? "Favoris"
-    : filter === "recent" ? "Récents" : favs.length && recent.length ? "Favoris et récents" : favs.length ? "Favoris" : recent.length ? "Récents" : "Commence à taper pour chercher";
+    : filter === "recent" ? "Récents" : favs.length && recent.length ? "Favoris et récents" : favs.length ? "Favoris" : recent.length ? "Récents" : proposing ? "Pour commencer" : "Commence à taper pour chercher";
   return (
     <div>
       <div className="flex gap-2">

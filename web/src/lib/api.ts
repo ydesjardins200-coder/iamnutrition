@@ -542,6 +542,8 @@ export const api = {
   food: (id: number) => request<Food>(`/foods/${id}`),
   /** Barcode (EAN/UPC): our database, then Open Food Facts. 404 not found, 422 incomplete values, 503 unavailable. */
   barcode: (code: string) => request<Food>(`/foods/barcode/${encodeURIComponent(code)}`),
+  /** Usual foods for a meal, proposed to a member who has no recent food and no favourite yet. */
+  starterFoods: (meal: MealType) => request<Food[]>(`/foods/starters?meal=${meal}`),
   /** Without network: looks in the foods already seen on this device. */
   searchFoods: (q: string, group?: FoodGroup) =>
     request<Food[]>(`/foods?q=${encodeURIComponent(q)}${group ? `&group=${group}` : ""}&take=20`)
