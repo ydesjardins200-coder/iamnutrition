@@ -22,7 +22,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Libre | À faire | Manuel pour l'instant. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | À faire | Demande l'accès au bac à sable Stripe. À tester avant d'adopter. |
-| B-19 | Fonctionnalités V5 et démonstration interactive | ChatGPT | En cours | Page publique seulement. |
+| B-19 | Fonctionnalités V5 et démonstration interactive | ChatGPT | Fait | Page publique seulement. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
 | B-17 | Recherche d'aliments : classer aussi selon ce que les membres notent le plus | Libre | À faire, quand il y aura des données | Un compte par aliment, sans donnée personnelle. Réglerait « lait », où le lait 2 % arrive après le lait de poule. |
 
