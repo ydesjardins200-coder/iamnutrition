@@ -80,6 +80,22 @@ public sealed class StripeGatewayTests
         Assert.Equal(["POST /v1/invoices/in_1/void", "POST /v1/invoices/in_2/void", "POST /v1/invoices/in_3/void", "DELETE /v1/subscriptions/sub_3"], replay.Calls.Where(c => !c.StartsWith("GET")));
     }
 
+    [Theory]
+    [InlineData("same", 0)]
+    [InlineData("other", 1)]
+    public async Task A_refund_asked_again_with_the_same_number_is_reported_done_not_refused(string alreadyThere, int created)
+    {
+        var (g, replay) = Gateway((m, path, q) => path switch
+        {
+            "/v1/refunds" when m == HttpMethod.Get => (200, new { @object = "list", url = path, has_more = false, data = new[] { new { id = "re_1", @object = "refund", amount = 2000, status = "succeeded", metadata = new { request = alreadyThere } } } }),
+            "/v1/refunds" => (200, new { id = "re_2", @object = "refund", amount = 5999, status = "succeeded" }),
+            _ => (200, new { id = "ch_1", @object = "charge", customer = "cus_1", amount = 7999, amount_refunded = 2000, currency = "cad", status = "succeeded", created = 1798552614 }),
+        });
+        var row = await g.RefundAsync("cus_1", "ch_1", null, "Demande", "same");
+        Assert.Equal(created, replay.Calls.Count(c => c == "POST /v1/refunds"));
+        Assert.Equal(created == 0 ? 2000 : 7999, row.RefundedCents);
+    }
+
     [Fact]
     public async Task A_customer_of_the_other_mode_has_nothing_to_charge_but_any_other_error_is_told()
     {

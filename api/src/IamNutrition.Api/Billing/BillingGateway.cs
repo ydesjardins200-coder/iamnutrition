@@ -3,7 +3,11 @@ using Stripe;
 namespace IamNutrition.Api.Billing;
 
 /// <summary>One payment of a member (a Stripe charge), as shown in Admin › Membres.</summary>
-public sealed record PaymentRow(string Id, DateTimeOffset At, long AmountCents, long RefundedCents, string Currency, string Status, string? Description, string? ReceiptUrl);
+public sealed record PaymentRow(string Id, DateTimeOffset At, long AmountCents, long RefundedCents, string Currency, string Status, string? Description, string? ReceiptUrl)
+{
+    /// <summary>After a refund that went through: what was asked with it and could not be done. The refund itself is never to be sent again.</summary>
+    public string? Warning { get; init; }
+}
 
 /// <summary>One invoice of a member, with the link to the page Stripe hosts.</summary>
 public sealed record InvoiceRow(string Id, string? Number, DateTimeOffset At, long TotalCents, string Currency, string Status, string? Url, string? PdfUrl);
@@ -36,6 +40,8 @@ public interface IBillingGateway
     Task<Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default);
     /// <summary>The customer's subscriptions that Stripe can still charge for (see <see cref="Data.Subscription.IsOngoing"/>).</summary>
     Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default);
+    /// <summary>Every subscription of the customer that is not over, whatever its state: even one whose first payment is still awaited.</summary>
+    Task<List<Subscription>> UnfinishedAsync(string customerId, CancellationToken ct = default);
     /// <summary>
     /// Closes every Premium payment page this customer left open, so that two of them can never both be paid. The shop's stay open.
     /// Throws when one of them could not be closed (a payment is going through): the caller must not go on.
@@ -64,13 +70,17 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
         var charge = await charges.GetAsync(paymentId, cancellationToken: ct);
         // The id comes from the browser: never refund a payment that belongs to someone else.
         if (charge.CustomerId != customerId) throw new BillingRuleException("Ce paiement n'appartient pas à ce membre.");
+        // The same request, sent again because its answer got lost: already paid back, said as it is rather than "cannot be refunded".
+        var done = await new RefundService(stripe).ListAsync(new RefundListOptions { Charge = paymentId, Limit = 100 }, cancellationToken: ct);
+        if (done.Data.Any(x => x.Metadata?.GetValueOrDefault("request") == requestKey && x.Status is not ("failed" or "canceled"))) return Row(charge);
         var left = charge.Amount - charge.AmountRefunded;
         if (charge.Status != "succeeded" || left <= 0) throw new BillingRuleException("Ce paiement ne peut plus être remboursé.");
         if (amountCents is { } a && (a <= 0 || a > left)) throw new BillingRuleException("Le montant dépasse ce qu'il reste à rembourser.");
-        await new RefundService(stripe).CreateAsync(
-            new RefundCreateOptions { Charge = paymentId, Amount = amountCents, Reason = "requested_by_customer", Metadata = new() { ["note"] = note } },
+        var refund = await new RefundService(stripe).CreateAsync(
+            new RefundCreateOptions { Charge = paymentId, Amount = amountCents, Reason = "requested_by_customer", Metadata = new() { ["note"] = note, ["request"] = requestKey } },
             new RequestOptions { IdempotencyKey = $"refund-{requestKey}" }, ct);
-        return Row(await charges.GetAsync(paymentId, cancellationToken: ct));
+        // Counted here, not read again: a failure of that reading would look like a failed refund.
+        return Row(charge) with { RefundedCents = charge.AmountRefunded + refund.Amount };
     }
 
     public async Task<PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default) => Row(await new ChargeService(stripe).GetAsync(paymentId, cancellationToken: ct));
@@ -119,10 +129,13 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
         return all;
     }
 
-    // Without a status, Stripe lists every subscription except the canceled ones.
     public async Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default) =>
+        (await UnfinishedAsync(customerId, ct)).Where(s => Data.Subscription.IsOngoingStatus(s.Status)).ToList();
+
+    // Without a status, Stripe lists every subscription except the canceled ones.
+    public async Task<List<Subscription>> UnfinishedAsync(string customerId, CancellationToken ct = default) =>
         (await AllAsync(new SubscriptionService(stripe).ListAutoPagingAsync(new SubscriptionListOptions { Customer = customerId, Limit = 100 }, cancellationToken: ct), ct))
-            .Where(s => Data.Subscription.IsOngoingStatus(s.Status)).ToList();
+            .Where(s => s.Status is not ("canceled" or "incomplete_expired")).ToList();
 
     public async Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default)
     {

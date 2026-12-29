@@ -94,6 +94,7 @@ Sans ces variables, les notifications restent cachées.
 - [ ] Test sur iPhone : installer l'app, Compte → Notifications → Activer, puis « Envoyer un test »
 
 ## 9. GitHub
+- [ ] Secret `STRIPE_SANDBOX_KEY` : la clé secrète **de test** (`sk_test_…`), pour que les essais automatiques passent aussi par le vrai bac à sable Stripe. Sans elle, ces 5 essais sont sautés. Une clé réelle est refusée.
 - [ ] Secret `NETLIFY_BUILD_HOOK` (Netlify > Build & deploy > Build hooks) pour le déploiement automatique
 
 ## 10. Contenu et administration
