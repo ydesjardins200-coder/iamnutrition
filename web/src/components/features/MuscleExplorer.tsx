@@ -76,7 +76,7 @@ export function MuscleExplorer({days}:{days:number[]}){
  const engine=useRef<ReturnType<typeof renderer>>(null);
  const clock=useRef(0);
  const demo=mode!=="body";
- const seconds=timed(index)?10:4;
+ const seconds=timed(index)?(items.find(item=>item.id===index)?.amount??10):4;
  function stop(){setMode("body");clock.current=0;setTime(0);}
  useEffect(()=>{
    const el=canvas.current;
@@ -180,7 +180,7 @@ export function MuscleExplorer({days}:{days:number[]}){
          if(demo){stop();return;}
          setMode("play");
          canvas.current?.scrollIntoView({block:"center",behavior:"instant"});
-       }}>{demo?"Revoir les muscles":timed(index)?"▶ Maintien · 10 s":"▶ Voir le mouvement"}</button>}
+       }}>{demo?"Revoir les muscles":timed(index)?"▶ Maintien · "+seconds+" s":"▶ Voir le mouvement"}</button>}
        <button className="atlas-add" onClick={()=>setItems(added?items.filter(r=>r.id!==index):[...items,{id:index,sets:1,amount:timed(index)?10:8}])}>
          {added?"✓ Retirer de ma sélection":"+ Ajouter à ma sélection"}</button>
      </div>

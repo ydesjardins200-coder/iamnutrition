@@ -140,7 +140,7 @@ function pose(draw:Paint,id:number,t:number){
  }
 }
 
-export function renderer(canvas:HTMLCanvasElement){
+function gpu(canvas:HTMLCanvasElement){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,preserveDrawingBuffer:true});
  if(!gl)return null;
  const program=gl.createProgram();
@@ -180,6 +180,72 @@ export function renderer(canvas:HTMLCanvasElement){
    const loc=gl.getAttribLocation(program,key);
    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);
  });
+ return {
+   dispose(){gl.deleteBuffer(buf);gl.deleteBuffer(indices);gl.deleteProgram(program);},
+   paint(v:Float32Array,f:Uint16Array,n:number,count:number,angle:number,cy:number,zoom:number,cx:number,changed:boolean){
+     if(changed){
+       gl.bufferData(gl.ARRAY_BUFFER,v.subarray(0,count),gl.DYNAMIC_DRAW);
+       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,f.subarray(0,n),gl.DYNAMIC_DRAW);
+     }
+     gl.uniform4f(camera,angle,cy,zoom,cx);
+     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+     gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);
+   }
+ };
+}
+
+// Rasterize the same indexed mesh when GPU contexts are unavailable.
+function software(canvas:HTMLCanvasElement){
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return null;
+ const size=480;
+ canvas.width=canvas.height=size;
+ const image=ctx.createImageData(size,size);
+ const depth=new Float32Array(size*size);
+ const projected=new Float32Array(160000);
+ return {
+   dispose(){ctx.clearRect(0,0,size,size);},
+   paint(v:Float32Array,f:Uint16Array,n:number,count:number,angle:number,cy:number,zoom:number,cx:number){
+     const scale=size/(2*zoom),c=Math.cos(angle),s=Math.sin(angle),p=projected;
+     depth.fill(-Infinity);image.data.fill(0);
+     for(let j=0;j<count;j+=9){
+       p[j]=size/2+scale*(c*v[j]+s*v[j+2]-cx);
+       p[j+1]=size/2-scale*(v[j+1]-cy);
+       p[j+2]=c*v[j+2]-s*v[j];
+       const x=c*v[j+3]+s*v[j+5],y=v[j+4],z=c*v[j+5]-s*v[j+3];
+       const len=Math.hypot(x,y,z)||1;
+       const light=.48+.56*Math.max(0,(-.6*x+.75*y+.62*z)/len)+.22*Math.max(0,(.8*x+.3*y+.1*z)/len);
+       const rim=(1-Math.abs(z)/len)**3;
+       for(let k=0;k<3;k++)p[j+3+k]=255*(v[j+6+k]*light+rim*(k===1?.29:.16));
+     }
+     for(let i=0;i<n;i+=3){
+       const a=f[i]*9,b=f[i+1]*9,d=f[i+2]*9;
+       const dx=p[b]-p[a],dy=p[b+1]-p[a+1],ex=p[d]-p[a],ey=p[d+1]-p[a+1];
+       const det=dx*ey-dy*ex;
+       if(Math.abs(det)<.00001)continue;
+       const left=Math.max(0,Math.ceil(Math.min(p[a],p[b],p[d])));
+       const right=Math.min(size-1,Math.max(p[a],p[b],p[d]));
+       const top=Math.max(0,Math.ceil(Math.min(p[a+1],p[b+1],p[d+1])));
+       const bottom=Math.min(size-1,Math.max(p[a+1],p[b+1],p[d+1]));
+       for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+         const u=((x-p[a])*ey-(y-p[a+1])*ex)/det;
+         const w=(dx*(y-p[a+1])-dy*(x-p[a]))/det,h=1-u-w;
+         if(Math.min(u,w,h)<-1e-6)continue;
+         const pos=y*size+x,z=h*p[a+2]+u*p[b+2]+w*p[d+2];
+         if(z<=depth[pos])continue;
+         depth[pos]=z;
+         for(let k=0;k<3;k++)image.data[4*pos+k]=h*p[a+3+k]+u*p[b+3+k]+w*p[d+3+k];
+         image.data[4*pos+3]=255;
+       }
+     }
+     ctx.putImageData(image,0,0);
+   }
+ };
+}
+
+export function renderer(canvas:HTMLCanvasElement){
+ const display=gpu(canvas)??software(canvas);
+ if(!display)return null;
  const vertices=new Float32Array(160000),faces=new Uint16Array(100000);
  const sides=24;
  let count=0,n=0,highlight=0;
@@ -208,18 +274,15 @@ export function renderer(canvas:HTMLCanvasElement){
  return {
    render(angle:number,zone:number,id:number,t:number){
      const key=zone+"/"+id+"/"+t;
-     if(key!==last){
+     const changed=key!==last;
+     if(changed){
        count=0;n=0;highlight=zone;
        pose(draw,id,t);
-       gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,count),gl.DYNAMIC_DRAW);
-       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces.subarray(0,n),gl.DYNAMIC_DRAW);
        last=key;
      }
      const floor=id>=2&&id<=5||id===10||id===11;
-     gl.uniform4f(camera,angle,id<0?94:floor?43:id===9?60:105,id<0?96:floor?120:id===9?96:122,floor&&id<6?-52*Math.sin(angle):0);
-     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-     gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);
+     display.paint(vertices,faces,n,count,angle,id<0?94:floor?43:id===9?60:105,id<0?96:floor?120:id===9?96:122,floor&&id<6?-52*Math.sin(angle):0,changed);
    },
-   dispose(){gl.deleteBuffer(buf);gl.deleteBuffer(indices);gl.deleteProgram(program);}
+   dispose(){display.dispose();}
  };
 }

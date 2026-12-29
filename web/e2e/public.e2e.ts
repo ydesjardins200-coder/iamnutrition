@@ -199,6 +199,9 @@ test("muscles : rotation, choix et sélection temporaire", async ({ page }) => {
   const demo = page.locator("#muscles");
   const button = (name: string) => demo.getByRole("button", {name,exact:true});
   await expect(button("Squat")).toBeVisible();
+  await button("▶ Voir le mouvement").click();
+  await expect(button("Pause")).toBeVisible();
+  await button("Retour").click();
   await button("Fente arrière").click();
   await button("+ Ajouter à ma sélection").click();
   await button("Tourner à droite").click();
