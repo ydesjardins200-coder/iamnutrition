@@ -2,7 +2,7 @@
 .atlas h2{margin:16px 0 32px}
 .atlas-grid{display:grid;grid-template-columns:1fr 1fr;gap:5vw;align-items:center}
 .atlas-stage{min-width:0;overflow:hidden;background:#093126;border-radius:36px;display:grid;grid-template-columns:100%;justify-items:center;padding:18px 0;color:white}
-.atlas-body{position:relative;width:clamp(420px,37vw,540px);aspect-ratio:1;background:url(/v8/spin.webp) no-repeat;background-size:400% 200%;touch-action:pan-y;user-select:none;cursor:grab;mask-image:linear-gradient(90deg,transparent,#000 21% 79%,transparent)}
+.atlas-body{position:relative;width:clamp(420px,37vw,540px);aspect-ratio:1;touch-action:pan-y;user-select:none;cursor:grab;mask-image:linear-gradient(90deg,transparent,#000 21% 79%,transparent)}
 .atlas-body:active{cursor:grabbing}
 .atlas-switch,.atlas-turn{display:flex;align-items:center;justify-content:center;gap:4px}
 .atlas-switch{background:#ffffff18;border-radius:30px;padding:4px}
@@ -36,7 +36,23 @@
 @media(max-width:760px){.atlas-grid{grid-template-columns:100%;gap:20px}.atlas-stage{border-radius:26px}.atlas-body{width:370px}.atlas h2{margin-bottom:24px}.atlas-options{gap:8px}.atlas-options button,.atlas-tabs button{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.atlas-options button:hover{transform:none}}
 
-.atlas-stage{background:radial-gradient(ellipse at 50% 42%,#215640,#093126 74%)}
+.atlas-stage{background:#03291f}
+.atlas-model{display:flex;border:1px solid #ffffff40;border-radius:30px;margin-bottom:6px}
+.atlas-model button{min-height:44px;padding:0 24px;border-radius:30px}
+.atlas-model [aria-pressed=true]{color:#103729;background:var(--mint)}
+.atlas-model+.atlas-switch{background:none;padding:0}
+.atlas-model+.atlas-switch button[aria-pressed=true]{background:none;color:var(--mint);text-decoration:underline;text-underline-offset:6px}
+.atlas-stage .atlas-body[data-live=false]{width:min(100%,436px);aspect-ratio:4/5;mask-image:none;isolation:isolate}
+.atlas-body[data-live=false] canvas{visibility:hidden;position:absolute}
+.atlas-athlete{position:absolute;inset:0 18.75%;background-size:400% 200%;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent);}
+.atlas-highlight{width:100%;height:100%;fill:#c1ff34;fill-opacity:.68;stroke:#e1ff89;stroke-width:.35;mix-blend-mode:screen}
+.atlas-stage .atlas-pin span{bottom:auto;top:50%;transform:translateY(-50%);white-space:nowrap;opacity:1;pointer-events:auto;background:#03291fba;color:white;font-size:clamp(11px,3vw,14px);padding:5px 7px}
+.atlas-stage .atlas-pin[data-left=true] span{right:116%}
+.atlas-stage .atlas-pin[data-left=false] span{left:116%}
+.atlas-stage .atlas-pin[aria-pressed=true] span{background:var(--mint);color:#103729}
+.atlas-stage .atlas-pin:before{width:12px;height:12px}
+.atlas-stage .atlas-turn{margin-top:-12px;position:relative}
+@media(max-width:355px){.atlas-stage .atlas-pin span{font-size:10px;padding:4px}}
 .atlas-body[data-live=true]{background:none!important;mask-image:none;width:min(100%,540px)}
 .atlas-body canvas{pointer-events:none;width:100%;height:100%}
 .atlas-actions,.atlas-controls,.routine-total{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -66,3 +82,8 @@
 }
 @media(max-width:760px){.atlas-body[data-live=true]{width:100%}.atlas-actions button{flex:1 1 205px}}
 @media(max-width:390px){.routine-step{grid-column:1/-1}.atlas-controls{gap:3px}}
+
+.atlas-stage .atlas-pin:after{content:"";position:absolute;width:22px;height:1px;background:#ffffffb0;left:calc(50% + 7px)}
+.atlas-stage .atlas-pin[data-left=true]:after{left:auto;right:calc(50% + 7px)}
+.atlas-pin[aria-label="Cibler Abdos"] span{margin-top:15px}
+.atlas-pin[aria-label="Cibler Abdos"]:after{transform:rotate(30deg);transform-origin:left}

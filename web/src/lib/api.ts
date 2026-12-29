@@ -668,7 +668,14 @@ export interface ErrorReport {
  * How far the accounts created in the last `days` days went (counts only; testers, team and pros left out).
  * Each count is out of signedUp, except matureBack, out of mature: the accounts of 14 days or more.
  */
-export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number }
+export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number; shopCheckout?: number }
+export interface JourneyStats { started: number; finished: number; purchases: number; collectedCents: number; refundedCents: number; failed: number }
+/** Money and subscriptions over a period. Collected and refunded: before taxes. mrr: monthly value of the running subscriptions, not money received. */
+export interface AdminCommerce {
+  days: number; since: string | null; testMode: boolean; mrr: number; arr: number; revenuePerSubscriber: number | null; subscribers: number;
+  premium: JourneyStats; shop: JourneyStats; plans: { plan: Plan; purchases: number }[];
+  renewals: number; changes: number; cancellations: number; reactivations: number; expirations: number;
+}
 /** Who comes back after signing up: of the `eligible` accounts (old enough), `back` were active in the day or the week that starts on `day`. */
 export interface RetentionMark { day: number; eligible: number; back: number }
 export interface AdminRetention { from: string; to: string; by: "week" | "month"; size: number; marks: RetentionMark[]; cohorts: { start: string; size: number; marks: RetentionMark[] }[] }
@@ -725,6 +732,7 @@ export const adminApi = {
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   errors: () => request<ErrorReport[]>("/admin/errors"),
   resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
+  commerce: (days: 7 | 30 | 90) => request<AdminCommerce>(`/admin/commerce?days=${days}`),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
   retention: (from: string, to: string) => request<AdminRetention>(`/admin/retention?from=${from}&to=${to}`),
   team: () => request<TeamMember[]>("/admin/team"),
@@ -762,6 +770,8 @@ export interface AdminShopProduct { id: string; name: string; brand: string; for
 export interface AdminSheet { description: string | null; ingredients: string | null; directions: string | null; warnings: string | null; npn: string | null; on: boolean }
 export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
 export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position" | "sheet">;
+/** Invented prices to try the payment (Stripe in test mode only): how many products carry one, and the delivery. */
+export interface ShopTrialPrices { allowed: boolean; count: number; shipping: boolean }
 /** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
 export interface AdminShopOrder {
   id: string; at: string; number: string | null; customerName: string | null; email: string | null;
@@ -777,6 +787,8 @@ export const shopAdminApi = {
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
   saveSheet: (id: string, s: AdminSheet) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}/sheet`, { method: "PUT", body: json(s) }),
   order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
+  trialPrices: () => request<ShopTrialPrices>("/admin/shop/trial-prices"),
+  setTrialPrices: (on: boolean) => request<ShopTrialPrices>("/admin/shop/trial-prices", { method: "PUT", body: json({ on }) }),
   settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),
 };
 

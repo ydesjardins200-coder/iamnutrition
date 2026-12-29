@@ -39,7 +39,7 @@ public static class BillingEndpoints
         // What the browser needs to show Stripe's payment page inside the app (nothing secret here).
         g.MapGet("/config", (IOptions<StripeOptions> opt) => new BillingConfig(opt.Value.UsablePublishableKey, opt.Value.IsTestMode)).AllowAnonymous();
 
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, CancellationToken ct) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, TimeProvider clock, ILoggerFactory lf, CancellationToken ct) =>
         {
             var o = opt.Value;
             var priceId = o.Prices.ForPlan(req.Plan);
@@ -83,6 +83,7 @@ public static class BillingEndpoints
                         Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
                     },
                 }, ct);
+                await Commerce.StartedAsync(db, session.Id, session.Livemode, userId, shop: false, req.Plan, clock.GetUtcNow(), lf.CreateLogger("Billing.Commerce"), ct);
                 return Results.Ok(new CheckoutResponse(session.Url, session.ClientSecret));
             }, ct);
         }).RequireAuthorization();
@@ -186,7 +187,7 @@ public static class BillingEndpoints
             PreferredLocales = ["fr-CA", "en-CA"],
             Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
         });
-        sub = new Subscription { UserId = userId, StripeCustomerId = customer.Id };
+        sub = new Subscription { UserId = userId, StripeCustomerId = customer.Id, LiveMode = customer.Livemode };
         db.Subscriptions.Add(sub);
         await db.SaveChangesAsync();
         return sub;
@@ -198,6 +199,11 @@ public static class BillingEndpoints
     {
         // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
         Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
+        // A refund can be told before the sale: the commission just written then follows it at once.
+        async Task TakeBackAsync(string sale)
+        {
+            foreach (var payment in await Commerce.RefundedPaymentsAsync(db, sale)) await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, payment, clock);
+        }
         var log = lf.CreateLogger("Billing.Webhook");
         if (string.IsNullOrWhiteSpace(opt.Value.WebhookSecret))
         {
@@ -219,27 +225,39 @@ public static class BillingEndpoints
         switch (evt.Type)
         {
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId } done:
-                if (!await FollowAsync(db, billing, subId, done.CustomerId, done.ClientReferenceId, null, log)) return Results.StatusCode(503);
+                if (!await FollowAsync(db, billing, subId, done.CustomerId, done.ClientReferenceId, null, opt.Value.Prices, log)) return Results.StatusCode(503);
                 break;
             // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
             case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
-                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
-                    inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
-                    inv.Id, inv.Subtotal, evt.Created);
-                if (inv.Metadata is { } om && om.TryGetValue("kind", out var ok) && ok == "shop") await NotifyShopAsync(inv.Id);
+                if (!await Commerce.InvoicePaidAsync(db, inv, opt.Value.Prices, evt.Created)) return Results.StatusCode(503);
+                var order = Commerce.IsShop(inv);
+                // An invoice made by hand in Stripe is neither: no commission on it.
+                if (order || Commerce.IsSubscription(inv))
+                {
+                    await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId, order ? ReferralKind.Shop : ReferralKind.Subscription, inv.Id, inv.Subtotal, evt.Created);
+                    await TakeBackAsync(inv.Id);
+                }
+                if (order) await NotifyShopAsync(inv.Id);
                 break;
             // …and shop orders paid at the checkout (no invoice for those).
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
+                if (!await Commerce.ShopPaidAsync(db, shopSession, evt.Created)) return Results.StatusCode(503);
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
+                await TakeBackAsync(shopSession.Id);
                 await NotifyShopAsync(shopSession.Id);
+                break;
+            case EventTypes.InvoicePaymentFailed when evt.Data.Object is Invoice declined:
+                await Commerce.PaymentFailedAsync(db, declined, opt.Value.Prices, evt.Created);
                 break;
             // A payment refunded, in full or in part, here or in Stripe's dashboard (or a refund that failed after all): the commission follows.
             case EventTypes.ChargeRefunded when evt.Data.Object is Charge charge:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, charge.Id, clock);
+                if (!await Commerce.RefundedAsync(db, billing, charge.Id, evt.Livemode, evt.Created)) return Results.StatusCode(503);
                 break;
             case EventTypes.RefundUpdated or EventTypes.RefundFailed when evt.Data.Object is Refund { ChargeId: { Length: > 0 } refunded }:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, refunded, clock);
+                if (!await Commerce.RefundedAsync(db, billing, refunded, evt.Livemode, evt.Created)) return Results.StatusCode(503);
                 break;
             // A payment page or a checkout opened by a member and left: one reminder (see EmailReminders; off until emails are set up).
             case EventTypes.CheckoutSessionExpired when evt.Data.Object is Session expired:
@@ -250,7 +268,7 @@ public static class BillingEndpoints
             case EventTypes.CustomerSubscriptionDeleted:
             case EventTypes.CustomerSubscriptionPaused:
             case EventTypes.CustomerSubscriptionResumed:
-                if (evt.Data.Object is Stripe.Subscription s && !await FollowAsync(db, billing, s.Id, s.CustomerId, s.Metadata?.GetValueOrDefault("userId"), s, log))
+                if (evt.Data.Object is Stripe.Subscription s && !await FollowAsync(db, billing, s.Id, s.CustomerId, s.Metadata?.GetValueOrDefault("userId"), s, opt.Value.Prices, log))
                     return Results.StatusCode(503);
                 break;
         }
@@ -263,7 +281,7 @@ public static class BillingEndpoints
     /// the notice only says which subscription to read again, in the member's turn: of two notices at once, the last to write is
     /// the last to have read. False when the member's turn did not come: Stripe sends the notice again.
     /// </summary>
-    private static async Task<bool> FollowAsync(AppDbContext db, IBillingGateway billing, string subscriptionId, string? customerId, string? userId, Stripe.Subscription? notice, ILogger log)
+    private static async Task<bool> FollowAsync(AppDbContext db, IBillingGateway billing, string subscriptionId, string? customerId, string? userId, Stripe.Subscription? notice, StripePrices prices, ILogger log)
     {
         var member = await db.Subscriptions.AsNoTracking().Where(x => x.StripeCustomerId == customerId).Select(x => (Guid?)x.UserId).FirstOrDefaultAsync()
             ?? (Guid.TryParse(userId, out var id) ? id : null);
@@ -274,13 +292,13 @@ public static class BillingEndpoints
         // Gone from Stripe: only an ending may still be copied from the notice, never an old "active".
         if (now is null && notice is { Status: "canceled" or "incomplete_expired" }) now = notice;
         if (now is null) { log.LogWarning("Abonnement {Id} introuvable chez Stripe : avis ignoré", subscriptionId); return true; }
-        if (!await SyncAsync(db, now) && Subscription.IsOngoingStatus(now.Status))
+        if (!await SyncAsync(db, now, prices) && Subscription.IsOngoingStatus(now.Status))
             log.LogError("Abonnement {Id} encore actif chez Stripe pour un compte supprimé : à annuler dans Stripe", subscriptionId);
         return true;
     }
 
     /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer. False when the account no longer exists.</summary>
-    public static async Task<bool> SyncAsync(AppDbContext db, Stripe.Subscription s)
+    public static async Task<bool> SyncAsync(AppDbContext db, Stripe.Subscription s, StripePrices? prices = null)
     {
         var row = await db.Subscriptions.FirstOrDefaultAsync(x => x.StripeCustomerId == s.CustomerId);
         if (row is null)
@@ -298,6 +316,7 @@ public static class BillingEndpoints
         if (row.IsOngoing && row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is not ("active" or "trialing"))
             return true;
 
+        var (beforeId, before, wasEnding) = (row.StripeSubscriptionId, row.Status, row.CancelAtPeriodEnd);
         var item = s.Items?.Data?.FirstOrDefault();
         row.StripeSubscriptionId = s.Id;
         row.StripePriceId = item?.Price?.Id;
@@ -305,7 +324,9 @@ public static class BillingEndpoints
         row.CurrentPeriodEnd = item is null ? null : new DateTimeOffset(DateTime.SpecifyKind(item.CurrentPeriodEnd, DateTimeKind.Utc));
         // Ending on a date (cancel_at) is the same news for the member as ending with the period.
         row.CancelAtPeriodEnd = s.CancelAtPeriodEnd || s.CancelAt is not null;
+        row.LiveMode = s.Livemode;
         row.UpdatedAt = DateTimeOffset.UtcNow;
+        await Commerce.AddChangeAsync(db, beforeId, before, wasEnding, row, prices?.PlanFor(row.StripePriceId));
         await db.SaveChangesAsync();
         return true;
     }

@@ -17,6 +17,8 @@ public sealed class StripeOptions
     public StripePrices Prices { get; set; } = new();
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(SecretKey);
+    /// <summary>Real money. What was written in the other mode is never counted with it (<see cref="Data.CommerceEvent.Live"/>).</summary>
+    public bool IsLive => SecretKey.StartsWith("sk_live_", StringComparison.Ordinal) || SecretKey.StartsWith("rk_live_", StringComparison.Ordinal);
     /// <summary>A Stripe test key (sandbox): no real money moves. Opens the test-only payment shortcuts (<see cref="ITestPayments"/>).</summary>
     public bool IsTestMode => SecretKey.StartsWith("sk_test_", StringComparison.Ordinal) || SecretKey.StartsWith("rk_test_", StringComparison.Ordinal);
 }

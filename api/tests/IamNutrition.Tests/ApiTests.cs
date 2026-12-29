@@ -122,7 +122,14 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
     /// <summary>The invoice or checkout session each payment paid (see SourceOfPaymentAsync).</summary>
     public Dictionary<string, string> Sources { get; } = new();
     public void SetRefunded(string id, long cents) => _payments[id] = (_payments[id].Customer, _payments[id].Row with { RefundedCents = cents });
-    public Task<IamNutrition.Api.Billing.PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default) => Task.FromResult(_payments[paymentId].Row);
+    /// <summary>Runs after a payment was read and before the answer is used: what a slow network does.</summary>
+    public Func<IamNutrition.Api.Billing.PaymentRow, Task>? AfterRead { get; set; }
+    public async Task<IamNutrition.Api.Billing.PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default)
+    {
+        var row = _payments[paymentId].Row;
+        if (AfterRead is { } wait) await wait(row);
+        return row;
+    }
     public Task<string?> SourceOfPaymentAsync(string paymentId, CancellationToken ct = default) => Task.FromResult(Sources.GetValueOrDefault(paymentId));
     public Stripe.Subscription AddSubscription(string customer, string id) => Subscriptions[id] = new Stripe.Subscription
     {

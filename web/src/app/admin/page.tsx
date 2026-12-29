@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton, nf0 } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { Commerce } from "@/components/admin/Commerce";
 import { Retention } from "@/components/admin/Retention";
 import { adminApi, type AdminDashboard, type AdminFunnel } from "@/lib/api";
 
@@ -47,6 +48,8 @@ export default function AdminHome() {
 
           <MemberFunnel />
           <Retention />
+
+          <Commerce />
 
           <div className="grid gap-4 lg:grid-cols-3">
             <section className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05]">
@@ -166,7 +169,7 @@ function MemberFunnel() {
     ["Profil complété", f.profile, "Les 5 étapes du premier profil, jusqu'aux cibles."],
     ["Premier aliment noté", f.firstFood],
     ["Actif un deuxième jour", f.secondDay, "Un aliment noté ou un exercice fait, deux jours différents."],
-    ["Caisse ouverte", f.checkout, "Un paiement commencé, pour Premium ou à la boutique."],
+    ["Paiement Premium ouvert", f.checkout, "La page de paiement de Premium, ouverte au moins une fois."],
     ["Devenus Premium", f.premium],
   ] : [];
   return (
@@ -206,7 +209,8 @@ function MemberFunnel() {
                 </li>
               ))}
             </ol>
-            <p className="mt-4 border-t border-spruce/[0.07] pt-3 text-sm text-spruce/75">
+            <p className="mt-4 border-t border-spruce/[0.07] pt-3 text-sm text-spruce/75"><b className="text-spruce">Caisse de la boutique ouverte :</b> {nf0.format(f.shopCheckout ?? 0)} ({pct(f.shopCheckout ?? 0, f.signedUp)} %).</p>
+            <p className="mt-1.5 text-sm text-spruce/75">
               <b className="text-spruce">De retour en 2e semaine :</b>{" "}
               {f.mature > 0
                 ? <>{nf0.format(f.matureBack)} sur {nf0.format(f.mature)} ({pct(f.matureBack, f.mature)} %), parmi les comptes d&apos;au moins 14 jours.</>

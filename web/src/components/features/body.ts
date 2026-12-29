@@ -24,7 +24,7 @@ const round=(w:number,d=w):Section[]=>Array.from({length:11},(_,i)=>{
 const rod=(w:number):Section[]=>[[0,w,w],[1,w,w]];
 const axis:V=[1,0,0];
 
-function pose(draw:Paint,id:number,t:number){
+function pose(draw:Paint,id:number,t:number,female:boolean){
  let hip:V=[0,94,0], shoulder:V=[0,148,0];
  const push=id===4||id===5, incline=id===5?34:0;
  const plank=id===2||id===3;
@@ -59,16 +59,19 @@ function pose(draw:Paint,id:number,t:number){
  function oval(p:V,w:number,h:number,d:number,c:number){
    draw(local(p,0,-h,0),local(p,0,h,0),round(w,d),c,right);
  }
- draw(hip,shoulder,torso,-1,right);
- draw(shoulder,local(shoulder,0,16,0),rod(5.4),-1,right);
- draw(local(shoulder,0,11,1),id===10?add(shoulder,0,0,-34):local(shoulder,0,34,1),head,-1,right);
- oval(hip,16,12,11,7);
+ const width=female?16:19;
+ const bust:Section[]=female?[[0,15,10],[.18,13,9],[.34,11,8],[.6,13,9],[.77,15,12,2],[.9,16,10,1],[1,15,7],[1.1,5,5]]:torso;
+ draw(hip,shoulder,bust,10,right);
+ const look=id===10?[0,0,-1] as V:up;
+ const neck=add(shoulder,look[0]*11,look[1]*11,look[2]*11);
+ const crown=add(neck,look[0]*23,look[1]*23,look[2]*23);
+ draw(shoulder,along(neck,crown,.25),rod(female?4:5),11,right);
+ draw(neck,crown,head,12,right);
+ if(female)oval(add(along(neck,crown,.95),0,-6*cross(right,look)[1],-6*cross(right,look)[2]),4.7,5,5,13);
+ oval(hip,female?17:16,12,11,7);
  for(const s of [-1,1]){
-   oval(local(shoulder,8*s,-6,6.6),9.6,7.7,4.6,2);
-   oval(local(shoulder,8*s,-12,-4.7),9.5,16,6.6,5);
-   for(let i=0;i<4;i++)oval(local(shoulder,3.5*s,-16-i*5.6,9.5-i*.32),4.5,3.65,1.65,1);
    oval(local(hip,7*s,-1,-6),8.6,10,7,6);
-   const socket=local(hip,8*s,0,0),joint=local(shoulder,19*s,-1,0);
+   const socket=local(hip,8*s,0,0),joint=local(shoulder,width*s,-1,0);
    let knee:V=[s*10,50,0],foot:V=[s*11,7,0],elbow:V=[s*27,117,0],hand:V=[s*35,90,0];
    if(id===0||id===1){
      knee=[s*10,7+43*Math.cos(.33*t),43*Math.sin(.33*t)]; foot=[s*11,7,0];
@@ -118,14 +121,14 @@ function pose(draw:Paint,id:number,t:number){
    }
    draw(socket,knee,thigh,0);
    draw(socket,along(socket,knee,.39),[[0,9,11],[.52,9.5,11.2],[1,9,10.6]],7);
-   draw(knee,foot,calf,-1);
+   draw(knee,foot,calf,14);
    if(push||plank||id===11||id===9&&s<0||id===1&&s<0&&t>.5)
-     draw(add(foot,0,-4,0),add(foot,0,12,-7),round(4.5,4),7);
+     draw(add(foot,0,-4,0),add(foot,0,12,-7),round(4.5,4),15);
    else draw(add(foot,0,0,-5),add(foot,0,-3,14),round(4.5,4),7);
    draw(joint,elbow,arm,3);
    oval(along(joint,elbow,.13),6.8,7.8,7,4);
-   draw(elbow,hand,fore,-1);
-   draw(along(elbow,hand,.94),push||id===11||id===9&&s<0?add(hand,0,-1,13):along(elbow,hand,1.44),round(3.2,3.7),-1);
+   draw(elbow,hand,fore,16);
+   draw(along(elbow,hand,.94),push||id===11||id===9&&s<0?add(hand,0,-1,13):along(elbow,hand,1.44),round(3.2,3.7),11);
    if(id===6||id===7||(id===9&&s>0)){
      const h=along(elbow,hand,1.18);
      draw(add(h,-11,0,0),add(h,11,0,0),rod(1.5),9,[0,1,0]);
@@ -202,7 +205,7 @@ function software(canvas:HTMLCanvasElement){
  canvas.width=canvas.height=size;
  const image=ctx.createImageData(size,size);
  const depth=new Float32Array(size*size);
- const projected=new Float32Array(160000);
+ const projected=new Float32Array(590000);
  return {
    dispose(){ctx.clearRect(0,0,size,size);},
    paint(v:Float32Array,f:Uint16Array,n:number,count:number,angle:number,cy:number,zoom:number,cx:number){
@@ -246,25 +249,62 @@ function software(canvas:HTMLCanvasElement){
 export function renderer(canvas:HTMLCanvasElement){
  const display=gpu(canvas)??software(canvas);
  if(!display)return null;
- const vertices=new Float32Array(160000),faces=new Uint16Array(100000);
- const sides=24;
+ const vertices=new Float32Array(590000),faces=new Uint16Array(390000);
+ const sides=40;
+ let female=false;
+ let pixels:ImageData|undefined;
+ const detail=new Map<Section[],Section[]>();
+ function smooth(shape:Section[],steps:number){
+   if(detail.has(shape))return detail.get(shape)!;
+   const out:Section[]=[];
+   for(let j=0;j<=steps;j++){
+     const t=shape[shape.length-1][0]*j/steps,hi=shape.findIndex(row=>row[0]>=t);
+     const a=shape[Math.max(0,hi-1)],b=shape[hi];
+     const mix=(t-a[0])/(b[0]-a[0]||1);
+     out.push([t,a[1]+mix*(b[1]-a[1]),a[2]+mix*(b[2]-a[2]),(a[3]??0)+mix*((b[3]??0)-(a[3]??0))]);
+   }
+   if(shape===head||shape===torso)detail.set(shape,out);
+   return out;
+ }
+ function sample(x:number,y:number,base:number[]){
+   if(!pixels)return base;
+   const i=4*(Math.round(y*pixels.height/800)*pixels.width+Math.round(x*pixels.width/800));
+   const d=pixels.data;
+   if(d[i]<12 && d[i+1]<54)return base;
+   return [d[i]/220,d[i+1]/220,d[i+2]/220];
+ }
  let count=0,n=0,highlight=0;
  const draw:Paint=(a,b,shape,color,ref=axis)=>{
    const y=unit(diff(b,a)),z=unit(cross(Math.abs(unit(diff(b,a))[0])>.999&&ref===axis?[0,1,0]:ref,y)),x=cross(y,z);
-   const col=color===highlight?[.74,1,.29]:color===7||color===6?[.09,.29,.23]:color===8?[.69,.95,.48]:color===9?[.32,.49,.45]:[.91,.95,.88];
+   const skin=[.82,.56,.39],suit=[.13,.30,.24],lime=[.69,.94,.23];
+   const base=color===11?skin:color===13?[.16,.09,.05]:color===8?lime:color===9?[.4,.5,.46]:color===15?[.14,.17,.14]:suit;
+   if(color===12||color===10)shape=smooth(shape,color===12?32:48);
    const len=Math.hypot(...diff(b,a));
    for(let j=0;j<shape.length;j++){
      const [u,w,d,offset=0]=shape[j],lo=shape[Math.max(j-1,0)],hi=shape[Math.min(j+1,shape.length-1)];
      const center=along(a,b,u);
      for(let i=0;i<sides;i++){
        const theta=i*Math.PI*2/sides,c=Math.cos(theta),s=Math.sin(theta);
+       let col=base;
+       if(color===12){
+         const rear=s<0;
+         const mid=female?101:rear?107:110;
+         col=Math.abs(c)>.78?sample(502+s*d*2,(female?60:56)-u*(female?42:46),s<0?[.16,.09,.05]:skin):sample(mid+c*w*1.87,(rear?400:0)+(female?60:56)-u*(female?42:46),u>.86||rear?[.16,.09,.05]:skin);
+       }else if(color===10){
+         const rear=s<0;
+         const mid=female?101:rear?107:110;
+         col=sample(mid+c*w*1.8,(rear?400:0)+(female?153:165)-u*(female?86:99),suit);
+         if((highlight===2&&!rear&&u>.64&&u<.94)||(highlight===1&&!rear&&u>.22&&u<.65&&Math.abs(c)<.6)||(highlight===5&&rear&&u>.3))col=lime;
+       }else if(color===highlight)col=lime;
+       else if([0,3,14,16,4].includes(color)&&i%10===3)col=[.55,.38,.18];
+       const fit=female&&[3,4,14,16].includes(color)?.86:1;
        const slope=((hi[1]-lo[1])*c*c+(hi[2]-lo[2])*s*s)/((hi[0]-lo[0])*len);
        const k=count/9,l=k+(i===sides-1?1-sides:1);
        if(j){
          faces[n++]=k;faces[n++]=l;faces[n++]=k-sides;
          faces[n++]=l;faces[n++]=l-sides;faces[n++]=k-sides;
        }
-       for(let h=0;h<3;h++)vertices[count++]=center[h]+x[h]*w*c+z[h]*(d*s+offset);
+       for(let h=0;h<3;h++)vertices[count++]=center[h]+x[h]*w*c*fit+z[h]*(d*s*fit+offset);
        for(let h=0;h<3;h++)vertices[count++]=x[h]*c+z[h]*s-y[h]*slope;
        for(let h=0;h<3;h++)vertices[count++]=col[h];
      }
@@ -272,16 +312,17 @@ export function renderer(canvas:HTMLCanvasElement){
  };
  let last="";
  return {
+   setModel(isFemale:boolean,image:ImageData){female=isFemale;pixels=image;last="";},
    render(angle:number,zone:number,id:number,t:number){
      const key=zone+"/"+id+"/"+t;
      const changed=key!==last;
      if(changed){
        count=0;n=0;highlight=zone;
-       pose(draw,id,t);
+       pose(draw,id,t,female);
        last=key;
      }
      const floor=id>=2&&id<=5||id===10||id===11;
-     display.paint(vertices,faces,n,count,angle,id<0?94:floor?43:id===9?60:105,id<0?96:floor?120:id===9?96:122,floor&&id<6?-52*Math.sin(angle):0,changed);
+     display.paint(vertices,faces,n,count,angle,id<0?94:floor?43:id===9?60:105,id<0?96:floor?120:id===9?96:116,floor&&id<6?-52*Math.sin(angle):0,changed);
    },
    dispose(){display.dispose();}
  };
