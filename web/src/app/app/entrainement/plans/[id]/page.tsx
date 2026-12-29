@@ -48,6 +48,7 @@ export default function TrainingPlanPage() {
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
       {!plan ? (!error && <Spinner />) : (
         <>
+          <h1 className="sr-only">{plan.name}</h1>
           <label className="block">
             <span className="sr-only">Nom du plan</span>
             <input value={name} maxLength={150} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}

@@ -83,15 +83,15 @@ export default function TemplateDetailPage() {
           </div>
 
           <section className="mt-4 rounded-[24px] bg-spruce p-5 text-white sm:p-6" aria-live="polite">
-            <p className="text-sm font-semibold text-sprout">À quoi t&apos;attendre</p>
+            <p className="text-sm font-semibold text-[#d6ebc4]">À quoi t&apos;attendre</p>
             <p className="mt-1 font-display text-3xl font-extrabold">
               {duration === "Day" ? "1 journée type" : range ?? stableText(card.goal)}
             </p>
-            <p className="mt-1 text-sm text-sprout/90">
+            <p className="mt-1 text-sm text-[#d6ebc4]">
               {duration === "Day" ? "À répéter : idéal pour essayer le plan." : duration === "Week" ? "En 1 semaine · 7 journées" : "En 4 semaines · la semaine type répétée"}
             </p>
             {range && <Band weeks={weeks} up={(personal?.weeklyMaxKg ?? 0) > 0} />}
-            <p className="mt-3 text-xs leading-relaxed text-sprout/85">Estimation basée sur ton écart de calories, pas une garantie. La perte ou le gain ralentit avec le temps; l&apos;app compare la prévision à tes pesées.</p>
+            <p className="mt-3 text-xs leading-relaxed text-[#c9e3b8]">Estimation basée sur ton écart de calories, pas une garantie. La perte ou le gain ralentit avec le temps; l&apos;app compare la prévision à tes pesées.</p>
           </section>
         </div>
 

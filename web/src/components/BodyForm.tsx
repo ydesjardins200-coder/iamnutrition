@@ -69,7 +69,7 @@ export function BodyForm({ value, onChange, parts = ALL_PARTS, pace = false, met
         <div className="inline-flex rounded-xl border border-line bg-surface p-1 text-sm">
           {(["F", "M"] as Sex[]).map((s) => (
             <button key={s} type="button" onClick={() => set("sex", s)}
-              className={`rounded-lg px-4 py-1.5 ${value.sex === s ? "bg-brand text-white" : "text-muted"}`}>
+              aria-pressed={value.sex === s} className={`min-h-10 rounded-lg px-4 ${value.sex === s ? "bg-leaf-dark text-white" : "text-muted"}`}>
               {s === "F" ? "Femme" : "Homme"}
             </button>
           ))}

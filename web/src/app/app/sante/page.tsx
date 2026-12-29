@@ -61,7 +61,7 @@ export default function HealthPage() {
             </p>
           )}
           <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 accent-[var(--leaf)]" />
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--leaf)]" />
             <span>J&apos;accepte que ces réponses soient conservées pour adapter mes recommandations.</span>
           </label>
           <div className="flex flex-wrap gap-2">

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, can, offered } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
 import { OfflineBar } from "./app/Offline";
-import { ICONS, Ico, Sheet } from "./app/ui";
+import { ICONS, Ico, Sheet, useActiveInView } from "./app/ui";
 import { SpaceSwitch } from "./SpaceSwitch";
 import { BrandLogo } from "./BrandLogo";
 import { useMe } from "./MeProvider";
@@ -29,13 +29,14 @@ const NUTRITION_TABS: [string, string][] = [["/app/journal", "Journal"], ["/app/
 
 /** Sub-navigation of the Nutrition volet, on top of each of its pages. */
 function NutritionTabs({ path }: { path: string }) {
+  const bar = useActiveInView(path);
   const on = (href: string) => {
     const base = href.split("?")[0];
     if (href.includes("vue=epicerie")) return false;
     return base === "/app/plans" ? path.startsWith("/app/plans") : path.startsWith(base);
   };
   return (
-    <nav aria-label="Volet nutrition" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+    <nav ref={bar} aria-label="Volet nutrition" className="relative -mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
       {NUTRITION_TABS.map(([href, label]) => (
         <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
           className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${on(href) ? "bg-leaf-dark text-white" : "bg-white text-spruce ring-1 ring-spruce/10 hover:ring-leaf/40"}`}>
@@ -116,9 +117,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {me.hasProfile && <nav aria-label="Mon espace" className="iam-dock lg:hidden">
         <div>
           {TABS.map((n,i) => n ? (
-            <Link key={n.href} href={n.href} aria-label={n.href === "/app/entrainement" ? "Exercice · Entraînement" : n.label} aria-current={active(n.href) ? "page" : undefined}>
+            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}>
               <Ico d={n.icon} size={22} />
-              <span>{n.href === "/app/entrainement" ? "Exercice" : n.label}</span>
+              <span>{n.label}</span>
             </Link>
           ) : (
             <button key={i} type="button" onClick={() => setQuick(true)} aria-label={`Ajouter : aliment, scan, ${offered(me, "meal-photo") ? "photo, " : ""}${offered(me, "label") ? "étiquette, " : ""}exercice, pesée`} aria-haspopup="dialog" aria-expanded={quick}>

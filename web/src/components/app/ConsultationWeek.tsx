@@ -37,7 +37,7 @@ export function ConsultationWeek() {
       <h2 className="font-display text-xl font-bold">Mes repas et mes entraînements</h2>
       <p className="mt-1 text-sm text-white/85">Montre ton bilan à ton pro en consultation. Tes séances ne lui sont pas envoyées.</p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <button type="button" className="min-h-11 rounded-full bg-sprout px-4 font-bold text-spruce" aria-expanded={open}
+        <button type="button" className="min-h-11 rounded-full bg-[#a6dc8c] px-4 font-bold text-spruce" aria-expanded={open}
           disabled={result === "loading"} onClick={() => open ? setResult(null) : show()}>
           {result === "loading" ? "Chargement…" : open ? "Masquer le bilan" : "Voir mes 7 derniers jours"}
         </button>
@@ -52,7 +52,7 @@ export function ConsultationWeek() {
         {me.premium ? <Link className="mt-3 inline-block underline" href="/app/entrainement">Ouvrir mes entraînements</Link> :
           <div className="mt-4 rounded-2xl bg-white/10 p-4">
             <p>Avec Premium, suis ta séance avec une minuterie de repos et consulte les vitamines et minéraux de ton bilan.</p>
-            <Link className="mt-3 inline-block font-bold text-sprout underline" href={upgradeHref("seance", "/app/entrainement")}>Découvrir Premium</Link>
+            <Link className="mt-3 inline-block font-bold text-[#d6ebc4] underline" href={upgradeHref("seance", "/app/entrainement")}>Découvrir Premium</Link>
           </div>}
       </div>}
     </section>

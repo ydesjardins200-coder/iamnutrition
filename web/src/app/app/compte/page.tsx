@@ -22,9 +22,9 @@ export default function AccountPage() {
       <PageHead title="Compte" />
       <section className="app-rise mb-6 flex flex-wrap items-center gap-4 rounded-[28px] bg-spruce p-5 text-white sm:p-6">
         <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[#a6dc8c] font-display text-2xl font-extrabold text-spruce">{name.charAt(0).toLocaleUpperCase("fr-CA")}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[11rem] flex-1">
           <div className="font-display text-2xl font-bold">{name}</div>
-          <div className="truncate text-sm text-[#c9e3b8]">{me.email}</div>
+          <div className="break-words text-sm text-[#c9e3b8] [overflow-wrap:anywhere]">{me.email}</div>
         </div>
         <Link href="/app/abonnement" className={`app-press inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ${me.premium ? "bg-citrus text-spruce" : "bg-white text-spruce"}`}>
           <Ico d={ICONS.plan} size={16} />{me.premium ? "Premium" : "Passer à Premium"}

@@ -33,12 +33,12 @@ export function PlanCards({ withFree = false, glass = false }: { withFree?: bool
               ? `bg-spruce text-white ${glass ? "plan-best plan-lift" : ""}`
               : glass ? "plan-glass plan-lift" : "border border-line bg-surface"}`}>
               <div className="flex items-center justify-between">
-                <span className={`font-display text-lg font-bold ${best ? "text-sprout" : ""}`}>{p.label}</span>
+                <span className={`font-display text-lg font-bold ${best ? "text-[#d6ebc4]" : ""}`}>{p.label}</span>
                 {best && <span className="rounded-full bg-citrus px-2.5 py-0.5 text-xs font-bold text-spruce">{p.badge}</span>}
               </div>
               <div>
                 <div className={`font-display font-extrabold tracking-tight ${withFree ? "text-4xl" : "text-5xl"}`}>{p.price}</div>
-                <div className={`mt-1 text-sm ${best ? "text-sprout/85" : glass ? "text-spruce/70" : "text-muted"}`}>soit {p.perMonth}, taxes en sus</div>
+                <div className={`mt-1 text-sm ${best ? "text-[#c9e3b8]" : glass ? "text-spruce/70" : "text-muted"}`}>soit {p.perMonth}, taxes en sus</div>
               </div>
               {glass && (
                 <ul className="flex flex-col gap-2 text-sm">

@@ -66,7 +66,7 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
   const mine = countable(r);
   const rows: { label: string; value: string; target?: string; pct: number; note?: string; color: string }[] = [];
   if (r.avgKcal !== null && r.targetKcal) rows.push({ label: "Calories, moyenne par jour", value: `${nf0.format(r.avgKcal)} kcal`, target: `cible ${nf0.format(r.targetKcal)}`, pct: r.avgKcal / r.targetKcal, note: `${r.daysOnTarget} jour${r.daysOnTarget > 1 ? "s" : ""} dans la cible`, color: "#3e8e41" });
-  if (r.avgProteinG !== null && r.targetProteinG) rows.push({ label: "Protéines, moyenne par jour", value: `${nf0.format(r.avgProteinG)} g`, target: `cible ${nf0.format(r.targetProteinG)} g`, pct: r.avgProteinG / r.targetProteinG, note: `${r.daysProteinOk} jour${r.daysProteinOk > 1 ? "s" : ""} atteinte`, color: "#2f7232" });
+  if (r.avgProteinG !== null && r.targetProteinG) rows.push({ label: "Protéines, moyenne par jour", value: `${nf0.format(r.avgProteinG)} g`, target: `cible ${nf0.format(r.targetProteinG)} g`, pct: r.avgProteinG / r.targetProteinG, note: r.daysProteinOk > 0 ? `Cible atteinte ${r.daysProteinOk} jour${r.daysProteinOk > 1 ? "s" : ""}` : "Cible pas encore atteinte cette semaine", color: "#2f7232" });
   rows.push({ label: "Eau, moyenne par jour", value: `${nf1.format(r.avgWaterCups)} verres`, target: `objectif ${nf0.format(r.waterTargetCups)}`, pct: r.waterTargetCups ? r.avgWaterCups / r.waterTargetCups : 0, color: "#2f7fc1" });
   rows.push({ label: "Habitudes cochées", value: `${r.habitsDone} / ${r.habitsPossible}`, pct: r.habitsPossible ? r.habitsDone / r.habitsPossible : 0, color: "#e9a23b" });
 

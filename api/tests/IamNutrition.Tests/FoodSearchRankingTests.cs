@@ -19,6 +19,14 @@ public class FoodSearchRankingTests
     }
 
     [Fact]
+    public void Browsing_a_group_starts_with_own_then_everyday_foods()
+    {
+        var foods = new[] { C(1, "Ours, mijoté"), C(2, "Castor, rôti"), C(3, "Oeuf poché"), C(4, "Poulet à griller, poitrine, viande, rôtie"), C(5, "Poulet à griller, poitrine, viande, rôtie, sans sel"), C(6, "Mon pâté", mine: true) };
+        Assert.Equal([6, 4, 3, 2, 1, 5], FoodSearchRanking.Browse(foods, Everyday, 20));
+        Assert.Equal([6, 4], FoodSearchRanking.Browse(foods, Everyday, 2));
+    }
+
+    [Fact]
     public void Everyday_foods_come_before_shorter_names()
     {
         var names = Search("poulet",

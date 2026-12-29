@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, Toast, nf0 } from "@/components/app/ui";
+import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, useActiveInView } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { LockLink } from "@/components/app/PremiumPrompts";
@@ -29,11 +29,12 @@ function Training() {
   const { me } = useMe();
   const params = useSearchParams();
   const view = (VIEWS.find(([v]) => v === params.get("vue"))?.[0] ?? "jour") as View;
+  const bar = useActiveInView(view);
   if (!me.hasProfile) return <Welcome />;
   return (
     <>
       <PageHead title="Entraînement" sub="Tes séances, tes plans et nos programmes, au même endroit que ta nutrition." />
-      <nav aria-label="Volet entraînement" className="app-rise -mx-1 mb-5 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <nav ref={bar} aria-label="Volet entraînement" className="app-rise relative -mx-1 mb-5 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {VIEWS.map(([v, label]) => (
           <Link key={v} href={v === "jour" ? "/app/entrainement" : `/app/entrainement?vue=${v}`} aria-current={view === v ? "page" : undefined}
             className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${view === v ? "bg-[#1d4f7a] text-white" : "bg-white text-spruce ring-1 ring-spruce/10 hover:ring-[#1d4f7a]/40"}`}>
