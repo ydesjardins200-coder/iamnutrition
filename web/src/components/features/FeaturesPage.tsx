@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { compute, exerciseKcal, feetInchesToCm, lbToKg } from "@/lib/engine";
 import { MacroOrbit } from "../hero/MacroOrbit";
-import { nf0 } from "../hero/shared";
+import { readDemoGoal, rememberDemoGoal } from "@/lib/demoGoal";
+import { chooseCalculatorGoal } from "@/lib/carry";
+import type { Goal } from "@/lib/api";
+import { nf0, useTween } from "../hero/shared";
 import { ACTS, GROCERY, HABITS, ExerciseScreen, HabitsScreen, PlanScreen, ProgressScreen } from "../phone/PocketScreens";
 import { FOODS, JournalDemo } from "./JournalDemo";
 import lake from "@/assets/heroes/fonc-suivi.jpg";
@@ -20,8 +23,24 @@ const links = [
   ["nutrition", "Calculateur", "M5 3h14v18H5zM9 8h6m-6 5h1m4 0h1m-6 4h1m4 0h1"],
 ];
 
+const goals = ["Lose","Maintain","Gain"] as const;
+const labels = ["Perdre du poids", "Maintenir", "Prendre de la masse"];
+const dishes = [
+  { title: "Saumon et quinoa", items: [0,1], image: "b0" },
+  { title: "Poulet et riz brun", items: [3,4], image: "b1" },
+  { title: "Poulet, riz et œuf", items: [3,4,10], image: "m1" },
+];
+
+function Ring({ value, total }: { value: number; total: number }) {
+  return <svg viewBox="0 0 44 44" width="44" height="44" className="v7-ring" aria-hidden="true">
+    <circle cx="22" cy="22" r="18" opacity=".18" />
+    <circle cx="22" cy="22" r="18" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - 100 * value / total} strokeLinecap="round" />
+  </svg>;
+}
+
 function Run({ minutes, setMinutes }: { minutes: number; setMinutes: (n: number) => void }) {
   const kcal = exerciseKcal(profile.weightKg, [{ activityCode: "run_10_12kmh", minutesPerDay: minutes }]);
+  const tween = useTween(kcal, 450);
   return (
     <div className="fv-run" role="group" aria-label="Simuler une course">
       <div className="fv-line">
@@ -34,30 +53,38 @@ function Run({ minutes, setMinutes }: { minutes: number; setMinutes: (n: number)
         <button aria-label="Retirer 5 minutes" disabled={minutes <= 0} onClick={() => setMinutes(minutes - 5)}>−</button>
         <output>{minutes} min</output>
         <button aria-label="Ajouter 5 minutes" disabled={minutes >= 90} onClick={() => setMinutes(minutes + 5)}>+</button>
-        <strong aria-live="polite"><span key={minutes}>{nf0.format(kcal)}</span> kcal</strong>
+        <strong aria-live="polite"><span aria-hidden>{nf0.format(tween)}</span><span className="sr-only">{nf0.format(kcal)}</span> kcal</strong>
       </div>
-      <div className="fv-track"><div style={{ width: (minutes / 90) * 100 + "%" }} /></div>
+      <svg className="v7-route" viewBox="0 0 340 49" aria-hidden="true">
+        <defs><path id="v7-trail" pathLength="100" d="M6 38C46 38 39 16 70 22S100 44 126 32S147 1 181 12S206 41 232 35S253 18 280 23S311 4 334 8"/></defs>
+        <use href="#v7-trail" stroke="#ffffff55" strokeDasharray="1 2" />
+        <use href="#v7-trail" stroke="#d2f69f" strokeDasharray="100" strokeDashoffset={100 - minutes / 90 * 100} />
+        <circle cx="6" cy="38" r="4" fill="#d2f69f" />
+        <circle cx="334" cy="8" r="4" fill="white" />
+      </svg>
     </div>
   );
 }
 
 type ChapterProps = {
   index: number; name: string; title: ReactNode; children: ReactNode;
-  demo: ReactNode; photo: string | typeof lake; hint: string; active: number;
+  demo: ReactNode; photo: string | typeof lake; hint: string; active: number; badge: string; progress: number;
 };
 
-function Chapter({ index, name, title, children, demo, photo, hint, active }: ChapterProps) {
+function Chapter({ index, name, title, children, demo, photo, hint, active, badge, progress }: ChapterProps) {
   const [id] = links[index];
   return (
     <section className="fv-story" data-current={active === index} style={{ gridRow: index + 1 }}>
       <div className="fv-copy" id={id} style={{ gridRow: index + 1 }}>
-        <div className="fv-label">0{index + 1}　/　{name}</div>
+        <div className="v7-kicker"><div className="fv-label">0{index + 1}　/　{name}</div>
+          <a href="#bilan" aria-label={"Voir le bilan, " + progress + " étapes sur 5"}><Ring value={progress} total={5}/><b>{progress}/5</b></a></div>
         <h2>{title}</h2>
         {children}
       </div>
       <div className="fv-scene" aria-label={name} role="group">
         <Image src={photo} alt="" fill unoptimized={typeof photo === "string"} sizes="(max-width: 900px) 100vw, 45vw" className="fv-back" />
         <div className="fv-phone">{demo}</div>
+        <div aria-hidden="true" className="v7-float"><i/><b key={badge}>{badge}</b></div>
         <div className="fv-hint">{hint}</div>
       </div>
     </section>
@@ -93,8 +120,9 @@ function useChapter(cycle: number) {
   return { root, current };
 }
 
-function Needs() {
-  const [goal, setGoal] = useState<"Lose" | "Maintain" | "Gain">("Maintain");
+function Needs({ initial }: { initial: Goal | null }) {
+  const [goal, setGoal] = useState<Goal>(initial ?? "Maintain");
+  const [edited, setEdited] = useState(false);
   const result = compute({ ...profile, goal });
   return (
     <section id="nutrition" className="fv-needs">
@@ -102,7 +130,7 @@ function Needs() {
         <div className="fv-label">Ton profil</div>
         <h2>Et pour <em>toi?</em></h2>
         <p>Compare les objectifs sur ce profil fictif. Pour obtenir tes propres repères, entre tes données dans le calculateur.</p>
-        <Link className="fv-btn" href="/calculateur">Calculer mes besoins <span>→</span></Link>
+        <Link className="fv-btn" href="/calculateur" onNavigate={() => { if (initial || edited) chooseCalculatorGoal(goal); }}>Calculer mes besoins <span>→</span></Link>
         <small>Gratuit · Sans compte · 2 minutes</small>
       </div>
       <div className="fv-result">
@@ -110,7 +138,7 @@ function Needs() {
         <p>Femme active · 34 ans · 140 lb · 5 pi 6 po</p>
         <div className="fv-switch" role="group" aria-label="Objectif du profil fictif">
           {(["Lose", "Maintain", "Gain"] as const).map((g, i) =>
-            <button key={g} aria-pressed={g === goal} onClick={() => setGoal(g)}>{["Perdre", "Maintenir", "Gagner"][i]}</button>)}
+            <button key={g} aria-pressed={g === goal} onClick={() => { setGoal(g); setEdited(true); }}>{["Perdre", "Maintenir", "Gagner"][i]}</button>)}
         </div>
         <div className="fv-stats" aria-live="polite">
           <MacroOrbit kcal={result.targetKcal} proteinG={result.proteinRefG} carbG={result.carbG.mid} fatG={result.fatG.mid} size={130} caption="kcal" />
@@ -125,6 +153,22 @@ function Needs() {
 }
 
 export function FeaturesPage() {
+  const [picked, setPicked] = useState<Goal | null>(null);
+  const [tried, setTried] = useState<number[]>([]);
+  const index = picked ? goals.indexOf(picked) : 0;
+  const dish = dishes[index];
+  const [base, setBase] = useState(0);
+  const progress = tried.length + Number(!!picked);
+  function mark(step: number) {
+    setTried(prev => prev.includes(step) ? prev : [...prev, step]);
+  }
+  function choose(goal: Goal) {
+    const i = goals.indexOf(goal);
+    setPicked(goal);
+    rememberDemoGoal(goal);
+    if (!tried.includes(1)) { setBase(i); setMeal(dishes[i].items.map(n => FOODS[n])); }
+    if (!tried.includes(2)) setDay(i);
+  }
   const [habits, setHabits] = useState(true);
   const [meal, setMeal] = useState([FOODS[0], FOODS[1]]);
   const [mins, setMins] = useState<Record<string, number>>({ run_10_12kmh: 30 });
@@ -132,6 +176,15 @@ export function FeaturesPage() {
   const [view, setView] = useState<"week" | "grocery">("week");
   const [done, setDone] = useState(new Set<string>());
   const [on, setOn] = useState(HABITS.map(() => false));
+  useEffect(() => {
+    const stored = readDemoGoal();
+    if (!stored) return;
+    const i = goals.indexOf(stored);
+    setPicked(stored);
+    setDay(i);
+    setBase(i);
+    setMeal(dishes[i].items.map(n => FOODS[n]));
+  }, []);
   const count = on.filter(Boolean).length;
   const minutes = mins.run_10_12kmh ?? 0;
   const duration = Object.values(mins).reduce((sum, n) => sum + n, 0);
@@ -141,6 +194,7 @@ export function FeaturesPage() {
   const [cycle, setCycle] = useState(0);
   const { root, current } = useChapter(cycle);
   function reset() {
+    setBase(0); setPicked(null); rememberDemoGoal(null); setTried([]);
     setMeal([FOODS[0], FOODS[1]]);
     setMins({ run_10_12kmh: 30 });
     setDay(0); setView("week"); setDone(new Set());
@@ -149,15 +203,20 @@ export function FeaturesPage() {
   }
   return (
     <div className="fv">
-      <section className="fv-hero">
+      <section className="fv-hero" id="objectif" onClickCapture={e => { if ((e.target as Element).closest(".fv-run button")) mark(3); }}>
         <Image src="/v5/trail.webp" alt="" fill priority unoptimized className="fv-cover" />
         <div className="fv-intro">
           <div className="fv-label">Les fonctionnalités</div>
           <h1>Tes repas.<br />Tes sorties.<br /><em>Ton rythme.</em></h1>
-          <p>Choisis la durée de ta course, compose ton dîner et découvre ton bilan. Essaie l’appli sans créer de compte.</p>
+          <p>Choisis ton objectif et essaie une journée dans l’appli. Aucun compte requis.</p>
+          <div className="v7-goals" role="group" aria-label="Ton objectif">
+            {goals.map((g,i) => <button key={g} aria-pressed={picked === g} onClick={() => choose(g)}>
+              <span aria-hidden="true">{picked === g ? "✓" : ["↘","＝","↗"][i]}</span> {labels[i]}</button>)}
+          </div>
+          <div className="v7-answer" aria-live="polite">{picked ? (tried.includes(1) ? "Ton dîner modifié est conservé." : "Au menu · " + dish.title) : "Tu peux aussi explorer librement."}</div>
           <div className="fv-actions">
             <a className="fv-btn" href="#journal">Essayer le journal <span>↓</span></a>
-            <Link className="fv-link" href="/calculateur">Calculer mes besoins →</Link>
+            <Link className="fv-link" href="/calculateur" onNavigate={() => { if (picked) chooseCalculatorGoal(picked); }}>Calculer mes besoins →</Link>
           </div>
         </div>
         <Run minutes={minutes} setMinutes={n => setMins({ ...mins, run_10_12kmh: n })} />
@@ -167,10 +226,24 @@ export function FeaturesPage() {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>{label}
         </a>)}
       </nav>
-      <div ref={root} className="fv-tour" key={"tour" + cycle}>
-        <Chapter active={current} index={0} name="Journal alimentaire" title={<>Ton dîner,<br /><em>à ta façon.</em></>}
-          photo="/v5/p0.webp" demo={<JournalDemo meal={meal} setMeal={setMeal} />} hint="Cherche un aliment ou touche le +">
-          <p>Ajoute un accompagnement à ton saumon et ton quinoa. Les calories et les protéines se mettent à jour à chaque ajout.</p>
+      <div ref={root} className="fv-tour" onClickCapture={e => {
+        const button = (e.target as Element).closest("button");
+        const section = button?.closest(".fv-story")?.querySelector(".fv-copy")?.id;
+        const step = links.findIndex(([id]) => id === section);
+        if (step >= 0) mark(step + 1);
+      }} key={"tour" + cycle}>
+        <Chapter progress={progress} active={current} index={0} badge={energy + " kcal"} name="Journal alimentaire" title={<>Ton dîner,<br /><em>à ta façon.</em></>}
+          photo="/v7/plate.webp" demo={<JournalDemo meal={meal} setMeal={setMeal} />} hint="Cherche un aliment ou touche le +">
+          <p>Ajoute un accompagnement. Les calories et les protéines se mettent à jour dans ton journal.</p>
+          <div className="v7-meal">
+            {meal.includes(FOODS[dishes[base].items[0]]) && <Image unoptimized key={base} src={"/v5/" + dishes[base].image + ".webp"} alt="" width={88} height={88}/>}
+            <div><b>{meal.length ? "Dans ton assiette" : "Choisis un aliment pour commencer"}</b>
+              <div aria-live="polite">{Array.from(new Set(meal)).map(item => {
+                const qty = meal.filter(f => f === item).length;
+                return <span key={item.n}>{qty > 1 ? qty + " × " : ""}{item.n.split(",")[0]}</span>;
+              })}</div>
+            </div>
+          </div>
           <div className="fv-chips" aria-label="Accompagnements" role="group">
             {[[2, "Brocoli"], [7, "Bleuets"], [5, "Yogourt grec"]].map(([i, label]) => {
               const item = FOODS[Number(i)];
@@ -182,10 +255,10 @@ export function FeaturesPage() {
           <div className="fv-live" aria-live="polite"><strong key={energy}>{energy} kcal</strong> {protein} g de protéines</div>
           <small>Dans l’appli, tu peux aussi scanner un code-barres, créer tes recettes et consulter plus de 1 100 aliments de Santé Canada.</small>
         </Chapter>
-        <Chapter active={current} index={1} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
-          photo="/v5/p5.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
+        <Chapter progress={progress} active={current} index={1} badge={view === "week" ? ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"][day] : done.size + " / " + GROCERY.length} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
+          photo="/v7/basket.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
           <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Dans l’appli, ton plan tient compte de tes cibles.</p>
-          <div className="fv-menu">
+          <div className="fv-menu" aria-label="Suggestions de soupers" role="group">
             {["Saumon et quinoa", "Poulet et patate douce", "Sauté de tofu"].map((title, i) =>
               <button key={title} aria-pressed={view === "week" && day === i} onClick={() => { setView("week"); setDay(i); }}>
                 <Image width={130} height={130} alt="" unoptimized src={"/v5/" + ["b0","b1","m3"][i] + ".webp"}/>
@@ -193,9 +266,12 @@ export function FeaturesPage() {
               </button>)}
           </div>
           <button className="fv-link" onClick={() => setView(view === "week" ? "grocery" : "week")}>{view === "week" ? "Ouvrir l’épicerie" : "Revoir le menu"} · {done.size}/{GROCERY.length} →</button>
+          {view === "grocery" && <div className="v7-basket" aria-live="polite">
+            {done.size ? Array.from(done).map(g => <span key={g}>✓ {g}</span>) : "Coche un ingrédient dans le téléphone."}
+          </div>}
         </Chapter>
-        <Chapter active={current} index={2} name="Entraînement" title={<>Chaque minute<br /><em>compte.</em></>}
-          photo="/v5/p1.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
+        <Chapter progress={progress} active={current} index={2} badge={duration + " min"} name="Entraînement" title={<>Chaque minute<br /><em>compte.</em></>}
+          photo="/v7/run.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
           <p>{minutes ? "Ta course de " + minutes + " minutes est déjà au journal." : "Commence par une marche ou une sortie à vélo."} Combine les activités et vois comment la dépense estimée évolue pour ce profil de 140 lb.</p>
           <div className="fv-activities">
             {ACTS.map(a => {
@@ -211,7 +287,7 @@ export function FeaturesPage() {
           <div className="fv-live" aria-live="polite"><strong key={duration}>{duration} min</strong> ≈ {nf0.format(burned)} kcal</div>
           <small>Explore les exercices par groupe musculaire ou suis un programme guidé avec Premium.</small>
         </Chapter>
-        <Chapter active={current} index={3} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
+        <Chapter progress={progress} active={current} index={3} badge={habits ? count + " / " + on.length : "Tendance"} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
           photo={lake} demo={<><div hidden={!habits}><HabitsScreen demo={{ on, setOn }} /></div><div hidden={habits}><ProgressScreen /></div></>}
           hint={habits ? "Coche tes habitudes de la journée" : "Compare les 4 et 12 dernières semaines"}>
           <p>Choisis une habitude à suivre, puis explore un exemple de courbe de poids sur plusieurs semaines.</p>
@@ -225,15 +301,21 @@ export function FeaturesPage() {
         </Chapter>
       </div>
       <section id="bilan" className="fv-recap">
-        <div className="fv-label">05　/　Ton bilan de démonstration</div>
-        <h2>Ta journée, <em>en un coup d’œil.</em></h2>
+        <div className="fv-label">Ton bilan de démonstration</div>
+        <h2>{progress === 5 ? <>Ta première journée <em>prend vie.</em></> : <>Ta journée, <em>en un coup d’œil.</em></>}</h2>
+        <div className="v7-steps">
+          <strong><Ring value={progress} total={5}/><span aria-live="polite">{progress}/5 étapes explorées</span></strong>
+          {["Objectif","Dîner","Menu","Activité","Suivi"].map((step,i) => <a key={step} href={i ? "#" + links[i - 1][0] : "#objectif"} data-done={i ? tried.includes(i) : !!picked}>
+            <i>{(i ? tried.includes(i) : !!picked) ? "✓" : i+1}</i>{step}</a>)}
+        </div>
         <div className="fv-receipt">
           <a href="#journal">Ton dîner <b>{energy} kcal</b>{meal.length} aliment{meal.length > 1 ? "s" : ""} · {protein} g de protéines</a>
           <a href="#plans">Ton épicerie <b>{done.size} / {GROCERY.length}</b>Ingrédients cochés</a>
           <a href="#exercice">Tes activités <b>{duration} min</b>≈ {nf0.format(burned)} kcal dépensées</a>
           <a href="#suivi">Tes habitudes <b>{count} / {HABITS.length}</b>Gestes accomplis</a>
         </div>
-        <p>{count === HABITS.length ? "Tu as coché les cinq habitudes de la démo." : "Tu peux modifier chaque résultat en le sélectionnant."} Ces exemples restent ici. Crée un compte pour commencer ton propre journal.</p>
+        <p>{picked ? ["Tu veux perdre du poids?","Tu veux maintenir ton poids?","Tu veux prendre de la masse?"][index] : "Envie de faire la même chose avec tes repas?"} Crée ton journal gratuit et suis tes progrès au fil des jours.</p>
+        <small>Les exemples de la démo ne seront pas transférés à ton compte.</small>
         <div className="fv-actions">
           <Link className="fv-btn" href="/inscription">Créer mon compte gratuit <span>→</span></Link>
           <button className="fv-link" onClick={reset}>Réinitialiser la démo</button>
@@ -245,7 +327,7 @@ export function FeaturesPage() {
         </details>
         <Link className="fv-link" href="/tarifs">Comparer les forfaits →</Link>
       </div>
-      <Needs key={cycle} />
+      <Needs key={cycle + "-" + picked} initial={picked} />
     </div>
   );
 }

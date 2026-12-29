@@ -45,3 +45,25 @@ test("la visite conserve le journal en changeant de chapitre", async ({ page }) 
   await expect(page.locator(".fv-phone").getByText("254 kcal", { exact: true })).toBeVisible();
   await expectNoOverflow(page);
 });
+
+test("l’objectif de l’accueil suit la visite et le dîner modifié est conservé", async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", {name: "Maintenir", exact: true}).click();
+  await page.goto("/fonctionnalites");
+  const goal = page.locator(".v7-goals");
+  await expect(goal.getByText("Maintenir")).toHaveAttribute("aria-pressed", "true");
+  const recap = page.locator("#bilan");
+  await expect(recap).toContainText("234 kcal");
+  await page.locator("#journal .fv-chips").getByText("Brocoli").click();
+  await expect(recap).toContainText("263 kcal");
+  await goal.getByText("Prendre de la masse").click();
+  await expect(recap).toContainText("263 kcal");
+  await page.getByRole("button", {name:"Ajouter 5 minutes"}).click();
+  await page.locator(".fv-menu button").first().click();
+  await page.locator(".fv-checks button").first().click();
+  await expect(recap).toContainText("5/5 étapes explorées");
+  await expectNoOverflow(page);
+  await recap.getByRole("button", { name: /Réinitialiser/ }).click();
+  await expect(recap).toContainText("0/5 étapes explorées");
+});

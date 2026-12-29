@@ -1,6 +1,7 @@
 "use client";
 
-import {useState, type ReactNode, type CSSProperties} from "react";
+import {readDemoGoal, rememberDemoGoal} from "@/lib/demoGoal";
+import {useEffect, useState, type ReactNode, type CSSProperties} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {chooseCalculatorGoal} from "@/lib/carry";
@@ -15,7 +16,13 @@ const cards=[
 ];
 
 export function HomeV5({shop,plans,faq}:{shop:ReactNode;plans:ReactNode;faq:ReactNode}){
-  const [picked,pick]=useState<number|null>(null);
+  const [picked,setPicked]=useState<number|null>(null);
+  useEffect(()=>{
+    const initial=readDemoGoal();
+    const i=examples.findIndex(e=>e.goal===initial);
+    if(i>=0)setPicked(i);
+  },[]);
+  function pick(i:number){setPicked(i);rememberDemoGoal(examples[i].goal)}
   const index=picked??0, g=examples[index];
   // A default example must never overwrite the draft. Commit only on calculator navigation.
   function carry(){if(picked!==null)chooseCalculatorGoal(g.goal)}
