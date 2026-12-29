@@ -118,6 +118,11 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
 
     public void AddPayment(string customer, string id, long cents) =>
         _payments[id] = (customer, new(id, DateTimeOffset.UtcNow, cents, 0, "cad", "succeeded", "Abonnement", $"https://pay.stripe.test/{id}"));
+    /// <summary>The invoice or checkout session each payment paid (see SourceOfPaymentAsync).</summary>
+    public Dictionary<string, string> Sources { get; } = new();
+    public void SetRefunded(string id, long cents) => _payments[id] = (_payments[id].Customer, _payments[id].Row with { RefundedCents = cents });
+    public Task<IamNutrition.Api.Billing.PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default) => Task.FromResult(_payments[paymentId].Row);
+    public Task<string?> SourceOfPaymentAsync(string paymentId, CancellationToken ct = default) => Task.FromResult(Sources.GetValueOrDefault(paymentId));
     public Stripe.Subscription AddSubscription(string customer, string id) => Subscriptions[id] = new Stripe.Subscription
     {
         Id = id, CustomerId = customer, Status = "active", Metadata = new(),

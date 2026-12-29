@@ -26,9 +26,9 @@ Rien de tout ça n'empêche de travailler : sans clé, la fonction concernée re
 - [ ] Créer un compte Stripe au nom de I AM NUTRITION (dashboard.stripe.com/register), séparé des autres entreprises. Le bac à sable (sandbox) fonctionne tout de suite, sans activer le compte; l'activation (entreprise, compte bancaire) n'est requise que pour les vrais paiements
 - [ ] Produit « I AM NUTRITION Premium », 3 prix récurrents en CAD : 9,99 $ / mois, 49,99 $ / 6 mois (intervalle personnalisé), 79,99 $ / an
 - [ ] Webhook vers `https://<api>/api/billing/webhook`, événements :
-  `checkout.session.completed`, `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated`,
+  `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`, `charge.refunded`, `refund.updated`, `refund.failed`, `customer.subscription.created`, `customer.subscription.updated`,
   `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`
-  (`invoice.paid` et `checkout.session.completed` servent aussi aux ristournes des pros et aux commandes de la boutique)
+  (`invoice.paid` et `checkout.session.completed` servent aussi aux ristournes des pros et aux commandes de la boutique; les trois sur les remboursements retirent la ristourne)
 - [ ] Portail client : annulation, carte, factures, changement de forfait entre les 3 prix
 - [ ] Plus tard : inscription TPS/TVQ, Stripe Tax, puis `Stripe__AutomaticTax=true`
 

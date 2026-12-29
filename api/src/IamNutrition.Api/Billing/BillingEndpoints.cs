@@ -160,7 +160,7 @@ public static class BillingEndpoints
 
     internal static async Task<IResult> HandleWebhookAsync(HttpRequest request, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ILoggerFactory lf,
         IamNutrition.Api.Shop.IShopGateway shopGateway, IamNutrition.Api.Email.IEmailService email, IOptions<IamNutrition.Api.Shop.ShopOptions> shop, IConfiguration config,
-        IOptions<IamNutrition.Api.Email.EmailOptions> mail, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider dp, TimeProvider clock)
+        IOptions<IamNutrition.Api.Email.EmailOptions> mail, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider dp, TimeProvider clock, IBillingGateway billing)
     {
         // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
         Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
@@ -200,6 +200,13 @@ public static class BillingEndpoints
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
                 await NotifyShopAsync(shopSession.Id);
+                break;
+            // A payment refunded, in full or in part, here or in Stripe's dashboard (or a refund that failed after all): the commission follows.
+            case EventTypes.ChargeRefunded when evt.Data.Object is Charge charge:
+                await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, charge.Id, clock);
+                break;
+            case EventTypes.RefundUpdated or EventTypes.RefundFailed when evt.Data.Object is Refund { ChargeId: { Length: > 0 } refunded }:
+                await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, refunded, clock);
                 break;
             // A payment page or a checkout opened by a member and left: one reminder (see EmailReminders; off until emails are set up).
             case EventTypes.CheckoutSessionExpired when evt.Data.Object is Session expired:

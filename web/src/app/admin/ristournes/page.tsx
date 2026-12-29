@@ -38,7 +38,7 @@ export default function AdminReferralsPage() {
     try { await referralApi.setActive(r.proUserId, !r.isActive); await load(); } catch { setError("Impossible de modifier ce code."); }
   }
 
-  const owed = data?.pros.reduce((s, r) => s + r.earned.owedCents, 0) ?? 0;
+  const owed = data?.pros.reduce((s, r) => s + Math.max(0, r.earned.owedCents), 0) ?? 0;
   return (
     <>
       <PageHead title="Ristournes" sub="Les codes promo des professionnels : les taux, ce que chaque code a apporté et ce qu'il reste à verser." />
@@ -69,12 +69,12 @@ export default function AdminReferralsPage() {
                       <p className="font-semibold">{r.proName} <span className={`ml-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold ${r.isActive ? "bg-sprout text-[#17683a]" : "bg-spruce/10 text-spruce/60"}`}>{r.code}{r.isActive ? "" : " · arrêté"}</span></p>
                       <p className="truncate text-[13px] text-spruce/60">{r.email ?? ""}</p>
                       <p className="mt-1 text-[13px] text-spruce/70">
-                        {r.members} membre{r.members > 1 ? "s" : ""} · abonnements {formatMoney(r.earned.subscriptionCents)} · boutique {formatMoney(r.earned.shopCents)} · déjà versé {formatMoney(r.earned.paidCents)}
+                        {r.members} membre{r.members > 1 ? "s" : ""} · abonnements {formatMoney(r.earned.subscriptionCents)} · boutique {formatMoney(r.earned.shopCents)} · déjà versé {formatMoney(r.earned.paidCents)}{r.earned.refundedCents > 0 ? ` · retiré après remboursement ${formatMoney(r.earned.refundedCents)}` : ""}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-[12.5px] font-semibold text-spruce/60">À verser</p>
-                      <p className="font-display text-xl font-bold tabular-nums">{formatMoney(r.earned.owedCents)}</p>
+                    <div className="sm:text-right">
+                      <p className="text-[12.5px] font-semibold text-spruce/60">{r.earned.owedCents < 0 ? "À déduire du prochain versement" : "À verser"}</p>
+                      <p className="font-display text-xl font-bold tabular-nums">{formatMoney(Math.abs(r.earned.owedCents))}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {r.earned.owedCents > 0 && (
@@ -90,7 +90,7 @@ export default function AdminReferralsPage() {
               </ul>
             )}
           </Card>
-          <p className="text-[13px] text-spruce/60">« Marquer comme versé » note seulement que tu as payé le professionnel : le virement se fait hors de l&apos;app. Un remboursement à un membre ne retire pas la ristourne automatiquement.</p>
+          <p className="text-[13px] text-spruce/60">« Marquer comme versé » note seulement que tu as payé le professionnel : le virement se fait hors de l&apos;app. Quand un membre est remboursé, la ristourne de ce paiement est retirée toute seule, en proportion. Si elle était déjà versée, elle est déduite du prochain versement.</p>
         </div>
       )}
       {toast && <Toast>{toast}</Toast>}
