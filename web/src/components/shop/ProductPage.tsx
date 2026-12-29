@@ -39,8 +39,10 @@ export function ProductPage({ p }: { p: ProductSheet }) {
           </button>
           {shipping && <p className="mt-3 text-sm text-[#44604f]">{shipping}</p>}
           <Rise y={16}>
-            <h2 className="mt-8 font-display text-xl font-bold">À propos du produit</h2>
-            <p className="mt-2 whitespace-pre-line break-words text-lg leading-relaxed text-[#33503f]">{p.description}</p>
+            {p.description.trim() && <>
+              <h2 className="mt-8 font-display text-xl font-bold">À propos du produit</h2>
+              <p className="mt-2 whitespace-pre-line break-words text-lg leading-relaxed text-[#33503f]">{p.description}</p>
+            </>}
             {(p.ingredients || p.directions || p.warnings || p.npn) && <SheetText s={p} className="mt-6 rounded-2xl bg-sprout-2 p-5" />}
           </Rise>
           <p className="mt-8 text-[0.85rem] leading-relaxed text-[#44604f]">
