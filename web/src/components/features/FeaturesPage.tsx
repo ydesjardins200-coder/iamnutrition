@@ -160,9 +160,8 @@ const moves = [
   ["Pectoraux", "Pompe", "Développé couché", "Écarté avec haltères"],
 ];
 
-function Week({ duration }: { duration: number }) {
+function Week({ duration, selected, setSelected }: { duration: number; selected: number[]; setSelected: (value: number[]) => void }) {
   const [region, setRegion] = useState(0);
-  const [selected, setSelected] = useState([0,2,5]);
   const total = duration * selected.length;
   return <>
     <section className="fv-needs move-week" id="semaine">
