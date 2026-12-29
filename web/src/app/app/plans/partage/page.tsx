@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsultationWeek } from "@/components/app/ConsultationWeek";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -33,6 +34,7 @@ function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
           <select aria-label="Choisir un plan" value={id} onChange={(e) => setId(e.target.value)} className="h-11 rounded-xl border border-spruce/15 bg-white px-3 font-semibold">
             {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>) : undefined} />
+      {plan?.id === id && !grocery && <ConsultationWeek key={id} />}
       {!plan ? <Spinner /> : <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={sharedPlanApi} plan={plan} setPlan={setPlan} onDeleted={() => {}} readOnly />}
     </>
   );

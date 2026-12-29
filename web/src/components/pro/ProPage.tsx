@@ -29,6 +29,8 @@ const TOOLS: { title: string; text: string; status: "dispo" | "prevu"; icon: str
 ];
 
 const FAQ = [
+  ["Est-ce que je vois les exercices à distance?", "Tu vois l’activité déclarée au dossier. Les séances enregistrées dans l’app restent sur le compte du client. Il peut te montrer son bilan pendant votre rencontre."],
+  ["Mon client doit-il avoir Premium?", "Il peut consulter ton plan partagé et noter ses séances gratuitement. Premium ajoute notamment les séances guidées et la comparaison avec l’entraînement précédent."],
   ["Comment obtenir l'accès?", "Remplis le formulaire avec le courriel de ton compte I AM NUTRITION (crée-le au besoin). On vérifie ta demande, on active ton accès et tu reçois un courriel de confirmation."],
   ["Qui peut demander un accès?", "Les professionnels qui accompagnent des clients en nutrition ou en activité physique : nutritionnistes, kinésiologues, entraîneurs, naturopathes et autres intervenants."],
   ["Le calcul est-il le même que dans l'app?", "Oui. Le portail utilise le même moteur de calcul que l'app, vérifié contre la méthode d'origine."],
@@ -47,8 +49,8 @@ export function ProPage() {
       <section className="iam-pro-intro">
         <div>
           <p className="iam-pro-kicker">Portail professionnel</p>
-          <h1>Un dossier par client. <em>Un plan qui évolue.</em></h1>
-          <p className="iam-pro-lead">Évalue les besoins de ton client, planifie ses repas de la semaine et ajuste son plan au fil des rencontres.</p>
+          <h1>Nutrition et exercice. <em>Un même bilan.</em></h1>
+          <p className="iam-pro-lead">Prépare le plan de repas de ton client en tenant compte de son activité physique. En consultation, regardez ensemble ses repas et ses entraînements de la semaine.</p>
           <div className="iam-pro-links">
             <a href="#acces">Demander un accès pro <span aria-hidden>↗︎</span></a>
             <a href="#parcours" onClick={() => setStep(0)}>Explorer un dossier <span aria-hidden>↓</span></a>
@@ -73,11 +75,11 @@ export function ProPage() {
       <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:py-28">
         <Reveal>
           <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Une expérience connectée</p>
-          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Ton client retrouve son plan dans l’app.</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">Partage le plan depuis ton portail ou remets-lui une copie PDF. Avec son consentement, tu peux consulter son journal et ses pesées avant la prochaine rencontre.</p>
-          <div className="mt-4"><StatusChip s="dispo" /></div>
+          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Entre les rencontres, ton client note ses séances.</h2>
+          <p className="mt-4 max-w-md text-lg text-spruce/75">Depuis ton plan partagé, ton client peut te montrer son bilan des sept derniers jours sur son écran. Ses séances restent privées.</p>
+          <Link href="/exercice#muscles" className="mt-4 inline-block font-bold underline">Essayer la démo des exercices →</Link>
           <ul className="mt-6 space-y-3">
-            {["Dossier complet par client", "Plan de repas partagé avec l'app", "Journal du client, avec son consentement", "Accès sécurisé, réservé aux professionnels"].map((b) => <Bullet key={b}>{b}</Bullet>)}
+            {["Dans ton portail · Journal alimentaire et pesées avec consentement", "Dans son app · Jours avec repas notés, jours actifs et minutes d’exercice", "Avec Premium · Séances guidées, minuterie de repos et bilan des vitamines et minéraux"].map((b) => <Bullet key={b}>{b}</Bullet>)}
           </ul>
           <a href="#acces" className="btn-primary mt-8 min-h-12 !px-6">Demander un accès pro <Arrow /></a>
         </Reveal>
