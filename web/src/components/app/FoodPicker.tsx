@@ -2,7 +2,7 @@
 
 import "./picker.css";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { LabelPhoto } from "./LabelPhoto";
 import { MealPhoto } from "./MealPhoto";
@@ -21,7 +21,8 @@ type Filter = "all" | "favorites" | "recent" | "mine" | "Protein" | "Carb" | "Fa
 const FILTERS: [Filter, string][] = [["all", "Tout"], ["favorites", "Favoris"], ["recent", "Récents"], ["mine", "Mes aliments"], ["Protein", "Protéines"], ["Carb", "Glucides"], ["Fat", "Lipides"]];
 
 /** Search (or recent foods) → quantity → add. Lives inside a Sheet. */
-export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
+export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }: {
+  plate?: { date: string; status: { current: "empty" | "draft" | "saving" | "partial" }; finish: (queued: number) => void };
   meal: MealType; onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>;
   /** Open straight on the barcode scanner or the meal photo (quick-add menu). */
   start?: "scan" | "photo" | "phrase" | "etiquette";
@@ -90,6 +91,74 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
     return () => { active = false; clearTimeout(timer); };
   }, [query, attempt]);
 
+  const [multiple, setMultiple] = useState(false);
+  const [review, setReview] = useState(false);
+  const [items, setItems] = useState<{food:Food; quantity:number; clientId:string}[]>([]);
+  const [saved, setSaved] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
+  const queued = useRef(0);
+  const total = items.reduce((sum, x) => sum + x.food.kcal * x.quantity / x.food.portion, 0);
+
+  function changeItems(next: typeof items) {
+    setItems(next);
+    if (plate) plate.status.current = next.length ? "draft" : "empty";
+    if (!next.length) setReview(false);
+  }
+
+  async function confirmPlate() {
+    if (!plate || plate.status.current === "saving" || !items.length) return;
+    plate.status.current = "saving";
+    setSending(true);
+    setInterrupted(false);
+    try {
+      for (let i = saved; i < items.length; i++) {
+        const { food, quantity, clientId } = items[i];
+        // Retry an uncertain write with the same id; never send a confirmed row again.
+        const entry = await api.addEntry({date: plate.date, meal, foodId: food.id, quantity}, clientId);
+        if (entry.pending) queued.current++;
+        setSaved(i + 1);
+      }
+      plate.status.current = "empty";
+      plate.finish(queued.current);
+    } catch {
+      plate.status.current = "partial";
+      setInterrupted(true);
+      setSending(false);
+    }
+  }
+
+  if (picked && multiple) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal}
+    showMeal={false} onMeal={setMeal} onBack={()=>setPicked(null)} backLabel="Retour à mon assiette"
+    submitLabel="Garder cette portion" onAdd={async (food, quantity)=>{
+      changeItems(items.map(x=>x.food.id === food.id ? {...x, quantity} : x));
+      setPicked(null);
+    }} />;
+
+  if (review && plate) return <div className="iam-plate">
+    {!sending && !interrupted && <button className="plate-back" onClick={()=>setReview(false)} type="button"><Ico d={ICONS.chevL} size={17}/>Ajouter d’autres aliments</button>}
+    <div className="plate-total">
+      <p>Mon assiette · {MEAL_LABEL[meal]}</p>
+      <strong>{nf0.format(total)} <small>kcal</small></strong>
+      <div>{([["Protéines","proteinG"],["Glucides","carbG"],["Lipides","fatG"]] as const).map(([label,key])=>
+        <span key={key}>{label}<b>{nf1.format(items.reduce((sum,x)=>sum+x.food[key]*x.quantity/x.food.portion,0))} g</b></span>)}</div>
+    </div>
+    {!sending && !interrupted && <MealChips value={meal} onChange={setMeal}/>}
+    <p className="my-3 text-sm font-semibold">{sending || interrupted ? `${saved} sur ${items.length} pris en compte` : "Touche un aliment pour ajuster sa portion."}</p>
+    <ul>{items.map(({food,quantity},i)=><li key={food.id}>
+      <button type="button" disabled={sending || interrupted} onClick={()=>setPicked({food,quantity})} aria-label={`Modifier la portion de ${food.name}`}>
+        <FoodTile group={food.group} image={food.imageUrl} size={48}/>
+        <span><b>{food.name}</b><small>{nf1.format(quantity)} {unitOf(food)} · {nf0.format(food.kcal*quantity/food.portion)} kcal</small></span>
+        {i < saved && <Ico d={ICONS.check} size={18}/>}
+      </button>
+      {!sending && !interrupted && <button type="button" aria-label={`Enlever ${food.name} de mon assiette`} onClick={()=>changeItems(items.filter(x=>x.food.id!==food.id))}><Ico d={ICONS.trash} size={18}/></button>}
+    </li>)}</ul>
+    {interrupted && <p role="alert" className="my-3 text-sm">Enregistrement interrompu. Reprends à partir de {items[saved]?.food.name}. Les aliments déjà confirmés sont conservés.</p>}
+    <button type="button" disabled={sending} onClick={confirmPlate} className="plate-confirm">
+      {sending ? "Enregistrement…" : interrupted ? "Reprendre l’enregistrement" : "Enregistrer mon assiette"}
+    </button>
+  </div>;
+
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
   if (textMode && onAddMany) return <MealText meal={meal} onCancel={() => setTextMode(false)} onAddMany={onAddMany} />;
   if (labelMode) return <LabelPhoto consented={photo?.consented ?? false} onCancel={() => setLabelMode(false)} onFood={(food, quantity) => { setLabelMode(false); setPicked({ food, quantity }); }} />;
@@ -112,6 +181,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   return (
     <div className="iam-picker">
       <MealChips value={meal} onChange={setMeal} />
+      {plate && <button type="button" className="plate-mode" aria-pressed={multiple} onClick={()=>{
+        if (multiple && items.length && !window.confirm("Effacer cette sélection et revenir à l’ajout simple?")) return;
+        changeItems([]); setMultiple(!multiple);
+      }}><Ico d={multiple ? ICONS.check : ICONS.plus} size={18}/>{multiple ? "Sélection multiple · Quitter" : "Composer une assiette"}</button>}
       <div className="iam-finder flex gap-2">
       <div className="relative min-w-0 flex-1"><label className="relative block">
         <span className="sr-only">Rechercher un aliment</span>
@@ -120,18 +193,18 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           className="h-[52px] w-full rounded-2xl border border-spruce/15 bg-white pl-12 pr-10 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
       </label>
       {q && <button type="button" className="iam-clear" aria-label="Effacer la recherche" onClick={e=>{setQ(""); e.currentTarget.parentElement?.querySelector("input")?.focus();}}>×</button>}</div>
-      <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
-        className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
-      {photo?.enabled && photoOn && onAddMany && (
+      {!multiple && <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
+        className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>}
+      {!multiple && photo?.enabled && photoOn && onAddMany && (
         <button type="button" onClick={() => setPhotoMode(true)} aria-label="Photo du repas" title="Photo du repas"
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.camera} size={22} /></button>
       )}
-      {photo?.enabled && labelOn && (
+      {!multiple && photo?.enabled && labelOn && (
         <button type="button" onClick={() => setLabelMode(true)} aria-label="Photo de l'étiquette (valeur nutritive)" title="Photo de l'étiquette"
           className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.form} size={22} /></button>
       )}
       </div>
-      {onAddMany && !q && textOn && (canText ? text?.enabled : true) && (
+      {!multiple && onAddMany && !q && textOn && (canText ? text?.enabled : true) && (
         canText ? (
           <button type="button" onClick={() => setTextMode(true)}
             className="app-press group mt-3 flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-[linear-gradient(120deg,#123a2c,#1f5a47_70%,#2f7a4f)] p-3 pr-4 text-left text-white shadow-[0_14px_30px_-20px_rgba(18,55,42,.8)]">
@@ -161,7 +234,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
       {down && <p role="status" className="mt-3 rounded-xl bg-[#fdf1dc] px-3 py-2 text-[13px] text-[#5c3a0a]">Hors ligne : la recherche se fait dans les aliments que tu as déjà vus sur cet appareil.</p>}
       {failed && <button type="button" className="mt-2 min-h-11 font-bold underline" onClick={()=>{setSearch(null);retry(x=>x+1);}}>Réessayer la recherche</button>}
       <p role="status" className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-spruce/55">{heading}</p>
-      {results && results.length === 0 && (
+      {multiple && results?.length === 0 && <p className="mt-3 text-sm">Aucun aliment trouvé. Essaie un autre mot.</p>}
+      {!multiple && results && results.length === 0 && (
         <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot (ex. « poulet » plutôt que « poitrine de poulet grillée »), ou{" "}
           <Link href={`/app/aliments?nouveau=1&nom=${encodeURIComponent(q.trim())}`} className="font-semibold text-leaf">crée « {q.trim()} » dans Mes aliments</Link>.</p>
       )}
@@ -172,7 +246,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           {list.map((f) => {
             const last = recent.find((r) => r.food.id === f.id);
             const n = splitFoodName(f.name);
-            const quantity = last?.lastQuantity ?? defaultQuantity(f);
+            const selected = items.find(x=>x.food.id===f.id);
+            const quantity = selected?.quantity ?? last?.lastQuantity ?? defaultQuantity(f);
             const amount = quantity === defaultQuantity(f) ? shownAmount(f) : nf1.format(quantity)+" "+unitOf(f);
             const energy = nf0.format(f.kcal * quantity / f.portion);
             return (
@@ -181,7 +256,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
                   className={`grid h-11 w-10 shrink-0 place-items-center pl-1.5 ${isFav(f.id) ? "text-[#c2453a]" : "text-spruce/30 hover:text-[#c2453a]"}`}>
                   <Ico d={ICONS.heart} size={19} className={isFav(f.id) ? "fill-current" : ""} />
                 </button>
-                <button type="button" onClick={() => setPicked({ food: f, quantity })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${amount}, ${energy} kcal`}
+                <button type="button" aria-pressed={multiple ? !!selected : undefined} onClick={()=>{
+                  if (!multiple) return setPicked({food:f, quantity});
+                  changeItems(selected ? items.filter(x=>x.food.id!==f.id) : [...items,{food:f, quantity, clientId:crypto.randomUUID()}]);
+                }} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${amount}, ${energy} kcal`}
                   className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
                   <FoodTile group={f.group} image={f.imageUrl} size={54} />
                   <div className="min-w-0 flex-1">
@@ -202,7 +280,9 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
         </ul>
       )}
 
-      <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>
+      {multiple && items.length > 0 && <button type="button" className="plate-confirm" onClick={e=>{e.currentTarget.parentElement?.parentElement?.scrollTo(0,0);setReview(true);}}>
+        <span>Voir mon assiette ({items.length})</span><span>{nf0.format(total)} kcal</span></button>}
+      {!multiple && <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>}
     </div>
   );
 }
@@ -238,8 +318,8 @@ export function MealChips({ value, onChange }: { value: MealType; onChange: (m: 
 }
 
 /** Quantity with portion shortcuts and live nutrients. Shared by "add" and "edit". */
-export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submitLabel, onDelete, showMeal = true, deleteLabel = "Retirer du journal" }: {
-  food: Food; initial: number; meal: MealType; onMeal: (m: MealType) => void; onBack?: () => void;
+export function QuantityStep({ food, initial, meal, onMeal, onBack, backLabel, onAdd, submitLabel, onDelete, showMeal = true, deleteLabel = "Retirer du journal" }: {
+  food: Food; initial: number; meal: MealType; onMeal: (m: MealType) => void; onBack?: () => void; backLabel?: string;
   onAdd: (food: Food, quantity: number, meal: MealType) => Promise<void>; submitLabel?: string; onDelete?: () => Promise<void>;
   showMeal?: boolean; deleteLabel?: string;
 }) {
@@ -268,7 +348,7 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
 
   return (
     <form className="iam-portion" onSubmit={submit}>
-      {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Retour à la recherche</button>}
+      {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />{backLabel ?? "Retour à la recherche"}</button>}
       <div className="flex items-center gap-3">
         <FoodTile group={food.group} image={food.imageUrl} size={80} />
         <div className="min-w-0">

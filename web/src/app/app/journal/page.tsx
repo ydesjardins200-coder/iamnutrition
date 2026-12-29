@@ -22,6 +22,7 @@ function Journal() {
   const [day, setDay] = useState<JournalDay | null>(null);
   const [targets, setTargets] = useState<NutritionTargets | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const plateStatus = useRef<"empty" | "draft" | "saving" | "partial">("empty");
   const [adding, setAdding] = useState<MealType | null>(null);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [editMeal, setEditMeal] = useState<MealType>("Breakfast");
@@ -213,9 +214,22 @@ function Journal() {
         </div>
       )}
 
-      <Sheet open={adding !== null} onClose={() => { setAdding(null); setStart(undefined); }} title="Ajouter un aliment">
+      <Sheet open={adding !== null} onClose={() => {
+        const status = plateStatus.current;
+        if (status === "saving") return;
+        if (status === "draft" && !window.confirm("Fermer sans enregistrer ton assiette?")) return;
+        if (status === "partial" && !window.confirm("Quitter la reprise? Vérifie le journal avant de rajouter des aliments.")) return;
+        plateStatus.current = "empty";
+        setAdding(null); setStart(undefined);
+        if (status === "partial") void load(date);
+      }} title="Ajouter un aliment">
         {adding && (
-          <FoodPicker meal={adding} start={start} onAdd={async (food, quantity, meal) => {
+          <FoodPicker meal={adding} start={start} plate={{date, status:plateStatus, finish: queued=>{
+            setAdding(null);
+            setStart(undefined);
+            setToast(queued ? "Assiette notée · synchronisation en attente" : "Assiette enregistrée");
+            void load(date);
+          }}} onAdd={async (food, quantity, meal) => {
             const e = await api.addEntry({ date, meal, foodId: food.id, quantity });
             setAdding(null);
             noteFridge([e]);

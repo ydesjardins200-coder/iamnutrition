@@ -72,3 +72,35 @@ test("une réponse tardive ne remplace pas le dernier aliment cherché", async (
   await expect(sheet.getByRole("button",{name:"Ajouter au dîner"})).toBeEnabled();
   await expectNoOverflow(page);
 });
+
+test("assiette : reprise sans renvoyer la première ligne", async ({page})=>{
+  await member(page.request, "assiette");
+  const writes: {clientId:string; foodId:number; quantity:number; meal:string}[] = [];
+  await page.route("**/api/journal", async route=>{
+    if (route.request().method() !== "POST") return route.continue();
+    writes.push(route.request().postDataJSON());
+    if (writes.length === 2) return route.fulfill({status:503,json:{}});
+    return route.continue();
+  });
+  await page.goto("/app/journal?repas=Breakfast&ajouter=1");
+  const sheet = page.getByRole("dialog", {name:"Ajouter un aliment"});
+  const button = (name: string | RegExp) => sheet.getByRole("button",{name});
+  await button("Composer une assiette").click();
+  await button(/^Banane,/).click();
+  await button(/^Oeufs brouillés,/).click();
+  await button(/Voir mon assiette/).click();
+  await button(/^Modifier la portion de Banane/).click();
+  await sheet.locator("#qty").fill("1");
+  await button("Garder cette portion").click();
+  await button("Dîner").click();
+  expect(writes).toHaveLength(0);
+  await button("Enregistrer mon assiette").click();
+  await expect(sheet.getByRole("alert")).toContainText("interrompu");
+  await button("Reprendre l’enregistrement").click();
+  await expect(sheet).toHaveCount(0);
+  expect(writes).toHaveLength(3);
+  expect(writes[0].quantity).toBe(1);
+  expect(writes.every(x=>x.meal==="Lunch")).toBeTruthy();
+  expect(writes[0].clientId).not.toBe(writes[1].clientId);
+  expect(writes[1]).toEqual(writes[2]);
+});
