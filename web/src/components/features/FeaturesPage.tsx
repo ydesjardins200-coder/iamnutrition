@@ -194,6 +194,7 @@ function Week({ duration }: { duration: number }) {
 }
 
 export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
+  const [selectedDays, setSelectedDays] = useState([0,2,5]);
   const [picked, setPicked] = useState<Goal | null>(null);
   const [tried, setTried] = useState<number[]>([]);
   const index = picked ? goals.indexOf(picked) : 0;
@@ -330,16 +331,43 @@ export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
           <span>{FOODS[5].s} · {FOODS[7].s}</span></div>}
       </section>
       <div className="pillar-scenes">
-        {sport ? <>{chapters[2]}<Week duration={duration}/></> : <>{chapters[0]}{chapters[1]}</>}
+        {sport ? <>{chapters[2]}<Week duration={duration} selected={selectedDays} setSelected={setSelectedDays}/></> : <>{chapters[0]}{chapters[1]}</>}
       </div>
       <div className="pillar-scenes">{chapters[3]}</div>
       {!sport && <Needs key={picked} initial={picked} />}
-      <section className="fv-recap" id="bilan">
-        <div className="fv-label">Gratuit pour commencer</div>
-        <h2>{sport ? <>Ta prochaine <em>sortie.</em></> : <>Ton prochain <em>repas.</em></>}</h2>
-        <p>{sport ? "Commence par noter tes activités gratuitement. Avec Premium, suis un programme guidé." : "Commence avec le journal gratuit. Avec Premium, planifie tes repas et prépare ton épicerie."}</p>
-        <div className="fv-actions"><Link className="fv-btn" href="/inscription">Créer mon compte gratuit →</Link><Link className="fv-link" href="/tarifs">Comparer les forfaits</Link></div>
-        <small>Les exemples de la démo ne seront pas transférés à ton compte.</small>
+      {sport && <section className="fv-recap connections">
+        <div>
+          <div className="fv-label">Intégrations à venir</div>
+          <h2>Déjà sur <em>Strava?</em></h2>
+          <p>On prévoit de connecter I AM à Strava, Garmin, Fitbit et Oura pour que tu puisses retrouver tes activités dans ton journal sans les entrer deux fois.</p>
+          <small>La synchronisation n’est pas encore disponible. Tu peux déjà ajouter tes activités à la main.</small>
+        </div>
+        <div className="connect-map" aria-hidden="true">
+          <svg viewBox="0 0 400 200" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="5 6">
+            <path d="M65 40 C160 40 135 100 200 100 S245 40 335 40 M65 160 C160 160 135 100 200 100 S245 160 335 160"/>
+          </svg>
+          {["Strava","Garmin","Fitbit","Oura"].map(app => <b key={app}>{app}</b>)}<strong>I AM</strong>
+        </div>
+      </section>}
+      <section className="fv-recap finish" id="bilan">
+        <div className="finish-photo">
+          <Image src={sport ? "/v5/p1.webp" : "/v5/p5.webp"} alt="" fill unoptimized />
+          <div className="finish-card">
+            <div className="fv-label">{sport ? "Ta semaine" : "Ton dîner"} · Démo</div>
+            <strong aria-live="polite">{sport ? duration * selectedDays.length + " min" : energy + " kcal"}</strong>
+            {sport ? <div className="finish-days">{days.map((day,i) => <span key={day} data-on={selectedDays.includes(i) && duration > 0}>{day.slice(0,3)}</span>)}</div> :
+              <div>{meal.length} portion{meal.length > 1 ? "s" : ""} · {protein} g de protéines</div>}
+            <a href={sport ? "#semaine" : "#journal"} className="fv-link">{sport ? "Ajuster mes journées" : "Modifier mon assiette"} ↑</a>
+          </div>
+        </div>
+        <div>
+          <div className="fv-label">Ton journal gratuit</div>
+          <h2>{sport ? <>Ça commence<br/>par <em>une sortie.</em></> : <>Ce soir, on<br/>mange <em>quoi?</em></>}</h2>
+          <p>{sport ? "Note ta première marche, ta course ou ta séance de musculation. Au fil des semaines, tu verras tout le chemin parcouru." : "Note ce que tu as mangé aujourd’hui. Vois ce qu’il te reste en calories et en protéines pour choisir un souper qui te tente."}</p>
+          <div className="fv-actions"><Link className="fv-btn" href="/inscription">{sport ? "Noter ma première activité" : "Créer mon journal alimentaire"} →</Link></div>
+          <small>Tu commences avec un journal vide. La démo reste ici.</small>
+          <Link className="fv-link" href="/tarifs">{sport ? "Comparer les forfaits pour les programmes guidés" : "Comparer les forfaits pour les menus et l’épicerie"} →</Link>
+        </div>
       </section>
       <div className="fv-more"><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>
     </div>;

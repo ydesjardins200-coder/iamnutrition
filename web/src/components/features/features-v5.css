@@ -341,3 +341,28 @@
 .pillar .fv-actions{margin-top:20px}
 }
 @media(prefers-reduced-motion:reduce){.pillar *{animation:none!important;transition:none!important}}
+
+.finish,.connections{display:grid;grid-template-columns:1fr 1fr;gap:6vw;align-items:center}
+.pillar .finish{background:#f6f6ed}
+.exercice .finish{background:#0d3025;color:white}
+.exercice .finish>div:last-child :is(.fv-label,em){color:var(--mint)}
+.exercice .finish>div:last-child small{color:#d2dfd8}
+.exercice .finish .fv-btn{background:var(--mint);color:var(--pine)}
+.finish .fv-actions+small{margin:14px 0 22px}
+.finish-photo{position:relative;min-height:clamp(460px,43vw,640px);border-radius:40px 40% 40px 40px;overflow:hidden}
+.finish-photo img{object-fit:cover}
+.finish-card{position:absolute;bottom:5%;left:5%;width:min(90%,335px);background:#fffffff0;backdrop-filter:blur(18px);color:var(--pine);padding:22px;border-radius:25px;box-shadow:0 12px 45px #09261133;font-size:16px}
+.finish-card strong{display:block;font-size:40px;letter-spacing:-.055em;margin:4px 0}
+.finish-card .fv-link{margin-top:10px}
+.finish-days{display:flex;gap:4px}
+.finish-days span{background:#ecefe9;flex:1;text-align:center;font-size:12px;border-radius:15px;padding:8px 0}
+.finish-days span[data-on=true]{background:var(--pine);color:var(--mint)}
+.connect-map{position:relative;display:grid;grid-template-columns:32% 32%;justify-content:space-between;align-content:space-between;aspect-ratio:2}
+.connect-map svg{position:absolute;inset:0;width:100%;color:#6a9265}
+.connect-map b,.connect-map strong{display:grid;place-items:center;background:white;border-radius:100px;height:100%;box-shadow:0 10px 32px #244d2015;position:relative}
+.connect-map{grid-template-rows:38% 38%}
+.connect-map b:nth-of-type(1){color:#c43600}
+.connect-map strong{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:23%;height:auto;aspect-ratio:1;background:var(--pine);color:var(--mint);font-size:clamp(17px,2vw,32px)}
+@media(prefers-reduced-motion:no-preference){.connect-map path{animation:connect-flow 3s linear infinite}}
+@keyframes connect-flow{to{stroke-dashoffset:-44}}
+@media(max-width:900px){.finish,.connections{grid-template-columns:1fr;gap:32px}.finish-photo{min-height:405px}.connect-map{max-width:480px;width:100%;margin:auto}.finish .fv-btn{gap:6px;padding-inline:15px}}
