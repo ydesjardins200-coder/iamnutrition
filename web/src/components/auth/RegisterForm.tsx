@@ -92,7 +92,7 @@ export function RegisterForm() {
   return (
     <div className="auth-in">
       <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Crée ton <em>compte.</em></h1>
-      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Aucun débit à cette étape. Tu confirmeras ton paiement ensuite." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur sont déjà prêtes." : "Gratuit, sans carte. Commence par calculer tes besoins ou noter ton premier repas."}</p>
+      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Aucun débit à cette étape. Tu confirmeras ton paiement ensuite." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur te suivent. Rien à retaper." : "Gratuit, sans carte. Commence par calculer tes besoins ou noter ton premier repas."}</p>
       {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 · Compte → Paiement sécurisé" />}
 
       <SocialButtons next={next} onward={plan !== null} />
