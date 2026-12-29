@@ -77,7 +77,7 @@ export default function TodayPage() {
   return (
     <div className="relative isolate">
       <Sky m={m} />
-      <div className="app-rise mb-5 sm:mb-7">
+      <div className="iam-salute app-rise mb-5 sm:mb-7">
         <div className="flex min-h-9 items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{longDate(d.date)}</p>
           {d.streak > 0 && (
@@ -89,7 +89,7 @@ export default function TodayPage() {
           )}
         </div>
         <div>
-          <h1 className="mt-1 font-display text-[clamp(1.6rem,7.4vw,2.1rem)] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]"><span className="whitespace-nowrap">{GREETING[m]},</span> {d.firstName}.</h1>
+          <h1 className="mt-1 font-display text-[clamp(1.6rem,7.4vw,2.1rem)] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]"><span className="whitespace-nowrap">{GREETING[m]},</span> <span className="break-words text-leaf-dark">{d.firstName}.</span></h1>
           <p className="mt-1.5 text-[15px] text-spruce/70 sm:text-base">{sub}</p>
         </div>
       </div>
@@ -114,15 +114,12 @@ export default function TodayPage() {
 
       {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
 
-      {/* Phone: summary, session, meals, coach. Desktop: summary and coach side by side, session and meals below. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <DayHero d={d} move={move} />
-        <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
+      <div className="iam-today-grid">
+        <DayHero d={d} move={move} hour={hour} />
+        <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
+        <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
+        <div className="iam-guidance">
           <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
-        </div>
-        <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
-          <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
-          <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         </div>
       </div>
 
@@ -213,13 +210,30 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
     <Link className="mt-2 inline-flex min-h-11 items-center font-bold underline" href="/app/entrainement">Ouvrir mes entraînements</Link>
   </section>;
   const next = training.planned.filter((x) => !x.entryId);
-  const shown = (move.state === "todo" ? next : training.planned).slice(0, 3);
-  const more = (move.state === "todo" ? next.length : training.planned.length) - shown.length;
-  const title = move.state === "todo" ? (move.done > 0 ? "Ta séance est commencée" : "Ta séance du jour")
-    : move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
+  const shown = next.slice(0, 3);
+  const more = next.length - shown.length;
+  if (move.state === "todo") return (
+    <section aria-label="Entraînement du jour" className="iam-workout app-rise">
+      <div className="iam-workout-photo">
+        <span><Ico d={DUMBBELL} size={17}/> {move.done ? "En cours" : "À faire"}</span>
+        <h2>{!move.done && training.planName && <span className="sr-only">Ta séance du jour · </span>}{training.planName || "Ta séance du jour"}</h2>
+        <p>{move.done} sur {move.planned} exercice{move.planned > 1 ? "s" : ""}</p>
+      </div>
+      <ul>
+        {shown.map((x,i) => <li key={x.item.id}>
+          <span>{String(i+1).padStart(2,"0")}</span>
+          <strong>{x.item.exercise.name}</strong>
+          <span>{doseText(x.item.exercise.measure, x.item.sets, x.item.amount)}</span>
+        </li>)}
+      </ul>
+      {more > 0 && <p className="px-5 pb-2 text-sm">+ {more} autre{more > 1 ? "s" : ""}</p>}
+      <Link href={guided ? "/app/entrainement/seance" : "/app/entrainement"}>{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}<Ico d={ICONS.chevR} size={18}/></Link>
+    </section>
+  );
+  const title = move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
     : move.state === "rest" ? "Jour de repos" : "Bouge un peu aujourd'hui";
   return (
-    <section data-planned={move.state === "todo"} aria-label="Entraînement du jour" className="iam-session app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
+    <section aria-label="Entraînement du jour" className="iam-session app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
       <div className="flex items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${move.state === "done" ? "bg-leaf text-white" : "bg-[#e3f0fa] text-[#1d4f7a]"}`}>
           <Ico d={move.state === "done" ? ICONS.check : DUMBBELL} size={21} />
@@ -227,12 +241,6 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
         <div className="min-w-0 flex-1">
           <p className="break-words text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
           <h2 className="mt-0.5 font-display text-xl font-bold leading-tight">{title}</h2>
-          {move.state === "todo" && (
-            <ul className="mt-2 space-y-0.5 text-sm text-spruce/80">
-              {shown.map((x) => <li key={x.item.id} className="flex justify-between gap-3"><span className="truncate">{x.item.exercise.name}</span><span className="shrink-0 tabular-nums text-spruce/60">{doseText(x.item.exercise.measure, x.item.sets, x.item.amount)}</span></li>)}
-              {more > 0 && <li className="text-spruce/55">et {more} autre{more > 1 ? "s" : ""}</li>}
-            </ul>
-          )}
           {move.state === "done" && <p className="mt-1 text-sm text-spruce/70">{move.minutes} min · environ {nf0.format(move.kcal)} kcal dépensées</p>}
           {move.state === "rest" && <p className="mt-1 text-sm text-spruce/70">Rien de prévu à ton plan aujourd&apos;hui. Le repos fait partie de l&apos;entraînement.</p>}
           {move.state === "free" && <p className="mt-1 text-sm text-spruce/70">{move.minutes > 0 ? `${move.minutes} min notées. Vise ${MOVE_MINUTES} minutes.` : `Sans programme, vise ${MOVE_MINUTES} minutes de marche par jour.`}</p>}
@@ -240,7 +248,6 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {move.state === "todo" && <Link href={guided ? "/app/entrainement/seance" : "/app/entrainement"} className="btn-primary min-h-12 flex-1 justify-center !px-5">{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}</Link>}
         {move.state === "done" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir ma journée</Link>}
         {move.state === "rest" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Ajouter une activité</Link>}
         {move.state === "free" && (
@@ -256,7 +263,8 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   );
 }
 
-function DayHero({ d, move }: { d: Dashboard; move: Move }) {
+function DayHero({ d, move, hour }: { d: Dashboard; move: Move; hour: number }) {
+  const next = mealMoment(emptyMeals(d), hour).next;
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
   const mounted = useMounted();
@@ -271,6 +279,9 @@ function DayHero({ d, move }: { d: Dashboard; move: Move }) {
   const pct = progress(d.consumed.kcal, t.targetKcal);
   return (
     <section aria-label="Calories, macronutriments et activité" className="iam-day app-rise">
+      <svg className="iam-contour" aria-hidden viewBox="0 0 320 260">
+        {Array.from({length:18},(_,i)=><ellipse key={i} cx="76" cy="117" rx={90+i*6} ry={67+i*6} transform={`rotate(${i*3-55} 76 117)`} />)}
+      </svg>
       <div className="iam-day-main">
         <div className="iam-day-dial">
           <svg aria-hidden="true" viewBox="0 0 160 160" fill="none">
@@ -280,7 +291,7 @@ function DayHero({ d, move }: { d: Dashboard; move: Move }) {
               strokeDasharray="100" strokeDashoffset={100 - pct * 100} strokeLinecap={pct ? "round" : "butt"} transform="rotate(-90 80 80)" />
           </svg>
           <div>
-            <span>{over ? "Dépassement" : left === 0 ? "Cible atteinte" : "Restant"}</span>
+            <span>{over ? "En surplus" : left === 0 ? "Cible atteinte" : "Restant"}</span>
             <strong>{nf0.format(Math.abs(left))}</strong>
             <span>kcal</span>
           </div>
@@ -296,9 +307,13 @@ function DayHero({ d, move }: { d: Dashboard; move: Move }) {
           </ul>
         </div>
       </div>
+      <div className="iam-day-actions">
+        {next && <Link href={`/app/journal?repas=${next}&ajouter=1`}><Ico d={ICONS.plus} size={18} />Noter mon {MEAL_LABEL[next].toLowerCase()}</Link>}
+        <a href="#habitudes" aria-label={`Eau, ${d.habits.waterCups} verres sur ${d.habits.waterTargetCups}. Voir mes habitudes`}><Ico d={ICONS.water} size={18} />{d.habits.waterCups} / {d.habits.waterTargetCups} verres</a>
+      </div>
       <div className="iam-day-links">
         <Link href="/app/journal"><Ico d={ICONS.planMeal} size={19} />Journal alimentaire</Link>
-        <Link href="/app/entrainement"><Ico d={DUMBBELL} size={19} /><span>Entraînement<small>{move.label}</small></span></Link>
+        <Link href="/app/entrainement"><Ico d={DUMBBELL} size={19} /><span>{move.state === "free" ? "Bouger" : "Entraînement"}<small>{move.label}</small></span></Link>
       </div>
     </section>
   );
@@ -376,7 +391,7 @@ function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
   return (
     <section aria-label="Repas" className="mt-2 lg:mt-1">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Ta journée</h2>
+        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Mes repas</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
       </div>
       <ul ref={rail} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
