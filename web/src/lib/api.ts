@@ -57,7 +57,7 @@ export interface Me {
   /** Features whose provider is switched off on the server (no key yet): hidden, never shown as a lock. */
   off?: string[];
 }
-export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "guided-session" | "micronutrients";
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "guided-session" | "exercise-progress" | "micronutrients";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 /** Is the feature switched on at all? A feature that is off is hidden for everyone: a lock would sell something that does not work. */

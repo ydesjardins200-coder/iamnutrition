@@ -1,5 +1,6 @@
 "use client";
 
+import "./today.css";
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { AdSpace } from "@/components/app/AdSpace";
@@ -8,15 +9,15 @@ import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
 import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
+import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useMounted } from "@/components/app/ui";
 import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
-import { addDays, longDate, todayISO } from "@/lib/day";
+import { addDays, fromISO, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
 import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
 import { storyEnd, storyReady } from "@/lib/storyImage";
@@ -49,7 +50,7 @@ export default function TodayPage() {
     const ex = (await trainingApi.exercises({ q: "marche", kind: "Cardio" })).find((e) => e.measure === "Minutes" && e.equipment === "None");
     if (!ex) { window.location.assign("/app/entrainement"); return; }
     await trainingApi.addEntry({ date, exerciseId: ex.id, minutes: MOVE_MINUTES });
-    setTraining(await trainingApi.day(date));
+    setTraining(await trainingApi.day(date).catch(() => null));
     load(); // the streak counts a day with movement
   }
 
@@ -76,7 +77,7 @@ export default function TodayPage() {
   return (
     <div className="relative isolate">
       <Sky m={m} />
-      <div className="app-rise mb-5 sm:mb-7">
+      <div className="iam-salute app-rise mb-5 sm:mb-7">
         <div className="flex min-h-9 items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">{longDate(d.date)}</p>
           {d.streak > 0 && (
@@ -88,7 +89,7 @@ export default function TodayPage() {
           )}
         </div>
         <div>
-          <h1 className="mt-1 font-display text-[2.1rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{GREETING[m]}, {d.firstName}.</h1>
+          <h1 className="mt-1 font-display text-[clamp(1.6rem,7.4vw,2.1rem)] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]"><span className="whitespace-nowrap">{GREETING[m]},</span> <span className="break-words text-leaf-dark">{d.firstName}.</span></h1>
           <p className="mt-1.5 text-[15px] text-spruce/70 sm:text-base">{sub}</p>
         </div>
       </div>
@@ -113,15 +114,13 @@ export default function TodayPage() {
 
       {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
 
-      {/* Phone: rings, session, meals, coach. Desktop: rings and coach side by side, session and meals below. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <DayHero d={d} move={move} />
-        <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
+      <div className="iam-today-grid">
+        <DayHero d={d} move={move} hour={hour} />
+        <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
+        {!firstWeek && <RecentDays key={d.date} d={d} training={training} />}
+        <MealsGrid d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
+        <div className="iam-guidance">
           <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
-        </div>
-        <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
-          <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
-          <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         </div>
       </div>
 
@@ -181,10 +180,7 @@ const FlameIcon = () => (
   </svg>
 );
 
-const MACRO = { protein: "#3e8e41", carb: "#e9a23b", fat: "#9b74a6" };
-
-/** Four concentric rings (calories outside, then protein, carbs, fat) that fill from empty. */
-const MOVE_COLOR = "#2f7fb5";
+const MACRO = { protein: "#cff792", carb: "#ffc180", fat: "#bfbaff" };
 /** With no plan, a day of movement is 30 minutes. */
 const MOVE_MINUTES = 30;
 
@@ -196,7 +192,7 @@ type Move = {
 
 /** What "Bouger" means today. A rest day of the plan counts as done: rest is part of the plan. */
 function moveOf(t: TrainingDay | null | undefined): Move {
-  if (!t) return { state: "loading", pct: 0, done: 0, planned: 0, minutes: 0, kcal: 0, label: "…" };
+  if (!t) return { state: "loading", pct: 0, done: 0, planned: 0, minutes: 0, kcal: 0, label: t === null ? "Indisponible" : "…" };
   const planned = t.planned.length, done = t.planned.filter((x) => x.entryId).length;
   const base = { done, planned, minutes: Math.round(t.minutes), kcal: Math.round(t.kcal) };
   if (planned > 0) return { ...base, state: done >= planned ? "done" : "todo", pct: done / planned, label: `${done} / ${planned} exercice${planned > 1 ? "s" : ""}` };
@@ -210,28 +206,42 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   const [walking, setWalking] = useState(false);
   const [walkError, setWalkError] = useState(false);
   if (training === undefined) return <Skeleton className="h-[132px] !rounded-[28px]" />;
-  if (training === null) return null;
+  if (training === null) return <section className="glass-card p-5" aria-label="Entraînement du jour">
+    <p role="status">Impossible de charger tes activités. Vérifie ton journal avant de noter une séance.</p>
+    <Link className="mt-2 inline-flex min-h-11 items-center font-bold underline" href="/app/entrainement">Ouvrir mes entraînements</Link>
+  </section>;
   const next = training.planned.filter((x) => !x.entryId);
-  const shown = (move.state === "todo" ? next : training.planned).slice(0, 3);
-  const more = (move.state === "todo" ? next.length : training.planned.length) - shown.length;
-  const title = move.state === "todo" ? (move.done > 0 ? "Ta séance est commencée" : "Ta séance du jour")
-    : move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
+  const shown = next.slice(0, 3);
+  const more = next.length - shown.length;
+  if (move.state === "todo") return (
+    <section aria-label="Entraînement du jour" className="iam-workout app-rise">
+      <div className="iam-workout-photo">
+        <span><Ico d={DUMBBELL} size={17}/> {move.done ? "En cours" : "À faire"}</span>
+        <h2>{!move.done && training.planName && <span className="sr-only">Ta séance du jour · </span>}{training.planName || "Ta séance du jour"}</h2>
+        <p>{move.done} sur {move.planned} exercice{move.planned > 1 ? "s" : ""}</p>
+      </div>
+      <ul>
+        {shown.map((x,i) => <li key={x.item.id}>
+          <span>{String(i+1).padStart(2,"0")}</span>
+          <strong>{x.item.exercise.name}</strong>
+          <span>{doseText(x.item.exercise.measure, x.item.sets, x.item.amount)}</span>
+        </li>)}
+      </ul>
+      {more > 0 && <p className="px-5 pb-2 text-sm">+ {more} autre{more > 1 ? "s" : ""}</p>}
+      <Link href={guided ? "/app/entrainement/seance" : "/app/entrainement"}>{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}<Ico d={ICONS.chevR} size={18}/></Link>
+    </section>
+  );
+  const title = move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
     : move.state === "rest" ? "Jour de repos" : "Bouge un peu aujourd'hui";
   return (
-    <section aria-label="Entraînement du jour" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
+    <section aria-label="Entraînement du jour" className="iam-session app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
       <div className="flex items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${move.state === "done" ? "bg-leaf text-white" : "bg-[#e3f0fa] text-[#1d4f7a]"}`}>
           <Ico d={move.state === "done" ? ICONS.check : DUMBBELL} size={21} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
+          <p className="break-words text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
           <h2 className="mt-0.5 font-display text-xl font-bold leading-tight">{title}</h2>
-          {move.state === "todo" && (
-            <ul className="mt-2 space-y-0.5 text-sm text-spruce/80">
-              {shown.map((x) => <li key={x.item.id} className="flex justify-between gap-3"><span className="truncate">{x.item.exercise.name}</span><span className="shrink-0 tabular-nums text-spruce/60">{doseText(x.item.exercise.measure, x.item.sets, x.item.amount)}</span></li>)}
-              {more > 0 && <li className="text-spruce/55">et {more} autre{more > 1 ? "s" : ""}</li>}
-            </ul>
-          )}
           {move.state === "done" && <p className="mt-1 text-sm text-spruce/70">{move.minutes} min · environ {nf0.format(move.kcal)} kcal dépensées</p>}
           {move.state === "rest" && <p className="mt-1 text-sm text-spruce/70">Rien de prévu à ton plan aujourd&apos;hui. Le repos fait partie de l&apos;entraînement.</p>}
           {move.state === "free" && <p className="mt-1 text-sm text-spruce/70">{move.minutes > 0 ? `${move.minutes} min notées. Vise ${MOVE_MINUTES} minutes.` : `Sans programme, vise ${MOVE_MINUTES} minutes de marche par jour.`}</p>}
@@ -239,7 +249,6 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {move.state === "todo" && <Link href={guided ? "/app/entrainement/seance" : "/app/entrainement"} className="btn-primary min-h-12 flex-1 justify-center !px-5">{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}</Link>}
         {move.state === "done" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir ma journée</Link>}
         {move.state === "rest" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Ajouter une activité</Link>}
         {move.state === "free" && (
@@ -255,34 +264,11 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   );
 }
 
-function DayRings({ rings, className = "" }: { rings: { pct: number; color: string; width: number }[]; className?: string }) {
-  const mounted = useMounted();
-  let r = 80;
-  return (
-    <svg viewBox="0 0 176 176" className={`-rotate-90 ${className}`} aria-hidden>
-      {rings.map((x, i) => {
-        const rad = r - x.width / 2;
-        r -= x.width + 4;
-        const c = 2 * Math.PI * rad;
-        return (
-          <g key={i}>
-            <circle cx="88" cy="88" r={rad} fill="none" stroke="#edf1ea" className="ring-track" strokeWidth={x.width} />
-            <circle cx="88" cy="88" r={rad} fill="none" stroke={x.color} strokeWidth={x.width} strokeLinecap="round"
-              strokeDasharray={c} strokeDashoffset={mounted ? c * (1 - Math.min(Math.max(x.pct, 0), 1)) : c}
-              style={{ transitionDelay: `${i * 90}ms` }}
-              className="transition-[stroke-dashoffset] duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** The day at a glance: calories left (count-up), the macros and "Bouger", around one set of rings. */
-function DayHero({ d, move }: { d: Dashboard; move: Move }) {
+function DayHero({ d, move, hour }: { d: Dashboard; move: Move; hour: number }) {
+  const next = mealMoment(emptyMeals(d), hour).next;
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
-  const shown = useCountUp(Math.abs(left));
+  const mounted = useMounted();
   if (!t) return <section className="glass-card app-rise p-6"><p>Tes cibles ne peuvent pas être calculées avec ton profil actuel.</p></section>;
   const over = left < 0;
   const rows = [
@@ -290,32 +276,45 @@ function DayHero({ d, move }: { d: Dashboard; move: Move }) {
     { label: "Glucides", v: d.consumed.carbG, target: t.carbG.mid, color: MACRO.carb },
     { label: "Lipides", v: d.consumed.fatG, target: t.fatG.mid, color: MACRO.fat },
   ];
+  const progress = (value: number, target: number) => mounted && target > 0 ? Math.min(1, Math.max(0, value / target)) : 0;
+  const pct = progress(d.consumed.kcal, t.targetKcal);
   return (
-    <section aria-label="Calories, macronutriments et activité" className="glass-card app-rise flex items-center gap-5 p-5 sm:gap-8 sm:p-7">
-      <DayRings className="h-[150px] w-[150px] shrink-0 sm:h-[210px] sm:w-[210px]" rings={[
-        { pct: d.consumed.kcal / t.targetKcal, color: over ? "#d9822b" : "#12372a", width: 11 },
-        ...rows.map((x) => ({ pct: x.v / x.target, color: x.color, width: 8 })),
-        { pct: move.pct, color: MOVE_COLOR, width: 8 },
-      ]} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">{over ? "Au-dessus de ta cible" : "Restant"}</p>
-        <p className="mt-0.5 font-display text-[2.6rem] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[3.4rem]">
-          {nf0.format(Math.round(shown))}<span className="ml-1 font-sans text-[15px] font-semibold tracking-normal text-spruce/60">kcal</span>
-        </p>
-        <span className="sr-only" aria-live="polite">{nf0.format(Math.abs(left))} {over ? "kcal de plus" : "kcal restantes"}</span>
-        <p className="mt-1 text-[13px] text-spruce/60 tabular-nums">{nf0.format(d.consumed.kcal)} sur {nf0.format(t.targetKcal)} kcal</p>
-        <ul className="mt-3.5 space-y-1.5 text-[13px] sm:text-sm">
-          {rows.map((x) => (
-            <li key={x.label} className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.label}</span>
-              <b className="tabular-nums">{nf0.format(x.v)}<span className="font-medium text-spruce/60"> / {nf0.format(x.target)} g</span></b>
-            </li>
-          ))}
-          <li className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: MOVE_COLOR }} />Bouger</span>
-            <b className="tabular-nums">{move.label}</b>
-          </li>
-        </ul>
+    <section aria-label="Calories, macronutriments et activité" className="iam-day app-rise">
+      <svg className="iam-contour" aria-hidden viewBox="0 0 320 260">
+        {Array.from({length:18},(_,i)=><ellipse key={i} cx="76" cy="117" rx={90+i*6} ry={67+i*6} transform={`rotate(${i*3-55} 76 117)`} />)}
+      </svg>
+      <div className="iam-day-main">
+        <div className="iam-day-dial">
+          <svg aria-hidden="true" viewBox="0 0 160 160" fill="none">
+            <circle cx="80" cy="80" r="77" stroke="currentColor" strokeOpacity=".4" strokeWidth="3" strokeDasharray="1 7.063" />
+            <circle cx="80" cy="80" r="67" stroke="#ffffff20" strokeWidth="10" />
+            <circle cx="80" cy="80" r="67" stroke={over ? "#ffc180" : "#cef88b"} strokeWidth="10" pathLength="100"
+              strokeDasharray="100" strokeDashoffset={100 - pct * 100} strokeLinecap={pct ? "round" : "butt"} transform="rotate(-90 80 80)" />
+          </svg>
+          <div>
+            <span>{over ? "En surplus" : left === 0 ? "Cible atteinte" : "Restant"}</span>
+            <strong>{nf0.format(Math.abs(left))}</strong>
+            <span>kcal</span>
+          </div>
+        </div>
+        <div className="iam-day-stats">
+          <h2>Nutrition</h2>
+          <p>{nf0.format(d.consumed.kcal)} sur {nf0.format(t.targetKcal)} kcal</p>
+          <ul>
+            {rows.map(x => <li key={x.label}>
+              <div><span>{x.label}</span><span><b>{nf0.format(x.v)}</b> / {nf0.format(x.target)} g</span></div>
+              <div className="iam-day-track" aria-hidden><i style={{background: x.color, transform: "scaleX(" + progress(x.v,x.target) + ")"}} /></div>
+            </li>)}
+          </ul>
+        </div>
+      </div>
+      <div className="iam-day-actions">
+        {next && <Link href={`/app/journal?repas=${next}&ajouter=1`}><Ico d={ICONS.plus} size={18} />Noter mon {MEAL_LABEL[next].toLowerCase()}</Link>}
+        <a href="#habitudes" aria-label={`Eau, ${d.habits.waterCups} verres sur ${d.habits.waterTargetCups}. Voir mes habitudes`}><Ico d={ICONS.water} size={18} />{d.habits.waterCups} / {d.habits.waterTargetCups} verres</a>
+      </div>
+      <div className="iam-day-links">
+        <Link href="/app/journal"><Ico d={ICONS.planMeal} size={19} />Journal alimentaire</Link>
+        <Link href="/app/entrainement"><Ico d={DUMBBELL} size={19} /><span>{move.state === "free" ? "Bouger" : "Entraînement"}<small>{move.label}</small></span></Link>
       </div>
     </section>
   );
@@ -336,8 +335,9 @@ function focusOf(d: Dashboard, move: Move): string | null {
 
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
 function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move: Move; quiet: boolean }) {
-  const [w, setW] = useState<WeekRecap | null>(null);
-  useEffect(() => { api.weekRecap(date).then(setW).catch(() => {}); }, [date]);
+  const [w, setW] = useState<WeekRecap | null | undefined>(undefined);
+  useEffect(() => { api.weekRecap(date).then(setW).catch(() => setW(null)); }, [date]);
+  if (w === null) return <Link href="/app/semaine" className="glass-card p-5 font-semibold">Bilan indisponible · Revoir ma semaine →</Link>;
   if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
   const goal = 5, done = Math.min(w.daysProteinOk, goal);
   // The first-week card already says what to do next: one voice at a time. A session planned today is still worth its line.
@@ -376,32 +376,81 @@ function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move:
   );
 }
 
-/** Meals as cards in a row (scrolls on a phone). The next empty meal is highlighted with the protein to aim for. */
-function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
+/** History is read-only. Remount the detail for each date so a slow response cannot replace another day. */
+function RecentDays({ d, training }: { d: Dashboard; training: TrainingDay | null | undefined }) {
+  const [selected, select] = useState(d.date);
+  return (
+    <section className="iam-history" aria-label="Mes 7 derniers jours">
+      <header>
+        <h2>Mes 7 derniers jours</h2>
+        <Link href="/app/progres">Progrès <Ico d={ICONS.chevR} size={15}/></Link>
+      </header>
+      <div role="group" aria-label="Choisir une journée">
+        {Array.from({length:7},(_,i)=>{
+          const date = addDays(d.date,i-6);
+          const local = fromISO(date);
+          return <button key={date} type="button" aria-label={longDate(date)} aria-pressed={selected === date}
+            aria-current={date === d.date ? "date" : undefined} onClick={()=>select(date)}>
+            {local.toLocaleDateString("fr-CA",{weekday:"short"}).replace(".","")}
+            <b>{local.getDate()}</b>
+          </button>;
+        })}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {selected === d.date
+          ? <DayDetail date={selected} meals={d.meals} kcal={d.consumed.kcal} training={training} />
+          : <PreviousDay key={selected} date={selected} />}
+      </div>
+    </section>
+  );
+}
+
+function PreviousDay({date}: {date:string}) {
+  const [journal,setJournal] = useState<JournalDay | null>();
+  const [activity,setActivity] = useState<TrainingDay | null>();
+  useEffect(()=>{
+    let active = true;
+    api.journal(date).then(j=>{if(active)setJournal(j.date===date ? j : null);}).catch(()=>{if(active)setJournal(null);});
+    trainingApi.day(date).then(t=>{if(active)setActivity(t.date===date ? t : null);}).catch(()=>{if(active)setActivity(null);});
+    return ()=>{active=false;};
+  },[date]);
+  return <DayDetail date={date} meals={journal ? journal.meals : journal} kcal={journal?.totals.kcal} training={activity}/>;
+}
+
+function DayDetail({date,meals,kcal,training}: {
+  date:string; meals:Dashboard["meals"] | null | undefined; kcal?:number; training:TrainingDay | null | undefined;
+}) {
+  const logged = meals?.some(m=>m.entries.length>0);
+  return <div className="iam-history-detail">
+    <p>{date === todayISO() ? "Aujourd’hui" : longDate(date)}</p>
+    <div><Ico d={ICONS.planMeal} size={17}/>{meals === undefined ? "Chargement…" : !meals ? "Journal indisponible" :
+      logged ? nf0.format(kcal ?? 0)+" kcal" : "Aucun repas noté"}</div>
+    <div><Ico d={DUMBBELL} size={17}/>{training === undefined ? "Chargement…" : !training ? "Activité indisponible" :
+      training.minutes > 0 ? nf0.format(training.minutes)+" min" : training.entries.length ? "Activité notée" : "Aucune activité notée"}</div>
+    <Link href={`/app/journal?date=${date}`}>Journal du jour <Ico d={ICONS.chevR} size={15}/></Link>
+  </div>;
+}
+
+/** Two columns on mobile, four on desktop. The next empty meal is highlighted with the protein to aim for. */
+function MealsGrid({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
   const main = d.meals.filter((x) => x.meal !== "Snack");
   const next = mealMoment(emptyMeals(d), hour).next;
-  // On a phone the cards scroll sideways: bring the meal of the hour into view (supper is the third card).
-  const rail = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    const ul = rail.current, card = ul?.querySelector<HTMLElement>("[data-next]");
-    if (ul && card && ul.scrollWidth > ul.clientWidth) ul.scrollLeft = Math.max(0, card.offsetLeft - ul.offsetLeft - 16);
-  }, [next]);
   const t = d.targets;
   const emptyMain = main.filter((x) => x.entries.length === 0).length;
   const aim = t && emptyMain > 0 ? Math.max(0, Math.round((t.proteinRefG - d.consumed.proteinG) / emptyMain)) : 0;
   return (
     <section aria-label="Repas" className="mt-2 lg:mt-1">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Ta journée</h2>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
+        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Repas d’aujourd’hui</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
       </div>
-      <ul ref={rail} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {d.meals.map((m, i) => {
           const prev = yesterday?.meals.find((x) => x.meal === m.meal);
           const label = MEAL_LABEL[m.meal];
           const add = `/app/journal?repas=${m.meal}&ajouter=1`;
           const isNext = m.meal === next;
-          const cls = "app-rise flex min-h-[156px] w-[150px] shrink-0 snap-start flex-col rounded-[24px] p-4 lg:w-auto";
+          const cls = "app-rise flex min-h-[148px] min-w-0 flex-col rounded-[22px] p-3 sm:p-4";
           return (
             <li key={m.meal} data-next={isNext ? "" : undefined} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
               <p className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isNext ? "text-[#b6e59e]" : "text-spruce/60"}`}>{label}</p>
@@ -410,9 +459,9 @@ function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
                 <>
                   <p className="mt-2 font-display text-[1.6rem] font-bold leading-none tabular-nums">{nf0.format(m.totals.kcal)}</p>
                   <p className="text-[12px] text-spruce/60">kcal · {m.entries.length} aliment{m.entries.length > 1 ? "s" : ""}</p>
-                  <div className="mt-auto flex items-center justify-between pt-3">
-                    <FoodStack foods={m.entries.map((e) => e.food)} />
-                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className="app-press grid h-9 w-9 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.plus} size={16} /></Link>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
+                    <FoodStack size={24} foods={m.entries.map((e) => e.food)} />
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className="app-press ml-auto grid h-11 w-11 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.plus} size={16} /></Link>
                   </div>
                 </>
               ) : (
@@ -422,11 +471,11 @@ function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
                   </p>
                   <div className="mt-auto flex flex-col items-start gap-1.5 pt-3">
                     {prev && prev.entries.length > 0 && (
-                      <button type="button" onClick={() => onSame(m.meal)} className={`app-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold ${isNext ? "bg-white/10 text-white" : "bg-sprout-2 text-leaf-dark"}`}>
+                      <button type="button" onClick={() => onSame(m.meal)} className={`app-press inline-flex min-h-11 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold ${isNext ? "bg-white/10 text-white" : "bg-sprout-2 text-leaf-dark"}`}>
                         <Ico d={ICONS.redo} size={14} />Comme hier
                       </button>
                     )}
-                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className={`app-press inline-flex h-9 items-center gap-1 text-sm font-bold ${isNext ? "text-[#b6e59e]" : "text-leaf-dark"}`}>
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className={`app-press inline-flex min-h-11 items-center gap-1 text-sm font-bold ${isNext ? "text-[#b6e59e]" : "text-leaf-dark"}`}>
                       <Ico d={ICONS.plus} size={16} />Ajouter
                     </Link>
                   </div>

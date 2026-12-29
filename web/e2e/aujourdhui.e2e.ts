@@ -28,7 +28,7 @@ test("aujourd'hui suit l'heure : le soir, on part du souper, et un repas passé 
   await expect(page.getByText(/Commence par ton déjeuner/)).toHaveCount(0);
   await expect(meals(page).filter({ hasText: "À venir" })).toHaveCount(1);
   await expect(meals(page).filter({ hasText: "À venir" })).toContainText("Souper");
-  // On a phone the cards scroll sideways: the supper card (the third) is brought fully into view.
+  // The supper card must fit without horizontal scrolling.
   await expect.poll(async () => {
     const box = await meals(page).filter({ hasText: "À venir" }).boundingBox();
     return !!box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0);
@@ -77,5 +77,33 @@ test("« Ta semaine est prête » ne s'affiche que si la semaine a quelque chose
   const dialog = page.getByRole("dialog");
   if (await dialog.getByRole("button", { name: "Continuer" }).isVisible().catch(() => false)) await dialog.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("link", { name: /Ta semaine est prête/ })).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("le résumé conserve le journal si l’entraînement est indisponible", async ({page}) => {
+  await member(page.request, "resume");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/training/day/**", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/app");
+  const summary = page.getByRole("region", { name: "Calories, macronutriments et activité" });
+  await expect(summary).toContainText("Indisponible");
+  await expect(summary.getByRole("link", { name: "Journal alimentaire" })).toHaveAttribute("href", "/app/journal");
+  await expect(page.getByRole("link", { name: "Ouvrir mes entraînements" })).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("historique du membre : sélection datée et retour à aujourd’hui", async ({page}) => {
+  await member(page.request, "historique");
+  await page.route("**/api/first-week?*", route => route.fulfill({status:204}));
+  await page.goto("/app");
+  const card = page.getByRole("region", {name:"Mes 7 derniers jours"});
+  const days = card.getByRole("button");
+  await expect(days).toHaveCount(7);
+  const today = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+  await days.nth(2).click();
+  const journal = card.getByRole("link", {name:"Journal du jour"});
+  await expect(journal).toHaveAttribute("href", "/app/journal?date=" + shift(today,-4));
+  await days.last().click();
+  await expect(journal).toHaveAttribute("href", "/app/journal?date=" + today);
   await expectNoOverflow(page);
 });
