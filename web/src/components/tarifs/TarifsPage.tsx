@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { track } from "@/lib/measure";
 import { PLANS } from "@/lib/format";
 import { useCheckout } from "@/lib/useCheckout";
 import type { Status } from "../marketing/Blocks";
@@ -37,11 +38,14 @@ const COMPARE: { label: string; free: boolean; status: Status }[] = [
   { label: "Suivi du poids, de l'eau et des habitudes", free: true, status: "dispo" },
   { label: "Bilan de la semaine", free: true, status: "dispo" },
   { label: "Rappels sur ton téléphone (app installable)", free: true, status: "dispo" },
+  {label:"Créer tes propres plans d’entraînement",free:false,status:"dispo"},
   ...PREMIUM.filter((p) => p.label !== "Support prioritaire").map((p) => ({ label: p.label, free: false, status: p.status })),
   { label: "Support prioritaire", free: false, status: "venir" },
 ];
 
 const FAQ = [
+  { q: "Que puis-je faire gratuitement?", a: "Calcule tes besoins, note tes repas, scanne tes produits et consulte ton bilan hebdomadaire. Aucune carte de crédit n’est requise." },
+  { q: "Qu’est-ce que Premium ajoute pour l’entraînement?", a: "Tu peux créer tes propres plans et accéder aux programmes Premium de l’équipe. La génération automatique d’un programme sur mesure reste une démonstration." },
   { q: "Est-ce que je peux annuler mon abonnement?", a: "Oui, en tout temps, à partir de la page Abonnement de ton compte. Ton accès Premium reste actif jusqu'à la fin de la période déjà payée." },
   { q: "Que se passe-t-il à la fin de ma période?", a: "L'abonnement se renouvelle automatiquement pour la même durée, au prix alors en vigueur. Nous t'avisons de tout changement de prix à l'avance. Si tu as annulé, ton compte revient au forfait Gratuit." },
   { q: "Les taxes sont-elles incluses?", a: "Non. Les prix sont en dollars canadiens, taxes en sus (TPS et TVQ au Québec). Le total avec taxes s'affiche avant de payer." },
@@ -59,24 +63,30 @@ function Options({label,values,index,change}:{label:string;values:string[];index
 
 function Offers(){
  const [term,setTerm]=useState(PLANS.findIndex(p=>p.id==="yearly"));
+ useEffect(()=>{
+  const index=PLANS.findIndex(p=>p.id===new URLSearchParams(location.search).get("forfait"));
+  if(index>=0)setTerm(index);
+  track("pricing_view");
+ },[]);
  const {choose,busy,error}=useCheckout();
  const plan=PLANS[term];
  const monthly=PLANS.find(p=>p.months===1)!;
  const saving=Math.round(100*(1-plan.cents/(plan.months*monthly.cents)));
  return <section id="forfaits" className="t-pad t-offers">
-  <h2>Choisis ton <em>forfait.</em></h2>
+  <h2>Choisis ton <em>forfait.</em></h2><a href="#semaine" className="t-link">Essaie le menu et les séances avant de choisir ↓</a>
   <div className="t-grid">
    <article><h3>Gratuit</h3>
-    <p>Pour commencer ton suivi quotidien.</p>
+    <p>Pour noter tes repas et suivre tes progrès.</p>
     <strong>0 $</strong><b>Sans carte de crédit</b>
     <ul><li>Calcul de tes besoins</li><li>Journal alimentaire et scan</li><li>Estimation de ta dépense physique</li><li>Suivi du poids, de l’eau et des habitudes</li><li>Bilan de la semaine</li></ul>
     <Link className="t-btn" href="/inscription">Commencer gratuitement</Link>
    </article>
    <article className="t-paid"><h3>Premium</h3>
-    <Options label="Durée de facturation" values={PLANS.map(p=>p.label)} index={term} change={i=>{if(!busy)setTerm(i)}}/>
+    <Options label="Durée de facturation" values={PLANS.map(p=>p.label)} index={term} change={i=>{if(!busy){setTerm(i);track("pricing_duration_change",{forfait:PLANS[i].id})}}}/>
     <div aria-live="polite"><strong key={term}>{plan.price} <small>/ {plan.label}</small></strong>
      <b>{plan.perMonth} {saving>0&&<span> · Économise {saving} %</span>}</b></div>
-    <ul><li>Tout le forfait Gratuit</li><li>Menus et liste d’épicerie</li><li>Plans types adaptés à tes cibles</li><li>Programmes d’entraînement de l’équipe</li><li>Bilan des vitamines et minéraux</li></ul>
+    <ul><li>Tout le forfait Gratuit</li><li>Menus et liste d’épicerie</li><li>Plans types adaptés à tes cibles</li><li>Tes plans et les programmes Premium</li><li>Bilan des vitamines et minéraux</li></ul>
+    <small className="t-bill" aria-live="polite">{plan.price} {plan.months===1?"par mois":"tous les "+plan.label}{saving>0?" · "+((monthly.cents*plan.months-plan.cents)/100).toFixed(2).replace(".",",")+" $ de moins qu’au mois":""}</small>
     <button className="t-btn" disabled={busy!==null} onClick={()=>choose(plan.id)}>{busy?"Ouverture du paiement…":"Choisir "+plan.label+" de Premium"}</button>
    </article>
   </div>
@@ -100,16 +110,17 @@ const menu=[
  ["Crêpes aux bananes","Bol de riz et tofu","Pâtes aux tomates"]
 ];
 const days=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
-function Meals(){
+function WeekPreview(){
  const [day,setDay]=useState(0);
  const [swaps,setSwaps]=useState<number[]>(Array(21).fill(0));
- return <section className="t-pad t-grid t-meal">
+ const meals=menu.map((_,d)=>[0,1,2].map(i=>menu[(d+swaps[d*3+i])%7][i]));
+ return <><section id="semaine" className="t-pad t-grid t-meal">
   <div className="t-panel"><h3>Mon menu</h3>
    <Options label="Jour du menu" values={days} index={day} change={setDay}/>
    {["Déjeuner","Dîner","Souper"].map((name,i)=>{
     const key=day*3+i;
     return <button className="t-row" key={name} aria-label={"Remplacer le repas · "+name} onClick={()=>setSwaps(swaps.map((n,j)=>key===j?n+1:n))}>
-     <span><small>{name}</small><b aria-live="polite">{menu[(day+swaps[key])%7][i]}</b></span><span aria-hidden="true">↻</span>
+     <span><small>{name}</small><b aria-live="polite">{meals[day][i]}</b></span><span aria-hidden="true">↻</span>
     </button>;
    })}
    <small>Menu fictif · ↻ pour essayer un autre plat</small>
@@ -119,10 +130,12 @@ function Meals(){
    <p>Pars d’un plan de l’équipe, ajuste tes repas à tes goûts et retrouve les ingrédients dans ta liste d’épicerie.</p>
    <Link href="/nutrition" className="t-link">Explorer la nutrition ↗</Link>
   </div>
- </section>;
+ </section>
+ <Training meals={meals} day={day} setDay={setDay}/></>;
 }
 
-function Training(){
+type Preview={meals:string[][];day:number;setDay:(n:number)=>void};
+function Training({meals,day,setDay}:Preview){
  const [place,setPlace]=useState(1);
  const [length,setLength]=useState(2);
  const [frequency,setFrequency]=useState(1);
@@ -147,25 +160,35 @@ function Training(){
    </div>
   </section>
   {show&&<Atlas days={selected}/>}
-  <ProgressDemo count={selected.length} minutes={minutes}/>
+  <ProgressDemo {...{meals,day,setDay,selected,moves,minutes}}/>
  </>;
 }
 
-function ProgressDemo({count,minutes}:{count:number;minutes:number}){
+function ProgressDemo({meals,day,setDay,selected,moves,minutes}:Preview & {selected:number[];moves:string[];minutes:number}){
+ const count=selected.length;
+ const session=selected.indexOf(day);
  const [period,setPeriod]=useState(0);
  const weeks=4*(period+1);
  const sessions=count*weeks;
  return <section className="t-pad t-grid t-progress">
-  <div className="t-panel"><h3>Ton rythme sur {weeks} semaines</h3>
+  <div className="t-panel"><h3>Ta semaine en un coup d’œil</h3>
+   <div className="t-week" role="group" aria-label="Jour du bilan">{days.map((d,i)=>
+    <button key={d} aria-pressed={i===day} onClick={()=>setDay(i)}>{d}<i aria-hidden="true">{selected.includes(i)?"●":"–"}</i></button>
+   )}</div>
+   <div className="t-review" aria-live="polite">
+    {["Déjeuner","Dîner","Souper"].map((label,i)=><div key={label}><small>{label}</small><b>{meals[day][i]}</b></div>)}
+    <div><small>Activité</small><b>{session<0?"Repos":moves[session]+" · "+minutes+" min"}</b></div>
+   </div>
+   <b>Si tu gardes ce rythme</b>
    <Options label="Période simulée" values={["4 semaines","8 semaines","12 semaines"]} index={period} change={setPeriod}/>
-   <div className="t-bars" aria-hidden="true">{Array.from({length:weeks},(_,i)=><i key={i} style={{height:100*(i+1)/weeks+"%"}}/>)}</div>
-   <p aria-live="polite"><b>{sessions} séances · {sessions*minutes/60} h d’activité</b><br/>{5*weeks} jours au journal à raison de 5 par semaine</p>
-   <small>Temps cumulé si tu répètes ta semaine d’essai.</small>
+
+   <p aria-live="polite"><b>{sessions} séances · {sessions*minutes/60} h d’activité</b><br/>{21*weeks} repas planifiés à raison de 3 par jour</p>
+   <small>Simulation locale. Les choix de cette démo ne sont pas enregistrés.</small>
   </div>
   <div><div className="fv-label">03 / Progression</div><h2>Tout se <em>rejoint.</em></h2>
-   <p>Ton bilan hebdomadaire est gratuit. Avec Premium, tu peux aussi suivre tes apports en vitamines et minéraux.</p>
+   <p>Retrouve les repas et les séances que tu viens de choisir. Le point sous chaque jour indique une séance prévue.</p><p>Ton bilan hebdomadaire est gratuit. Avec Premium, tu peux aussi suivre tes apports en vitamines et minéraux.</p>
    <small className="t-soon">Analyses avancées à venir · Non incluses</small><br/>
-   <Link className="t-link" href="/objectifs">Découvrir le bilan ↗</Link>
+   <a className="fv-btn" href="#forfaits">Revoir les forfaits ↑</a>
   </div>
  </section>;
 }
@@ -175,13 +198,13 @@ export function TarifsPage({notice}:{notice?:React.ReactNode}){
   <section className="fv-hero">
    <Image src="/v5/trail.webp" alt="" fill priority unoptimized className="fv-cover"/>
    <div className="fv-intro"><div className="fv-label">Tarifs</div>
-    <h1>Ton plan.<br/><em>À ton rythme.</em></h1>
-    <p>Commence gratuitement. Passe à Premium quand tu veux.</p>
-    <a className="fv-btn" href="#forfaits">Voir les forfaits ↓</a>
+    <h1>Ta semaine,<br/><em>déjà organisée.</em></h1>
+    <p>Note tes repas gratuitement. Avec Premium, prépare tes menus et choisis un programme d’entraînement.</p>
+    <div className="t-choices"><Link className="fv-btn" href="/inscription">Commencer gratuitement</Link><a className="t-link" href="#forfaits">Voir les forfaits ↓</a></div>
     {notice}
    </div>
   </section>
-  <Offers/><Meals/><Training/>
+  <Offers/><WeekPreview/>
   <section className="t-pad t-grid t-faq"><h2>Des <em>questions?</em></h2>
    <div>{FAQ.map(f=><details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
     <Link href="/conditions" className="t-link">Conditions d’utilisation ↗</Link>
@@ -190,6 +213,6 @@ export function TarifsPage({notice}:{notice?:React.ReactNode}){
   <section className="t-pad t-end"><h2>Tout commence <em>ici.</em></h2>
    <Link className="fv-btn" href="/inscription">Créer mon compte gratuit</Link>
   </section>
-  <StickyCta text="Sans carte de crédit" primary={{href:"/inscription",label:"Commencer gratuitement"}} secondary={{href:"#forfaits",label:"Voir les forfaits"}}/>
+  <StickyCta text="Gratuit sans carte" primary={{href:"/inscription",label:"Commencer gratuitement"}} secondary={{href:"#forfaits",label:"Voir les forfaits"}}/>
  </div>;
 }

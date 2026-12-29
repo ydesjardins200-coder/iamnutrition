@@ -247,6 +247,7 @@ test("tarifs : les durées, menus et simulations restent reliés",async({page})=
  await clickOption("30 min");
  await clickOption("8 semaines");
  await expect(page.locator(".t-progress")).toContainText("32 séances · 16 h");
+ await expect(page.locator(".t-review")).toContainText("Wrap au poulet");
  await page.getByText("Comparer toutes les fonctionnalités").click();
  await expectNoOverflow(page);
 });
