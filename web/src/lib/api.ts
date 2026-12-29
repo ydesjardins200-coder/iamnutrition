@@ -136,6 +136,8 @@ export interface WeekSodium {
   topSodium: { name: string; sodiumMg: number }[];
 }
 export interface WeightHistory { entries: WeightPoint[]; latest: number | null; changeKg: number | null; days: number }
+/** The first seven days: which day it is, the days noted so far, and the one thing to suggest (api: FirstWeek.Next). */
+export interface FirstWeek { day: number; from: string; active: string[]; mealDays: number; step: "start" | "meal" | "again" | "plan" | "move" | "habits" | "eve" | "keep" | "done-today" | "recap" }
 export interface Dashboard {
   date: string; firstName: string; unitSystem: UnitSystem; targets: NutritionTargets | null;
   consumed: NutrientTotals; meals: MealDay[]; habits: Habits;
@@ -570,6 +572,8 @@ export const api = {
     request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
   /** Compte: reminder emails about a payment or an order left unfinished (on until the member says no). */
   /** Today's invitation to Premium, or undefined: most days there is none. */
+  firstWeek: (today: string) => request<FirstWeek | undefined>(`/first-week?today=${today}`),
+  hideFirstWeek: () => request<void>("/first-week/hide", { method: "POST" }),
   nextPrompt: (today: string) => request<PremiumPrompt | undefined>(`/prompts/next?today=${today}`),
   notePrompt: (key: string, what: "view" | "click" | "dismiss", today: string) => request<void>(`/prompts/${key}/${what}?today=${today}`, { method: "POST" }),
   promptPreference: () => request<PromptPreference>("/prompts/preference"),

@@ -56,6 +56,7 @@ the subscription page, which names the feature and returns there after payment.
 - Adults only (18 and over). Health check at the first profile: yes or no questions, kept with a date and the
   acceptance of the legal notice.
 - Without a training plan, the day's movement goal is 30 minutes, walking ideally (Dominic).
+- First week (B-27): one suggestion a day on Aujourd'hui, following what the member really did (`FirstWeek.Next`). No Premium sales in it, no reminder sent, no reproach for a missed day.
 - Streak: a day counts when a meal is logged or the member moves; one missed day a week is forgiven.
 - Tester accounts (Admin › Membres) are left out of the admin's counts.
 

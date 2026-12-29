@@ -21,6 +21,8 @@ public sealed class AppUser : IdentityUser<Guid>
     public bool EmailReminders { get; set; } = true;
     /// <summary>Invitations to Premium in the app: on until the member says "Ne plus me proposer" (Compte brings them back).</summary>
     public bool PremiumPrompts { get; set; } = true;
+    /// <summary>The member closed the first-week card (B-27): it does not come back.</summary>
+    public bool FirstWeekHidden { get; set; }
     /// <summary>When the last reminder email was sent: at most one a week.</summary>
     public DateTimeOffset? LastReminderEmailAt { get; set; }
 }
