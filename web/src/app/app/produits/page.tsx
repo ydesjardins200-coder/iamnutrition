@@ -14,7 +14,8 @@ import { api, linkApi, type SharedSupplement } from "@/lib/api";
 import { item, trackPurchase } from "@/lib/measure";
 import type { ProductSheet } from "@/lib/server";
 import { formatMoney } from "@/lib/shop";
-import { FALLBACK_JAR, photoPending, type Product } from "@/lib/supplements";
+import { ConceptImage } from "@/components/shop/ConceptImage";
+import { FALLBACK_JAR, hasConcept, photoPending, type Product } from "@/lib/supplements";
 
 /**
  * Volet Produits: the supplements of the shop (Admin › Boutique), what my pro recommends, the cart, and
@@ -91,13 +92,14 @@ function SheetContent({ id }: { id: string }) {
 }
 
 function ProductCard({ p, inCart, onAdd, onBuy, onRead }: { p: Product; inCart: number; onAdd: () => void; onBuy?: () => void; onRead?: () => void }) {
-  const pending = photoPending(p);
+  const pending = photoPending(p) || hasConcept(p);
   return (
     <li className="flex flex-col rounded-[22px] bg-white p-3 ring-1 ring-spruce/[0.06]">
       <div className="relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-[#fdf6e8]">
         {p.imageUrl
           // eslint-disable-next-line @next/next/no-img-element -- photos uploaded in the admin (/api/images)
           ? <img src={p.imageUrl} alt={p.name} className="absolute inset-0 m-auto h-[85%] w-auto max-w-[90%] object-contain" />
+          : hasConcept(p) ? <ConceptImage p={p} label={`Illustration temporaire de ${p.name}, ${p.brand}`} />
           : <Image src={FALLBACK_JAR} alt={pending ? "" : p.name} className={`absolute inset-0 m-auto h-[85%] w-auto max-w-[90%] object-contain ${pending ? "opacity-40" : ""}`} sizes="200px" />}
         {pending && <span className="absolute bottom-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-spruce/70">Photo à venir</span>}
       </div>

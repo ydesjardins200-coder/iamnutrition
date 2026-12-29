@@ -7,9 +7,10 @@ import { createPortal } from "react-dom";
 import { ApiError } from "@/lib/api";
 import { shopCheckoutUrl } from "@/lib/shopCheckout";
 import { formatMoney } from "@/lib/shop";
-import { FALLBACK_JAR } from "@/lib/supplements";
+import { FALLBACK_JAR, hasConcept } from "@/lib/supplements";
 import { usePrefersReducedMotion } from "../hero/shared";
 import { useCart, useCartOptional } from "./CartProvider";
+import { ConceptImage } from "./ConceptImage";
 import { useQuickBuy } from "./QuickBuy";
 
 /**
@@ -87,6 +88,7 @@ export function CartDrawer() {
                       {p.imageUrl
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={p.imageUrl} alt="" loading="lazy" className="h-12 w-auto object-contain" />
+                        : hasConcept(p) ? <ConceptImage p={p} className="rounded-2xl" />
                         : <Image src={FALLBACK_JAR} alt="" sizes="64px" className="h-12 w-auto object-contain" />}
                     </div>
                     <div className="min-w-0 flex-1">
