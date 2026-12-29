@@ -7,6 +7,7 @@ import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, 
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { LockLink } from "@/components/app/PremiumPrompts";
+import { ExerciseProgress } from "@/components/training/ExerciseProgress";
 import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
 import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
@@ -241,6 +242,7 @@ function EntrySheet({ draft, unit, onClose, onSave, onDelete }: {
         <button type="submit" className="btn-primary min-h-12">{draft?.entry ? "Enregistrer" : "Ajouter à ma journée"}</button>
         {draft?.entry && <button type="button" onClick={onDelete} className="btn-ghost min-h-11 !text-[#a3321f]"><Ico d={ICONS.trash} size={18} />Retirer</button>}
         <details className="mt-1 rounded-2xl bg-white p-4 ring-1 ring-spruce/[0.06]"><summary className="cursor-pointer font-semibold">Comment le faire</summary><div className="mt-3"><ExerciseDetails exercise={ex} /></div></details>
+        <ExerciseProgress exercise={ex} />
       </form>
     </Sheet>
   );
@@ -380,6 +382,7 @@ function Library() {
       )}
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail?.name ?? ""}>
         {detail && <>
+          <div className="mb-5"><ExerciseProgress exercise={detail} offer /></div>
           <ExerciseDetails exercise={detail} />
           <Link href="/app/entrainement?ajouter=1" className="btn-primary mt-5 min-h-12 w-full">Noter un exercice aujourd&apos;hui</Link>
         </>}

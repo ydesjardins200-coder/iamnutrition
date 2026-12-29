@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, closeRow, current, recordText as record, setDone, setsText as sets, start, suggested, undo, unsent, type LoggedSet, type SessionItem } from "./session";
+import { clock, closeRow, current, progressOf, recordText as record, setDone, setsText as sets, start, suggested, undo, unsent, type LoggedSet, type SessionItem } from "./session";
 import type { ExerciseInfo } from "./training";
 
 const ex = (id: number, measure: ExerciseInfo["measure"] = "Reps") => ({ id, name: `E${id}`, measure, equipment: "Dumbbells", kind: "Strength" }) as ExerciseInfo;
@@ -69,5 +69,14 @@ describe("séance guidée", () => {
     expect(recordText({ kind: "Weight", amount: 10, weightKg: 20.41, previousAmount: 10, previousWeightKg: 18.14 }, "Reps", false)).toBe("45 lb. Avant : 40.");
     expect(recordText({ kind: "Reps", amount: 45, weightKg: null, previousAmount: 40, previousWeightKg: null }, "Seconds", false)).toBe("45 s. Avant : 40.");
     expect([clock(90), clock(5)]).toEqual(["1:30", "0:05"]);
+  });
+
+  it("progress: loads once there are some, the record at the best reps, and never a loss", () => {
+    const day = (date: string, amount: number, weightKg: number | null = null) => ({ date, best: { amount, weightKg }, sets: [{ amount, weightKg }] });
+    expect(progressOf([], true)).toBeNull();
+    const p = progressOf([day("2026-12-01", 15), day("2026-12-03", 10, 20), day("2026-12-05", 8, 25), day("2026-12-08", 10, 25), day("2026-12-10", 10, 20)], true)!;
+    expect([p.byLoad, p.points.length, p.record.date, p.gain]).toEqual([true, 4, "2026-12-08", 5]);
+    const down = progressOf([day("2026-12-01", 40), day("2026-12-03", 30)], true)!;
+    expect([down.byLoad, down.record.date, down.gain]).toEqual([false, "2026-12-01", 0]);
   });
 });

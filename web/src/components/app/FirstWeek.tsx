@@ -18,7 +18,7 @@ function content(w: FirstWeek): { title: string; text: string; href?: string; ct
   switch (w.step) {
     case "start": return { title: "Commence par un repas", text: "Note ce que tu manges, même à peu près. Tu verras tout de suite ce qu'il te reste pour la journée.", href: add, cta: "Noter un repas", more: { href: "/app/entrainement", label: "Plutôt une activité" } };
     case "meal": return { title: "Ajoute l'assiette au mouvement", text: "Tu as noté une activité. Note maintenant un repas pour voir où tu en es dans ta journée.", href: add, cta: "Noter un repas" };
-    case "again": return { title: "Va plus vite cette fois", text: "« Comme hier » recopie un repas en un geste. L'étoile à côté d'un aliment le garde dans tes favoris.", href: add, cta: "Noter un repas" };
+    case "again": return { title: "Va plus vite cette fois", text: "« Comme hier » recopie un repas en un geste. Le cœur à côté d'un aliment le garde dans tes favoris.", href: add, cta: "Noter un repas" };
     case "plan": return { title: "Prépare tes prochains repas", text: "Pars d'un plan type ajusté à tes cibles, ou compose le tien. Ta liste d'épicerie suit.", href: "/app/plans", cta: "Voir les plans" };
     case "move": return { title: "Bouge à ta façon", text: "Une marche compte. Tu peux aussi te bâtir un plan ou regarder les programmes.", href: "/app/entrainement", cta: "Noter une activité", more: { href: "/app/entrainement?vue=programmes", label: "Programmes" } };
     case "habits": return { title: "Coche une première habitude", text: "Un verre d'eau, des légumes au souper : les petits gestes comptent dans ton bilan.", href: "#habitudes", cta: "Voir mes habitudes" };
