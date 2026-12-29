@@ -32,7 +32,7 @@ export function Week({index}:{index:number}){
   }
   return <section id="menus">
     <div className="kicker">Aperçu Premium</div>
-    <div className="top"><h2>Sept soupers.<br/><em>Une seule épicerie.</em></h2><p>Remplace un plat. Ta liste d’épicerie se met à jour pour toute la semaine.</p></div>
+    <div className="top"><h2>Sept soupers.<br/><em>Une seule épicerie.</em></h2><p>Dans cet exemple, change un plat pour voir la liste d’épicerie se mettre à jour. Dans l’appli, tu choisis tes repas.</p></div>
     <div className="week">
       <div className="planner">
         <div className="days">{days.map((d,i)=><button key={d} aria-label={d} aria-pressed={day===i} onClick={()=>{setDay(i);setBefore([])}}>{d.slice(0,3)}</button>)}</div>
@@ -51,6 +51,6 @@ export function Week({index}:{index:number}){
         <button className="under" onClick={()=>setChecked([])}>Tout décocher</button>
       </div>
     </div>
-    <div className="top"><button className="btn" onClick={()=>change(week.map(n=>(n+3)%recipes.length))}>Nouveau menu <i>↻</i></button><a href="#tarifs" className="under">Voir le forfait Premium ↓</a></div>
+    <div className="top"><button className="btn" onClick={()=>change(week.map(n=>(n+3)%recipes.length))}>Autre exemple <i>↻</i></button><a href="#tarifs" className="under">Voir le forfait Premium ↓</a></div>
   </section>
 }

@@ -28,8 +28,8 @@ export function Pillars() {
             points={["Journal avec scan du code-barres", "Recettes qui entrent dans ton plan", "Plan de la semaine et épicerie (Premium)"]}
             link={{ href: "/nutrition", label: "Voir la nutrition" }} Scene={MangeScene} />
           <Card i={1} id="exercice" kicker="Bouge" title="Ta séance, au même endroit"
-            text="Des exercices expliqués, des programmes prêts à suivre et ta séance du jour. Pas le temps? Trente minutes de marche, ça compte."
-            points={["Séances notées en un geste", "Programmes pour tous les niveaux", "Adapté à ton bilan de santé"]}
+            text="Des exercices expliqués et un journal pour suivre tes séances. Pas le temps? Trente minutes de marche, ça compte."
+            points={["Séances notées en un geste", "Tes plans d’entraînement gratuits", "Suivi de tes activités"]}
             link={{ href: "/inscription", label: "Essayer gratuitement" }} Scene={BougeScene} />
           <Card i={2} id="produits" kicker="Complète" title="Les suppléments qui ont du sens"
             text="Une sélection choisie par l'équipe, à commander sans quitter l'app. Ton professionnel peut aussi te recommander les siens."

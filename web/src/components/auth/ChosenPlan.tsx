@@ -26,7 +26,7 @@ export function ChosenPlan({ plan, step }: { plan: Chosen; step: string }) {
           <span className="block font-display text-[1.05rem] font-bold leading-tight text-spruce">Premium · {plan.label}</span>
           <span className="block text-sm text-[#33503f]">{plan.price}{plan.months > 1 && `, soit ${plan.perMonth}`} · taxes en sus</span>
         </p>
-        <Link href="/tarifs#forfaits" className="inline-flex min-h-11 items-center text-sm font-bold text-[#17683a] hover:text-spruce">Changer</Link>
+        <Link href={`/tarifs?forfait=${plan.id}#forfaits`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#17683a] hover:text-spruce">Changer</Link>
       </div>
       <p className="mt-3 border-t border-[#c9d6c2] pt-3 text-sm text-[#33503f]">{step}</p>
     </section>

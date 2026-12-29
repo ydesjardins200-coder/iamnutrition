@@ -190,7 +190,7 @@ export function FeaturesPage({page}: {page: "nutrition" | "exercice"}) {
         </Chapter>,
 <Chapter key="1" index={1} badge={view === "week" ? ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"][day] : done.size + " / " + GROCERY.length} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
           photo="/v7/basket.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
-          <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Dans l’appli, ton plan tient compte de tes cibles.</p>
+          <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Avec Premium, compose ton menu ou pars d’un plan type ajusté à tes cibles.</p>
           <div className="fv-menu" aria-label="Suggestions de soupers" role="group">
             {["Saumon et quinoa", "Poulet et patate douce", "Sauté de tofu"].map((title, i) =>
               <button key={title} aria-pressed={view === "week" && day === i} onClick={() => { setView("week"); setDay(i); }}>
@@ -218,7 +218,7 @@ export function FeaturesPage({page}: {page: "nutrition" | "exercice"}) {
             })}
           </div>
           <div className="fv-live" aria-live="polite"><strong key={duration}>{duration} min</strong> ≈ {nf0.format(burned)} kcal</div>
-          <small>Explore les exercices par groupe musculaire ou suis un programme guidé avec Premium.</small>
+          <small>Explore les exercices par groupe musculaire. Tu peux créer ton propre plan d’entraînement gratuitement.</small>
         </Chapter>,
 <Chapter key="3" index={3} badge={habits ? count + " / " + on.length : "Tendance"} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
           photo={lake} demo={<><div hidden={!habits}><HabitsScreen demo={{ on, setOn }} /></div><div hidden={habits}><ProgressScreen /></div></>}
@@ -286,7 +286,7 @@ export function FeaturesPage({page}: {page: "nutrition" | "exercice"}) {
         <p>{sport ? "Note ta première marche, ta course ou ta séance de musculation. Au fil des semaines, tu verras tout le chemin parcouru." : "Note ce que tu as mangé aujourd’hui. Vois ce qu’il te reste en calories et en protéines pour choisir un souper qui te tente."}</p>
         <div className="fv-actions"><Link className="fv-btn" href="/inscription">{sport ? "Noter ma première activité" : "Créer mon journal alimentaire"} →</Link></div>
         <small>Tu commences avec un journal vide. La démo reste ici.</small>
-        <Link className="fv-link" href="/tarifs">{sport ? "Comparer les forfaits pour les programmes guidés" : "Comparer les forfaits pour les menus et l’épicerie"} →</Link>
+        <Link className="fv-link" href="/tarifs">{sport ? "Comparer les forfaits" : "Comparer les forfaits pour les menus et l’épicerie"} →</Link>
       </div>
     </section>
     <div className="fv-more"><Link className="fv-link" href="/objectifs">Explorer mes objectifs et mes progrès →</Link><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>

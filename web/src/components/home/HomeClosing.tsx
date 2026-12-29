@@ -98,7 +98,7 @@ export function HomePricing() {
                 <h3 className="font-display text-xl font-bold">Premium</h3>
                 <span className="rounded-full bg-sprout px-2.5 py-0.5 text-xs font-bold text-spruce">Le plan complet</span>
               </div>
-              <p className="min-h-11 text-[0.92rem] leading-snug text-sprout">Ta semaine planifiée, l&apos;épicerie faite et les programmes de l&apos;équipe.</p>
+              <p className="min-h-11 text-[0.92rem] leading-snug text-sprout">Compose tes menus et obtiens ta liste d’épicerie pour la semaine.</p>
               <div className="mt-3 flex h-11 items-end gap-2 overflow-hidden">
                 <AnimatePresence initial={false} mode="popLayout">
                   <motion.p key={plan.id} className="font-display text-[2.75rem] font-bold leading-none tabular-nums" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -40, opacity: 0 }}
