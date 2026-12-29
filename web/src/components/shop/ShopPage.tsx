@@ -1,28 +1,24 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import podium from "@/assets/supplements/fond-podium.jpg";
 import { formatMoney } from "@/lib/shop";
-import { FALLBACK_JAR, photoPending, type Product } from "@/lib/supplements";
-import { FinalCta } from "../home/HomeClosing";
+import type { Product } from "@/lib/supplements";
 import { ArrowIcon, DrawnCheck, EASE, Rise, Tilt } from "../home/fx";
-import { PageHero } from "../marketing/PageHero";
 import { useCart } from "./CartProvider";
 
-/**
- * /boutique: the shop's products (names, prices, formats and photos come from Admin › Boutique), in the manner of
- * the rest of the site: hero, a "where to start" banner, brand filters built from the products, a grid of cards
- * that go to the cart, delivery and payment facts. No health claim: a product is its name, brand, format and price.
- */
+const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Public catalog. Only show photos assigned to the product by the team. */
 export function ShopPage() {
   const { catalog, openWith, qty, setQty, totals } = useCart();
   const [brand, setBrand] = useState("");
   const brands = useMemo(() => [...new Set(catalog.products.map((p) => p.brand))], [catalog.products]);
-  const list = brand ? catalog.products.filter((p) => p.brand === brand) : catalog.products;
-  const hero = catalog.products.find((p) => p.id === "proteine") ?? catalog.products[0];
+  const [query, setQuery] = useState("");
+  const term = normalize(query);
+  const list = catalog.products.filter(p => (!brand || p.brand === brand) &&
+    normalize([p.name, p.brand, p.format].join(" ")).includes(term));
 
   const delivery = catalog.shippingCents == null ? "Frais confirmés à la caisse"
     : catalog.shippingCents === 0 ? "Livraison gratuite"
@@ -37,44 +33,23 @@ export function ShopPage() {
 
   return (
     <div className="relative">
-      <PageHero kicker="Boutique" lines={["Nos suppléments,"]} accent="choisis par l'équipe."
-        lead="Une sélection courte pour compléter ton alimentation et ton entraînement. Tu commandes en quelques clics, avec ou sans compte."
-        primary={{ href: "#produits", label: "Voir les produits" }} secondary={{ href: "/inscription", label: "Créer mon plan gratuit" }}
-        ticks={["Paiement sécurisé par Stripe", "Livraison au Canada", "Prix en dollars canadiens"]}
-        visual={
-          <div className="relative mx-auto h-[300px] w-full overflow-hidden rounded-[28px] sm:h-[380px] lg:h-[440px]">
-            <div className="hero-breathe absolute inset-0"><Image src={podium} alt="" fill priority placeholder="blur" sizes="(min-width: 1024px) 590px, 94vw" className="object-cover object-[50%_72%]" /></div>
-            {hero && (
-              <div className="hero-bob absolute inset-x-0 bottom-[21%] flex justify-center">
-                <ProductImage p={hero} className="h-[190px] drop-shadow-[0_18px_18px_rgba(18,55,42,.35)] sm:h-[240px] lg:h-[280px]" eager />
-              </div>
-            )}
-            <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full border border-white/70 bg-white/90 py-1.5 pl-1.5 pr-3.5 text-[0.85rem] font-semibold shadow-[0_14px_30px_-16px_rgba(18,55,42,.55)] backdrop-blur-md">
-              <span className="grid h-7 min-w-7 place-items-center rounded-full bg-spruce px-1.5 text-[0.75rem] font-bold text-white">{catalog.products.length}</span>
-              produits
-            </div>
-          </div>
-        } />
-
-      <section id="produits" aria-labelledby="produits-titre" className="mx-auto w-full max-w-[1240px] scroll-mt-28 px-5 pb-6 sm:px-8">
-        {/* Where to start: the calculator first */}
-        <Rise>
-          <Link href="/calculateur" className="group grid items-center gap-4 rounded-[28px] border border-line bg-surface p-5 transition-[border-color,box-shadow] duration-300 hover:border-leaf hover:shadow-[0_24px_50px_-36px_rgba(18,55,42,.5)] sm:grid-cols-[auto_1fr_auto] sm:gap-6 sm:p-6">
-            <span className="grid h-16 w-16 place-items-center rounded-2xl bg-sprout-2 text-spruce transition-transform duration-300 group-hover:-rotate-6">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" /></svg>
-            </span>
-            <span className="flex flex-col gap-1">
-              <span className="self-start rounded-full bg-sprout-2 px-2.5 py-0.5 text-xs font-bold text-leaf-dark">Par où commencer</span>
-              <span className="font-display text-[1.45rem] font-bold leading-tight sm:text-[1.7rem]">Pas sûr de ce qu&apos;il te faut?</span>
-              <span className="text-[0.97rem] text-[#44604f]">Commence par calculer tes besoins : c&apos;est gratuit et ça prend deux minutes.</span>
-            </span>
-            <span className="inline-flex items-center gap-2 whitespace-nowrap font-semibold text-leaf-dark">Calculer mes besoins <span className="transition-transform duration-300 group-hover:translate-x-1.5"><ArrowIcon size={16} /></span></span>
-          </Link>
-        </Rise>
-
+      <section id="produits" aria-labelledby="produits-titre" className="mx-auto w-full max-w-[1240px] scroll-mt-28 px-5 pb-16 pt-6 sm:px-8">
+        <header className="relative isolate overflow-hidden rounded-[30px] bg-[#12372a] px-6 py-8 text-white sm:px-12 sm:py-14">
+          <svg aria-hidden viewBox="0 0 400 400" className="absolute -right-28 -top-16 -z-10 h-[380px] opacity-30 sm:right-0 sm:opacity-80" fill="none">
+            {Array.from({ length: 18 }, (_, i) => (
+              <ellipse key={i} cx="220" cy="200" rx="170" ry="85" transform={`rotate(${i * 8} 220 200)`} stroke={i % 5 ? "#b4dba2" : "#ffb660"} />
+            ))}
+          </svg>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#cfedb7]">Boutique</p>
+          <h1 className="my-4 font-display text-[clamp(1.6rem,7.5vw,3.5rem)] font-bold leading-none">Nos suppléments<span className="text-[#ffb660]">.</span></h1>
+          <label className="relative mt-6 flex max-w-md items-center gap-3 rounded-full bg-white px-5 text-[#12372a] focus-within:ring-4 focus-within:ring-[#ffb660]">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" aria-label="Rechercher un produit" placeholder="Nom, marque ou format" className="h-13 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#496454]" value={query} onChange={e => setQuery(e.target.value)} />
+          </label>
+        </header>
         {/* Filters: one chip per brand found in the products */}
         <div className="mt-8 flex flex-wrap items-center gap-2.5" role="group" aria-label="Filtrer par marque">
-          <h2 id="produits-titre" className="mr-2 font-display text-2xl font-bold sm:text-[1.75rem]">Tous les produits</h2>
+          <h2 id="produits-titre" className="w-full font-display text-2xl lg:w-auto lg:mr-4 font-bold sm:text-[1.75rem]">Tous les produits</h2>
           {brands.length > 1 && ["", ...brands].map((b) => {
             const on = brand === b;
             return (
@@ -88,6 +63,12 @@ export function ShopPage() {
           <p className="ml-auto text-sm text-[#44604f]" aria-live="polite">{list.length} produit{list.length > 1 ? "s" : ""}</p>
         </div>
 
+        {!list.length && (
+          <div className="mt-6 rounded-3xl bg-sprout-2 p-8 text-center">
+            <p role="status">{catalog.products.length ? "Aucun produit ne correspond à ta recherche." : "Le catalogue sera bientôt disponible."}</p>
+            {(brand || query) && <button type="button" className="mt-2 min-h-11 font-bold underline" onClick={() => { setBrand(""); setQuery(""); }}>Réinitialiser les filtres</button>}
+          </div>
+        )}
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
             {list.map((p, i) => (
@@ -126,24 +107,18 @@ export function ShopPage() {
         </p>
       </section>
 
-      <div className="pt-12 lg:pt-16">
-        <FinalCta title="Un plan d'abord, des suppléments ensuite." text="Calcule tes besoins et suis ta journée : gratuit, sans carte de crédit." />
-      </div>
+
     </div>
   );
 }
 
 function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; max: number; onAdd: () => void; onQty: (q: number) => void }) {
-  const pending = photoPending(p);
+
   return (
     <Tilt max={4} className="h-full rounded-[26px]">
       <article className="group flex h-full flex-col rounded-[22px] border border-line bg-surface p-2.5 shadow-[0_24px_50px_-42px_rgba(18,55,42,.55)] transition-shadow duration-300 hover:shadow-[0_30px_56px_-36px_rgba(18,55,42,.6)] sm:rounded-[26px] sm:p-4">
-        <div className="relative aspect-[4/3.4] overflow-hidden rounded-2xl bg-sprout-2">
-          <span aria-hidden className="absolute bottom-[5%] left-1/2 h-4 w-[46%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(18,55,42,.32),transparent)] transition-transform duration-300 group-hover:scale-90" />
-          <div className="absolute inset-x-0 bottom-[8%] top-[11%] flex justify-center transition-transform duration-300 ease-out group-hover:-translate-y-2">
-            <ProductImage p={p} className={`h-full ${pending ? "opacity-45" : ""}`} />
-          </div>
-          {pending && <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[0.7rem] font-semibold text-[#44604f]">Photo à venir</span>}
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-sprout-2">
+          <ProductImage p={p} className="h-full w-full object-contain p-4 transition-transform motion-safe:group-hover:scale-105" />
           <AnimatePresence>
             {inCart > 0 && (
               <motion.span key="n" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 360, damping: 16 }}
@@ -181,8 +156,14 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
 }
 
 export function ProductImage({ p, className, eager = false }: { p: Product; className: string; eager?: boolean }) {
-  const cls = `w-auto max-w-full object-contain ${className}`;
+  if (!p.imageUrl) return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[linear-gradient(140deg,#f1f7ea,#d5e8ca)] text-[#36573e]">
+      <svg aria-hidden width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <rect x="3" y="4" width="26" height="24" rx="6"/><circle cx="12" cy="12" r="3"/><path d="m4 24 6-5 4 3 7-8 8 8"/>
+      </svg>
+      <span className="text-xs font-semibold">Photo à venir</span>
+    </div>
+  );
   // eslint-disable-next-line @next/next/no-img-element -- photos uploaded in the admin (/api/images)
-  if (p.imageUrl) return <img src={p.imageUrl} alt={`${p.name}, ${p.brand}`} loading={eager ? "eager" : "lazy"} className={cls} />;
-  return <Image src={FALLBACK_JAR} alt={photoPending(p) ? "" : `Pot ${p.name}, ${p.brand}`} sizes="(min-width: 1024px) 300px, 45vw" priority={eager} className={cls} />;
+  return <img src={p.imageUrl} alt={`${p.name}, ${p.brand}`} loading={eager ? "eager" : "lazy"} className={className} />;
 }
