@@ -572,6 +572,31 @@ test("séance guidée : sans réseau, la séance reste sur le téléphone et par
   expect((await (await page.request.get(`/api/training/day/${today}`)).json()).entries).toHaveLength(1);
 });
 
+test("progression par exercice : record, gain et courbe pour Premium, une ligne pour un membre gratuit", async ({ page }) => {
+  const email = await member(page.request, "progression", { unitSystem: "Imperial" });
+  const { today, loaded } = await planToday(page.request);
+  const name = sql(`select "Name" from "Exercises" where "Id"=${loaded}`);
+  for (const [ago, amount, weightKg] of [[14, 10, 13.61], [7, 10, 15.88], [2, 8, 18.14]]) {
+    const date = new Date(Date.parse(`${today}T12:00:00Z`) - ago * 86_400_000).toISOString().slice(0, 10);
+    expect((await page.request.post("/api/training/entries", { data: { date, exerciseId: loaded, sets: 3, amount, weightKg } })).ok()).toBeTruthy();
+  }
+  const open = async () => {
+    await page.goto("/app/entrainement?vue=exercices");
+    await page.getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) }).first().click();
+  };
+  await open();
+  await expect(page.getByRole("link", { name: "Ta progression sur cet exercice, avec Premium" })).toHaveAttribute("href", /progression/);
+  await expect(page.locator("[data-progress]")).toHaveCount(0);
+
+  makePremium(email);
+  await open();
+  const card = page.getByRole("region", { name: "Ma progression" });
+  await expect(card.getByText(/^8 répétitions/)).toContainText("+10 lb");
+  await expect(card.getByRole("img", { name: /de 30 lb le .* à 40 lb le/ })).toBeVisible();
+  await expect(card.getByText("3 × 10 à 35 lb")).toBeVisible();
+  await expectNoOverflow(page);
+});
+
 test("séance guidée : cadenas pour un membre gratuit, qui note toujours sa séance à la main", async ({ page }) => {
   await member(page.request, "seancegratuite");
   await planToday(page.request);

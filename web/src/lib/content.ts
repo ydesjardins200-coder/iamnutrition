@@ -16,6 +16,7 @@ export const PREMIUM_LIST: { label: string; soon?: boolean }[] = [
   { label: "Plans types ajustés à tes cibles" },
   { label: "Vitamines et minéraux dans ton bilan" },
   { label: "Séance guidée avec minuterie et records" },
+  { label: "Progression pour chaque exercice" },
 ];
 export const PREMIUM_FEATURES = PREMIUM_LIST.map((p) => p.label);
 
