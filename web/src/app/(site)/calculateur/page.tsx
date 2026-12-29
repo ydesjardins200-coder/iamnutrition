@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import alpin from "@/assets/calculateur/alpin.jpg";
 import { CalculatorExperience } from "@/components/calculator/CalculatorExperience";
 import { PageHero } from "@/components/marketing/PageHero";
+import { GUIDES } from "@/lib/guides";
 
 export const metadata: Metadata = {
   title: "Calculateur de besoins nutritionnels",
@@ -24,6 +26,12 @@ export default function CalculatorPage() {
         } />
       <div className="relative mx-auto max-w-[1360px] px-4 pb-10 sm:px-8 xl:px-12">
         <CalculatorExperience />
+        <nav aria-label="Guides" className="mt-14 border-t border-line pt-8">
+          <h2 className="font-display text-xl font-bold">Pour comprendre tes chiffres</h2>
+          <ul className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-8">
+            {GUIDES.map((g) => <li key={g.slug}><Link href={`/guides/${g.slug}`} className="inline-flex min-h-11 items-center font-semibold text-leaf-dark underline-offset-4 hover:underline">{g.title}</Link></li>)}
+          </ul>
+        </nav>
       </div>
     </div>
   );

@@ -14,13 +14,34 @@ test("fonctionnalités à 390 px : course, repas, suivi et besoins", async ({ pa
   await expect(page).toHaveURL(/#journal$/);
   await page.getByLabel("Rechercher un aliment").fill("bleuets");
   await page.getByRole("button", { name: "Ajouter Bleuets crus" }).click();
-  await expect(page.locator("#journal").getByText("269 kcal")).toBeVisible();
+  await expect(page.locator(".fv-phone").getByText("269 kcal", { exact: true })).toBeVisible();
   await page.getByRole("group", { name: "Vue du suivi" }).getByText("Poids").click();
-  await expect(page.locator("#suivi").getByText("en 12 semaines")).toBeVisible();
+  await expect(page.locator(".fv-phone").getByText("en 12 semaines")).toBeVisible();
+  const recap = page.locator("#bilan");
+  await expect(recap).toContainText("269 kcal");
+  await page.getByRole("button", { name: "Course plus cinq minutes" }).click();
+  await expect(run.getByText("35 min")).toBeVisible();
+  await expect(recap).toContainText("35 min");
+  await recap.getByRole("button", { name: /Réinitialiser/ }).click();
+  await expect(recap).toContainText("225 kcal");
+  await expect(recap).toContainText("30 min");
   const group = page.getByRole("group", { name: "Objectif du profil fictif" });
   const stats = page.locator("#nutrition .fv-stats");
   const initial = await stats.innerText();
   await group.getByText("Perdre").click();
   await expect.poll(() => stats.innerText()).not.toEqual(initial);
+  await expectNoOverflow(page);
+});
+
+test("la visite conserve le journal en changeant de chapitre", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/fonctionnalites");
+  await page.getByRole("link", { name: /Essayer le journal/ }).click();
+  await page.getByRole("button", { name: "Ajouter Brocoli, bouilli" }).click();
+  await page.locator("#plans").scrollIntoViewIfNeeded();
+  await page.locator("#plans").getByRole("button", { name: /Ouvrir l’épicerie/ }).click();
+  await expect(page.getByText(/dans le panier/).first()).toBeVisible();
+  await page.locator("#bilan a[href='#journal']").click();
+  await expect(page.locator(".fv-phone").getByText("254 kcal", { exact: true })).toBeVisible();
   await expectNoOverflow(page);
 });

@@ -6,7 +6,7 @@
  * (aliments_dom.csv); calories burned: engine (exerciseCatalog). Example profile =
  * hero default profile (woman, 34 years, 140 lb, 5'6", active → 2 095 kcal).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { compute, exerciseCatalog, feetInchesToCm, lbToKg } from "@/lib/engine";
 import { nf0, nf1, useTween } from "../hero/shared";
 import { BrandPhone } from "./BrandPhone";
@@ -106,14 +106,17 @@ const MENUS = [
   [["Déjeuner", "Oeufs brouillés et pain de blé entier"], ["Dîner", "Salade de quinoa et pois chiches"], ["Collation", "Yogourt grec et amandes"], ["Souper", "Poulet, patate douce et haricots verts"]],
   [["Déjeuner", "Rôtie, beurre d'arachide et banane"], ["Dîner", "Wrap au saumon et légumes"], ["Collation", "Bleuets et fromage cottage"], ["Souper", "Sauté de tofu, légumes et riz brun"]],
 ];
-const GROCERY = ["Gros flocons d'avoine", "Bleuets", "Yogourt grec 2 %", "Poitrines de poulet", "Riz brun", "Brocoli", "Saumon de l'Atlantique", "Quinoa"];
+export const GROCERY = ["Gros flocons d'avoine", "Bleuets", "Yogourt grec 2 %", "Poitrines de poulet", "Riz brun", "Brocoli", "Saumon de l'Atlantique", "Quinoa"];
 
-export function PlanScreen() {
-  const [day, setDay] = useState(2);
-  const [view, setView] = useState<"week" | "grocery">("week");
-  const [done, setDone] = useState<Set<string>>(new Set(["Bleuets", "Riz brun"]));
+export function PlanScreen({ demo }: { demo?: { day: number; setDay: Dispatch<SetStateAction<number>>; view: "week" | "grocery"; setView: Dispatch<SetStateAction<"week" | "grocery">>; done: Set<string>; setDone: Dispatch<SetStateAction<Set<string>>> } } = {}) {
+  const localDay = useState(2);
+  const [day, setDay] = demo ? [demo.day, demo.setDay] as const : localDay;
+  const localView = useState<"week" | "grocery">("week");
+  const [view, setView] = demo ? [demo.view, demo.setView] as const : localView;
+  const localDone = useState<Set<string>>(new Set(["Bleuets", "Riz brun"]));
+  const [done, setDone] = demo ? [demo.done, demo.setDone] as const : localDone;
   return (
-    <BrandPhone title="Plan de repas" subtitle="Semaine du 19 octobre" tab="plan">
+    <BrandPhone title="Plan de repas" subtitle={demo ? "Semaine type" : "Semaine du 19 octobre"} tab="plan">
       <Seg items={[{ id: "week", label: "Semaine" }, { id: "grocery", label: "Épicerie" }]} value={view} onChange={setView} />
       {view === "week" ? (
         <>
@@ -155,7 +158,7 @@ export function PlanScreen() {
 }
 
 /* ---------- 3. Habits ---------- */
-const HABITS = [
+export const HABITS = [
   `Boire ${nf1.format(TARGETS.waterL)} L d'eau`,
   "8 000 pas",
   "Protéines à chaque repas",
@@ -163,8 +166,9 @@ const HABITS = [
   "Coucher avant 23 h",
 ];
 
-export function HabitsScreen() {
-  const [on, setOn] = useState<boolean[]>([true, true, false, false, false]);
+export function HabitsScreen({ demo }: { demo?: { on: boolean[]; setOn: Dispatch<SetStateAction<boolean[]>> } } = {}) {
+  const localOn = useState<boolean[]>([true, true, false, false, false]);
+  const [on, setOn] = demo ? [demo.on, demo.setOn] as const : localOn;
   const n = on.filter(Boolean).length;
   const perfect = n === HABITS.length;
   return (
@@ -235,16 +239,17 @@ export function ProgressScreen() {
 }
 
 /* ---------- 5. Exercise ---------- */
-const ACTS = [
+export const ACTS = [
   { code: "run_10_12kmh", label: "Course", color: "#3e8e41" },
   { code: "walk_5kmh", label: "Marche", color: "#6fc06f" },
   { code: "bike_moderate", label: "Vélo", color: "#e9a23b" },
   { code: "weights", label: "Musculation", color: "#7d5a86" },
 ];
 
-export function ExerciseScreen() {
+export function ExerciseScreen({ demo }: { demo?: { mins: Record<string, number>; setMins: Dispatch<SetStateAction<Record<string, number>>> } } = {}) {
   const perHour = useMemo(() => Object.fromEntries(exerciseCatalog(140).map((e) => [e.code, e.kcalPerHour])), []);
-  const [mins, setMins] = useState<Record<string, number>>({ run_10_12kmh: 30, weights: 45 });
+  const localMins = useState<Record<string, number>>({ run_10_12kmh: 30, weights: 45 });
+  const [mins, setMins] = demo ? [demo.mins, demo.setMins] as const : localMins;
   const rows = ACTS.filter((a) => (mins[a.code] ?? 0) > 0).map((a) => ({ ...a, min: mins[a.code], kcal: (perHour[a.code] * mins[a.code]) / 60 }));
   const total = rows.reduce((s, r) => s + r.kcal, 0);
   const totalMin = rows.reduce((s, r) => s + r.min, 0);
@@ -260,7 +265,7 @@ export function ExerciseScreen() {
       <div className="text-[10px] text-spruce/70">Touche une activité pour ajouter 15 min</div>
       <div className="grid grid-cols-2 gap-1.5">
         {ACTS.map((a) => (
-          <button key={a.code} type="button" onClick={() => setMins((m) => ({ ...m, [a.code]: Math.min(120, (m[a.code] ?? 0) + 15) }))}
+          <button key={a.code} type="button" disabled={(mins[a.code] ?? 0) >= (demo && a.code === "run_10_12kmh" ? 90 : 120)} onClick={() => setMins((m) => ({ ...m, [a.code]: Math.min(demo && a.code === "run_10_12kmh" ? 90 : 120, (m[a.code] ?? 0) + 15) }))}
             className="rounded-xl bg-white px-2.5 py-2 text-left ring-1 ring-spruce/10 transition hover:ring-leaf/40 active:scale-[.97]">
             <div className="flex items-center gap-1.5 font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: a.color }} />{a.label}</div>
             <div className="text-[9px] text-spruce/70">≈ {nf0.format(Math.round(perHour[a.code] / 10) * 10)} kcal/h</div>

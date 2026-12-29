@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GUIDES } from "@/lib/guides";
 import { SITE } from "@/lib/site";
 import { BrandLogo } from "./BrandLogo";
 import { ConsentLink } from "./Measure";
@@ -15,6 +16,7 @@ export { SiteHeader } from "./SiteHeader";
 
 const FOOTER = [
   { title: "L'app", links: [["/fonctionnalites", "Nutrition"], ["/fonctionnalites#exercice", "Exercice"], ["/boutique", "Boutique"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
+  { title: "Guides", links: GUIDES.map((g) => [`/guides/${g.slug}`, g.short]) },
   { title: "L'équipe", links: [["/a-propos", "À propos"], ["/professionnels", "Pour les pros"], ["/professionnels#acces", "Demander un accès pro"], ["/contact", "Contact"]] },
   { title: "Légal", links: [["/conditions", "Conditions d'utilisation"], ["/confidentialite", "Confidentialité"], ["/avis-legal", "Avis légal"]] },
 ];
@@ -24,7 +26,7 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface pb-10 pt-14">
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-10 px-5 sm:px-8">
-        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr] md:gap-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] lg:gap-8">
           <div className="flex flex-col gap-4">
             <Logo height={50} className="self-start" />
             <p className="max-w-[26em] text-[0.95rem] leading-relaxed text-[#44604f]">Mange. Bouge. Complète. Un seul plan, pensé au Québec avec les valeurs nutritives de Santé Canada.</p>

@@ -1,6 +1,6 @@
 /**
  * BACKUP ENGINE (browser), exact mirror of api/src/IamNutrition.Core/Nutrition/NutritionEngine.cs.
- * Used ONLY when the API does not answer, so the calculators stay alive.
+ * Used when the API does not answer, so the calculators stay alive, and at build time for the examples of the guides.
  * The API remains the source of truth. Any rule change must be made in BOTH places:
  * the parity tests (web/src/lib/engine.test.ts) replay the same Excel cases as the C# tests.
  */

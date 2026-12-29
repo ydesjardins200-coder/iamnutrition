@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { GUIDES } from "@/lib/guides";
 import { productsWithSheet } from "@/lib/server";
 import { SITE } from "@/lib/site";
 
@@ -9,5 +10,5 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = (await productsWithSheet()).map((id) => `/boutique/${id}`);
-  return [...PAGES, ...products].map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: "monthly", priority: p === "" ? 1 : 0.7 }));
+  return [...PAGES, ...GUIDES.map((g) => `/guides/${g.slug}`), ...products].map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: "monthly", priority: p === "" ? 1 : 0.7 }));
 }
