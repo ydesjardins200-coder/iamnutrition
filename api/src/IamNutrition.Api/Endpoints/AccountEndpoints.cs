@@ -217,6 +217,8 @@ public static class AccountEndpoints
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
     internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
     {
+        // A tester's facts go with the account: without their owner, they would read as real sales. A member's amounts stay, without the person.
+        if (user.IsTester) await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteDeleteAsync();
         // Clients created by a pro (no account of their own) go with the pro's account.
         await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
         if (user.Email is { } email)

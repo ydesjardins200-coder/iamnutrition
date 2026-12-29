@@ -39,7 +39,7 @@ public static class BillingEndpoints
         // What the browser needs to show Stripe's payment page inside the app (nothing secret here).
         g.MapGet("/config", (IOptions<StripeOptions> opt) => new BillingConfig(opt.Value.UsablePublishableKey, opt.Value.IsTestMode)).AllowAnonymous();
 
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, CancellationToken ct) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, TimeProvider clock, CancellationToken ct) =>
         {
             var o = opt.Value;
             var priceId = o.Prices.ForPlan(req.Plan);
@@ -75,6 +75,7 @@ public static class BillingEndpoints
                     Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
                 },
             });
+            await Commerce.StartedAsync(db, session.Id, userId, shop: false, req.Plan, clock.GetUtcNow(), ct);
             return Results.Ok(new CheckoutResponse(session.Url, session.ClientSecret));
         }).RequireAuthorization();
 
@@ -206,10 +207,11 @@ public static class BillingEndpoints
         {
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId }:
                 // Re-read the subscription to get the full state.
-                if (await billing.SubscriptionAsync(subId) is { } paid) await SyncAsync(db, paid);
+                if (await billing.SubscriptionAsync(subId) is { } paid) await SyncAsync(db, paid, opt.Value.Prices);
                 break;
             // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
             case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
+                await Commerce.InvoicePaidAsync(db, inv, opt.Value.Prices, evt.Created);
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
                     inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
                     inv.Id, inv.Subtotal, evt.Created);
@@ -219,14 +221,20 @@ public static class BillingEndpoints
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
+                await Commerce.ShopPaidAsync(db, shopSession, evt.Created);
                 await NotifyShopAsync(shopSession.Id);
+                break;
+            case EventTypes.InvoicePaymentFailed when evt.Data.Object is Invoice declined:
+                await Commerce.PaymentFailedAsync(db, declined, opt.Value.Prices, evt.Created);
                 break;
             // A payment refunded, in full or in part, here or in Stripe's dashboard (or a refund that failed after all): the commission follows.
             case EventTypes.ChargeRefunded when evt.Data.Object is Charge charge:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, charge.Id, clock);
+                await Commerce.RefundedAsync(db, billing, charge.Id, evt.Created);
                 break;
             case EventTypes.RefundUpdated or EventTypes.RefundFailed when evt.Data.Object is Refund { ChargeId: { Length: > 0 } refunded }:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, refunded, clock);
+                await Commerce.RefundedAsync(db, billing, refunded, evt.Created);
                 break;
             // A payment page or a checkout opened by a member and left: one reminder (see EmailReminders; off until emails are set up).
             case EventTypes.CheckoutSessionExpired when evt.Data.Object is Session expired:
@@ -239,7 +247,7 @@ public static class BillingEndpoints
             case EventTypes.CustomerSubscriptionResumed:
                 // Stripe does not deliver its notices in order: an old "active" arriving after "canceled" must not give Premium back.
                 // So the notice only says which subscription to read again.
-                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, await billing.SubscriptionAsync(s.Id) ?? s);
+                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, await billing.SubscriptionAsync(s.Id) ?? s, opt.Value.Prices);
                 break;
         }
         log.LogInformation("Webhook Stripe traité : {Type} {Id}", evt.Type, evt.Id);
@@ -247,7 +255,7 @@ public static class BillingEndpoints
     }
 
     /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer.</summary>
-    public static async Task SyncAsync(AppDbContext db, Stripe.Subscription s)
+    public static async Task SyncAsync(AppDbContext db, Stripe.Subscription s, StripePrices? prices = null)
     {
         var row = await db.Subscriptions.FirstOrDefaultAsync(x => x.StripeCustomerId == s.CustomerId);
         if (row is null)
@@ -263,6 +271,7 @@ public static class BillingEndpoints
         if (row.IsOngoing && row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is not ("active" or "trialing"))
             return;
 
+        var (beforeId, before, wasEnding) = (row.StripeSubscriptionId, row.Status, row.CancelAtPeriodEnd);
         var item = s.Items?.Data?.FirstOrDefault();
         row.StripeSubscriptionId = s.Id;
         row.StripePriceId = item?.Price?.Id;
@@ -272,5 +281,6 @@ public static class BillingEndpoints
         row.CancelAtPeriodEnd = s.CancelAtPeriodEnd || s.CancelAt is not null;
         row.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
+        await Commerce.SubscriptionChangedAsync(db, beforeId, before, wasEnding, row, prices?.PlanFor(row.StripePriceId));
     }
 }

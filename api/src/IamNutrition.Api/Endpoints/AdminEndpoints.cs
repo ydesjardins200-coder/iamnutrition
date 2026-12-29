@@ -26,7 +26,18 @@ public static class AdminEndpoints
     /// Testers and accounts with a role (team, pros) are left out. Each count is out of <c>SignedUp</c>, except
     /// <c>MatureBack</c>, which is out of <c>Mature</c>: the accounts old enough (14 days) to have had a second week.
     /// </summary>
-    public sealed record Funnel(int Days, int SignedUp, int Profile, int FirstFood, int SecondDay, int Checkout, int Premium, int Mature, int MatureBack);
+    public sealed record Funnel(int Days, int SignedUp, int Profile, int FirstFood, int SecondDay, int Checkout, int Premium, int Mature, int MatureBack, int ShopCheckout = 0);
+
+    /// <summary>
+    /// The business over the last <c>Days</c> days. Collected and refunded amounts are before taxes, as Stripe confirmed them. Mrr is
+    /// not money received: it is what the running subscriptions bring in a month (a yearly plan counts for a twelfth), Arr twelve times that.
+    /// Testers, the team and the pros are left out. TestMode: Stripe's sandbox, so none of it is real money. Since: the first fact on record.
+    /// </summary>
+    public sealed record CommerceView(int Days, DateTimeOffset? Since, bool TestMode, decimal Mrr, decimal Arr, decimal? RevenuePerSubscriber, int Subscribers,
+        JourneyStats Premium, JourneyStats Shop, List<PlanCount> Plans, int Renewals, int Changes, int Cancellations, int Reactivations, int Expirations, int FailedPayments);
+    /// <summary>Started: people (Premium) or carts (shop) that opened a payment page; Finished: those among them that then paid.</summary>
+    public sealed record JourneyStats(int Started, int Finished, int Purchases, long CollectedCents, long RefundedCents);
+    public sealed record PlanCount(string Plan, int Purchases);
 
     public sealed record TeamMember(string Email, List<string> Roles, bool EmailConfirmed, DateTimeOffset CreatedAt, bool IsMe);
     public sealed record RolesRequest(List<string> Roles);
@@ -59,20 +70,14 @@ public static class AdminEndpoints
                 await real.CountAsync(u => u.CreatedAt >= d30, ct));
             var profiles = await db.Profiles.CountAsync(p => p.UserId != null && real.Any(u => u.Id == p.UserId), ct);
 
-            var subs = await db.Subscriptions.AsNoTracking().ToListAsync(ct);
+            // Testers, the team and the pros may hold a subscription: it is not revenue.
+            var subs = await db.Subscriptions.AsNoTracking().Where(s => real.Any(u => u.Id == s.UserId) && !db.UserRoles.Any(r => r.UserId == s.UserId)).ToListAsync(ct);
             var live = subs.Where(s => s.IsPremium(now)).ToList();
             var prices = stripe.Value.Prices;
             int Count(string plan) => live.Count(s => prices.PlanFor(s.StripePriceId) == plan);
             int monthly = Count("monthly"), six = Count("six_months"), yearly = Count("yearly");
             var other = live.Count - monthly - six - yearly;
-            // Monthly equivalent of each paid plan; trials and unknown prices count for nothing.
-            var mrr = live.Where(s => s.Status == "active").Sum(s => prices.PlanFor(s.StripePriceId) switch
-            {
-                "monthly" => prices.MonthlyAmount,
-                "six_months" => prices.SixMonthsAmount / 6,
-                "yearly" => prices.YearlyAmount / 12,
-                _ => 0m,
-            });
+            var mrr = Mrr(live, prices);
             var premium = new PremiumStats(
                 live.Count(s => s.Status == "active"), live.Count(s => s.Status == "trialing"),
                 subs.Count(s => s.Status == "past_due"), live.Count(s => s.CancelAtPeriodEnd),
@@ -105,7 +110,7 @@ public static class AdminEndpoints
                 await db.ErrorReports.CountAsync(x => x.ResolvedAt == null && x.LastAt >= now.AddDays(-IamNutrition.Api.Errors.ErrorLogWriter.KeepDays), ct)));
         });
 
-        // Where new members stop: account, profile, first food, a second day, a payment opened, Premium, back in week 2.
+        // Where new members stop: account, profile, first food, a second day, a Premium payment opened, a shop checkout opened, Premium, back in week 2.
         g.MapGet("/funnel", async (int? days, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var span = days is 7 or 30 or 90 ? days.Value : 30;
@@ -124,6 +129,11 @@ public static class AdminEndpoints
             var active = food.Concat(move).GroupBy(x => x.ProfileId).ToDictionary(x => x.Key, x => x.Select(d => d.Date).ToHashSet());
             var subs = await db.Subscriptions.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct);
 
+            // Premium and the shop are two journeys. A subscription without its "opened" fact is older than these counts: it did open one.
+            var opened = await db.CommerceEvents.AsNoTracking().Where(e => e.UserId != null && ids.Contains(e.UserId.Value) && (e.Name == CommerceEvent.PremiumCheckout || e.Name == CommerceEvent.ShopCheckout))
+                .Select(e => new { UserId = e.UserId!.Value, e.Shop }).Distinct().ToListAsync(ct);
+            var premiumOpened = opened.Where(e => !e.Shop).Select(e => e.UserId).Union(subs.Where(s => s.StripeSubscriptionId != null).Select(s => s.UserId)).Count();
+
             // Back in the second week: active between the 8th and the 14th day, for accounts that are at least 14 days old.
             var profileOf = profiles.GroupBy(p => p.UserId).ToDictionary(x => x.Key, x => x.First().Id);
             var mature = cohort.Where(u => u.CreatedAt <= now.AddDays(-14)).ToList();
@@ -136,8 +146,41 @@ public static class AdminEndpoints
 
             return Results.Ok(new Funnel(span, cohort.Count, profiles.Select(p => p.UserId).Distinct().Count(),
                 food.Select(x => x.ProfileId).Distinct().Count(), active.Values.Count(d => d.Count >= 2),
-                subs.Select(s => s.UserId).Distinct().Count(), subs.Where(s => s.IsPremium(now)).Select(s => s.UserId).Distinct().Count(),
-                mature.Count, back));
+                premiumOpened, subs.Where(s => s.IsPremium(now)).Select(s => s.UserId).Distinct().Count(),
+                mature.Count, back, opened.Count(e => e.Shop)));
+        });
+
+        // The money and the subscriptions, Premium and the shop apart. Counts only.
+        g.MapGet("/commerce", async (int? days, AppDbContext db, IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken ct) =>
+        {
+            var span = days is 7 or 30 or 90 ? days.Value : 30;
+            var now = clock.GetUtcNow();
+            var from = now.AddDays(-span);
+            var left = (await db.Users.Where(u => u.IsTester || db.UserRoles.Any(r => r.UserId == u.Id)).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+            var events = (await db.CommerceEvents.AsNoTracking().Where(e => e.At >= from).ToListAsync(ct)).Where(e => e.UserId is not { } u || !left.Contains(u)).ToList();
+            var since = await db.CommerceEvents.MinAsync(e => (DateTimeOffset?)e.At, ct);
+            int Count(string name) => events.Count(e => e.Name == name);
+
+            string[] paid = [CommerceEvent.PremiumPurchase, CommerceEvent.Renewed, CommerceEvent.Changed, CommerceEvent.ShopPurchase];
+            long Net(bool shop, Func<CommerceEvent, bool> which) => events.Where(e => e.Shop == shop && which(e)).Sum(e => e.AmountCents - e.TaxCents);
+            JourneyStats Journey(bool shop, string started, string purchase)
+            {
+                var opened = events.Where(e => e.Name == started).ToList();
+                var bought = events.Where(e => e.Name == purchase).ToList();
+                // A member may open the page several times (another duration, another day): one person, one journey. A visitor of the shop is only a cart.
+                string Who(CommerceEvent e) => e.UserId?.ToString() ?? e.Source;
+                var people = opened.GroupBy(Who).ToDictionary(x => x.Key, x => x.Min(e => e.At));
+                var finished = people.Count(p => bought.Any(b => Who(b) == p.Key && b.At >= p.Value.AddMinutes(-1)));
+                return new(people.Count, finished, bought.Count, Net(shop, e => paid.Contains(e.Name)), Net(shop, e => e.Name == CommerceEvent.Refund));
+            }
+
+            var prices = stripe.Value.Prices;
+            var live = (await db.Subscriptions.AsNoTracking().ToListAsync(ct)).Where(s => s.Status == "active" && s.IsPremium(now) && !left.Contains(s.UserId)).ToList();
+            var mrr = Math.Round(Mrr(live, prices), 2);
+            var plans = events.Where(e => e.Name == CommerceEvent.PremiumPurchase && e.Plan != null).GroupBy(e => e.Plan!).Select(x => new PlanCount(x.Key, x.Count())).ToList();
+            return Results.Ok(new CommerceView(span, since, stripe.Value.IsTestMode, mrr, mrr * 12, live.Count > 0 ? Math.Round(mrr / live.Count, 2) : null, live.Count,
+                Journey(false, CommerceEvent.PremiumCheckout, CommerceEvent.PremiumPurchase), Journey(true, CommerceEvent.ShopCheckout, CommerceEvent.ShopPurchase), plans,
+                Count(CommerceEvent.Renewed), Count(CommerceEvent.Changed), Count(CommerceEvent.Cancelled), Count(CommerceEvent.Reactivated), Count(CommerceEvent.Expired), Count(CommerceEvent.PaymentFailed)));
         });
 
         // ---------- Team: who has a role ----------
@@ -362,6 +405,15 @@ public static class AdminEndpoints
                 roles.Where(r => r.UserId == u.Id).Select(r => r.Name!).ToList(), access, p is null ? null : last.FirstOrDefault(l => l.Key == p.Id)?.At, u.IsTester);
         }).ToList();
     }
+
+    /// <summary>What the running subscriptions bring in a month: a yearly plan counts for a twelfth. Trials and unknown prices count for nothing.</summary>
+    private static decimal Mrr(IEnumerable<IamNutrition.Api.Data.Subscription> live, StripePrices prices) => live.Where(s => s.Status == "active").Sum(s => prices.PlanFor(s.StripePriceId) switch
+    {
+        "monthly" => prices.MonthlyAmount,
+        "six_months" => prices.SixMonthsAmount / 6,
+        "yearly" => prices.YearlyAmount / 12,
+        _ => 0m,
+    });
 
     /// <summary>Records an admin action. Details: no personal health data (Law 25).</summary>
     internal static async Task AuditAsync(AppDbContext db, HttpContext http, string action, string target, string? details = null)

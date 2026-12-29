@@ -668,7 +668,14 @@ export interface ErrorReport {
  * How far the accounts created in the last `days` days went (counts only; testers, team and pros left out).
  * Each count is out of signedUp, except matureBack, out of mature: the accounts of 14 days or more.
  */
-export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number }
+export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number; shopCheckout?: number }
+export interface JourneyStats { started: number; finished: number; purchases: number; collectedCents: number; refundedCents: number }
+/** Money and subscriptions over a period. Collected and refunded: before taxes. mrr: monthly value of the running subscriptions, not money received. */
+export interface AdminCommerce {
+  days: number; since: string | null; testMode: boolean; mrr: number; arr: number; revenuePerSubscriber: number | null; subscribers: number;
+  premium: JourneyStats; shop: JourneyStats; plans: { plan: Plan; purchases: number }[];
+  renewals: number; changes: number; cancellations: number; reactivations: number; expirations: number; failedPayments: number;
+}
 export interface AdminDashboard {
   users: { total: number; last7: number; last30: number };
   profiles: number;
@@ -722,6 +729,7 @@ export const adminApi = {
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   errors: () => request<ErrorReport[]>("/admin/errors"),
   resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
+  commerce: (days: 7 | 30 | 90) => request<AdminCommerce>(`/admin/commerce?days=${days}`),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),

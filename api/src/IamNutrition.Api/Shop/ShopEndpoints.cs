@@ -105,6 +105,7 @@ public static class ShopEndpoints
                 CancelUrl = inPage ? null : inApp ? $"{webUrl}/app/produits" : $"{webUrl}/boutique",
                 Metadata = new Dictionary<string, string> { ["kind"] = "shop" },
             });
+            await Commerce.StartedAsync(db, session.Id, member ? http.User.UserId() : null, shop: true, null, DateTimeOffset.UtcNow);
             return Results.Ok(new BillingEndpoints.CheckoutResponse(session.Url, session.ClientSecret));
         }).AllowAnonymous();
 

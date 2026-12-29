@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoOverflow, loginAdmin, member } from "./helpers";
+import { expectNoOverflow, loginAdmin, makePremium, member, sql } from "./helpers";
 
 const nf = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
 
@@ -41,6 +41,35 @@ test("administration : le parcours des nouveaux membres compte un compte de plus
   await expect(section.getByRole("button", { name: "7 jours" })).toHaveAttribute("aria-pressed", "true");
   await expect(row("Comptes créés")).toContainText(nf.format(week.signedUp));
   await expect(section.getByText(/pas encore mesurable/)).toBeVisible(); // no account of 14 days in a 7-day period
+});
+
+test("administration : ventes, Premium et la boutique séparés, montants avant taxes", async ({ page }) => {
+  const email = await member(page.request, "ventes");
+  makePremium(email);
+  await loginAdmin(page.request);
+  const sales = async () => (await page.request.get("/api/admin/commerce?days=30")).json();
+  const before = await sales();
+  const tag = Date.now();
+  sql(`insert into "CommerceEvents" ("Id","Key","Name","UserId","Source","Shop","Plan","AmountCents","TaxCents","At")
+       select gen_random_uuid(), x.k || '${tag}', x.n, u."Id", 'src_${tag}', x.s, x.p, x.a, x.t, now()
+       from "AspNetUsers" u, (values ('a','premium_checkout_started',false,'yearly',0,0), ('b','premium_purchase',false,'yearly',9197,1198), ('c','shop_checkout_started',true,null,0,0)) x(k,n,s,p,a,t)
+       where u."Email" = '${email}'`);
+  const after = await sales();
+  expect(after.premium.collectedCents).toBe(before.premium.collectedCents + 7999);
+  expect(after.premium.started).toBe(before.premium.started + 1);
+  expect(after.shop.started).toBe(before.shop.started + 1);
+  expect(after.shop.collectedCents).toBe(before.shop.collectedCents);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const section = page.getByRole("region", { name: "Ventes et abonnements" });
+  await expect(section.getByRole("heading", { name: "Premium" })).toBeVisible();
+  await expect(section.getByRole("heading", { name: "Boutique" })).toBeVisible();
+  await expect(section.getByText("Compté depuis le")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Parcours des nouveaux membres" }).getByText("Paiement Premium ouvert")).toBeVisible();
+  await expectNoOverflow(page);
+  await section.getByRole("button", { name: "7 jours" }).click();
+  await expect(section.getByRole("button", { name: "7 jours" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("le parcours des nouveaux membres est réservé à l'administration", async ({ page }) => {
