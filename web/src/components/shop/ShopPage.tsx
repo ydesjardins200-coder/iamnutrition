@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatMoney } from "@/lib/shop";
-import type { Product } from "@/lib/supplements";
+import { SUPPLEMENT_PRODUCTS, type Product } from "@/lib/supplements";
 import { ArrowIcon, DrawnCheck, EASE, Rise, Tilt } from "../home/fx";
 import { useCart } from "./CartProvider";
 
@@ -22,9 +22,19 @@ function Contours() {
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-/** Public catalog. Only show photos assigned to the product by the team. */
+// The temporary studio sheet is a fixed 3 by 3 grid. Never use API sort order.
+const concepts = ["proteine", "greens", "electrolytes", "pre-entrainement", "creatine", "esto-control", "probio-7", "cool-down", "synermag"];
+
+function conceptIndex(p: Product) {
+  if (p.imageUrl) return -1;
+  const source = SUPPLEMENT_PRODUCTS.find(item => item.id === p.id);
+  return source && source.brand === p.brand && source.name === p.name ? concepts.indexOf(p.id) : -1;
+}
+
 export function ShopPage() {
   const { catalog, openWith, qty, setQty, totals } = useCart();
+  const showStudio = ["proteine", "greens", "creatine"].every(id =>
+    catalog.products.some(p => p.id === id && conceptIndex(p) >= 0));
   const [brand, setBrand] = useState("");
   const brands = useMemo(() => [...new Set(catalog.products.map((p) => p.brand))], [catalog.products]);
   const [query, setQuery] = useState("");
@@ -46,17 +56,22 @@ export function ShopPage() {
   return (
     <div className="relative">
       <section id="produits" aria-labelledby="produits-titre" className="mx-auto w-full max-w-[1240px] scroll-mt-28 px-5 pb-16 pt-6 sm:px-8">
-        <header className="relative isolate overflow-hidden rounded-[30px] bg-[#12372a] px-6 py-8 text-white sm:px-12 sm:py-14">
-          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_93%_30%,#477852,transparent_55%),linear-gradient(115deg,#0c3027,#184632)]" />
-          <div className="absolute inset-0 -z-10 text-[#c6ee9f] [mask-image:linear-gradient(to_right,transparent_10%,black_90%)]">
-            <Contours />
-          </div>
+        <header className="relative isolate overflow-hidden rounded-[30px] bg-[#12372a] px-5 py-6 text-white sm:px-10 lg:py-14 sm:flex sm:min-h-[30vw] sm:flex-col sm:justify-center xl:min-h-[392px]">
+          {showStudio ? (
+            <div aria-hidden className="absolute inset-0 -z-10 bg-[#0b160e] bg-[url('/boutique-studio.webp')] bg-[length:145%_auto] bg-[position:right_0_bottom_105px] bg-no-repeat sm:bg-[length:100%_100%] sm:bg-center" />
+          ) : (
+            <div className="absolute inset-0 -z-10 text-[#c6ee9f] [mask-image:linear-gradient(to_right,transparent_10%,black_90%)]">
+              <Contours />
+            </div>
+          )}
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#cfedb7]">Boutique</p>
-          <h1 className="mt-5 font-display text-[clamp(1.6rem,7.5vw,4rem)] font-bold leading-[.98] tracking-tight">Nos suppléments<span className="text-[#ffb660]">.</span></h1>
-          <label className="relative mt-6 flex max-w-md items-center gap-3 rounded-full bg-white px-5 text-[#12372a] focus-within:ring-4 focus-within:ring-[#ffb660]">
+          <h1 className="mt-4 font-display text-[clamp(1.65rem,5vw,4rem)] font-bold leading-[.98] tracking-tight">Nos <br className="hidden sm:block" />suppléments<span className="text-[#ffb660]">.</span></h1>
+          {showStudio && <div aria-hidden className="h-[43vw] sm:hidden" />}
+          <label className="relative mt-6 flex sm:w-[46%] items-center gap-3 rounded-full bg-white px-5 text-[#12372a] focus-within:ring-4 focus-within:ring-[#ffb660]">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input type="search" aria-label="Rechercher un produit" placeholder="Nom, marque ou format" className="h-13 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#496454]" value={query} onChange={e => setQuery(e.target.value)} />
           </label>
+          {showStudio && <p className="mt-3 text-xs font-medium text-white/90">Emballages illustrés à titre indicatif.</p>}
         </header>
         {/* Filters: one chip per brand found in the products */}
         <div className="relative mt-7 flex flex-wrap items-center gap-2 lg:gap-3" role="group" aria-label="Filtrer par marque">
@@ -128,7 +143,7 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
   return (
     <Tilt max={4} className="h-full rounded-[26px]">
       <article className="group flex h-full flex-col rounded-[22px] border border-line bg-surface p-2.5 shadow-[0_24px_50px_-42px_rgba(18,55,42,.55)] transition-shadow duration-300 hover:shadow-[0_30px_56px_-36px_rgba(18,55,42,.6)] sm:rounded-[26px] sm:p-4">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-sprout-2">
+        <div className="relative aspect-square overflow-hidden rounded-2xl bg-sprout-2">
           {p.hasSheet && <Link href={`/boutique/${p.id}`} aria-hidden tabIndex={-1} className="absolute inset-0 z-10" />}
           <ProductImage p={p} className="h-full w-full object-contain p-4 transition-transform motion-safe:group-hover:scale-105" />
           <AnimatePresence>
@@ -168,6 +183,19 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
 }
 
 export function ProductImage({ p, className, eager = false }: { p: Product; className: string; eager?: boolean }) {
+  const index = conceptIndex(p);
+  if (index >= 0) return (
+    <div className="absolute inset-0 overflow-hidden">
+      <div role="img" aria-label={`Illustration temporaire de ${p.name}, ${p.brand}`}
+        className="absolute inset-0 scale-[1.012] bg-no-repeat transition-transform duration-500 motion-safe:group-hover:scale-105"
+        style={{
+          backgroundImage: "url('/boutique-concepts.webp')",
+          backgroundSize: "300% 300%",
+          backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`,
+        }} />
+      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-[.64rem] font-semibold text-[#274535] sm:bottom-1 sm:px-3 sm:py-1 sm:text-xs">Photo à venir</span>
+    </div>
+  );
   if (!p.imageUrl) {
     const tones = [
       ["#c4dfa7", "#7ca653", "#204832"],

@@ -24,13 +24,14 @@ export function ProductPage({ p }: { p: ProductSheet }) {
         </Link>
       </nav>
       <div className="mt-3 grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-8">
-        <div className="relative flex h-[246px] items-center justify-center overflow-hidden rounded-[28px] bg-sprout-2 sm:h-[440px] lg:sticky lg:top-28 lg:h-[540px]">
+        <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-[28px] bg-sprout-2 lg:sticky lg:top-28">
           <ProductImage p={p} eager className="h-[78%] max-w-[85%] object-contain drop-shadow-xl" />
         </div>
         <div className="min-w-0 rounded-[28px] border border-line bg-surface p-6 sm:p-9">
           <p className="text-[0.8rem] font-bold uppercase tracking-[0.12em] text-leaf-dark">{p.brand}</p>
           <h1 lang="fr" className="mt-1 hyphens-auto break-words font-display text-[2.2rem] font-bold leading-[1.05] sm:text-[3rem]">{p.name}</h1>
           {p.format && <p className="mt-2 text-[#44604f]">{p.format}</p>}
+          {!p.imageUrl && <p className="mt-3 text-sm text-[#44604f]">Photo à venir. L’emballage illustré est provisoire.</p>}
           <p className="mt-5 border-t border-line pt-5 text-2xl font-bold tabular-nums">
             {p.priceCents != null ? <>{formatMoney(p.priceCents)} <span className="text-sm font-medium text-[#44604f]">taxes en sus</span></> : <span className="text-lg font-semibold text-[#44604f]">Prix à venir</span>}
           </p>
