@@ -22,7 +22,7 @@ export default function AboutPage() {
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
       <PageHero kicker="À propos" lines={["Une méthode", "de consultation,"]} accent="devenue une app."
         lead="I AM NUTRITION part du travail fait avec des clients en consultation : évaluer, calculer les besoins, bâtir un plan de repas, puis ajuster. On a transformé cette démarche en application pour que tout le monde y ait accès."
-        primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/fonctionnalites", label: "Voir les fonctionnalités" }}
+        primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/nutrition", label: "Voir le journal alimentaire" }}
         visual={
           <div className="relative mx-auto h-[280px] w-full overflow-hidden rounded-[28px] sm:h-[380px] lg:h-[440px]">
             <div className="hero-breathe absolute inset-0"><Image src={methode} alt="Des mains portionnent un bol de poulet, de grains et de légumes posé sur une balance de cuisine" fill priority placeholder="blur" sizes="(min-width: 1024px) 590px, 94vw" className="object-cover object-[70%_50%]" /></div>

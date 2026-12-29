@@ -26,7 +26,7 @@ export function Pillars() {
           <Card i={0} id="nutrition" kicker="Mange" title="Ton assiette, calculée pour toi"
             text="Calories, protéines, glucides, lipides, eau et fibres selon ton profil et ton objectif. Tu notes tes repas en quelques secondes."
             points={["Journal avec scan du code-barres", "Recettes qui entrent dans ton plan", "Plan de la semaine et épicerie (Premium)"]}
-            link={{ href: "/fonctionnalites", label: "Voir la nutrition" }} Scene={MangeScene} />
+            link={{ href: "/nutrition", label: "Voir la nutrition" }} Scene={MangeScene} />
           <Card i={1} id="exercice" kicker="Bouge" title="Ta séance, au même endroit"
             text="Des exercices expliqués, des programmes prêts à suivre et ta séance du jour. Pas le temps? Trente minutes de marche, ça compte."
             points={["Séances notées en un geste", "Programmes pour tous les niveaux", "Adapté à ton bilan de santé"]}
