@@ -285,3 +285,13 @@ export const ICONS = {
   swap: "M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4",
   stop: "M7 7h10v10H7z",
 };
+
+/** A row of tabs wider than the phone: the one we are on is brought into view, sideways only, never moving the page. */
+export function useActiveInView(at: string) {
+  const row = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = row.current, on = el?.querySelector<HTMLElement>("[aria-current=page]");
+    if (el && on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [at]);
+  return row;
+}

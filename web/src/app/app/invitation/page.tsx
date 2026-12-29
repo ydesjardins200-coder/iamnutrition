@@ -19,7 +19,8 @@ function Invitation() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<"accepted" | "declined" | null>(null);
 
-  useEffect(() => { linkApi.invitation(code).then(setInfo).catch(() => setInfo(null)); }, [code]);
+  // A link cut short has no code: nothing to ask the server.
+  useEffect(() => { if (!code) { setInfo(null); return; } linkApi.invitation(code).then(setInfo).catch(() => setInfo(null)); }, [code]);
 
   if (info === undefined) return <Spinner />;
   if (info === null) return (

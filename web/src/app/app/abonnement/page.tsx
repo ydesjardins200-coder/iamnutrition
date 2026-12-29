@@ -21,7 +21,11 @@ const STATUS: Record<string, [string, string]> = {
 };
 
 const INCLUDED: [string, boolean][] = PREMIUM_LIST.map((p) => [p.label, !p.soon]);
-const MINE: [string, string, string][] = [["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types préparés par I AM NUTRITION", ICONS.plan]];
+const MINE: [string, string, string][] = [
+  ["/app/plans", "Plans de repas et liste d'épicerie", ICONS.planMeal], ["/app/plans-types", "Plans types préparés par I AM NUTRITION", ICONS.plan],
+  ["/app/entrainement", "Séance guidée avec minuterie et records", ICONS.clock], ["/app/entrainement?vue=exercices", "Progression pour chaque exercice", ICONS.progress],
+  ["/app/progres#bilan", "Vitamines et minéraux dans ton bilan", ICONS.check],
+];
 
 function Subscription() {
   const params = useSearchParams();
@@ -80,7 +84,8 @@ function Subscription() {
   if (!status) return <Spinner />;
   const plan = PLANS.find((p) => p.id === status.plan);
   const [label, cls] = STATUS[status.status] ?? [status.status, "bg-spruce/[0.06] text-spruce/70"];
-  const staff = me.premium && !status.premium; // pro/admin access without a subscription
+  const staff = me.premium && !status.premium; // Premium without a subscription: offered by the team, or a pro/team account
+  const offeredPremium = staff && me.roles.length === 0;
 
   return (
     <>
@@ -105,10 +110,10 @@ function Subscription() {
             <span className={`grid h-12 w-12 place-items-center rounded-2xl ${status.premium || staff ? "bg-citrus text-spruce" : "bg-sprout-2 text-leaf-dark"}`}><Ico d={ICONS.plan} size={22} /></span>
             <div>
               <p className={`text-sm ${status.premium || staff ? "text-[#c9e3b8]" : "text-spruce/60"}`}>Ton forfait</p>
-              <p className="font-display text-2xl font-bold">{status.premium ? `Premium${plan ? ` · ${plan.label}` : ""}` : staff ? "Accès professionnel" : "Gratuit"}</p>
+              <p className="font-display text-2xl font-bold">{status.premium ? `Premium${plan ? ` · ${plan.label}` : ""}` : offeredPremium ? "Premium offert" : staff ? "Accès professionnel" : "Gratuit"}</p>
             </div>
           </div>
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${staff ? "bg-[#a6dc8c] text-spruce" : status.premium && status.status === "active" ? "bg-[#a6dc8c] text-spruce" : cls}`}>{staff ? "Inclus" : label}</span>
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${staff ? "bg-[#a6dc8c] text-spruce" : status.premium && status.status === "active" ? "bg-[#a6dc8c] text-spruce" : cls}`}>{offeredPremium ? "Offert" : staff ? "Inclus" : label}</span>
         </div>
         {status.premium && (
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">

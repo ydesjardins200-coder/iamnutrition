@@ -48,6 +48,18 @@ public static class FoodSearchRanking
             .Take(take).Select(c => c.Id).ToList();
     }
 
+    /// <summary>
+    /// Nothing typed yet (choosing a protein in a meal plan): the member's own foods, then Dominic's everyday foods in the order of his list,
+    /// one per entry, then the others. Without this, the shortest names came first: beaver, horse and bear before chicken.
+    /// </summary>
+    public static List<int> Browse(IEnumerable<Candidate> candidates, IReadOnlyList<string> everydayFoods, int take)
+    {
+        var list = candidates.OrderBy(c => c.Extra ? 1 : 0).ThenBy(c => c.Name.Length).ThenBy(c => c.Name, ByName).ThenBy(c => c.Id).ToList();
+        return list.Where(c => c.Mine)
+            .Concat(everydayFoods.Select(e => list.FirstOrDefault(c => !c.Mine && c.NormalizedName.StartsWith(e, StringComparison.Ordinal))).OfType<Candidate>())
+            .Concat(list).Select(c => c.Id).Distinct().Take(take).ToList();
+    }
+
     /// <summary>Where the first word of the query found in the name starts (a name without any of them comes last).</summary>
     private static int EarliestWord(string normalizedName, string[] words)
     {

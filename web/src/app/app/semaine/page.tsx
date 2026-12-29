@@ -190,6 +190,7 @@ export default function StoryPage() {
   const frame = (bg: string, ink: string, children: React.ReactNode) => (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-[#0b2118] sm:items-center sm:py-6">
       <div className={`relative flex h-full w-full max-w-[460px] flex-col overflow-hidden px-6 pb-[calc(16px+env(safe-area-inset-bottom))] pt-[calc(14px+env(safe-area-inset-top))] transition-colors duration-500 sm:h-[min(860px,100%)] sm:rounded-[36px] ${bg} ${ink}`}>
+        <h1 className="sr-only">Ta semaine</h1>
         {children}
       </div>
     </div>

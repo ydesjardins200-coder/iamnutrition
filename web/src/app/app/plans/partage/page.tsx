@@ -13,7 +13,7 @@ function Shared() {
   const [list, setList] = useState<SharedPlanSummary[] | null>(null);
   useEffect(() => { linkApi.sharedPlans().then(setList).catch(() => setList([])); }, []);
   if (!list) return <Spinner />;
-  if (list.length === 0) return <><Back /><p className="text-spruce/70">Aucun plan partagé pour l&apos;instant.</p></>;
+  if (list.length === 0) return <><Back /><PageHead title="Plan partagé" sub="Aucun plan partagé pour l'instant. Quand ton professionnel t'en prépare un, il apparaît ici." /></>;
   return <><Back /><SharedPlans list={list} /></>;
 }
 

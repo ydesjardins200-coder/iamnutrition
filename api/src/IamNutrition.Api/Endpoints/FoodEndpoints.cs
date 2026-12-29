@@ -47,7 +47,14 @@ public static partial class FoodEndpoints
             foreach (var word in norm.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 query = query.Where(f => f.NormalizedName.Contains(word));
             List<FoodDto> list;
-            if (norm.Length == 0)
+            if (norm.Length == 0 && group is not null)
+            {
+                var all = await query.Select(f => new FoodSearchRanking.Candidate(f.Id, f.NormalizedName, f.Name, f.OwnerProfileId != null, f.Source == ExtraFoodSeeder.Source)).ToListAsync();
+                var ids = FoodSearchRanking.Browse(all, engine.Settings.EverydayFoods, n);
+                var rows = await db.Foods.AsNoTracking().Where(f => ids.Contains(f.Id)).ToDictionaryAsync(f => f.Id);
+                list = ids.Where(rows.ContainsKey).Select(id => ToDto(rows[id])).ToList();
+            }
+            else if (norm.Length == 0)
             {
                 // No query: the first foods by name, as before.
                 list = await query

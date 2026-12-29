@@ -68,7 +68,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
               <div role="tablist" aria-label="Jour" className="flex min-w-max gap-1.5">
                 {plan.days.map((x) => (
                   <button key={x.dayIndex} type="button" role="tab" aria-selected={day === x.dayIndex} onClick={() => setDay(x.dayIndex)}
-                    className={`min-h-11 rounded-xl px-3.5 text-sm font-semibold transition ${day === x.dayIndex ? "bg-leaf text-white shadow" : "bg-white/80 text-spruce/70 hover:bg-white"}`}>
+                    className={`min-h-11 rounded-xl px-3.5 text-sm font-semibold transition ${day === x.dayIndex ? "bg-leaf-dark text-white shadow" : "bg-white/80 text-spruce/70 hover:bg-white"}`}>
                     {DAYS[x.dayIndex].slice(0, 3)}<span className="ml-1 text-xs opacity-75">{nf0.format(x.totals.kcal)}</span>
                   </button>
                 ))}
