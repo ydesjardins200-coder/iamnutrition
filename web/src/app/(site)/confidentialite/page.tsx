@@ -63,7 +63,7 @@ export default function PrivacyPage() {
         <p>
           Pour que tu puisses voir ta journée et noter un repas sans Internet, l&apos;application garde sur ton appareil, dans ton navigateur
           seulement : ton prénom et ton forfait, ta dernière journée consultée (les aliments notés et tes cibles), les aliments que tu as déjà
-          vus, et les repas notés sans réseau en attente d&apos;envoi. Tout est effacé quand tu te déconnectes ou si un autre compte se connecte
+          vus, les repas notés sans réseau en attente d&apos;envoi, et ta séance guidée en cours (séries, répétitions et charges). Tout est effacé quand tu te déconnectes ou si un autre compte se connecte
           sur le même appareil. Ton poids, tes habitudes et tes plans ne sont pas gardés sur l&apos;appareil. Sur un appareil partagé,
           déconnecte-toi après usage.
         </p>

@@ -8,6 +8,7 @@ import { unitLabel } from "@/lib/format";
 import { MICRO_INFO } from "@/lib/micronutrients";
 import { ICONS, Ico, fmtWeightDelta, nf0, nf1, useMounted } from "./ui";
 import { upgradeHref } from "@/lib/carry";
+import { LockLink } from "./PremiumPrompts";
 
 /** The days of the week that count: all seven, or from the member's first day in a first week. */
 const countable = (r: WeekRecap) => Array.from({ length: 7 }, (_, i) => addDays(r.from, i)).filter((d) => !r.since || d >= r.since);
@@ -131,7 +132,7 @@ export function WeekRecapCard({ unit, compact = false }: { unit: UnitSystem; com
           <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-spruce/20 bg-white/70 p-4">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-leaf-dark"><Ico d={ICONS.lock} size={20} /></span>
             <p className="min-w-[200px] flex-1 text-sm text-spruce/75">Avec Premium, vois si tu manges assez de fer, de calcium, de vitamine D et des autres, et quels aliments ajouter quand il t&apos;en manque.</p>
-            <Link href={upgradeHref("vitamines", "/app/progres")} className="btn-primary min-h-11 !px-5">Voir Premium</Link>
+            <LockLink moment="micronutrients" href={upgradeHref("vitamines", "/app/progres")} className="btn-primary min-h-11 !px-5">Voir Premium</LockLink>
           </div>
         </div>
       )}

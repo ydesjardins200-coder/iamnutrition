@@ -96,9 +96,14 @@ public sealed class WorkoutLogEntry
     public int? Sets { get; set; }
     public int? Amount { get; set; }
     public double? WeightKg { get; set; }
+    /// <summary>Set by set, when noted in a guided session. Sets, Amount and WeightKg then sum it up: how many, the average, the heaviest. Null = noted as a whole.</summary>
+    public List<LoggedSet>? SetLog { get; set; }
     public double Minutes { get; set; }
     public double Kcal { get; set; }
     /// <summary>The plan row this entry checks off ("Fait" on the planned session). Null = added freely.</summary>
     public Guid? PlanItemId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>One set done: reps, seconds or minutes (the exercise's measure), and the load if there was one.</summary>
+public sealed record LoggedSet(int Amount, double? WeightKg);

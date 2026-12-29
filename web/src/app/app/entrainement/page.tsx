@@ -6,12 +6,14 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, Toast, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { LockLink } from "@/components/app/PremiumPrompts";
 import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
 import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { kgToLb } from "@/lib/format";
 import { upgradeHref } from "@/lib/carry";
+import { savedSession, sendLeftovers } from "@/lib/session";
 import {
   EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, trainingApi,
   type ExerciseInfo, type ExerciseKind, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
@@ -50,6 +52,7 @@ function Training() {
 // ---------- Ma journée ----------
 
 function Day({ autoAdd }: { autoAdd: boolean }) {
+  const { me } = useMe();
   const [date, setDate] = useState(todayISO());
   const [day, setDay] = useState<TrainingDay | null>(null);
   const [unit, setUnit] = useState<UnitSystem>("Imperial");
@@ -58,11 +61,15 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
   const [draft, setDraft] = useState<{ exercise: ExerciseInfo; entry?: WorkoutEntry } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const today = todayISO();
+  /** A guided session left on the way, on this phone. */
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(savedSession(today) !== null), [today]);
 
   const load = useCallback(() => {
     trainingApi.day(date).then((d) => { setDay(d); setError(null); }).catch(() => setError("Impossible de charger ta journée."));
   }, [date]);
   useEffect(() => { setDay(null); load(); }, [load]);
+  useEffect(() => { sendLeftovers(today).then((sent) => { if (sent) { setStarted(false); load(); } }); }, [today, load]);
   useEffect(() => { api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {}); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toast]);
 
@@ -101,8 +108,13 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                   <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d4f7a]">Séance prévue · {day.planName}</p>
                   <h2 id="seance" className="font-display text-xl font-bold">{left === 0 ? "Séance terminée. Bravo!" : `${planned.length - left} sur ${planned.length} fait${planned.length - left > 1 ? "s" : ""}`}</h2>
                 </div>
-                {left > 0 && <button type="button" onClick={() => act(trainingApi.sessionDone(date), "Séance notée")} className="btn-primary min-h-11 !bg-[#1d4f7a] hover:!bg-spruce"><Ico d={ICONS.check} size={18} />Tout est fait</button>}
+                {left > 0 && <button type="button" onClick={() => act(trainingApi.sessionDone(date), "Séance notée")} className={date === today ? "btn-ghost min-h-11 border-spruce/15 bg-white" : "btn-primary min-h-11 !bg-[#1d4f7a] hover:!bg-spruce"}><Ico d={ICONS.check} size={18} />Tout est fait</button>}
               </div>
+              {left > 0 && date === today && (
+                <Link href="/app/entrainement/seance" className="btn-primary mt-4 min-h-12 w-full justify-center !bg-[#1d4f7a] hover:!bg-spruce">
+                  <Ico d={can(me, "guided-session") ? ICONS.clock : ICONS.lock} size={18} />{started ? "Continuer la séance guidée" : "Démarrer la séance guidée"}
+                </Link>
+              )}
               <ul className="mt-4 flex flex-col gap-2">
                 {planned.map(({ item, entryId }) => (
                   <li key={item.id} className={`flex items-center gap-3 rounded-2xl p-2.5 ${entryId ? "bg-[#e3f0fa]" : "bg-paper"}`}>
@@ -255,7 +267,7 @@ function MyPlans() {
   }
 
   if (!allowed) return (
-    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<Link href={upgradeHref("plans-entrainement", "/app/entrainement")} className="btn-primary min-h-11">Voir Premium</Link>}>
+    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<LockLink moment="create-program" href={upgradeHref("plans-entrainement", "/app/entrainement")} className="btn-primary min-h-11">Voir Premium</LockLink>}>
       Crée ta semaine d&apos;entraînement, jour par jour. En attendant, les programmes gratuits sont ouverts à tous.
     </EmptyState>
   );

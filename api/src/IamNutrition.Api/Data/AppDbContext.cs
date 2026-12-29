@@ -35,6 +35,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<CommerceEvent> CommerceEvents => Set<CommerceEvent>();
+    public DbSet<PremiumPrompt> PremiumPrompts => Set<PremiumPrompt>();
+    public DbSet<PromptSettingsRow> PromptSettings => Set<PromptSettingsRow>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
@@ -313,6 +316,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<CommerceEvent>(e =>
+        {
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasIndex(x => new { x.Name, x.At });
+            e.HasIndex(x => x.Source);
+            e.Property(x => x.Key).HasMaxLength(160);
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.Property(x => x.Source).HasMaxLength(100);
+            e.Property(x => x.Plan).HasMaxLength(12);
+            e.Property(x => x.Payment).HasMaxLength(100);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<PremiumPrompt>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.Key });
+            e.Property(x => x.Key).HasMaxLength(24);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PromptSettingsRow>(e => e.Property(x => x.Id).ValueGeneratedNever());
+
         b.Entity<Exercise>(e =>
         {
             e.Property(x => x.Name).HasMaxLength(120);
@@ -362,6 +386,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(x => new { x.ProfileId, x.Date });
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SetLog).HasColumnType("jsonb").HasConversion(
+                v => v == null ? null : System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                v => v == null ? null : System.Text.Json.JsonSerializer.Deserialize<List<LoggedSet>>(v, (System.Text.Json.JsonSerializerOptions?)null),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<LoggedSet>?>(
+                    (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+                    v => v == null ? 0 : v.Aggregate(0, (h, x) => HashCode.Combine(h, x)),
+                    v => v == null ? null : v.ToList()));
         });
 
         b.Entity<Ad>(e =>

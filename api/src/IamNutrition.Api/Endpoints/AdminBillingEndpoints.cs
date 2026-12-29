@@ -74,7 +74,7 @@ public static class AdminBillingEndpoints
                 // Read again in the member's turn: it may have ended, or the account may be gone, while waiting.
                 if (await FollowedAsync(db, id) is { } followed)
                 {
-                    await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(followed.StripeSubscriptionId!, now: true));
+                    await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(followed.StripeSubscriptionId!, now: true), opt.Value.Prices);
                     await AdminEndpoints.AuditAsync(db, http, "billing.cancel", user.Email ?? "", $"tout de suite, avec le remboursement · {reason}");
                 }
                 return Results.Ok(after);
@@ -97,7 +97,7 @@ public static class AdminBillingEndpoints
                 var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id, ct);
                 if (user is null || sub?.StripeSubscriptionId is not { Length: > 0 } sid) return Results.NotFound();
                 if (sub.Status == "canceled") return Results.Problem("Cet abonnement est déjà terminé.", statusCode: 409);
-                try { await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(sid, r.Now, ct)); }
+                try { await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(sid, r.Now, ct), opt.Value.Prices); }
                 catch (StripeException e) { return Results.Problem($"Stripe a refusé l'annulation : {e.StripeError?.Message ?? "erreur inconnue"}", statusCode: 502); }
                 await AdminEndpoints.AuditAsync(db, http, "billing.cancel", user.Email ?? "", $"{(r.Now ? "tout de suite" : "à la fin de la période payée")} · {reason}");
                 return Results.NoContent();
@@ -113,7 +113,7 @@ public static class AdminBillingEndpoints
                 var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id, ct);
                 if (user is null || sub?.StripeSubscriptionId is not { Length: > 0 } sid) return Results.NotFound();
                 if (!sub.CancelAtPeriodEnd || sub.Status == "canceled") return Results.Problem("Il n'y a pas d'annulation à défaire.", statusCode: 409);
-                try { await BillingEndpoints.SyncAsync(db, await billing.ResumeAsync(sid, ct)); }
+                try { await BillingEndpoints.SyncAsync(db, await billing.ResumeAsync(sid, ct), opt.Value.Prices); }
                 catch (StripeException e) { return Results.Problem($"Stripe a refusé : {e.StripeError?.Message ?? "erreur inconnue"}", statusCode: 502); }
                 await AdminEndpoints.AuditAsync(db, http, "billing.resume", user.Email ?? "");
                 return Results.NoContent();

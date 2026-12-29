@@ -5,7 +5,8 @@ namespace IamNutrition.Api.Prompts;
 /// <summary>
 /// A moment when Premium can be mentioned. Feature: what it is about; it is only shown while that feature is locked for the member, so moving
 /// a feature to Free in Admin › Forfaits silences its invitations. Wanted / Back: the lock's name and the page to return to once paid
-/// (web/src/lib/carry.ts, upgradeHref). Asked: the member opened the feature themselves; otherwise it comes after something they did.
+/// (web/src/lib/carry.ts, upgradeHref). Asked: the member opened the feature themselves and met its lock, which is always there: it is only counted.
+/// The others come by themselves, after something the member did.
 /// </summary>
 public sealed record PromptMoment(string Key, string Text, string Feature, string Wanted, string Back, bool Asked = false);
 
@@ -36,16 +37,17 @@ public sealed record PromptSettings
 public static class PromptRules
 {
     public const string FirstMeal = "first-meal", ThreeDays = "three-days", FirstActivity = "first-activity", SevenDays = "seven-days";
-    public const string CreateProgram = "create-program", Micronutrients = "micronutrients", MealPlanning = "meal-planning";
+    public const string CreateProgram = "create-program", GuidedSession = "guided-session", Micronutrients = "micronutrients", MealPlanning = "meal-planning";
 
-    /// <summary>Texts from Yan's brief (29 December 2026). In order: the furthest the member has come goes first.</summary>
+    /// <summary>Texts from Yan's brief (29 December 2026; the one about programs reworded with him: they are the same for everyone). In order: the furthest the member has come goes first.</summary>
     public static readonly PromptMoment[] All =
     [
         new(SevenDays, "Découvre les détails de ta progression.", Features.Micronutrients, "vitamines", "/app/progres"),
         new(ThreeDays, "Prépare le reste de ta semaine avec Premium.", Features.MealPlans, "plans", "/app/plans"),
-        new(FirstActivity, "Découvre un programme adapté à ton rythme.", Features.TrainingPrograms, "programme", "/app/entrainement"),
+        new(FirstActivity, "Découvre un programme pour continuer sur ta lancée.", Features.TrainingPrograms, "programme", "/app/entrainement"),
         new(FirstMeal, "Et si tes prochains repas étaient déjà planifiés?", Features.MealPlans, "plans", "/app/plans"),
         new(CreateProgram, "Construis ta semaine d'entraînement.", Features.TrainingPlans, "plans-entrainement", "/app/entrainement", Asked: true),
+        new(GuidedSession, "Laisse-toi guider, une série à la fois.", Features.GuidedSession, "seance", "/app/entrainement", Asked: true),
         new(Micronutrients, "Explore tes vitamines et minéraux.", Features.Micronutrients, "vitamines", "/app/progres", Asked: true),
         new(MealPlanning, "Génère ta liste d'épicerie.", Features.MealPlans, "plans", "/app/plans", Asked: true),
     ];
@@ -65,14 +67,6 @@ public static class PromptRules
         if (seen.Any(x => byItself.Any(y => y.Key == x.Key) && Within(x.LastShownOn, today, s.GapDays)) || seen.Any(x => Within(x.DismissedOn, today, s.GapDays))) return null;
         return byItself.FirstOrDefault(x => m.Locked.Contains(x.Feature) && Reached(x.Key, m, today, s)
             && !seen.Any(y => y.Key == x.Key && (y.DismissedOn is not null || y.ClickedOn is not null || y.DaysShown >= s.MaxDaysShown)));
-    }
-
-    /// <summary>The invitation of a feature the member just opened. Not held back by the others, only by its own refusal.</summary>
-    public static PromptMoment? For(string key, PromptMember m, IReadOnlyCollection<PromptSeen> seen, DateOnly today, PromptSettings s)
-    {
-        if (!s.Enabled || m.Paying) return null;
-        var moment = All.FirstOrDefault(x => x.Asked && x.Key == key);
-        return moment is not null && m.Locked.Contains(moment.Feature) && !seen.Any(x => x.Key == key && Within(x.DismissedOn, today, s.PauseDays)) ? moment : null;
     }
 
     private static bool Reached(string key, PromptMember m, DateOnly today, PromptSettings s) => key switch

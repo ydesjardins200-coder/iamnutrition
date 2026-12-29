@@ -6,7 +6,7 @@ import type { Dashboard, Food, JournalDay, JournalEntry, Me, MealDay, MealType, 
  *
  * Kept on this device (localStorage, this browser only), and erased at logout or when another account signs in:
  * the account summary (/api/me), the last day seen (journal and Aujourd'hui), foods already seen (names and values),
- * and the adds waiting to be sent. Nothing else: weight, habits, plans and the rest stay on the server.
+ * the adds waiting to be sent, and the guided session under way (lib/session.ts, same prefix). Nothing else: weight, habits, plans and the rest stay on the server.
  * Disclosed in the privacy policy (Law 25).
  */
 const P = "iam.off.";

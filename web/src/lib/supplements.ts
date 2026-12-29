@@ -34,3 +34,12 @@ export const SUPPLEMENT_PRODUCTS: Product[] = [
 export const FALLBACK_JAR: StaticImageData = proteine;
 /** True when the product shows the temporary jar (no uploaded photo, and not the Protéine itself). */
 export const photoPending = (x: Product) => !x.imageUrl && x.id !== "proteine";
+
+/** The temporary studio sheet (/boutique-concepts.webp) is a fixed 3 by 3 grid: never the order of the catalog. */
+const CONCEPTS = ["proteine", "greens", "electrolytes", "pre-entrainement", "creatine", "esto-control", "probio-7", "cool-down", "synermag"];
+/** Place of a product on that sheet, or -1: it has a real photo, or the team changed its name or brand (the drawing would lie). */
+export function conceptIndex(p: Product): number {
+  const source = p.imageUrl ? undefined : SUPPLEMENT_PRODUCTS.find((x) => x.id === p.id);
+  return source && source.brand === p.brand && source.name === p.name ? CONCEPTS.indexOf(p.id) : -1;
+}
+export const hasConcept = (p: Product) => conceptIndex(p) >= 0;

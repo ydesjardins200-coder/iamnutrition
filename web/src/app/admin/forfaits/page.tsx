@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton } from "@/components/app/ui";
+import { PromptsAdmin } from "@/components/admin/PromptsAdmin";
 import { adminApi, type FeatureSettingDto } from "@/lib/api";
 
 /** Free or Premium, feature by feature, and the daily limits of the AI features. Prices stay in Stripe. */
@@ -35,6 +36,7 @@ export default function PlansAccessPage() {
           {list.map((f) => <FeatureRow key={f.code} f={f} saved={saved === f.code} onSave={(p, l) => save(f, p, l)} />)}
         </ul>
       )}
+      <PromptsAdmin />
       <p className="mt-5 text-sm text-spruce/60">Chaque changement est inscrit au <Link href="/admin/journal" className="font-semibold text-leaf underline">journal des actions</Link>.</p>
     </>
   );

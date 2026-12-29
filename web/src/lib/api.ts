@@ -1,4 +1,4 @@
-import { markMember } from "./carry";
+import { markMember, type WantedKey } from "./carry";
 import { PENDING, isNetworkError, offline, pendingEntry, setNetworkDown, type PendingAdd } from "./offline";
 import type { ProductSheet } from "./server";
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
@@ -57,7 +57,7 @@ export interface Me {
   /** Features whose provider is switched off on the server (no key yet): hidden, never shown as a lock. */
   off?: string[];
 }
-export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "micronutrients";
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "guided-session" | "micronutrients";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 /** Is the feature switched on at all? A feature that is off is hidden for everyone: a lock would sell something that does not work. */
@@ -569,6 +569,11 @@ export const api = {
   shopCheckout: (items: ShopItem[], from?: "app", elements = false) =>
     request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
   /** Compte: reminder emails about a payment or an order left unfinished (on until the member says no). */
+  /** Today's invitation to Premium, or undefined: most days there is none. */
+  nextPrompt: (today: string) => request<PremiumPrompt | undefined>(`/prompts/next?today=${today}`),
+  notePrompt: (key: string, what: "view" | "click" | "dismiss", today: string) => request<void>(`/prompts/${key}/${what}?today=${today}`, { method: "POST" }),
+  promptPreference: () => request<PromptPreference>("/prompts/preference"),
+  setPromptPreference: (on: boolean) => request<PromptPreference>("/prompts/preference", { method: "PUT", body: json({ on }) }),
   emailReminders: () => request<{ reminders: boolean }>("/account/email-reminders"),
   setEmailReminders: (reminders: boolean) => request<{ reminders: boolean }>("/account/email-reminders", { method: "PUT", body: json({ reminders }) }),
   /** Public: the link at the bottom of a reminder email (no login). Always answers the same way. */
@@ -668,7 +673,22 @@ export interface ErrorReport {
  * How far the accounts created in the last `days` days went (counts only; testers, team and pros left out).
  * Each count is out of signedUp, except matureBack, out of mature: the accounts of 14 days or more.
  */
-export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number }
+export interface AdminFunnel { days: number; signedUp: number; profile: number; firstFood: number; secondDay: number; checkout: number; premium: number; mature: number; matureBack: number; shopCheckout?: number }
+export interface JourneyStats { started: number; finished: number; purchases: number; collectedCents: number; refundedCents: number; failed: number }
+/** Money and subscriptions over a period. Collected and refunded: before taxes. mrr: monthly value of the running subscriptions, not money received. */
+export interface AdminCommerce {
+  days: number; since: string | null; testMode: boolean; mrr: number; arr: number; revenuePerSubscriber: number | null; subscribers: number;
+  premium: JourneyStats; shop: JourneyStats; plans: { plan: Plan; purchases: number }[];
+  renewals: number; changes: number; cancellations: number; reactivations: number; expirations: number;
+  /** Subscriptions ended in the period. rate: % of all those that ran at some point in it. asked: the member had asked to stop. */
+  churn: { ended: number; asked: number; rate: number | null; plans: { plan: Plan; running: number; ended: number }[] };
+}
+/** An invitation to Premium: wanted and back go to upgradeHref (lib/carry.ts). */
+export interface PremiumPrompt { key: string; text: string; wanted: WantedKey; back: string }
+/** on: the member accepts them. enabled: the team turned them on. */
+export interface PromptPreference { on: boolean; enabled: boolean }
+/** Members, not views. asked: the lock of a feature they opened. premium: paid the day they followed it, or later. */
+export interface AdminPrompts { enabled: boolean; gapDays: number; pauseDays: number; optedOut: number; results: { key: string; text: string; asked: boolean; shown: number; clicked: number; dismissed: number; premium: number }[] }
 /** Who comes back after signing up: of the `eligible` accounts (old enough), `back` were active in the day or the week that starts on `day`. */
 export interface RetentionMark { day: number; eligible: number; back: number }
 export interface AdminRetention { from: string; to: string; by: "week" | "month"; size: number; marks: RetentionMark[]; cohorts: { start: string; size: number; marks: RetentionMark[] }[] }
@@ -725,7 +745,10 @@ export const adminApi = {
   dashboard: () => request<AdminDashboard>("/admin/dashboard"),
   errors: () => request<ErrorReport[]>("/admin/errors"),
   resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
+  commerce: (days: 7 | 30 | 90) => request<AdminCommerce>(`/admin/commerce?days=${days}`),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
+  prompts: () => request<AdminPrompts>("/admin/prompts"),
+  setPrompts: (s: { enabled: boolean; gapDays: number; pauseDays: number }) => request<AdminPrompts>("/admin/prompts", { method: "PUT", body: json(s) }),
   retention: (from: string, to: string) => request<AdminRetention>(`/admin/retention?from=${from}&to=${to}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
@@ -762,6 +785,8 @@ export interface AdminShopProduct { id: string; name: string; brand: string; for
 export interface AdminSheet { description: string | null; ingredients: string | null; directions: string | null; warnings: string | null; npn: string | null; on: boolean }
 export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
 export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position" | "sheet">;
+/** Invented prices to try the payment (Stripe in test mode only): how many products carry one, and the delivery. */
+export interface ShopTrialPrices { allowed: boolean; count: number; shipping: boolean }
 /** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
 export interface AdminShopOrder {
   id: string; at: string; number: string | null; customerName: string | null; email: string | null;
@@ -777,6 +802,8 @@ export const shopAdminApi = {
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
   saveSheet: (id: string, s: AdminSheet) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}/sheet`, { method: "PUT", body: json(s) }),
   order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
+  trialPrices: () => request<ShopTrialPrices>("/admin/shop/trial-prices"),
+  setTrialPrices: (on: boolean) => request<ShopTrialPrices>("/admin/shop/trial-prices", { method: "PUT", body: json({ on }) }),
   settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),
 };
 

@@ -49,7 +49,7 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
     private static object InvoicePaid(string id, string customer, long subtotal, bool shop = false) => new
     {
         id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "invoice.paid", livemode = false, pending_webhooks = 1,
-        data = new { @object = new { id, @object = "invoice", customer, subtotal, total = subtotal, status = "paid", metadata = shop ? new Dictionary<string, string> { ["kind"] = "shop" } : new Dictionary<string, string>() } },
+        data = new { @object = new { id, @object = "invoice", customer, subtotal, total = subtotal, amount_paid = Math.Max(0, subtotal), status = "paid", billing_reason = shop ? "manual" : "subscription_cycle", metadata = shop ? new Dictionary<string, string> { ["kind"] = "shop" } : new Dictionary<string, string>() } },
     };
 
     private static object ShopSession(string id, string customer, long subtotal) => new
@@ -152,6 +152,37 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
         id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type, livemode = false, pending_webhooks = 1,
         data = new { @object = type == "charge.refunded" ? (object)new { id = charge, @object = "charge" } : new { id = "re_1", @object = "refund", charge } },
     };
+
+    [Fact]
+    public async Task A_refund_told_before_the_payment_leaves_no_commission_and_a_handmade_invoice_earns_none()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 20, shopRatePct = 10 })).EnsureSuccessStatusCode();
+        try
+        {
+            var (pro, _, _) = await AccountAsync("Marc Avance");
+            var (member, _, customer) = await AccountAsync();
+            var code = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("code").GetString();
+            (await member.PostAsJsonAsync("/api/account/promo", new { code })).EnsureSuccessStatusCode();
+            async Task<long> Owed() => (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned").GetProperty("owedCents").GetInt64();
+
+            foreach (var (payment, sale, notice) in new[] { ("ch_early1", "in_early", InvoicePaid("in_early", customer, 7999)), ("ch_early2", "cs_early", ShopSession("cs_early", customer, 10000)) })
+            {
+                factory.Billing.AddPayment(customer, payment, 9197);
+                factory.Billing.Sources[payment] = sale;
+                factory.Billing.SetRefunded(payment, 9197);
+                (await WebhookAsync(new { id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "charge.refunded", livemode = false, pending_webhooks = 1, data = new { @object = new { id = payment, @object = "charge", customer } } })).EnsureSuccessStatusCode();
+                (await WebhookAsync(notice)).EnsureSuccessStatusCode();
+                (await WebhookAsync(notice)).EnsureSuccessStatusCode();
+                Assert.Equal(0, await Owed());
+            }
+            (await WebhookAsync(new { id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "invoice.paid", livemode = false, pending_webhooks = 1,
+                data = new { @object = new { id = "in_hand", @object = "invoice", customer, subtotal = 5000, total = 5000, amount_paid = 5000, status = "paid", billing_reason = "manual", metadata = new Dictionary<string, string>() } } })).EnsureSuccessStatusCode();
+            Assert.Equal(0, await Owed());
+        }
+        finally { (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode(); }
+    }
 
     [Fact]
     public async Task A_refund_takes_the_commission_back_in_proportion_even_after_the_payout()

@@ -8,6 +8,7 @@ import { contentApi, shopAdminApi, type AdminSheet, type AdminShop, type AdminSh
 import { compressImage } from "@/lib/compressImage";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
+import { TrialPrices } from "@/components/admin/TrialPrices";
 
 const input = "mt-1.5 block h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-base outline-none focus:border-leaf";
 /** "59,99" → 5999; empty → null (not decided); anything else → undefined (invalid). */
@@ -26,6 +27,8 @@ export default function AdminShopPage() {
   const [open, setOpen] = useState<string | null>(null);
   /** Text typed in a product's page and not saved yet: saving the price must not close the panel and lose it. */
   const [writing, setWriting] = useState(false);
+  /** Counts the changes of invented prices: the delivery form then starts again from what is saved. */
+  const [trial, setTrial] = useState(0);
   const load = useCallback(() => shopAdminApi.get().then(setShop).catch(() => setError("Impossible de charger la boutique.")), []);
   useEffect(() => { load(); }, [load]);
 
@@ -57,6 +60,8 @@ export default function AdminShopPage() {
           : <><strong>La boutique est ouverte.</strong> {noPrice > 0 ? `${noPrice} produit${noPrice > 1 ? "s" : ""} sans prix : affiché${noPrice > 1 ? "s" : ""} « Prix à venir », pas achetable${noPrice > 1 ? "s" : ""}.` : "Tous les produits en vente ont un prix."}</>}</span>
       </p>
 
+      <TrialPrices shop={shop} onChanged={async () => { await load(); setTrial((n) => n + 1); }} />
+
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <section aria-labelledby="produits" className="rounded-[24px] bg-white ring-1 ring-spruce/[0.05]">
           <h2 id="produits" className="px-5 pt-4 font-display text-lg font-bold sm:px-6">Produits</h2>
@@ -84,7 +89,7 @@ export default function AdminShopPage() {
           </div>
         </section>
 
-        <Shipping shop={shop} onSaved={load} />
+        <Shipping key={trial} shop={shop} onSaved={load} />
       </div>
     </>
   );

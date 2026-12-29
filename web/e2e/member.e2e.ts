@@ -493,6 +493,98 @@ test("entraînement : mon plan, séance cochée, activité libre et calories", a
   await expectNoOverflow(page);
 });
 
+/** A plan followed today: squats (2 sets, with a dumbbell or not) then a plank (1 × 5 s). */
+async function planToday(req: import("@playwright/test").APIRequestContext) {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const dayIndex = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
+  const plan = await (await req.post("/api/training/plans", { data: { name: "Force maison" } })).json();
+  const id = (name: string) => Number(sql(`select "Id" from "Exercises" where "Name"='${name}'`));
+  const loaded = Number(sql(`select "Id" from "Exercises" where "Equipment"='Dumbbells' and "Measure"='Reps' and "IsActive" order by "Id" limit 1`));
+  for (const [exerciseId, sets, amount] of [[loaded, 2, 10], [id("Planche"), 1, 5]] as const)
+    expect((await req.post(`/api/training/plans/${plan.id}/items`, { data: { dayIndex, exerciseId, sets, amount, restSeconds: 60 } })).ok()).toBeTruthy();
+  await req.post(`/api/training/plans/${plan.id}/follow`);
+  return { today, loaded };
+}
+
+test("séance guidée : série par série, repos, record, reprise après un rechargement et bilan", async ({ page }) => {
+  makePremium(await member(page.request, "guidee", { unitSystem: "Imperial" }));
+  const { today, loaded } = await planToday(page.request);
+  // Three days ago, by hand: 3 × 10 at 40 lb.
+  const past = new Date(Date.parse(`${today}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+  expect((await page.request.post("/api/training/entries", { data: { date: past, exerciseId: loaded, sets: 3, amount: 10, weightKg: 18.14 } })).ok()).toBeTruthy();
+
+  await page.goto("/app/entrainement");
+  await page.getByRole("link", { name: "Démarrer la séance guidée" }).click();
+  await expect(page).toHaveURL(/\/app\/entrainement\/seance/);
+  await expect(page.getByRole("heading", { name: /2 exercices/ })).toBeVisible();
+  await expect(page.getByText("La dernière fois : 3 × 10 à 40 lb")).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Commencer" }).click();
+
+  // The fields start with last time's load. Five pounds more.
+  await expect(page.getByText("Série 1 sur 2")).toBeVisible();
+  await expect(page.getByLabel("Charge", { exact: true }).getByRole("textbox")).toHaveValue("40");
+  await page.getByRole("button", { name: "Charge : plus" }).click();
+  await page.getByRole("button", { name: "Série faite" }).click();
+  // The rest starts by itself and survives a reload.
+  await expect(page.getByRole("timer")).toHaveText(/0:5\d|1:00/);
+  await expectNoOverflow(page);
+  await page.reload();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await expect(page.getByText(/Série 2 sur 2/)).toBeVisible();
+  await page.getByRole("button", { name: "Je suis prêt" }).click();
+  await expect(page.getByLabel("Charge", { exact: true }).getByRole("textbox")).toHaveValue("45");
+  await page.getByRole("button", { name: "Série faite" }).click();
+  await expect(page.getByText("Nouveau record!")).toBeVisible();
+  await page.getByRole("button", { name: "Je suis prêt" }).click();
+
+  // A timed exercise runs on its own.
+  await expect(page.getByRole("heading", { name: "Planche" })).toBeVisible();
+  await page.getByRole("button", { name: "Démarrer" }).click();
+  await expect(page.getByRole("heading", { name: "Bravo!" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/45\slb\. Avant : 40\./)).toBeVisible();
+  await expect(page.getByText("2 × 10 à 45 lb")).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole("link", { name: "Voir ma journée" }).click();
+  await expect(page.getByRole("heading", { name: "Séance terminée. Bravo!" })).toBeVisible();
+  const day = await (await page.request.get(`/api/training/day/${today}`)).json();
+  expect(day.entries.map((e: { sets: number; amount: number }) => [e.sets, e.amount])).toEqual([[2, 10], [1, 5]]);
+});
+
+test("séance guidée : sans réseau, la séance reste sur le téléphone et part ensuite", async ({ page }) => {
+  makePremium(await member(page.request, "horsligne"));
+  const { today } = await planToday(page.request);
+  await page.goto("/app/entrainement/seance");
+  await page.getByRole("button", { name: "Commencer" }).click();
+  await page.route("**/api/training/session/entries", (r) => r.abort());
+  await page.getByRole("button", { name: "Série faite" }).click();
+  await page.getByRole("button", { name: "Je suis prêt" }).click();
+  await page.getByRole("button", { name: "Série faite" }).click();
+  await expect(page.getByText(/Pas de réseau/)).toBeVisible();
+  await page.getByRole("button", { name: "Je suis prêt" }).click();
+  await page.getByRole("button", { name: "Passer cet exercice" }).click();
+  await expect(page.getByText(/1 exercice à enregistrer/)).toBeVisible();
+  // Closed there, opened again with the network: the training page sends what was left.
+  await page.unroute("**/api/training/session/entries");
+  await page.goto("/app/entrainement");
+  await expect(page.getByText("1 sur 2 fait")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("iam.off.seance"))).toBeNull();
+  expect((await (await page.request.get(`/api/training/day/${today}`)).json()).entries).toHaveLength(1);
+});
+
+test("séance guidée : cadenas pour un membre gratuit, qui note toujours sa séance à la main", async ({ page }) => {
+  await member(page.request, "seancegratuite");
+  await planToday(page.request);
+  await page.goto("/app/entrainement");
+  await page.getByRole("link", { name: "Démarrer la séance guidée" }).click();
+  await expect(page.getByRole("heading", { name: "La séance guidée, avec Premium" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Voir Premium" })).toHaveAttribute("href", /seance/);
+  await expectNoOverflow(page);
+  await page.getByRole("link", { name: /Noter ma séance à la main/ }).click();
+  await page.getByRole("button", { name: "Tout est fait" }).click();
+  await expect(page.getByRole("heading", { name: "Séance terminée. Bravo!" })).toBeVisible();
+});
+
 test("produits : la boutique dans l'app ouvre le panier", async ({ page }) => {
   await member(page.request, "produits");
   await page.goto("/app/produits");

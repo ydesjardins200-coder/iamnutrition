@@ -143,7 +143,7 @@ public static class AccountEndpoints
                 journal = await db.FoodLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
                     .Select(x => new { x.Date, meal = x.Meal.ToString(), food = x.Food!.Name, x.Quantity, unit = x.Food.Unit.ToString() }).ToListAsync(),
                 trainingJournal = await db.WorkoutLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
-                    .Select(x => new { x.Date, exercise = x.Exercise!.Name, x.Sets, x.Amount, x.WeightKg, x.Minutes, x.Kcal }).ToListAsync(),
+                    .Select(x => new { x.Date, exercise = x.Exercise!.Name, x.Sets, x.Amount, x.WeightKg, x.SetLog, x.Minutes, x.Kcal }).ToListAsync(),
                 trainingPlans = await db.WorkoutPlans.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
                     .Select(x => new { x.Name, x.Notes, items = x.Items.OrderBy(i => i.DayIndex).ThenBy(i => i.Position).Select(i => new { i.DayIndex, exercise = i.Exercise!.Name, i.Sets, i.Amount, i.RestSeconds, i.Note }) }).ToListAsync(),
                 weights = await db.WeightLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)
@@ -240,6 +240,9 @@ public static class AccountEndpoints
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
     internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
     {
+        // The amounts stay, without the person. Those of a tester, the team or a pro are marked: without their owner they would read as real sales.
+        if (user.IsTester || await db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+            await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.Internal, true));
         // Clients created by a pro (no account of their own) go with the pro's account.
         await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
         if (user.Email is { } email)

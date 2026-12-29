@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardTitle, ErrorNote, ICONS, Ico, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { PremiumPromptsSetting } from "@/components/app/PremiumPrompts";
 import { readTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
@@ -38,6 +39,7 @@ export default function AccountPage() {
         <ThemeCard />
         <NotificationsCard />
         <RemindersCard />
+        {!me.premium && <PremiumPromptsSetting />}
         <InstallCard />
       </Group>
       <Group title="Confidentialité">
