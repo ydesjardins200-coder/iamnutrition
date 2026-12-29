@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ErrorNote, ICONS, Ico, Spinner, nf0, useMounted } from "@/components/app/ui";
 import { LockLink } from "@/components/app/PremiumPrompts";
@@ -10,7 +10,7 @@ import { api, can } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
 import { shortDate, todayISO } from "@/lib/day";
 import {
-  clock, closeRow, current, keepSession, loadToKg, recordText, savedSession, sessionApi, setDone, setsText, settled, showLoad, start, suggested, undo, unitOf,
+  clock, closeRow, current, keepSession, loadToKg, recordText, savedSession, sendLeftovers, sessionApi, setDone, setsText, settled, showLoad, start, suggested, undo, unitOf,
   type GuidedSession as Session, type LoggedSet, type SessionItem, type SessionState,
 } from "@/lib/session";
 import { doseText, type TrainingDay, trainingApi } from "@/lib/training";
@@ -36,7 +36,8 @@ function useCountdown(until: number | null, onEnd: (late: boolean) => void) {
   const [now, setNow] = useState(() => Date.now());
   const end = useRef(onEnd);
   useEffect(() => { end.current = onEnd; });
-  useEffect(() => {
+  // Before the paint: never a frame with the time of a moment ago.
+  useLayoutEffect(() => {
     if (until === null) return;
     let done = false;
     const tick = () => { const t = Date.now(); setNow(t); if (!done && t >= until) { done = true; end.current(t - until > 3000); } };
@@ -46,6 +47,13 @@ function useCountdown(until: number | null, onEnd: (late: boolean) => void) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [until]);
   return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/** The big button stays in the same place from screen to screen: a double tap must not note a set that was not done. */
+function useSettled() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOk(true), 450); return () => clearTimeout(t); }, []);
+  return ok;
 }
 
 export function GuidedSession() {
@@ -60,7 +68,7 @@ export function GuidedSession() {
 
   const load = useCallback(() => {
     setError(null);
-    sessionApi.get(date).then((d) => { setData(d); setState((s) => s ?? savedSession(date)); }).catch(() => setError("Ta séance n'a pas pu être chargée. Vérifie ta connexion."));
+    sendLeftovers(date).then(() => sessionApi.get(date)).then((d) => { setData(d); setState((s) => s ?? savedSession(date)); }).catch(() => setError("Ta séance n'a pas pu être chargée. Vérifie ta connexion."));
   }, [date]);
   useEffect(() => { if (allowed) { load(); api.getProfile().then((p) => setMetric(p.unitSystem === "Metric")).catch(() => {}); } }, [allowed, load]);
   const change = useCallback((f: (s: SessionState) => SessionState) => setState((s) => { if (!s) return s; const n = f(s); keepSession(n); return n; }), []);
@@ -147,7 +155,7 @@ export function GuidedSession() {
           <Ico d={sound ? "M4 9v6h4l5 4V5L8 9H4ZM17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" : "M4 9v6h4l5 4V5L8 9H4ZM17 9.5l5 5M22 9.5l-5 5"} size={21} />
         </button>
       </header>
-      {offline && state && !state.endedAt && <p role="status" className="mx-auto mt-2 w-full max-w-lg px-4 text-center text-[13px] text-[#f5d9a8]">Pas de réseau. Ta séance est gardée sur ton téléphone et partira au retour du signal.</p>}
+      {offline && state && !state.endedAt && <p role="status" className="mx-auto mt-2 w-full max-w-lg px-4 text-center text-[13px] text-[#f5d9a8]">Pas de réseau. Ta séance est gardée sur ton téléphone et sera envoyée au retour du signal.</p>}
       <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 pb-6 pt-4">{body()}</main>
     </div>, document.body);
 }
@@ -235,6 +243,7 @@ function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: S
   const n = Number(amount) || 0;
   const timed = m !== "Reps";
   const seconds = useCountdown(until, (late) => { if (!late) ring(); finish(n); });
+  const ready = useSettled();
   const withLoad = m === "Reps" && item.exercise.equipment !== "None";
 
   function finish(value: number) {
@@ -264,8 +273,8 @@ function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: S
 
       {until !== null
         ? <button type="button" className={PRIMARY} onClick={() => { const did = n * (m === "Minutes" ? 60 : 1) - seconds; setUntil(null); finish(Math.max(1, m === "Minutes" ? Math.round(did / 60) : did)); }}>Arrêter ici</button>
-        : timed ? <button type="button" className={PRIMARY} onClick={() => (n < 1 || n > 600 ? setBad(true) : setUntil(Date.now() + n * (m === "Minutes" ? 60 : 1) * 1000))}><Ico d={ICONS.clock} size={20} />Démarrer</button>
-        : <button type="button" className={PRIMARY} onClick={() => finish(n)}><Ico d={ICONS.check} size={20} />Série faite</button>}
+        : timed ? <button type="button" disabled={!ready} className={PRIMARY} onClick={() => (n < 1 || n > 600 ? setBad(true) : setUntil(Date.now() + n * (m === "Minutes" ? 60 : 1) * 1000))}><Ico d={ICONS.clock} size={20} />Démarrer</button>
+        : <button type="button" disabled={!ready} className={PRIMARY} onClick={() => finish(n)}><Ico d={ICONS.check} size={20} />Série faite</button>}
       <div className="mt-2 flex flex-wrap justify-center gap-x-1">
         {timed && until === null && <button type="button" onClick={() => finish(n)} className={QUIET}>C&apos;est déjà fait</button>}
         {done.length > 0 && until === null && <button type="button" onClick={() => change((st) => undo(items, st))} className={QUIET}><Ico d={ICONS.redo} size={16} />Reprendre la série {done.length}</button>}
@@ -280,6 +289,7 @@ function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: S
 
 function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: SessionItem; metric: boolean; ring: () => void; change: Change; items: SessionItem[] }) {
   const rest = s.rest!;
+  const ready = useSettled();
   const over = () => change((st) => ({ ...st, rest: null }));
   const seconds = useCountdown(rest.until, (late) => { if (!late) ring(); over(); });
   const done = s.sets[x.item.id]?.length ?? 0;
@@ -303,7 +313,7 @@ function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: Sessi
       </div>
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => change((st) => (st.rest ? { ...st, rest: { until: st.rest.until + 15_000, seconds: st.rest.seconds + 15 } } : st))} className="min-h-14 flex-1 rounded-full border border-white/25 font-bold hover:bg-white/10">+ 15 s</button>
-        <button type="button" onClick={over} className={`${PRIMARY} !w-auto flex-[2]`}>Je suis prêt</button>
+        <button type="button" disabled={!ready} onClick={over} className={`${PRIMARY} !w-auto flex-[2]`}>Je suis prêt</button>
       </div>
       {done > 0 && <button type="button" onClick={() => change((st) => undo(items, st))} className={`${QUIET} mt-2 self-center`}><Ico d={ICONS.redo} size={16} />Corriger la série {done}</button>}
     </>

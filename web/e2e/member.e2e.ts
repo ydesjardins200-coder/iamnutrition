@@ -564,9 +564,11 @@ test("séance guidée : sans réseau, la séance reste sur le téléphone et par
   await page.getByRole("button", { name: "Je suis prêt" }).click();
   await page.getByRole("button", { name: "Passer cet exercice" }).click();
   await expect(page.getByText(/1 exercice à enregistrer/)).toBeVisible();
+  // Closed there, opened again with the network: the training page sends what was left.
   await page.unroute("**/api/training/session/entries");
-  await page.getByRole("button", { name: "Réessayer maintenant" }).click();
-  await expect(page.getByText(/à enregistrer/)).toHaveCount(0);
+  await page.goto("/app/entrainement");
+  await expect(page.getByText("1 sur 2 fait")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("iam.off.seance"))).toBeNull();
   expect((await (await page.request.get(`/api/training/day/${today}`)).json()).entries).toHaveLength(1);
 });
 

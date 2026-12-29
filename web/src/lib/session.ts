@@ -95,17 +95,37 @@ export function recordText(r: PersonalRecord, m: ExerciseMeasure, metric: boolea
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-// ---------- Kept in this browser until the day is over: a call, a locked phone or a reload loses nothing ----------
+// ---------- Kept in this browser: a call, a locked phone or a reload loses nothing ----------
 
-const KEY = "iam_seance_v1";
-export function savedSession(date: string): SessionState | null {
+/** The prefix of lib/offline.ts: erased at logout and when another account signs in, like the rest of what the device keeps. */
+const KEY = "iam.off.seance";
+function kept(): SessionState | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as SessionState | null;
-    return s && s.date === date && typeof s.startedAt === "number" && Array.isArray(s.closed) && Array.isArray(s.pending) && s.sets && s.records ? s : null;
+    return s && typeof s.date === "string" && typeof s.startedAt === "number" && Array.isArray(s.closed) && Array.isArray(s.pending) && s.sets && s.records ? s : null;
   } catch { return null; }
+}
+export function savedSession(date: string): SessionState | null {
+  const s = kept();
+  return s?.date === date ? s : null;
 }
 export function keepSession(s: SessionState | null) {
   try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch { /* storage blocked: the session lives as long as the page */ }
 }
 /** Already on the server (sent twice, or noted by hand meanwhile), or a row that is gone from the plan: nothing left to send. */
 export const settled = (e: unknown) => [400, 409].includes((e as ApiError)?.status);
+
+/** What a session of another day still has to send: its finished rows, and the sets of the row it stopped at. */
+export const unsent = (s: SessionState) => [...s.pending, ...Object.keys(s.sets).filter((id) => s.sets[id].length > 0 && !s.closed.includes(id))];
+
+/** A session finished without network and closed, or left on the way another day: sent when the training pages open. True if something was. */
+export async function sendLeftovers(today: string): Promise<boolean> {
+  const s = kept();
+  if (!s || (s.date === today && !s.endedAt)) return false;
+  let sent = false;
+  for (const id of unsent(s)) {
+    try { await sessionApi.done(s.date, id, s.sets[id]); sent = true; } catch (e) { if (!settled(e)) return sent; }
+  }
+  keepSession(null);
+  return sent;
+}

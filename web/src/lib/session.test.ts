@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, closeRow, current, recordText as record, setDone, setsText as sets, start, suggested, undo, type LoggedSet, type SessionItem } from "./session";
+import { clock, closeRow, current, recordText as record, setDone, setsText as sets, start, suggested, undo, unsent, type LoggedSet, type SessionItem } from "./session";
 import type { ExerciseInfo } from "./training";
 
 const ex = (id: number, measure: ExerciseInfo["measure"] = "Reps") => ({ id, name: `E${id}`, measure, equipment: "Dumbbells", kind: "Strength" }) as ExerciseInfo;
@@ -37,6 +37,14 @@ describe("séance guidée", () => {
     expect(undo(items, s)).toBe(s);
     s = undo(items, setDone(items, s, ten(), T));
     expect([s.sets.b, s.rest, s.sets.a.length]).toEqual([[], null, 1]);
+  });
+
+  it("a session left another day still sends the sets of the row it stopped at, not the rows passed", () => {
+    const items = [row("a", 1), row("b", 3), row("c", 3)];
+    let s = setDone(items, start("d", T), ten(), T);
+    s = closeRow(items, s, T);
+    s = setDone(items, s, ten(), T);
+    expect(unsent(s)).toEqual(["a", "c"]);
   });
 
   it("no rest after a walk", () => {

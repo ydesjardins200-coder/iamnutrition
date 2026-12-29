@@ -13,7 +13,7 @@ import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
 import { kgToLb } from "@/lib/format";
 import { upgradeHref } from "@/lib/carry";
-import { savedSession } from "@/lib/session";
+import { savedSession, sendLeftovers } from "@/lib/session";
 import {
   EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, trainingApi,
   type ExerciseInfo, type ExerciseKind, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
@@ -69,6 +69,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
     trainingApi.day(date).then((d) => { setDay(d); setError(null); }).catch(() => setError("Impossible de charger ta journée."));
   }, [date]);
   useEffect(() => { setDay(null); load(); }, [load]);
+  useEffect(() => { sendLeftovers(today).then((sent) => { if (sent) { setStarted(false); load(); } }); }, [today, load]);
   useEffect(() => { api.getProfile().then((p) => setUnit(p.unitSystem ?? "Imperial")).catch(() => {}); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toast]);
 
