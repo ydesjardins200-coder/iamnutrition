@@ -37,16 +37,17 @@ public sealed record PromptSettings
 public static class PromptRules
 {
     public const string FirstMeal = "first-meal", ThreeDays = "three-days", FirstActivity = "first-activity", SevenDays = "seven-days";
-    public const string CreateProgram = "create-program", Micronutrients = "micronutrients", MealPlanning = "meal-planning";
+    public const string CreateProgram = "create-program", GuidedSession = "guided-session", Micronutrients = "micronutrients", MealPlanning = "meal-planning";
 
-    /// <summary>Texts from Yan's brief (29 December 2026). In order: the furthest the member has come goes first.</summary>
+    /// <summary>Texts from Yan's brief (29 December 2026; the one about programs reworded with him: they are the same for everyone). In order: the furthest the member has come goes first.</summary>
     public static readonly PromptMoment[] All =
     [
         new(SevenDays, "Découvre les détails de ta progression.", Features.Micronutrients, "vitamines", "/app/progres"),
         new(ThreeDays, "Prépare le reste de ta semaine avec Premium.", Features.MealPlans, "plans", "/app/plans"),
-        new(FirstActivity, "Découvre un programme adapté à ton rythme.", Features.TrainingPrograms, "programme", "/app/entrainement"),
+        new(FirstActivity, "Découvre un programme pour continuer sur ta lancée.", Features.TrainingPrograms, "programme", "/app/entrainement"),
         new(FirstMeal, "Et si tes prochains repas étaient déjà planifiés?", Features.MealPlans, "plans", "/app/plans"),
         new(CreateProgram, "Construis ta semaine d'entraînement.", Features.TrainingPlans, "plans-entrainement", "/app/entrainement", Asked: true),
+        new(GuidedSession, "Laisse-toi guider, une série à la fois.", Features.GuidedSession, "seance", "/app/entrainement", Asked: true),
         new(Micronutrients, "Explore tes vitamines et minéraux.", Features.Micronutrients, "vitamines", "/app/progres", Asked: true),
         new(MealPlanning, "Génère ta liste d'épicerie.", Features.MealPlans, "plans", "/app/plans", Asked: true),
     ];

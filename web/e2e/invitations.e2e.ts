@@ -67,7 +67,7 @@ test.describe("invitations à Premium", () => {
     await section.getByRole("button", { name: "Enregistrer" }).click();
     await expect(section.getByText("Enregistré")).toBeVisible();
     expect((await (await page.request.get("/api/admin/prompts")).json()).gapDays).toBe(5);
-    await expect(section.getByRole("row")).toHaveCount(8);
+    await expect(section.getByRole("row")).toHaveCount(9);
     await expectNoOverflow(page);
   });
 });

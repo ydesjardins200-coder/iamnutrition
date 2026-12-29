@@ -55,6 +55,7 @@ export const WANTED = {
   "plan-type": "ce plan type, ajusté à tes cibles",
   programme: "ce programme d'entraînement",
   "plans-entrainement": "tes propres plans d'entraînement",
+  seance: "la séance guidée",
   vitamines: "les vitamines et minéraux de ton bilan",
 } as const;
 export type WantedKey = keyof typeof WANTED;

@@ -28,7 +28,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
-| B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
+| B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Fait | Premium. Fonctionne avec les plans des membres et les programmes; ceux de Dom en profiteront tels quels. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
 | B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
@@ -84,7 +84,7 @@ ramènent après le paiement.
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
 4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
-5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée. Avant, trancher le texte « Découvre un programme adapté à ton rythme. » : les programmes sont les mêmes pour tous.
+5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
 7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
@@ -142,7 +142,7 @@ Autres questions ouvertes :
 Compte « IAM nutrition sandbox » (`acct_1Ujey1BMJMjRnKuv`), mode test seulement. Aucun de ces identifiants n'est un secret.
 - Produit « I AM NUTRITION Premium » : `prod_VlaDo7lILcYb7J`.
 - Prix en CAD : 9,99 $ par mois `price_1Uk34cBMJMjRnKuvdNssudlc`; 49,99 $ aux 6 mois `price_1Uk34pBMJMjRnKuvr2ty136X`; 79,99 $ par an `price_1Uk34wBMJMjRnKuvuuFcb4Ed`. Taxes : `tax_behavior` non précisé (le site dit « taxes en sus »; à fixer avant d'activer Stripe Tax, ne se change qu'une fois).
-- Webhook `we_1Uk36IBMJMjRnKuvmIiXvxZT` vers `https://iamnutrition-production.up.railway.app/api/billing/webhook`, version d'API `2026-09-30.endive` (celle de Stripe.net 53), 11 événements : `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`, `charge.refunded`, `refund.updated`, `refund.failed`, `customer.subscription.created/updated/deleted/paused/resumed`.
+- Webhook `we_1Uk36IBMJMjRnKuvmIiXvxZT` vers `https://iamnutrition-production.up.railway.app/api/billing/webhook`, version d'API `2026-09-30.endive` (celle de Stripe.net 53), 12 événements : `checkout.session.completed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `refund.updated`, `refund.failed`, `customer.subscription.created/updated/deleted/paused/resumed`.
 - Portail client `bpc_1Uk3LXBMJMjRnKuvSAqThH6K` : annulation à la fin de la période (avec raison), carte, factures, changement entre les 3 prix avec prorata.
 - Railway, service de l'API : `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__Prices__Monthly`, `Stripe__Prices__SixMonths`, `Stripe__Prices__Yearly`, `Stripe__AutomaticTax=false`.
 - Clé publique (`pk_test_…`) pour la caisse maison : Netlify `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (puis redéployer) ou Railway `Stripe__PublishableKey`. Sans elle, le paiement passe par la page hébergée par Stripe.

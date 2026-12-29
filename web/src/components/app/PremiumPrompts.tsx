@@ -56,7 +56,7 @@ export function PremiumPromptCard({ date }: { date: string }) {
 }
 
 /** The way to Premium from a locked feature the member opened. The lock is always there; it is only counted, for the admin's figures. */
-export function LockLink({ moment, href, className, children }: { moment: "micronutrients" | "meal-planning" | "create-program"; href: string; className: string; children: React.ReactNode }) {
+export function LockLink({ moment, href, className, children }: { moment: "micronutrients" | "meal-planning" | "create-program" | "guided-session"; href: string; className: string; children: React.ReactNode }) {
   useEffect(() => { note(moment, "view"); }, [moment]);
   return <Link href={href} className={className} onClick={() => note(moment, "click")}>{children}</Link>;
 }

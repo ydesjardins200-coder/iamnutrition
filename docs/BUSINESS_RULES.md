@@ -45,6 +45,7 @@ Set in Admin › Forfaits, per feature, with a daily limit where it applies. Def
 | Vitamines et minéraux (`micronutrients`) | Premium (Dominic, 3 December 2026) | none |
 | Programmes d'entraînement (`training-programs`) | Premium; a program marked free stays open to all | none |
 | Mes plans d'entraînement (`training-plans`) | Free | none |
+| Séance guidée (`guided-session`) | Premium (Yan, 29 December 2026); noting a session by hand stays free | none |
 
 Everything else is open to all: journal, barcode scan, targets, habits, weight, progress, badges, weekly story,
 exercises, recipes, shop. The web checks with `can(me, code)`; the API enforces it. A locked feature links to
