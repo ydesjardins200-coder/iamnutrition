@@ -25,8 +25,10 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
 | B-31 | Boutique publique et fiches produit | ChatGPT | Fait | Catalogue et fiches publiques (#160). |
 | B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
+| B-39 | Entraînement : progression par exercice (record, gain, courbe, dernières séances) | Claude | Fait | Premium par défaut, réglable dans Admin › Forfaits. Dans la bibliothèque et en notant un exercice. À partir des séances déjà notées. |
 | B-34 | Page publique Professionnels, aperçu du dossier interactif | ChatGPT | Fait | #164. Démo et accès au formulaire, sans changement du portail. |
-| B-35 | Nutrition et entraînement en consultation | ChatGPT | En revue | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
+| B-35 | Nutrition et entraînement en consultation | ChatGPT | Fait | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
+| B-36 | Aujourd’hui · résumé du membre | ChatGPT | Fait | Nutrition, accès aux exercices et état indisponible. |
 | B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |

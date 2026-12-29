@@ -121,6 +121,26 @@ public sealed class GuidedSessionTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
+    public async Task Progress_is_premium_one_line_per_day_and_only_the_members_own()
+    {
+        var free = await SignedInAsync(premium: false);
+        var c = await SignedInAsync();
+        var (item, exercise) = await PlanAsync(c, "Squat au poids du corps");
+        var url = $"/api/training/exercises/{exercise}/progress";
+        Assert.Equal(HttpStatusCode.Forbidden, (await free.GetAsync(url)).StatusCode);
+        Assert.Equal(0, (await c.GetFromJsonAsync<JsonElement>(url)).GetArrayLength());
+
+        (await DoneAsync(c, Today, item, (10, 20), (8, 22.5))).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync("/api/training/entries", new { date = Iso(Today), exerciseId = exercise, sets = 1, amount = 5, weightKg = 25 })).EnsureSuccessStatusCode();
+        (await c.PostAsJsonAsync("/api/training/entries", new { date = Iso(Today.AddDays(-9)), exerciseId = exercise, sets = 3, amount = 10, weightKg = 18 })).EnsureSuccessStatusCode();
+        var days = (await c.GetFromJsonAsync<JsonElement>(url)).EnumerateArray().ToList();
+        Assert.Equal([Iso(Today.AddDays(-9)), Iso(Today)], days.Select(d => d.GetProperty("date").GetString()));
+        Assert.Equal((3, 25.0), (days[1].GetProperty("sets").GetArrayLength(), days[1].GetProperty("best").GetProperty("weightKg").GetDouble()));
+        // Someone else's history is not there.
+        Assert.Equal(0, (await (await SignedInAsync()).GetFromJsonAsync<JsonElement>(url)).GetArrayLength());
+    }
+
+    [Fact]
     public void Records_need_something_to_beat()
     {
         static LoggedSet S(int amount, double? kg = null) => new(amount, kg);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/MeProvider";
 import { api } from "@/lib/api";
+import { shortDate } from "@/lib/day";
 import { trainingApi } from "@/lib/training";
 import { upgradeHref } from "@/lib/carry";
 
@@ -44,7 +45,7 @@ export function ConsultationWeek() {
       </div>
       {result === "error" && <p role="alert" className="mt-3">Bilan incomplet. Réessaie dans un instant.</p>}
       {open && <div className="mt-4 border-t border-white/25 pt-4" aria-live="polite">
-        <p className="text-sm">Du {result.from} au {result.to}</p>
+        <p className="text-sm">Du {shortDate(result.from)} au {shortDate(result.to)}</p>
         <p className="my-2 font-semibold">Jours avec repas notés · {result.food}/7</p>
         <p className="font-semibold">Jours avec exercices notés · {result.active}/7 ({result.minutes} min)</p>
         <p className="mt-2 text-sm text-white/85">Seules les entrées enregistrées sont comptées.</p>

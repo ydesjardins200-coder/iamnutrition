@@ -22,8 +22,20 @@ public static class GuidedSessionEndpoints
     /// <summary>How far back the history is read, per exercise: years of training, without ever loading everything.</summary>
     private const int History = 300;
 
+    /// <summary>One day with this exercise: every set, and the best of them.</summary>
+    public sealed record ProgressDay(DateOnly Date, LoggedSet Best, List<LoggedSet> Sets);
+
+    /// <summary>The days with this exercise, the oldest first. Several entries on one day are one day.</summary>
+    public static List<ProgressDay> DaysOf(IEnumerable<WorkoutLogEntry> entries) =>
+        [.. entries.GroupBy(e => e.Date).OrderBy(g => g.Key).Select(g => { var sets = g.OrderBy(e => e.CreatedAt).SelectMany(SetsOf).ToList(); return new ProgressDay(g.Key, Best(sets)!, sets); })];
+
     public static void MapGuidedSession(this IEndpointRouteBuilder app)
     {
+        // Progress on one exercise (B-39, Premium). Also for an exercise since removed from the library: the history stays the member's.
+        app.MapGet("/api/training/exercises/{id:int}/progress", async (int id, HttpContext http, AppDbContext db, CancellationToken ct) =>
+            await TrackingEndpoints.ProfileAsync(db, http) is { } p ? Results.Ok(DaysOf(await HistoryAsync(db, p.Id, id, null, ct))) : Results.Problem("Complète ton profil d'abord.", statusCode: 409))
+            .WithTags("Training").RequireAuthorization(Features.Policy(Features.ExerciseProgress));
+
         var g = app.MapGroup("/api/training/session").WithTags("Training").RequireAuthorization(Features.Policy(Features.GuidedSession));
 
         g.MapGet("/{date}", async (DateOnly date, HttpContext http, AppDbContext db, TimeProvider clock, CancellationToken ct) =>

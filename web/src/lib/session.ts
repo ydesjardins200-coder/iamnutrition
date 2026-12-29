@@ -9,8 +9,12 @@ export interface SessionItem { item: WorkoutItem; entryId: string | null; last: 
 export interface GuidedSession { date: string; planId: string | null; planName: string | null; items: SessionItem[] }
 export interface PersonalRecord { kind: "Weight" | "Reps"; amount: number; weightKg: number | null; previousAmount: number; previousWeightKg: number | null }
 
+/** One day with an exercise: every set, and the best of them (heaviest, then longest). */
+export interface ProgressDay { date: string; best: LoggedSet; sets: LoggedSet[] }
+
 export const sessionApi = {
   get: (date: string) => request<GuidedSession>(`/training/session/${date}`),
+  progress: (exerciseId: number) => request<ProgressDay[]>(`/training/exercises/${exerciseId}/progress`),
   done: (date: string, planItemId: string, sets: LoggedSet[]) =>
     request<{ entry: WorkoutEntry; record: PersonalRecord | null }>("/training/session/entries", { method: "POST", body: json({ date, planItemId, sets }) }),
 };
@@ -128,4 +132,23 @@ export async function sendLeftovers(today: string): Promise<boolean> {
   }
   keepSession(null);
   return sent;
+}
+
+// ---------- Progress on one exercise ----------
+
+export interface Progress { byLoad: boolean; points: { date: string; value: number }[]; record: ProgressDay; gain: number }
+/**
+ * What to draw: the heaviest load of each day once the member uses one, else the most reps, seconds or minutes. Days without a load are left
+ * out of a curve of loads: they are not zero. Gain: from the first point to the record, never a loss.
+ */
+export function progressOf(days: ProgressDay[], metric: boolean): Progress | null {
+  if (!days.length) return null;
+  const byLoad = days.some((d) => d.best.weightKg);
+  const kept = byLoad ? days.filter((d) => d.best.weightKg) : days;
+  const points = kept.map((d) => ({ date: d.date, value: byLoad ? showLoad(d.best.weightKg!, metric) : d.best.amount }));
+  const i = kept.reduce((top, d, k) => {
+    const a = points[k].value - points[top].value;
+    return a > 0 || (a === 0 && d.best.amount > kept[top].best.amount) ? k : top;
+  }, 0);
+  return { byLoad, points, record: kept[i], gain: points[i].value - points[0].value };
 }
