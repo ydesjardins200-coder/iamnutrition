@@ -88,3 +88,33 @@
   .iam-workout>a {margin-bottom:12px}
 }
 .iam-today-grid a,.iam-today-grid button {scroll-margin-bottom:120px}
+
+.iam-history {grid-column:1/-1;border:1px solid #62846b26;border-radius:26px;background:var(--surface);padding:8px 16px 12px;scroll-margin:96px 0}
+.iam-history header,.iam-history a,.iam-history-detail>div {display:flex;align-items:center;gap:6px}
+.iam-history header {justify-content:space-between}
+.iam-history h2 {font-size:clamp(16px,4.7vw,21px);font-weight:700;letter-spacing:-.02em}
+.iam-history a {min-height:44px;font-size:14px;font-weight:650;color:var(--leaf-dark)}
+.iam-history [role=group] {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:6px 0 14px}
+.iam-history button {display:grid;place-items:center;gap:3px;border-radius:16px;font-size:12px;line-height:1.2;text-transform:capitalize;padding:10px 0;background:#8095780e}
+.iam-history button b {font:700 19px/1.2 var(--font-display)}
+.iam-history button[aria-current] {box-shadow:inset 0 0 0 1.5px #6b9c54}
+.iam-history button[aria-pressed=true] {background:#103f32;color:#d8ffac;box-shadow:none}
+.iam-history button:hover {box-shadow:inset 0 0 0 2px #82b66c}
+.iam-history-detail {display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-top:1px solid #7086723b;align-items:center;font-size:14px}
+.iam-history-detail p {font-weight:650}
+.iam-history-detail a {grid-area:1/2;justify-self:end}
+.iam-history-detail>div {font-variant-numeric:tabular-nums;padding-bottom:6px}
+.iam-history-detail svg {flex-shrink:0}
+@media(min-width:768px){
+  .iam-history {padding:12px 22px 8px}
+  .iam-history [role=group] {gap:9px}
+  .iam-history button {display:flex;justify-content:center;gap:10px;min-height:52px;font-size:14px}
+  .iam-history-detail {grid-template-columns:1.2fr 1fr 1fr auto}
+  .iam-history-detail a {grid-area:auto}
+  .iam-history-detail>div {padding:0}
+}
+@media(max-width:360px){.iam-history{padding-inline:9px}.iam-history-detail,.iam-history a{font-size:13px}}
+:root[data-theme="dark"] .iam-workout {background:#163029;color:#f1fbf1}
+:root[data-theme="dark"] .iam-workout li span:first-child {color:#bccebb}
+:root[data-theme="dark"] .iam-workout>a {background:#cefa8c;color:#143827}
+:root[data-theme="dark"] .iam-workout>a svg {color:inherit}

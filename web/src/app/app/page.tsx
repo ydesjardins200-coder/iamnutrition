@@ -9,7 +9,7 @@ import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
 import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useMounted } from "@/components/app/ui";
 import { FoodStack } from "@/components/app/FoodVisual";
@@ -17,7 +17,7 @@ import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
 import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
-import { addDays, longDate, todayISO } from "@/lib/day";
+import { addDays, fromISO, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
 import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
 import { storyEnd, storyReady } from "@/lib/storyImage";
@@ -117,7 +117,8 @@ export default function TodayPage() {
       <div className="iam-today-grid">
         <DayHero d={d} move={move} hour={hour} />
         <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
-        <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
+        {!firstWeek && <RecentDays key={d.date} d={d} training={training} />}
+        <MealsGrid d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         <div className="iam-guidance">
           <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
         </div>
@@ -375,32 +376,81 @@ function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move:
   );
 }
 
-/** Meals as cards in a row (scrolls on a phone). The next empty meal is highlighted with the protein to aim for. */
-function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
+/** History is read-only. Remount the detail for each date so a slow response cannot replace another day. */
+function RecentDays({ d, training }: { d: Dashboard; training: TrainingDay | null | undefined }) {
+  const [selected, select] = useState(d.date);
+  return (
+    <section className="iam-history" aria-label="Mes 7 derniers jours">
+      <header>
+        <h2>Mes 7 derniers jours</h2>
+        <Link href="/app/progres">Progrès <Ico d={ICONS.chevR} size={15}/></Link>
+      </header>
+      <div role="group" aria-label="Choisir une journée">
+        {Array.from({length:7},(_,i)=>{
+          const date = addDays(d.date,i-6);
+          const local = fromISO(date);
+          return <button key={date} type="button" aria-label={longDate(date)} aria-pressed={selected === date}
+            aria-current={date === d.date ? "date" : undefined} onClick={()=>select(date)}>
+            {local.toLocaleDateString("fr-CA",{weekday:"short"}).replace(".","")}
+            <b>{local.getDate()}</b>
+          </button>;
+        })}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {selected === d.date
+          ? <DayDetail date={selected} meals={d.meals} kcal={d.consumed.kcal} training={training} />
+          : <PreviousDay key={selected} date={selected} />}
+      </div>
+    </section>
+  );
+}
+
+function PreviousDay({date}: {date:string}) {
+  const [journal,setJournal] = useState<JournalDay | null>();
+  const [activity,setActivity] = useState<TrainingDay | null>();
+  useEffect(()=>{
+    let active = true;
+    api.journal(date).then(j=>{if(active)setJournal(j.date===date ? j : null);}).catch(()=>{if(active)setJournal(null);});
+    trainingApi.day(date).then(t=>{if(active)setActivity(t.date===date ? t : null);}).catch(()=>{if(active)setActivity(null);});
+    return ()=>{active=false;};
+  },[date]);
+  return <DayDetail date={date} meals={journal ? journal.meals : journal} kcal={journal?.totals.kcal} training={activity}/>;
+}
+
+function DayDetail({date,meals,kcal,training}: {
+  date:string; meals:Dashboard["meals"] | null | undefined; kcal?:number; training:TrainingDay | null | undefined;
+}) {
+  const logged = meals?.some(m=>m.entries.length>0);
+  return <div className="iam-history-detail">
+    <p>{date === todayISO() ? "Aujourd’hui" : longDate(date)}</p>
+    <div><Ico d={ICONS.planMeal} size={17}/>{meals === undefined ? "Chargement…" : !meals ? "Journal indisponible" :
+      logged ? nf0.format(kcal ?? 0)+" kcal" : "Aucun repas noté"}</div>
+    <div><Ico d={DUMBBELL} size={17}/>{training === undefined ? "Chargement…" : !training ? "Activité indisponible" :
+      training.minutes > 0 ? nf0.format(training.minutes)+" min" : training.entries.length ? "Activité notée" : "Aucune activité notée"}</div>
+    <Link href={`/app/journal?date=${date}`}>Journal du jour <Ico d={ICONS.chevR} size={15}/></Link>
+  </div>;
+}
+
+/** Two columns on mobile, four on desktop. The next empty meal is highlighted with the protein to aim for. */
+function MealsGrid({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
   const main = d.meals.filter((x) => x.meal !== "Snack");
   const next = mealMoment(emptyMeals(d), hour).next;
-  // On a phone the cards scroll sideways: bring the meal of the hour into view (supper is the third card).
-  const rail = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    const ul = rail.current, card = ul?.querySelector<HTMLElement>("[data-next]");
-    if (ul && card && ul.scrollWidth > ul.clientWidth) ul.scrollLeft = Math.max(0, card.offsetLeft - ul.offsetLeft - 16);
-  }, [next]);
   const t = d.targets;
   const emptyMain = main.filter((x) => x.entries.length === 0).length;
   const aim = t && emptyMain > 0 ? Math.max(0, Math.round((t.proteinRefG - d.consumed.proteinG) / emptyMain)) : 0;
   return (
     <section aria-label="Repas" className="mt-2 lg:mt-1">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Mes repas</h2>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
+        <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Repas d’aujourd’hui</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
       </div>
-      <ul ref={rail} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {d.meals.map((m, i) => {
           const prev = yesterday?.meals.find((x) => x.meal === m.meal);
           const label = MEAL_LABEL[m.meal];
           const add = `/app/journal?repas=${m.meal}&ajouter=1`;
           const isNext = m.meal === next;
-          const cls = "app-rise flex min-h-[156px] w-[150px] shrink-0 snap-start flex-col rounded-[24px] p-4 lg:w-auto";
+          const cls = "app-rise flex min-h-[148px] min-w-0 flex-col rounded-[22px] p-3 sm:p-4";
           return (
             <li key={m.meal} data-next={isNext ? "" : undefined} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
               <p className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isNext ? "text-[#b6e59e]" : "text-spruce/60"}`}>{label}</p>
@@ -409,9 +459,9 @@ function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
                 <>
                   <p className="mt-2 font-display text-[1.6rem] font-bold leading-none tabular-nums">{nf0.format(m.totals.kcal)}</p>
                   <p className="text-[12px] text-spruce/60">kcal · {m.entries.length} aliment{m.entries.length > 1 ? "s" : ""}</p>
-                  <div className="mt-auto flex items-center justify-between pt-3">
-                    <FoodStack foods={m.entries.map((e) => e.food)} />
-                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className="app-press grid h-9 w-9 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.plus} size={16} /></Link>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-2">
+                    <FoodStack size={24} foods={m.entries.map((e) => e.food)} />
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className="app-press ml-auto grid h-11 w-11 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.plus} size={16} /></Link>
                   </div>
                 </>
               ) : (
@@ -421,11 +471,11 @@ function MealsRail({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
                   </p>
                   <div className="mt-auto flex flex-col items-start gap-1.5 pt-3">
                     {prev && prev.entries.length > 0 && (
-                      <button type="button" onClick={() => onSame(m.meal)} className={`app-press inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold ${isNext ? "bg-white/10 text-white" : "bg-sprout-2 text-leaf-dark"}`}>
+                      <button type="button" onClick={() => onSame(m.meal)} className={`app-press inline-flex min-h-11 items-center gap-1 rounded-full px-2.5 text-[13px] font-bold ${isNext ? "bg-white/10 text-white" : "bg-sprout-2 text-leaf-dark"}`}>
                         <Ico d={ICONS.redo} size={14} />Comme hier
                       </button>
                     )}
-                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className={`app-press inline-flex h-9 items-center gap-1 text-sm font-bold ${isNext ? "text-[#b6e59e]" : "text-leaf-dark"}`}>
+                    <Link href={add} aria-label={`Ajouter au ${label.toLowerCase()}`} className={`app-press inline-flex min-h-11 items-center gap-1 text-sm font-bold ${isNext ? "text-[#b6e59e]" : "text-leaf-dark"}`}>
                       <Ico d={ICONS.plus} size={16} />Ajouter
                     </Link>
                   </div>
