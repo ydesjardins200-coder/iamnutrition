@@ -358,7 +358,7 @@ export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
           <Link className="fv-link" href="/tarifs">{sport ? "Comparer les forfaits pour les programmes guidés" : "Comparer les forfaits pour les menus et l’épicerie"} →</Link>
         </div>
       </section>
-      <div className="fv-more"><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>
+      <div className="fv-more"><Link className="fv-link" href="/objectifs">Explorer mes objectifs et mes progrès →</Link><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>
     </div>;
   }
   return (

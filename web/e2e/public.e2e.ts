@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/nutrition", "/exercice", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
+  for (const path of ["/", "/nutrition", "/exercice", "/objectifs", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
     "/guides/calories-par-jour", "/guides/proteines-par-jour", "/guides/calculer-ses-macros"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
@@ -214,5 +214,17 @@ test("muscles : rotation, choix et sélection temporaire", async ({ page }) => {
   await expect(demo.getByText(/6 séries par semaine/)).toBeVisible();
   await button("Retirer Fente arrière").click();
   await expect(demo.getByText("Ma sélection (0)")).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("objectifs : profil, période et semaine d’essai", async ({page})=>{
+  await page.goto("/objectifs");
+  await page.locator("#objectif").getByRole("button",{name:"Prendre de la masse"}).click();
+  await expect(page.locator("#progres")).toContainText("gain de muscle");
+  await page.getByRole("button",{name:"4 sem.",exact:true}).click();
+  await expect(page.getByRole("slider",{name:"Explorer les semaines"})).toHaveAttribute("min","9");
+  await page.getByRole("button",{name:"Musculation mardi"}).click();
+  await page.getByRole("button",{name:"45 min",exact:true}).click();
+  await expect(page.locator("#plan")).toContainText("180 min");
   await expectNoOverflow(page);
 });

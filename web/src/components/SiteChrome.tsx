@@ -15,7 +15,7 @@ export function Logo({ className = "", light = false, height = 40 }: { className
 export { SiteHeader } from "./SiteHeader";
 
 const FOOTER = [
-  { title: "L'app", links: [["/nutrition", "Nutrition"], ["/exercice", "Exercice"], ["/boutique", "Boutique"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
+  { title: "L'app", links: [["/nutrition", "Nutrition"], ["/exercice", "Exercice"], ["/objectifs", "Objectifs et résultats"], ["/boutique", "Boutique"], ["/calculateur", "Calculateur"], ["/tarifs", "Tarifs"]] },
   { title: "Guides", links: GUIDES.map((g) => [`/guides/${g.slug}`, g.short]) },
   { title: "L'équipe", links: [["/a-propos", "À propos"], ["/professionnels", "Pour les pros"], ["/professionnels#acces", "Demander un accès pro"], ["/contact", "Contact"]] },
   { title: "Légal", links: [["/conditions", "Conditions d'utilisation"], ["/confidentialite", "Confidentialité"], ["/avis-legal", "Avis légal"]] },
