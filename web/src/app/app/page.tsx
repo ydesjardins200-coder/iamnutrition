@@ -89,7 +89,7 @@ export default function TodayPage() {
           )}
         </div>
         <div>
-          <h1 className="mt-1 font-display text-[2.1rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{GREETING[m]}, {d.firstName}.</h1>
+          <h1 className="mt-1 font-display text-[clamp(1.6rem,7.4vw,2.1rem)] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]"><span className="whitespace-nowrap">{GREETING[m]},</span> {d.firstName}.</h1>
           <p className="mt-1.5 text-[15px] text-spruce/70 sm:text-base">{sub}</p>
         </div>
       </div>
@@ -219,13 +219,13 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
     : move.state === "done" ? (move.planned > 0 ? "Séance terminée. Bravo!" : "Tu as bougé aujourd'hui")
     : move.state === "rest" ? "Jour de repos" : "Bouge un peu aujourd'hui";
   return (
-    <section aria-label="Entraînement du jour" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
+    <section data-planned={move.state === "todo"} aria-label="Entraînement du jour" className="iam-session app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.06s]">
       <div className="flex items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${move.state === "done" ? "bg-leaf text-white" : "bg-[#e3f0fa] text-[#1d4f7a]"}`}>
           <Ico d={move.state === "done" ? ICONS.check : DUMBBELL} size={21} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
+          <p className="break-words text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
           <h2 className="mt-0.5 font-display text-xl font-bold leading-tight">{title}</h2>
           {move.state === "todo" && (
             <ul className="mt-2 space-y-0.5 text-sm text-spruce/80">
@@ -319,8 +319,9 @@ function focusOf(d: Dashboard, move: Move): string | null {
 
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
 function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move: Move; quiet: boolean }) {
-  const [w, setW] = useState<WeekRecap | null>(null);
-  useEffect(() => { api.weekRecap(date).then(setW).catch(() => {}); }, [date]);
+  const [w, setW] = useState<WeekRecap | null | undefined>(undefined);
+  useEffect(() => { api.weekRecap(date).then(setW).catch(() => setW(null)); }, [date]);
+  if (w === null) return <Link href="/app/semaine" className="glass-card p-5 font-semibold">Bilan indisponible · Revoir ma semaine →</Link>;
   if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
   const goal = 5, done = Math.min(w.daysProteinOk, goal);
   // The first-week card already says what to do next: one voice at a time. A session planned today is still worth its line.
