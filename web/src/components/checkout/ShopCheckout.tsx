@@ -12,7 +12,8 @@ import { cents, usePayPage } from "@/lib/payPage";
 import { cartTotals, formatMoney, useShopCatalog } from "@/lib/shop";
 import { pendingCheckout, type PendingCheckout } from "@/lib/shopCheckout";
 import { stripeSetup } from "@/lib/stripeKey";
-import { FALLBACK_JAR, type Product } from "@/lib/supplements";
+import { ConceptImage } from "@/components/shop/ConceptImage";
+import { FALLBACK_JAR, hasConcept, type Product } from "@/lib/supplements";
 import { BackLink, CardFields, CheckoutFrame, DeliveryFields, ExpressPay, FieldsLoading, LockIcon, Or, PayBar, Step, SummaryCard, TickIcon, Totals } from "./parts";
 
 /** The product's photo (or a plain jar when none was uploaded), with the quantity on its corner. */
@@ -22,6 +23,7 @@ function Thumb({ p, qty }: { p: Product | undefined; qty: number }) {
       {p?.imageUrl
         // eslint-disable-next-line @next/next/no-img-element -- photos uploaded in the admin (/api/images)
         ? <img src={p.imageUrl} alt="" className="h-[54px] w-auto max-w-[54px] object-contain" />
+        : p && hasConcept(p) ? <ConceptImage p={p} className="rounded-2xl" />
         : p?.id === "proteine" ? <Image src={FALLBACK_JAR} alt="" sizes="64px" className="h-[54px] w-auto object-contain" />
         : <svg aria-hidden width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-leaf-dark"><rect x="7" y="3" width="10" height="3.5" rx="1" /><path d="M6.5 6.5h11l.5 2.5v9.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9Z" /><path d="M9 12.5h6M9 15.5h4" /></svg>}
       <span className="absolute -right-1.5 -top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-spruce px-1 text-xs font-bold text-white"><span className="sr-only">Quantité : </span>{qty}</span>

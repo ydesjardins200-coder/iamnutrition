@@ -35,3 +35,10 @@ test("boutique — priorité à la photo publiée et aucun emballage attribué �
   await expect(cards.last().getByText("Photo à venir")).toBeVisible();
   await expect(cards.getByRole("img", { name: /Illustration temporaire/ })).toHaveCount(0);
 });
+
+test("boutique — le panier montre le même emballage que la page", async ({ page }) => {
+  await page.goto("/boutique");
+  await page.locator("#produits article").filter({ hasText: "Créatine" }).getByRole("button", { name: /Ajouter/ }).click();
+  const line = page.getByRole("dialog").getByRole("listitem").filter({ hasText: "Créatine" });
+  await expect(line.locator("[data-concept=creatine]")).toBeVisible();
+});

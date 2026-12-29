@@ -4,9 +4,10 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatMoney } from "@/lib/shop";
-import { SUPPLEMENT_PRODUCTS, type Product } from "@/lib/supplements";
+import { hasConcept, type Product } from "@/lib/supplements";
 import { ArrowIcon, DrawnCheck, EASE, Rise, Tilt } from "../home/fx";
 import { useCart } from "./CartProvider";
+import { ConceptImage } from "./ConceptImage";
 
 /** Decorative contours shared by the masthead and empty photo areas. */
 function Contours() {
@@ -22,19 +23,10 @@ function Contours() {
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-// The temporary studio sheet is a fixed 3 by 3 grid. Never use API sort order.
-const concepts = ["proteine", "greens", "electrolytes", "pre-entrainement", "creatine", "esto-control", "probio-7", "cool-down", "synermag"];
-
-function conceptIndex(p: Product) {
-  if (p.imageUrl) return -1;
-  const source = SUPPLEMENT_PRODUCTS.find(item => item.id === p.id);
-  return source && source.brand === p.brand && source.name === p.name ? concepts.indexOf(p.id) : -1;
-}
-
 export function ShopPage() {
   const { catalog, openWith, qty, setQty, totals } = useCart();
   const showStudio = ["proteine", "greens", "creatine"].every(id =>
-    catalog.products.some(p => p.id === id && conceptIndex(p) >= 0));
+    catalog.products.some(p => p.id === id && hasConcept(p)));
   const [brand, setBrand] = useState("");
   const brands = useMemo(() => [...new Set(catalog.products.map((p) => p.brand))], [catalog.products]);
   const [query, setQuery] = useState("");
@@ -183,16 +175,9 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
 }
 
 export function ProductImage({ p, className, eager = false }: { p: Product; className: string; eager?: boolean }) {
-  const index = conceptIndex(p);
-  if (index >= 0) return (
+  if (hasConcept(p)) return (
     <div className="absolute inset-0 overflow-hidden">
-      <div role="img" aria-label={`Illustration temporaire de ${p.name}, ${p.brand}`}
-        className="absolute inset-0 scale-[1.012] bg-no-repeat transition-transform duration-500 motion-safe:group-hover:scale-105"
-        style={{
-          backgroundImage: "url('/boutique-concepts.webp')",
-          backgroundSize: "300% 300%",
-          backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`,
-        }} />
+      <ConceptImage p={p} label={`Illustration temporaire de ${p.name}, ${p.brand}`} className="scale-[1.012] transition-transform duration-500 motion-safe:group-hover:scale-105" />
       <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/90 px-2 py-0.5 text-[.64rem] font-semibold text-[#274535] sm:bottom-1 sm:px-3 sm:py-1 sm:text-xs">Photo à venir</span>
     </div>
   );
