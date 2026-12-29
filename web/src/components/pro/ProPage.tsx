@@ -2,20 +2,15 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { PageHero } from "../marketing/PageHero";
+import Image from "next/image";
+import "./professional.css";
 import { StickyCta } from "../marketing/PhotoHero";
 import { Arrow, Bullet, Glass, Reveal, StatusChip } from "../marketing/Blocks";
 import { PlanScreen } from "../phone/PocketScreens";
 import { ProAccessForm } from "./ProAccessForm";
-import { ClientFile, FollowUp, HeroDashboard, Laptop, MealPlanMini } from "./ProScreens";
+import { ClientFile, FollowUp, Laptop, MealPlanMini } from "./ProScreens";
 
-/*
- * /professionnels V2. Goal: qualified pro access requests (form #acces → POST /api/pro/access-requests).
- * Pro portal: phase 2, NOT built yet. Real today: the needs calculation engine (identical to Dominic's
- * Excel) and the database of 1,100+ foods. Since 2026-10-24 the portal itself is live (access granted by the admin):
- * client files, Excel questionnaires, meal plans per client, PDF export. Sharing with the client app (consent) and reference tables: live since 2026-10-24.
- * No time savings, dates or client results promised.
- */
+// Public pro landing page. The interactive dossier contains fictional data only.
 
 const STEPS = [
   { n: "01", title: "Évaluation", text: "Questionnaire d'évaluation et objectifs du client.", nav: 2, icon: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" },
@@ -42,27 +37,44 @@ const FAQ = [
 ] as const;
 
 export function ProPage() {
+  const [step, setStep] = useState(0);
   return (
     <div className="relative isolate overflow-hidden">
       <div aria-hidden className="features-v2 absolute inset-0 -z-10" />
       <StickyCta text="Le portail pro est ouvert sur demande." primary={{ href: "#acces", label: "Demander un accès pro" }} />
 
       {/* ---------------- Hero ---------------- */}
-      <PageHero wideVisual kicker="Pour les professionnels" lines={["Un outil complet", "pour mieux accompagner"]} accent="tes clients."
-        lead="Dossiers, évaluation, calcul des besoins, plans de repas et suivi, dans un portail pensé pour les professionnels. Le portail est ouvert sur demande : on active ton accès après vérification."
-        primary={{ href: "#acces", label: "Demander un accès pro" }} secondary={{ href: "#parcours", label: "Voir l'aperçu du portail" }}
-        ticks={["Même moteur de calcul que l'app", "1 100+ aliments de Santé Canada", "Pensé pour la Loi 25"]}
-        visual={<Laptop active={1}><HeroDashboard /></Laptop>} />
+      <section className="iam-pro-intro">
+        <div>
+          <p className="iam-pro-kicker">Portail professionnel</p>
+          <h1>Un dossier par client. <em>Un plan qui évolue.</em></h1>
+          <p className="iam-pro-lead">Évalue les besoins de ton client, planifie ses repas de la semaine et ajuste son plan au fil des rencontres.</p>
+          <div className="iam-pro-links">
+            <a href="#acces">Demander un accès pro <span aria-hidden>↗︎</span></a>
+            <a href="#parcours" onClick={() => setStep(0)}>Explorer un dossier <span aria-hidden>↓</span></a>
+          </div>
+          <p className="iam-pro-note">Accès sur demande, après vérification de ton profil.</p>
+        </div>
+        <div className="iam-pro-photo">
+          <Image src="/v8/consultation.webp" alt="" fill priority sizes="(max-width: 820px) 96vw, 600px" unoptimized />
+          <div className="iam-pro-file">
+            <div><strong>Sophie M.</strong><small>Dossier fictif</small></div>
+            <a href="#parcours" onClick={() => setStep(0)} aria-label="Explorer le dossier fictif de Sophie">↗︎</a>
+            <a className="iam-pro-row" href="#parcours" onClick={() => setStep(0)}>Questionnaire <span>→</span></a>
+            <a className="iam-pro-row" href="#parcours" onClick={() => setStep(2)}>Plan de repas <span>→</span></a>
+          </div>
+        </div>
+      </section>
 
       {/* ---------------- Journey + central demo ---------------- */}
-      <Journey />
+      <Journey step={step} setStep={setStep} />
 
       {/* ---------------- Pro + client ---------------- */}
       <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:py-28">
         <Reveal>
           <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Une expérience connectée</p>
-          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Toi et tes clients, sur la même plateforme.</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">Tu bâtis le plan dans le portail; ton client le retrouve dans l&apos;app I AM NUTRITION. Avec son consentement, tu suis son journal, ses pesées et ses habitudes.</p>
+          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Ton client retrouve son plan dans l’app.</h2>
+          <p className="mt-4 max-w-md text-lg text-spruce/75">Partage le plan depuis ton portail ou remets-lui une copie PDF. Avec son consentement, tu peux consulter son journal et ses pesées avant la prochaine rencontre.</p>
           <div className="mt-4"><StatusChip s="dispo" /></div>
           <ul className="mt-6 space-y-3">
             {["Dossier complet par client", "Plan de repas partagé avec l'app", "Journal du client, avec son consentement", "Accès sécurisé, réservé aux professionnels"].map((b) => <Bullet key={b}>{b}</Bullet>)}
@@ -107,7 +119,7 @@ export function ProPage() {
           <div className="overflow-hidden rounded-[32px] bg-spruce p-1.5 shadow-[0_34px_60px_-36px_rgba(18,55,42,.7)]">
             <div className="px-6 pb-5 pt-7 text-white sm:px-8">
               <h2 className="font-display text-3xl font-bold sm:text-[2.4rem]">Demande ton accès pro.</h2>
-              <p className="mt-2 max-w-md text-sprout/85">Trois champs, aucun engagement. Utilise le courriel de ton compte : on t&apos;écrit dès que ton accès est activé.</p>
+              <p className="mt-2 max-w-md text-sprout/85">Utilise le courriel de ton compte I AM NUTRITION. Tu recevras un courriel une fois ton accès activé.</p>
             </div>
             <div className="rounded-[26px] bg-paper p-6 sm:p-8"><ProAccessForm /></div>
           </div>
@@ -131,8 +143,7 @@ export function ProPage() {
   );
 }
 
-function Journey() {
-  const [step, setStep] = useState(0);
+function Journey({step, setStep}: {step: number; setStep: (step: number) => void}) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const S = STEPS[step];
   const onKey = (e: React.KeyboardEvent, i: number) => {
@@ -141,12 +152,12 @@ function Journey() {
     e.preventDefault(); setStep(next); refs.current[next]?.focus();
   };
   return (
-    <section id="parcours" className="relative scroll-mt-24 bg-sprout-2 py-20 lg:py-28">
+    <section id="parcours" className="relative scroll-mt-24 bg-sprout-2 py-14 lg:py-20">
       <div className="mx-auto max-w-[1240px] px-6 sm:px-8">
         <Reveal className="max-w-2xl">
-          <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Un parcours simple</p>
-          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Tout ce qu&apos;il te faut, au même endroit.</h2>
-          <p className="mt-4 text-lg text-spruce/75">De l&apos;évaluation au suivi, chaque étape a sa place dans le portail. Choisis une étape pour la voir.</p>
+          <p className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-leaf-dark">Démo interactive · Dossier fictif</p>
+          <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Explore le dossier de Sophie.</h2>
+          <p className="mt-4 text-lg text-spruce/75">Choisis une étape pour voir comment passer du questionnaire au plan de la semaine.</p>
         </Reveal>
         <div role="tablist" aria-label="Étapes du parcours" className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {STEPS.map((s, i) => {
