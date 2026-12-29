@@ -1,5 +1,6 @@
 "use client";
 
+import "./memberDock.css";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -112,26 +113,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile / tablet tab bar: a floating pill */}
-      {/* Hidden during the first profile: nothing to navigate to yet. */}
-      <nav aria-label="Mon espace" className={`fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-30 lg:hidden ${me.hasProfile ? "" : "hidden"}`}>
-        <div className="mx-auto grid h-[66px] max-w-md grid-cols-5 items-center rounded-full bg-spruce/95 px-1.5 shadow-[0_20px_40px_-18px_rgba(18,55,42,.85)] ring-1 ring-white/10 backdrop-blur">
-          {TABS.map((n, i) => n ? (
-            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
-              className={`app-press mx-auto flex h-[54px] w-full max-w-[72px] flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold transition-colors ${active(n.href) ? "bg-white/[0.12] text-white" : "text-[#a9bdb2] hover:text-white"}`}>
-              <Ico d={n.icon} size={21} />{n.label}
+      {me.hasProfile && <nav aria-label="Mon espace" className="iam-dock lg:hidden">
+        <div>
+          {TABS.map((n,i) => n ? (
+            <Link key={n.href} href={n.href} aria-label={n.href === "/app/entrainement" ? "Exercice · Entraînement" : n.label} aria-current={active(n.href) ? "page" : undefined}>
+              <Ico d={n.icon} size={22} />
+              <span>{n.href === "/app/entrainement" ? "Exercice" : n.label}</span>
             </Link>
           ) : (
-            <button key={i} type="button" onClick={() => setQuick(true)} aria-label={`Ajouter : aliment, scan, ${offered(me, "meal-photo") ? "photo, " : ""}${offered(me, "label") ? "étiquette, " : ""}exercice, pesée`} aria-haspopup="dialog"
-              className="app-press flex flex-col items-center gap-0.5 text-[10.5px] font-semibold text-[#b6e59e]">
-              <span className={`-mt-7 grid h-[54px] w-[54px] place-items-center rounded-full bg-[#b6e59e] text-spruce shadow-[0_10px_22px_-8px_rgba(18,55,42,.7)] ring-[5px] ring-spruce transition-transform duration-300 ${quick ? "rotate-45" : ""}`}>
-                <Ico d={ICONS.plus} size={26} />
-              </span>
+            <button key={i} type="button" onClick={() => setQuick(true)} aria-label={`Ajouter : aliment, scan, ${offered(me, "meal-photo") ? "photo, " : ""}${offered(me, "label") ? "étiquette, " : ""}exercice, pesée`} aria-haspopup="dialog" aria-expanded={quick}>
+              <Ico d={ICONS.plus} size={25} />
               Ajouter
             </button>
           ))}
         </div>
-      </nav>
+      </nav>}
 
       <Sheet open={quick} onClose={() => setQuick(false)} title="Ajouter">
         <QuickAdd photo={can(me, "meal-photo")} sentence={can(me, "sentence")} onPick={() => setQuick(false)}

@@ -1,0 +1,25 @@
+.iam-dock {
+  position:fixed;z-index:30;inset:auto 0 0;padding:10px 10px calc(8px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--paper) 92%);pointer-events:none;
+}
+.iam-dock>div {
+  margin:auto;max-width:462px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:center;border:1px solid #ffffff26;border-radius:26px;background:#0b362ded;
+  box-shadow:0 8px 26px #08332538,inset 0 1px #ffffff14;
+  padding:5px;backdrop-filter:blur(22px);pointer-events:auto;
+}
+.iam-dock a,.iam-dock button {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:5px;min-height:54px;border-radius:20px;color:#c4d9cf;
+  font-size:clamp(10px,2.75vw,12px);font-weight:600;line-height:1.2;
+}
+.iam-dock a[aria-current] {background:#ffffff12;color:#d3f99b}
+.iam-dock button {color:#dbf6c6;gap:3px}
+.iam-dock button svg {box-sizing:content-box;padding:8px;border-radius:50%;background:#cefa8c;color:#103c30;margin-top:-5px}
+.iam-dock :focus-visible {outline:2px solid white;outline-offset:-2px}
+@media (prefers-reduced-motion:no-preference){
+ .iam-dock a,.iam-dock button svg {transition:transform .18s,background-color .18s,color .18s}
+ .iam-dock a:active,.iam-dock button:active svg {transform:scale(.94)}
+ .iam-dock button[aria-expanded=true] svg {transform:rotate(45deg)}
+}
+@media(max-width:355px){.iam-dock{padding-inline:5px}.iam-dock a{font-size:9.5px}}
