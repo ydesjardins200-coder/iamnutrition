@@ -23,8 +23,8 @@ export function ProductPage({ p }: { p: ProductSheet }) {
           Tous les produits
         </Link>
       </nav>
-      <div className="mt-3 grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-16">
-        <div className="relative flex h-[218px] items-center justify-center overflow-hidden rounded-[28px] bg-sprout-2 sm:h-[440px] lg:sticky lg:top-28 lg:h-[540px]">
+      <div className="mt-3 grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-8">
+        <div className="relative flex h-[246px] items-center justify-center overflow-hidden rounded-[28px] bg-sprout-2 sm:h-[440px] lg:sticky lg:top-28 lg:h-[540px]">
           <ProductImage p={p} eager className="h-[78%] max-w-[85%] object-contain drop-shadow-xl" />
         </div>
         <div className="min-w-0 rounded-[28px] border border-line bg-surface p-6 sm:p-9">
@@ -34,7 +34,7 @@ export function ProductPage({ p }: { p: ProductSheet }) {
           <p className="mt-5 border-t border-line pt-5 text-2xl font-bold tabular-nums">
             {p.priceCents != null ? <>{formatMoney(p.priceCents)} <span className="text-sm font-medium text-[#44604f]">taxes en sus</span></> : <span className="text-lg font-semibold text-[#44604f]">Prix à venir</span>}
           </p>
-          <button type="button" onClick={() => openWith(p.id)} className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-leaf-dark px-8 text-base font-semibold text-white transition hover:bg-spruce">
+          <button type="button" onClick={() => openWith(p.id)} className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-spruce px-8 text-base font-semibold text-white transition hover:bg-leaf-dark">
             {inCart > 0 ? `Voir mon panier (${inCart})` : "Ajouter au panier"}
           </button>
           {shipping && <p className="mt-3 text-sm text-[#44604f]">{shipping}</p>}
@@ -45,7 +45,8 @@ export function ProductPage({ p }: { p: ProductSheet }) {
             </>}
             {(p.ingredients || p.directions || p.warnings || p.npn) && <SheetText s={p} className="mt-6 rounded-2xl bg-sprout-2 p-5" />}
           </Rise>
-          <p className="mt-8 text-[0.85rem] leading-relaxed text-[#44604f]">
+          <Link href="/contact" className="mt-6 flex min-h-12 items-center justify-between border-y border-line py-3 text-sm font-bold text-leaf-dark hover:underline">Une question sur ce produit?<span aria-hidden>↗</span></Link>
+          <p className="mt-6 text-[0.85rem] leading-relaxed text-[#44604f]">
             Les suppléments ne remplacent pas une alimentation variée. Parle à ton médecin ou à ton pharmacien si tu prends des médicaments, si tu es enceinte ou si tu allaites.
           </p>
         </div>
