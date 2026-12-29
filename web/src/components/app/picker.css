@@ -67,3 +67,19 @@
 .iam-plate fieldset button[aria-pressed=true] {background:#103d30;color:#dbfca3}
 .iam-picker:has(.plate-confirm) .iam-food-list button {scroll-margin-bottom:72px}
 @media(max-width:370px){.iam-plate fieldset button{font-size:11px}}
+
+.iam-save {margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid #67976742;border-radius:20px}
+.iam-save button,.iam-saved a {display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;color:var(--leaf-dark);font-weight:700;font-size:15px;margin:auto}
+.iam-save label {font-size:14px;font-weight:700}
+.iam-save input {display:block;border:1px solid #84998399;border-radius:14px;padding:12px;width:100%;margin:6px 0;font-size:16px}
+.iam-save form>div {display:flex;gap:8px;margin-top:10px}
+.iam-save button[type=submit] {padding-inline:16px;border-radius:22px;background:#cef498;color:#123d2f}
+.iam-save p,.iam-saved p {font-size:14px;line-height:1.5}
+.iam-save [role=status],.iam-saved [role=status] {margin-top:8px;color:var(--leaf-dark)}
+.iam-plate button:disabled,.iam-saved button:disabled {opacity:.5}
+.iam-saved h3 {font-size:26px;letter-spacing:-.035em;font-weight:700;margin-bottom:6px}
+.iam-saved-row {display:flex;align-items:center;gap:14px;padding:18px 14px;background:var(--surface);border-radius:20px;margin:13px 0;width:100%;text-align:left}
+.iam-saved-row span {flex:1;overflow-wrap:anywhere}
+.iam-saved-row small {display:block;opacity:.75}
+.iam-saved-row svg:first-child {color:#c34c47}
+.iam-save b {overflow-wrap:anywhere}

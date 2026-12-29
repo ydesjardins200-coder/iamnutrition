@@ -94,7 +94,7 @@ test("assiette : reprise sans renvoyer la première ligne", async ({page})=>{
   await button("Garder cette portion").click();
   await button("Dîner").click();
   expect(writes).toHaveLength(0);
-  await button("Enregistrer mon assiette").click();
+  await button("Ajouter au journal").click();
   await expect(sheet.getByRole("alert")).toContainText("interrompu");
   await button("Reprendre l’enregistrement").click();
   await expect(sheet).toHaveCount(0);
@@ -103,4 +103,39 @@ test("assiette : reprise sans renvoyer la première ligne", async ({page})=>{
   expect(writes.every(x=>x.meal==="Lunch")).toBeTruthy();
   expect(writes[0].clientId).not.toBe(writes[1].clientId);
   expect(writes[1]).toEqual(writes[2]);
+});
+
+test("repas favori : sauvegarde privée et reprise du cœur sans deuxième recette", async ({ page }) => {
+  await member(page.request, "repas-favori");
+  let creations = 0, hearts = 0, writes = 0;
+  page.on("request", req=>{
+    if (req.method() !== "POST") return;
+    const path = new URL(req.url()).pathname;
+    if (path === "/api/my-foods/recipes") creations++;
+    if (path === "/api/journal") writes++;
+  });
+  await page.route("**/api/foods/*/favorite", async route=>{
+    if (++hearts === 1) return route.fulfill({status:503,json:{}});
+    await route.continue();
+  });
+  const open = () => page.goto("/app/journal?repas=Breakfast&ajouter=1");
+  const sheet = page.getByRole("dialog", { name:"Ajouter un aliment" });
+  const button = (name: RegExp | string) => sheet.getByRole("button",{ name });
+  await open();
+  await button("Composer une assiette").click();
+  await button(/^Banane,/).click();
+  await button(/^Oeufs brouillés,/).click();
+  await button(/Voir mon assiette/).click();
+  await button("Garder ce repas en favori").click();
+  await sheet.getByLabel("Nom du repas").fill("Déjeuner du lundi");
+  await button("Sauvegarder").click();
+  await expect(sheet.getByRole("status")).toContainText("Le favori n’a pas été ajouté");
+  await button("Ajouter aux favoris").click();
+  await expect(sheet.getByRole("status")).toContainText("Ajoutée à tes favoris");
+  await open();
+  await button(/Mes repas favoris/).click();
+  await button(/Déjeuner du lundi/).click();
+  await expect(button(/Modifier la portion de Banane/)).toBeVisible();
+  expect(creations).toBe(1);
+  expect(writes).toBe(0);
 });

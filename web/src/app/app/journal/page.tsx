@@ -217,7 +217,7 @@ function Journal() {
       <Sheet open={adding !== null} onClose={() => {
         const status = plateStatus.current;
         if (status === "saving") return;
-        if (status === "draft" && !window.confirm("Fermer sans enregistrer ton assiette?")) return;
+        if (status === "draft" && !window.confirm("Fermer sans ajouter cette assiette au journal?")) return;
         if (status === "partial" && !window.confirm("Quitter la reprise? Vérifie le journal avant de rajouter des aliments.")) return;
         plateStatus.current = "empty";
         setAdding(null); setStart(undefined);

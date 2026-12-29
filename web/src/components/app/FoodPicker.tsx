@@ -97,14 +97,99 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   const [saved, setSaved] = useState(0);
   const [sending, setSending] = useState(false);
   const [interrupted, setInterrupted] = useState(false);
+  const [template, setTemplate] = useState<Food | null>(null);
+  const [library, setLibrary] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const favorites = favs.filter(f=>f.mine && f.recipe);
   const queued = useRef(0);
   const total = items.reduce((sum, x) => sum + x.food.kcal * x.quantity / x.food.portion, 0);
 
   function changeItems(next: typeof items) {
     setItems(next);
+    setTemplate(null);
+    setNotice("");
+    setNaming(false);
+    setName("");
     if (plate) plate.status.current = next.length ? "draft" : "empty";
     if (!next.length) setReview(false);
   }
+
+  async function keepPlate() {
+    if (!plate || working || plate.status.current === "saving" || (!template && !name.trim())) return;
+    plate.status.current = "saving";
+    setWorking(true);
+    setNotice("");
+    try {
+      // Creation and favouriting are separate. A retry of the heart must not create another recipe.
+      let food = template;
+      if (!food) {
+        const recipe = await myFoodsApi.createRecipe({
+          name: name.trim(), servings: 1,
+          ingredients: items.map(x=>({foodId:x.food.id, quantity:x.quantity}))
+        });
+        food = recipe.food;
+        setTemplate(food);
+        setMine(null);
+        setNaming(false);
+      }
+      const created = food;
+      try {
+        await favoritesApi.add(created.id);
+        setFavs(previous=>[created,...previous.filter(f=>f.id!==created.id)]);
+        setNotice("Ajoutée à tes favoris. Ton journal reste inchangé.");
+      } catch {
+        setNotice("Recette privée enregistrée dans Mes aliments. Le favori n’a pas été ajouté.");
+      }
+    } catch {
+      setNotice("Enregistrement non confirmé. Vérifie Mes aliments avant de réessayer.");
+    } finally {
+      plate.status.current = "draft";
+      setWorking(false);
+    }
+  }
+
+  async function openPlate(food:Food) {
+    if (!plate || working) return;
+    setWorking(true);
+    setNotice("");
+    try {
+      const recipe = await myFoodsApi.recipe(food.id);
+      const byFood = new Map<number, {food:Food; quantity:number; clientId:string}>();
+      for (const row of recipe.ingredients) {
+        const quantity = (byFood.get(row.food.id)?.quantity ?? 0) + row.quantity;
+        byFood.set(row.food.id, {food:row.food, quantity, clientId:crypto.randomUUID()});
+      }
+      const lines = Array.from(byFood.values());
+      if (recipe.servings !== 1 || !lines.length || lines.some(x=>x.quantity>5000)) {
+        setLibrary(false);
+        setPicked({food,quantity:1});
+        return;
+      }
+      changeItems(lines);
+      setTemplate(food);
+      setLibrary(false);
+      setMultiple(true);
+      setReview(true);
+    } catch {
+      setNotice("Impossible d’ouvrir cette assiette. Réessaie dans un instant.");
+    } finally { setWorking(false); }
+  }
+
+  if (library && plate) return <div className="iam-saved">
+    <button type="button" className="plate-back" disabled={working} onClick={()=>{setLibrary(false);setNotice("");}}><Ico d={ICONS.chevL} size={16}/>Retour à la recherche</button>
+    <h3>Mes repas favoris</h3>
+    <p>Ajuste les ingrédients de ton assiette sans changer l’original. Pour une recette de plusieurs portions, choisis la quantité à noter.</p>
+    {notice && <p role="status">{notice}</p>}
+    {favorites.map(f=><button type="button" className="iam-saved-row" key={f.id} disabled={working} onClick={()=>openPlate(f)}>
+      <Ico d={ICONS.heart} size={20} className="fill-current"/>
+      <span><b>{f.name}</b><small>{nf0.format(f.kcal)} kcal par portion</small></span>
+      <Ico d={ICONS.chevR} size={18}/>
+    </button>)}
+    <Link href="/app/aliments">Gérer mes recettes</Link>
+  </div>;
 
   async function confirmPlate() {
     if (!plate || plate.status.current === "saving" || !items.length) return;
@@ -135,8 +220,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
       setPicked(null);
     }} />;
 
-  if (review && plate) return <div className="iam-plate">
-    {!sending && !interrupted && <button className="plate-back" onClick={()=>setReview(false)} type="button"><Ico d={ICONS.chevL} size={17}/>Ajouter d’autres aliments</button>}
+  if (review && plate) return <div className="iam-plate" aria-busy={working}>
+    {!sending && !interrupted && <button disabled={working} className="plate-back" onClick={()=>setReview(false)} type="button"><Ico d={ICONS.chevL} size={17}/>Ajouter d’autres aliments</button>}
     <div className="plate-total">
       <p>Mon assiette · {MEAL_LABEL[meal]}</p>
       <strong>{nf0.format(total)} <small>kcal</small></strong>
@@ -146,16 +231,28 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
     {!sending && !interrupted && <MealChips value={meal} onChange={setMeal}/>}
     <p className="my-3 text-sm font-semibold">{sending || interrupted ? `${saved} sur ${items.length} pris en compte` : "Touche un aliment pour ajuster sa portion."}</p>
     <ul>{items.map(({food,quantity},i)=><li key={food.id}>
-      <button type="button" disabled={sending || interrupted} onClick={()=>setPicked({food,quantity})} aria-label={`Modifier la portion de ${food.name}`}>
+      <button type="button" disabled={working || sending || interrupted} onClick={()=>setPicked({food,quantity})} aria-label={`Modifier la portion de ${food.name}`}>
         <FoodTile group={food.group} image={food.imageUrl} size={48}/>
         <span><b>{food.name}</b><small>{nf1.format(quantity)} {unitOf(food)} · {nf0.format(food.kcal*quantity/food.portion)} kcal</small></span>
         {i < saved && <Ico d={ICONS.check} size={18}/>}
       </button>
-      {!sending && !interrupted && <button type="button" aria-label={`Enlever ${food.name} de mon assiette`} onClick={()=>changeItems(items.filter(x=>x.food.id!==food.id))}><Ico d={ICONS.trash} size={18}/></button>}
+      {!sending && !interrupted && <button type="button" disabled={working} aria-label={`Enlever ${food.name} de mon assiette`} onClick={()=>changeItems(items.filter(x=>x.food.id!==food.id))}><Ico d={ICONS.trash} size={18}/></button>}
     </li>)}</ul>
+    {!sending && !interrupted && <div className="iam-save">
+      {template && <p><b>{template.name}</b> · Recette privée</p>}
+      {template ? (!isFav(template.id) && <button type="button" disabled={working} onClick={keepPlate}>Ajouter aux favoris</button>) :
+        items.some(i=>i.food.recipe) || items.length > 40 ? <p>Les favoris acceptent jusqu’à 40 aliments, sans recette imbriquée.</p> :
+        naming ? <form onSubmit={e=>{e.preventDefault();void keepPlate();}}>
+          <label>Nom du repas<input maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Mon dîner de semaine" disabled={working}/></label>
+          <p>Une portion privée dans Mes aliments. Rien ne sera ajouté au journal.</p>
+          <div><button type="button" disabled={working} onClick={()=>{setNaming(false);setNotice("");}}>Annuler</button>
+          <button type="submit" disabled={working || !name.trim()}>{working ? "Sauvegarde…" : "Sauvegarder"}</button></div>
+        </form> : <button type="button" onClick={()=>setNaming(true)}><Ico d={ICONS.heart} size={18}/>Garder ce repas en favori</button>}
+      {notice && <p role="status">{notice}</p>}
+    </div>}
     {interrupted && <p role="alert" className="my-3 text-sm">Enregistrement interrompu. Reprends à partir de {items[saved]?.food.name}. Les aliments déjà confirmés sont conservés.</p>}
-    <button type="button" disabled={sending} onClick={confirmPlate} className="plate-confirm">
-      {sending ? "Enregistrement…" : interrupted ? "Reprendre l’enregistrement" : "Enregistrer mon assiette"}
+    <button type="button" disabled={sending || working || naming} onClick={confirmPlate} className="plate-confirm">
+      {sending ? "Enregistrement…" : interrupted ? "Reprendre l’enregistrement" : "Ajouter au journal"}
     </button>
   </div>;
 
@@ -181,6 +278,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   return (
     <div className="iam-picker">
       <MealChips value={meal} onChange={setMeal} />
+      {plate && !multiple && favorites.length > 0 && <button type="button" className="plate-mode" onClick={()=>setLibrary(true)}><Ico d={ICONS.heart} size={18}/>Mes repas favoris ({favorites.length})</button>}
       {plate && <button type="button" className="plate-mode" aria-pressed={multiple} onClick={()=>{
         if (multiple && items.length && !window.confirm("Effacer cette sélection et revenir à l’ajout simple?")) return;
         changeItems([]); setMultiple(!multiple);
