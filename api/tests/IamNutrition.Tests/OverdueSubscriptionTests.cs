@@ -245,4 +245,134 @@ public sealed class OverdueSubscriptionTests(ApiFactory factory) : IClassFixture
         await NoticeAsync("customer.subscription.updated", $"sub_{Guid.NewGuid():N}", customer, "active");
         Assert.False((await StatusAsync(c)).GetProperty("premium").GetBoolean());
     }
+
+    private async Task<HttpClient> AdminAsync()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        return admin;
+    }
+
+    /// <summary>Starts the requests one after the other while the member's turn is taken, then lets them go: Postgres serves them in that order.</summary>
+    private async Task<HttpResponseMessage[]> InOrderAsync(Guid userId, params Func<Task<HttpResponseMessage>>[] requests)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var turn = await MemberLock.TakeAsync(db, userId);
+        var running = new List<Task<HttpResponseMessage>>();
+        try
+        {
+            foreach (var start in requests)
+            {
+                running.Add(start());
+                for (var i = 0; await WaitingAsync(db) < running.Count; i++)
+                {
+                    Assert.True(i < 200, "The request never asked for the member's turn.");
+                    await Task.Delay(25);
+                }
+            }
+        }
+        finally { await turn!.DisposeAsync(); }
+        return await Task.WhenAll(running);
+    }
+
+    // The tests of this class run one by one, on a database of their own: whoever waits is ours.
+    private static Task<int> WaitingAsync(AppDbContext db) => db.Database.SqlQuery<int>(
+        $"select count(*)::int as \"Value\" from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())").SingleAsync();
+
+    private async Task<(HttpClient, string, Guid, Stripe.Subscription)> EndingAsync()
+    {
+        var (c, _, customer, userId) = await MemberAsync();
+        var sub = Add(customer, "active");
+        sub.CancelAtPeriodEnd = true;
+        await NoticeAsync("customer.subscription.updated", sub.Id, customer, "active");
+        return (c, customer, userId, sub);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_admin_resuming_while_the_account_is_deleted_never_brings_the_subscription_back(bool byAdmin)
+    {
+        var (c, _, userId, sub) = await EndingAsync();
+        var admin = await AdminAsync();
+        var r = await InOrderAsync(userId, () => DeleteAsync(c, userId, byAdmin), () => admin.PostAsJsonAsync($"/api/admin/members/{userId}/billing/resume", new { }));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound], r.Select(x => x.StatusCode));
+        Assert.False(await DbAsync(db => db.Users.AnyAsync(u => u.Id == userId)));
+        Assert.Equal("canceled", sub.Status);
+        // Nor from a Stripe page left open: there is nothing left to resume.
+        await Assert.ThrowsAsync<Stripe.StripeException>(() => factory.Billing.ResumeAsync(sub.Id));
+    }
+
+    [Fact]
+    public async Task An_account_is_kept_when_its_subscription_was_resumed_just_before()
+    {
+        var (c, _, userId, sub) = await EndingAsync();
+        var admin = await AdminAsync();
+        var r = await InOrderAsync(userId, () => admin.PostAsJsonAsync($"/api/admin/members/{userId}/billing/resume", new { }), () => DeleteAsync(c, userId, false));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], r.Select(x => x.StatusCode));
+        Assert.Equal(("active", false), (sub.Status, sub.CancelAtPeriodEnd));
+        Assert.True((await StatusAsync(c)).GetProperty("premium").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Cancelling_after_the_account_was_deleted_says_so_and_a_refund_still_goes_through()
+    {
+        var (c, customer, userId, sub) = await EndingAsync();
+        var admin = await AdminAsync();
+        factory.Billing.AddPayment(customer, "ch_gone_" + userId.ToString("N"), 7999);
+        var r = await InOrderAsync(userId, () => DeleteAsync(c, userId, false),
+            () => admin.PostAsJsonAsync($"/api/admin/members/{userId}/billing/cancel", new { now = true, reason = "Demande du membre" }),
+            () => RefundAsync(admin, userId, "ch_gone_" + userId.ToString("N"), Guid.NewGuid()));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound, HttpStatusCode.OK], r.Select(x => x.StatusCode));
+        var refund = await r[2].Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(7999, refund.GetProperty("refundedCents").GetInt64());
+        Assert.Equal(JsonValueKind.Null, refund.GetProperty("warning").ValueKind); // nothing left to cancel: nothing to warn about
+        Assert.Equal("canceled", sub.Status);
+    }
+
+    private static Task<HttpResponseMessage> RefundAsync(HttpClient admin, Guid userId, string payment, Guid requestId) =>
+        admin.PostAsJsonAsync($"/api/admin/members/{userId}/billing/refund", new { paymentId = payment, amountCents = (long?)null, reason = "Demande du membre", cancelNow = true, requestId });
+
+    [Theory]
+    [InlineData(true)] // the member's turn never came
+    [InlineData(false)] // Stripe refused to end the subscription
+    public async Task A_refund_that_went_through_is_never_answered_as_a_failure(bool busy)
+    {
+        var (_, _, customer, userId) = await MemberAsync();
+        var sub = Add(customer, "active");
+        await NoticeAsync("customer.subscription.updated", sub.Id, customer, "active");
+        var (admin, payment) = (await AdminAsync(), "ch_" + Guid.NewGuid().ToString("N"));
+        factory.Billing.AddPayment(customer, payment, 7999);
+        HttpResponseMessage res;
+        if (busy)
+        {
+            using var scope = factory.Services.CreateScope();
+            await using var turn = await MemberLock.TakeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), userId);
+            res = await RefundAsync(admin, userId, payment, Guid.NewGuid());
+        }
+        else
+        {
+            factory.Billing.Down.Add((customer, "cancel"));
+            res = await RefundAsync(admin, userId, payment, Guid.NewGuid());
+        }
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(7999, body.GetProperty("refundedCents").GetInt64());
+        Assert.Contains("Le remboursement est fait : ne le refais pas", body.GetProperty("warning").GetString());
+        Assert.Equal("active", sub.Status);
+        // What is left to do is done with the other button.
+        factory.Billing.Down.Remove((customer, "cancel"));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/admin/members/{userId}/billing/cancel", new { now = true, reason = "Demande du membre" })).StatusCode);
+        Assert.Equal("canceled", sub.Status);
+    }
+
+    [Fact]
+    public async Task A_first_payment_still_awaited_is_ended_with_the_account()
+    {
+        var (c, _, customer, userId) = await MemberAsync();
+        var sub = Add(customer, "incomplete");
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(c, userId, false)).StatusCode);
+        Assert.Equal("canceled", sub.Status);
+    }
 }

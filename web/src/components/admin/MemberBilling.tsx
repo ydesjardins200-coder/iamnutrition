@@ -34,7 +34,7 @@ export function MemberBilling({ memberId, subscription, onChanged }: {
   const [open, setOpen] = useState<string | null>(null); // payment id being refunded, or "cancel"
   const load = useCallback(() => adminApi.billing(memberId).then(setB).catch((e) => setError(e instanceof Error ? e.message : "Impossible de charger la facturation.")), [memberId]);
   useEffect(() => { load(); }, [load]);
-  const done = async (text: string) => { setOpen(null); setNote(text); await Promise.all([load(), onChanged()]); };
+  const done = async (text: string) => { setOpen(null); setError(null); setNote(text); await Promise.all([load(), onChanged()]); };
   const running = subscription !== null && subscription.status !== "canceled" && subscription.status !== "none";
 
   return (
@@ -83,8 +83,10 @@ export function MemberBilling({ memberId, subscription, onChanged }: {
                     {open === p.id && (
                       <RefundForm left={left} canCancel={running} onCancel={() => setOpen(null)}
                         onGo={async (amountCents, reason, cancelNow, requestId) => {
-                          await adminApi.refund(memberId, { paymentId: p.id, amountCents, reason, cancelNow, requestId });
+                          const { warning } = await adminApi.refund(memberId, { paymentId: p.id, amountCents, reason, cancelNow, requestId });
                           await done(`Remboursement de ${fmt(amountCents ?? left)} envoyé. Le membre le verra sur sa carte dans 5 à 10 jours ouvrables.`);
+                          // The refund went through, what was asked with it did not: said apart, once the form is closed.
+                          if (warning) setError(warning);
                         }} />
                     )}
                   </li>

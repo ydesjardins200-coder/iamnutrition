@@ -29,6 +29,8 @@ jobs:
       - run: dotnet test --no-build -c Release
         env:
           TEST_PG: Host=localhost;Username=postgres;Password=dev
+          # Optional: a Stripe *test* key. Without it, StripeSandboxTests are skipped (a live key is refused).
+          STRIPE_SANDBOX_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
 
   web:
     runs-on: ubuntu-latest

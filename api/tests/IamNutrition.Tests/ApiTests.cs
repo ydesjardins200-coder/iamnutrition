@@ -155,16 +155,21 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
     public Task<Stripe.Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default)
     {
         var s = Subscriptions[subscriptionId];
-        if (now) s.Status = "canceled"; else s.CancelAtPeriodEnd = true;
+        Check(s.CustomerId, "cancel");
+        Changeable(s);
+        if (now) { s.Status = "canceled"; s.CancelAtPeriodEnd = false; } else s.CancelAtPeriodEnd = true;
         return Task.FromResult(s);
     }
     public Task<Stripe.Subscription> ResumeAsync(string subscriptionId, CancellationToken ct = default)
     {
         var s = Subscriptions[subscriptionId];
+        Changeable(s);
         s.CancelAtPeriodEnd = false;
         return Task.FromResult(s);
     }
-    /// <summary>Set to make Stripe unavailable for a customer, at a given step ("close", "ongoing", "void").</summary>
+    /// <summary>As Stripe answers (checked in the sandbox on 29 December 2026): a canceled subscription cannot be ended again nor resumed.</summary>
+    private static void Changeable(Stripe.Subscription s) { if (s.Status == "canceled") throw new Stripe.StripeException("A canceled subscription can only update its cancellation_details and metadata."); }
+    /// <summary>Set to make Stripe unavailable for a customer, at a given step ("close", "ongoing", "void", "cancel").</summary>
     public HashSet<(string Customer, string Step)> Down { get; } = [];
     private void Check(string customer, string step) { if (Down.Contains((customer, step))) throw new Stripe.StripeException("indisponible"); }
     public Task<Stripe.Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default) => Task.FromResult(Subscriptions.GetValueOrDefault(subscriptionId));
@@ -172,6 +177,12 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
     {
         Check(customerId, "ongoing");
         return Task.FromResult(Subscriptions.Values.Where(s => s.CustomerId == customerId && Subscription.IsOngoingStatus(s.Status)).ToList());
+    }
+
+    public Task<List<Stripe.Subscription>> UnfinishedAsync(string customerId, CancellationToken ct = default)
+    {
+        Check(customerId, "ongoing");
+        return Task.FromResult(Subscriptions.Values.Where(s => s.CustomerId == customerId && s.Status is not ("canceled" or "incomplete_expired")).ToList());
     }
 
     /// <summary>Payment pages, as Stripe keeps them. The waits leave time for a second request to slip in, as the network does.</summary>

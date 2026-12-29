@@ -210,8 +210,10 @@ public static class AccountEndpoints
 
     /// <summary>
     /// Before an account goes, in the member's turn (<see cref="Billing.MemberLock"/>): nothing at Stripe may still charge the person. Stripe
-    /// is asked, not our copy, which can be late by a notice. Open payment pages are closed, an overdue subscription is ended, unpaid
-    /// invoices are voided. StillPaying: a subscription runs and is not set to end. Unknown: Stripe did not confirm, so nothing is deleted.
+    /// is asked, not our copy, which can be late by a notice. A subscription that runs and is not set to end stops the deletion
+    /// (StillPaying). Every other one is ended now, even with paid days left: "ends on the 30th" can be undone, from the admin or from a
+    /// Stripe page already open, and would then charge someone who has no account anymore. "Canceled" cannot. Payment pages are closed
+    /// and unpaid invoices voided. Unknown: Stripe did not confirm that all of it is over, so nothing is deleted.
     /// </summary>
     internal static async Task<Release> ReleaseAsync(AppDbContext db, Billing.IBillingGateway billing, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
@@ -222,17 +224,17 @@ public static class AccountEndpoints
         try
         {
             await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
-            var ongoing = await billing.OngoingAsync(sub.StripeCustomerId, ct);
-            if (ongoing.FirstOrDefault(s => !Subscription.IsUnpaid(s.Status) && !s.CancelAtPeriodEnd && s.CancelAt is null) is { } running)
+            var left = await billing.UnfinishedAsync(sub.StripeCustomerId, ct);
+            if (left.FirstOrDefault(s => s.Status is "active" or "trialing" or "paused" && !s.CancelAtPeriodEnd && s.CancelAt is null) is { } running)
             {
                 await Billing.BillingEndpoints.SyncAsync(db, running); // the page Abonnement shows it, with the button to cancel
                 return Release.StillPaying;
             }
-            foreach (var overdue in ongoing.Where(s => Subscription.IsUnpaid(s.Status))) await billing.CancelAsync(overdue.Id, now: true, ct);
+            foreach (var s in left) await Billing.BillingEndpoints.SyncAsync(db, await billing.CancelAsync(s.Id, now: true, ct));
             await billing.VoidUnpaidAsync(sub.StripeCustomerId, ct);
-            return (await billing.OngoingAsync(sub.StripeCustomerId, ct)).Any(s => Subscription.IsUnpaid(s.Status)) ? Release.Unknown : Release.Free;
+            return (await billing.UnfinishedAsync(sub.StripeCustomerId, ct)).Count == 0 ? Release.Free : Release.Unknown;
         }
-        catch (Exception e) when (e is Stripe.StripeException or HttpRequestException) { return Release.Unknown; }
+        catch (Exception e) when (e is Stripe.StripeException or HttpRequestException or TaskCanceledException) { return Release.Unknown; }
     }
 
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
