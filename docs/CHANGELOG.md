@@ -6,10 +6,18 @@ This file is regenerated from GitHub by `tools/changelog.sh`, on its own, when a
 in a feature PR: two assistants adding a line at the top would conflict every time. The up-to-date list is always
 the merged pull requests on GitHub.
 
-Last regenerated: 2026-12-28, 143 pull requests.
+Last regenerated: 2026-12-28, 151 pull requests.
 
 ## 2026-12
 
+- 2026-12-28 · #152 · B-7 Plan du projet remis à jour
+- 2026-12-28 · #150 · B-18 Accueil V5 interactif et continuité vers le calculateur
+- 2026-12-29 · #149 · B-9 Ristourne retirée quand un paiement est remboursé
+- 2026-12-28 · #148 · B-5 Guides pour la recherche : calories, protéines, macros
+- 2026-12-28 · #147 · Règle de relecture : migrations additives sans attente
+- 2026-12-28 · #146 · B-4 Fiches produit et témoignages prêts à remplir
+- 2026-12-28 · #145 · B-6 Journal des erreurs en production, visible dans l'admin
+- 2026-12-28 · #144 · Changelog régénéré : PR #135 à #143
 - 2026-12-28 · #143 · B-2 Admin : parcours des nouveaux membres (où ils s'arrêtent)
 - 2026-12-28 · #142 · B-1 Bilan de la première semaine : compté depuis l'arrivée du membre
 - 2026-12-28 · #141 · B-1 Retour du membre : rappels offerts dans le navigateur et plus haut; « Bon retour » après une absence
