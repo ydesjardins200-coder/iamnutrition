@@ -79,3 +79,15 @@ test("« Ta semaine est prête » ne s'affiche que si la semaine a quelque chose
   await expect(page.getByRole("link", { name: /Ta semaine est prête/ })).toBeVisible();
   await expectNoOverflow(page);
 });
+
+test("le résumé conserve le journal si l’entraînement est indisponible", async ({page}) => {
+  await member(page.request, "resume");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/training/day/**", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/app");
+  const summary = page.getByRole("region", { name: "Calories, macronutriments et activité" });
+  await expect(summary).toContainText("Indisponible");
+  await expect(summary.getByRole("link", { name: "Journal alimentaire" })).toHaveAttribute("href", "/app/journal");
+  await expect(page.getByRole("link", { name: "Ouvrir mes entraînements" })).toBeVisible();
+  await expectNoOverflow(page);
+});

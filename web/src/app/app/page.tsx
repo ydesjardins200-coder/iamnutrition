@@ -1,5 +1,6 @@
 "use client";
 
+import "./today.css";
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { AdSpace } from "@/components/app/AdSpace";
@@ -10,7 +11,7 @@ import { NotificationsPrompt } from "@/components/app/Notifications";
 import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
+import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useMounted } from "@/components/app/ui";
 import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
@@ -49,7 +50,7 @@ export default function TodayPage() {
     const ex = (await trainingApi.exercises({ q: "marche", kind: "Cardio" })).find((e) => e.measure === "Minutes" && e.equipment === "None");
     if (!ex) { window.location.assign("/app/entrainement"); return; }
     await trainingApi.addEntry({ date, exerciseId: ex.id, minutes: MOVE_MINUTES });
-    setTraining(await trainingApi.day(date));
+    setTraining(await trainingApi.day(date).catch(() => null));
     load(); // the streak counts a day with movement
   }
 
@@ -113,7 +114,7 @@ export default function TodayPage() {
 
       {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
 
-      {/* Phone: rings, session, meals, coach. Desktop: rings and coach side by side, session and meals below. */}
+      {/* Phone: summary, session, meals, coach. Desktop: summary and coach side by side, session and meals below. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
         <DayHero d={d} move={move} />
         <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
@@ -181,10 +182,7 @@ const FlameIcon = () => (
   </svg>
 );
 
-const MACRO = { protein: "#3e8e41", carb: "#e9a23b", fat: "#9b74a6" };
-
-/** Four concentric rings (calories outside, then protein, carbs, fat) that fill from empty. */
-const MOVE_COLOR = "#2f7fb5";
+const MACRO = { protein: "#cff792", carb: "#ffc180", fat: "#bfbaff" };
 /** With no plan, a day of movement is 30 minutes. */
 const MOVE_MINUTES = 30;
 
@@ -196,7 +194,7 @@ type Move = {
 
 /** What "Bouger" means today. A rest day of the plan counts as done: rest is part of the plan. */
 function moveOf(t: TrainingDay | null | undefined): Move {
-  if (!t) return { state: "loading", pct: 0, done: 0, planned: 0, minutes: 0, kcal: 0, label: "…" };
+  if (!t) return { state: "loading", pct: 0, done: 0, planned: 0, minutes: 0, kcal: 0, label: t === null ? "Indisponible" : "…" };
   const planned = t.planned.length, done = t.planned.filter((x) => x.entryId).length;
   const base = { done, planned, minutes: Math.round(t.minutes), kcal: Math.round(t.kcal) };
   if (planned > 0) return { ...base, state: done >= planned ? "done" : "todo", pct: done / planned, label: `${done} / ${planned} exercice${planned > 1 ? "s" : ""}` };
@@ -210,7 +208,10 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   const [walking, setWalking] = useState(false);
   const [walkError, setWalkError] = useState(false);
   if (training === undefined) return <Skeleton className="h-[132px] !rounded-[28px]" />;
-  if (training === null) return null;
+  if (training === null) return <section className="glass-card p-5" aria-label="Entraînement du jour">
+    <p role="status">Impossible de charger tes activités. Vérifie ton journal avant de noter une séance.</p>
+    <Link className="mt-2 inline-flex min-h-11 items-center font-bold underline" href="/app/entrainement">Ouvrir mes entraînements</Link>
+  </section>;
   const next = training.planned.filter((x) => !x.entryId);
   const shown = (move.state === "todo" ? next : training.planned).slice(0, 3);
   const more = (move.state === "todo" ? next.length : training.planned.length) - shown.length;
@@ -255,34 +256,10 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   );
 }
 
-function DayRings({ rings, className = "" }: { rings: { pct: number; color: string; width: number }[]; className?: string }) {
-  const mounted = useMounted();
-  let r = 80;
-  return (
-    <svg viewBox="0 0 176 176" className={`-rotate-90 ${className}`} aria-hidden>
-      {rings.map((x, i) => {
-        const rad = r - x.width / 2;
-        r -= x.width + 4;
-        const c = 2 * Math.PI * rad;
-        return (
-          <g key={i}>
-            <circle cx="88" cy="88" r={rad} fill="none" stroke="#edf1ea" className="ring-track" strokeWidth={x.width} />
-            <circle cx="88" cy="88" r={rad} fill="none" stroke={x.color} strokeWidth={x.width} strokeLinecap="round"
-              strokeDasharray={c} strokeDashoffset={mounted ? c * (1 - Math.min(Math.max(x.pct, 0), 1)) : c}
-              style={{ transitionDelay: `${i * 90}ms` }}
-              className="transition-[stroke-dashoffset] duration-[1200ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** The day at a glance: calories left (count-up), the macros and "Bouger", around one set of rings. */
 function DayHero({ d, move }: { d: Dashboard; move: Move }) {
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
-  const shown = useCountUp(Math.abs(left));
+  const mounted = useMounted();
   if (!t) return <section className="glass-card app-rise p-6"><p>Tes cibles ne peuvent pas être calculées avec ton profil actuel.</p></section>;
   const over = left < 0;
   const rows = [
@@ -290,32 +267,38 @@ function DayHero({ d, move }: { d: Dashboard; move: Move }) {
     { label: "Glucides", v: d.consumed.carbG, target: t.carbG.mid, color: MACRO.carb },
     { label: "Lipides", v: d.consumed.fatG, target: t.fatG.mid, color: MACRO.fat },
   ];
+  const progress = (value: number, target: number) => mounted && target > 0 ? Math.min(1, Math.max(0, value / target)) : 0;
+  const pct = progress(d.consumed.kcal, t.targetKcal);
   return (
-    <section aria-label="Calories, macronutriments et activité" className="glass-card app-rise flex items-center gap-5 p-5 sm:gap-8 sm:p-7">
-      <DayRings className="h-[150px] w-[150px] shrink-0 sm:h-[210px] sm:w-[210px]" rings={[
-        { pct: d.consumed.kcal / t.targetKcal, color: over ? "#d9822b" : "#12372a", width: 11 },
-        ...rows.map((x) => ({ pct: x.v / x.target, color: x.color, width: 8 })),
-        { pct: move.pct, color: MOVE_COLOR, width: 8 },
-      ]} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">{over ? "Au-dessus de ta cible" : "Restant"}</p>
-        <p className="mt-0.5 font-display text-[2.6rem] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[3.4rem]">
-          {nf0.format(Math.round(shown))}<span className="ml-1 font-sans text-[15px] font-semibold tracking-normal text-spruce/60">kcal</span>
-        </p>
-        <span className="sr-only" aria-live="polite">{nf0.format(Math.abs(left))} {over ? "kcal de plus" : "kcal restantes"}</span>
-        <p className="mt-1 text-[13px] text-spruce/60 tabular-nums">{nf0.format(d.consumed.kcal)} sur {nf0.format(t.targetKcal)} kcal</p>
-        <ul className="mt-3.5 space-y-1.5 text-[13px] sm:text-sm">
-          {rows.map((x) => (
-            <li key={x.label} className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.label}</span>
-              <b className="tabular-nums">{nf0.format(x.v)}<span className="font-medium text-spruce/60"> / {nf0.format(x.target)} g</span></b>
-            </li>
-          ))}
-          <li className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: MOVE_COLOR }} />Bouger</span>
-            <b className="tabular-nums">{move.label}</b>
-          </li>
-        </ul>
+    <section aria-label="Calories, macronutriments et activité" className="iam-day app-rise">
+      <div className="iam-day-main">
+        <div className="iam-day-dial">
+          <svg aria-hidden="true" viewBox="0 0 160 160" fill="none">
+            <circle cx="80" cy="80" r="77" stroke="currentColor" strokeOpacity=".4" strokeWidth="3" strokeDasharray="1 7.063" />
+            <circle cx="80" cy="80" r="67" stroke="#ffffff20" strokeWidth="10" />
+            <circle cx="80" cy="80" r="67" stroke={over ? "#ffc180" : "#cef88b"} strokeWidth="10" pathLength="100"
+              strokeDasharray="100" strokeDashoffset={100 - pct * 100} strokeLinecap={pct ? "round" : "butt"} transform="rotate(-90 80 80)" />
+          </svg>
+          <div>
+            <span>{over ? "Dépassement" : left === 0 ? "Cible atteinte" : "Restant"}</span>
+            <strong>{nf0.format(Math.abs(left))}</strong>
+            <span>kcal</span>
+          </div>
+        </div>
+        <div className="iam-day-stats">
+          <h2>Nutrition</h2>
+          <p>{nf0.format(d.consumed.kcal)} sur {nf0.format(t.targetKcal)} kcal</p>
+          <ul>
+            {rows.map(x => <li key={x.label}>
+              <div><span>{x.label}</span><span><b>{nf0.format(x.v)}</b> / {nf0.format(x.target)} g</span></div>
+              <div className="iam-day-track" aria-hidden><i style={{background: x.color, transform: "scaleX(" + progress(x.v,x.target) + ")"}} /></div>
+            </li>)}
+          </ul>
+        </div>
+      </div>
+      <div className="iam-day-links">
+        <Link href="/app/journal"><Ico d={ICONS.planMeal} size={19} />Journal alimentaire</Link>
+        <Link href="/app/entrainement"><Ico d={DUMBBELL} size={19} /><span>Entraînement<small>{move.label}</small></span></Link>
       </div>
     </section>
   );
