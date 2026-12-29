@@ -87,7 +87,7 @@ public static class PromptEndpoints
     }
 
     /// <summary>The member's own day, as long as it is a day somewhere on Earth now.</summary>
-    private static DateOnly Today(DateOnly? sent, TimeProvider clock)
+    internal static DateOnly Today(DateOnly? sent, TimeProvider clock)
     {
         var here = RecapEndpoints.FirstDay(clock.GetUtcNow());
         return sent is { } d && Math.Abs(d.DayNumber - here.DayNumber) <= 1 ? d : here;

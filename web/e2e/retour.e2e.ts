@@ -29,7 +29,7 @@ test("retour après une absence : un mot de bienvenue, qui s'efface dès qu'on n
   // Something logged today: no more welcome, the streak starts again.
   expect((await page.request.post("/api/journal", { data: { date: today, meal: "Lunch", foodId: food.id, quantity: 150 } })).ok()).toBeTruthy();
   await page.reload();
-  await expect(page.getByText("1 jour")).toBeVisible();
+  await expect(page.getByTitle(/^Ta série/).getByText("1 jour")).toBeVisible();
   await expect(page.getByText(/Bon retour/)).toHaveCount(0);
 });
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { AdSpace } from "@/components/app/AdSpace";
+import { FirstWeekCard, useFirstWeek } from "@/components/app/FirstWeek";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
@@ -41,6 +42,8 @@ export default function TodayPage() {
     trainingApi.day(date).then(setTraining).catch(() => setTraining(null));
   }, [me.hasProfile, load, date]);
 
+  const { week, ready, hide } = useFirstWeek(date, me.hasProfile, d);
+
   /** No plan: one touch notes the 30 minutes of walking Dom recommends for a day without a program. */
   async function walk() {
     const ex = (await trainingApi.exercises({ q: "marche", kind: "Cardio" })).find((e) => e.measure === "Minutes" && e.equipment === "None");
@@ -52,7 +55,7 @@ export default function TodayPage() {
 
   if (!me.hasProfile) return <Welcome />;
   if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!d) return <TodaySkeleton />;
+  if (!d || !ready) return <TodaySkeleton />;
 
   const t = d.targets;
   const sameAsYesterday = async (meal: MealType) => {
@@ -67,6 +70,8 @@ export default function TodayPage() {
   const sub = dayLine(emptyMeals(d), hour, move.state === "todo");
   // Back after an absence (streak lost): one line of welcome, no reproach. Hidden as soon as something is logged today.
   const back = welcomeBack(d.streak, d.daysSinceActive);
+  // Someone back in their first week reads the word of welcome first; the card returns with the first thing noted. The recap does not wait.
+  const firstWeek = week && (!back || week.step === "recap") ? week : null;
 
   return (
     <div className="relative isolate">
@@ -106,11 +111,13 @@ export default function TodayPage() {
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
 
+      {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
+
       {/* Phone: rings, session, meals, coach. Desktop: rings and coach side by side, session and meals below. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
         <DayHero d={d} move={move} />
         <div className="order-3 flex flex-col gap-4 lg:order-2 lg:gap-5">
-          <CoachCard date={date} d={d} move={move} />
+          <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
         </div>
         <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
           <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
@@ -126,12 +133,12 @@ export default function TodayPage() {
       {storyReady() && <StoryCard />}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <HabitsCard date={date} initial={d.habits} onChange={(habits) => setD({ ...d, habits })} />
+        <div id="habitudes" className="grid scroll-mt-24"><HabitsCard date={date} initial={d.habits} onChange={(habits) => setD({ ...d, habits })} /></div>
         <WeightCard d={d} />
       </div>
 
       {can(me, "plan-templates") && <ProgramCard unit={d.unitSystem} compact />}
-      {[0, 1].includes(new Date().getDay()) && <WeekRecapCard unit={d.unitSystem} compact />}
+      {[0, 1].includes(new Date().getDay()) && !week && <WeekRecapCard unit={d.unitSystem} compact />}
       <ProRecommendations />
       <AdSpace slot="Today" className="mt-4" />
       <Celebrate d={d} />
@@ -328,12 +335,13 @@ function focusOf(d: Dashboard, move: Move): string | null {
 }
 
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
-function CoachCard({ date, d, move }: { date: string; d: Dashboard; move: Move }) {
+function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move: Move; quiet: boolean }) {
   const [w, setW] = useState<WeekRecap | null>(null);
   useEffect(() => { api.weekRecap(date).then(setW).catch(() => {}); }, [date]);
   if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
   const goal = 5, done = Math.min(w.daysProteinOk, goal);
-  const focus = move.state === "loading" ? null : focusOf(d, move);
+  // The first-week card already says what to do next: one voice at a time. A session planned today is still worth its line.
+  const focus = (quiet && move.state !== "todo") || move.state === "loading" ? null : focusOf(d, move);
   return (
     <>
       <section className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">

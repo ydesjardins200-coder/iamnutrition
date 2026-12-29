@@ -178,6 +178,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<bool>("EmailReminders")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("FirstWeekHidden")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsTester")
                         .HasColumnType("boolean");
 
