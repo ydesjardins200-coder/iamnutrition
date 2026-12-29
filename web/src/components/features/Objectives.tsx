@@ -64,10 +64,16 @@ function WeekPlan({gain}:{gain:boolean}){
  const [food,setFood]=useState([0,1,2,3,4]);
  const [sport,setSport]=useState([0,2,5]);
  const [minutes,setMinutes]=useState(30);
+ const [duration,setDuration]=useState(4);
+ const total=minutes*sport.length*duration;
+ const hours=Math.floor(total/60);
+ const rest=total%60;
+ const time=hours ? hours+" h"+(rest?" "+rest+" min":"") : rest+" min";
+ const count=sport.length*duration;
  return <section className="og-plan" id="plan">
   <div className="fv-label">03　/　À toi d’essayer</div>
   <h2>Ta semaine, <em>à ton rythme.</em></h2>
-  <p>Quelles journées pourrais-tu consacrer au suivi de tes repas ou à une séance? Touche les cases pour essayer.</p>
+  <p>Choisis les jours où tu veux noter tes repas et bouger. Puis regarde ce que ça donne sur plusieurs semaines.</p>
   <div className="og-calendar">
     <div className="og-days"><span/>{weekdays.map(d=><b key={d}>{d.slice(0,3)}</b>)}</div>
     {[food,sport].map((row,i)=>{
@@ -84,7 +90,23 @@ function WeekPlan({gain}:{gain:boolean}){
       <div><strong>{sport.length}</strong>séance{sport.length===1?"":"s"}</div>
       <div><strong>{minutes*sport.length} min</strong>d’activité prévue</div>
     </div>
-    <small>Simulation temporaire. Tes choix ici ne changent pas la courbe d’exemple.</small>
+    <div className="og-preview">
+      <div className="og-flex">
+        <b>Si tu gardes ce rythme…</b>
+        <div className="og-switch" role="group" aria-label="Durée du plan">
+          {[4,8,12].map(n=><button key={n} aria-pressed={duration===n} onClick={()=>setDuration(n)}>{n} semaines</button>)}
+        </div>
+      </div>
+      <div className="og-rhythm" aria-hidden="true">
+        {Array.from({length:duration},(_,w)=><div key={w}>
+          {weekdays.map((day,j)=><span key={day} data-food={food.includes(j)} data-sport={sport.includes(j)}/>)}
+        </div>)}
+      </div>
+      <p aria-live="polite"><strong>{time}</strong> d’activité en <b>{count} séances</b> et <b>{food.length*duration} jours</b> au journal sur {duration} semaines.</p>
+      <div className="og-flex"><small>Simulation temporaire, indépendante du bilan d’exemple.</small>
+       <button onClick={()=>{setFood([]);setSport([]);}}>Effacer les jours</button>
+      </div>
+    </div>
   </div>
   <div className="og-pair">
     {["nutrition#journal","exercice#muscles"].map((path,i)=><Link href={"/"+path} key={path}>
@@ -115,14 +137,14 @@ export function Objectives(){
      <div className="og-intro">
       <div className="fv-label">Objectifs et résultats</div>
       <h1>Regarde le chemin<br/><em>parcouru.</em></h1>
-      <p>Repas, entraînements, poids. Choisis ton objectif pour explorer douze semaines de suivi.</p>
+      <p>Choisis ton objectif. Découvre comment tes repas et tes entraînements s’inscrivent dans un bilan de 12 semaines.</p>
       {goals}
-      <a className="fv-btn" href="#progres">Explorer le bilan <span>↓</span></a>
+      <div className="og-links"><a className="fv-btn" href="#plan">Planifier ma semaine <span>↓</span></a><a href="#progres">Explorer le bilan ↓</a></div>
      </div>
      <div key={profile.goal} className="og-glass" aria-live="polite">
       <div className="og-flex"><b>Bilan sur 12 semaines</b><small>Exemple fictif</small></div>
       <svg viewBox="0 0 280 66" aria-hidden="true">
-       {sessions.map((n,i)=><g key={i}><rect x={i*24} width="8" y={64-logs[i]*9} height={logs[i]*9} rx="4" fill="#cef69d"/><rect x={i*24+9} width="8" y={64-n*9} height={n*9} rx="4" fill="#ffbc82"/></g>)}
+       {sessions.map((n,i)=><g key={i} style={{animationDelay:(i*45+180)+"ms"}}><rect x={i*24} width="8" y={64-logs[i]*9} height={logs[i]*9} rx="4" fill="#cef69d"/><rect x={i*24+9} width="8" y={64-n*9} height={n*9} rx="4" fill="#ffbc82"/></g>)}
       </svg>
       <div className="og-flex"><span>● {logs.reduce((a,b)=>a+b,0)} jours au journal</span><span>● {sessions.reduce((a,b)=>a+b,0)} séances</span></div>
      </div>
@@ -154,9 +176,9 @@ export function Objectives(){
    </section>
    <WeekPlan gain={active===2}/>
    <section className="og-close">
-     <div className="fv-label">Ton premier bilan</div>
-     <h2>Et toi, tu commences <em>quand?</em></h2>
-     <p>Commence avec tes propres repères. Ton journal se remplit un repas et une séance à la fois.</p>
+     <div className="fv-label">À toi de jouer</div>
+     <h2>Ton objectif. Ton rythme.<br/><em>Tes résultats.</em></h2>
+     <p>Un premier repas, une marche, une séance. Commence par ce qui trouve sa place dans ta journée.</p>
      <div className="fv-actions"><Link href="/calculateur" className="fv-btn" onNavigate={carry}>Calculer mes besoins →</Link><Link className="fv-link" href="/inscription">Créer mon compte gratuit</Link></div>
    </section>
  </div>;

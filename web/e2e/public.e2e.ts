@@ -226,5 +226,9 @@ test("objectifs : profil, période et semaine d’essai", async ({page})=>{
   await page.getByRole("button",{name:"Musculation mardi"}).click();
   await page.getByRole("button",{name:"45 min",exact:true}).click();
   await expect(page.locator("#plan")).toContainText("180 min");
+  await page.getByRole("button",{name:"8 semaines",exact:true}).click();
+  await expect(page.locator(".og-preview")).toContainText("24 h d’activité en 32 séances");
+  await page.getByRole("button",{name:"Effacer les jours"}).click();
+  await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séances");
   await expectNoOverflow(page);
 });
