@@ -41,8 +41,11 @@ test("la visite conserve le journal en changeant de chapitre", async ({ page }) 
   await page.locator("#plans").scrollIntoViewIfNeeded();
   await page.locator("#plans").getByRole("button", { name: /Ouvrir l’épicerie/ }).click();
   await expect(page.getByText(/dans le panier/).first()).toBeVisible();
-  await page.locator("#bilan a[href='#journal']").click();
-  await expect(page.locator(".fv-phone").getByText("254 kcal", { exact: true })).toBeVisible();
+  for (const section of [".fv-receipt", ".v7-steps"]) {
+    await page.locator(`#bilan ${section} a[href='#journal']`).click();
+    await expect(page).toHaveURL(/#journal$/);
+    await expect(page.locator(".fv-phone").getByText("254 kcal", { exact: true })).toBeVisible();
+  }
   await expectNoOverflow(page);
 });
 
