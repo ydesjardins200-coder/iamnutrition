@@ -15,6 +15,11 @@ the two is wrong, and Yan decides which.
 - Prices are shown from `web/src/lib/format.ts` (`PLANS`); Stripe is the authority on what is charged.
 - No Premium trial. No promo-code field at the checkout.
 - Cancellation takes effect at the end of the paid period, through the Stripe customer portal, with a reason.
+- A declined renewal: Premium stops, Stripe tries the card again by itself, and the member is asked to update the card in the
+  portal. A second subscription is refused (it would be charged on top of the first).
+- Deleting an account: refused while a subscription runs and is not cancelled. Otherwise whatever is left in Stripe is ended at once,
+  even with paid days remaining (the page says so): a cancellation "at the end of the period" could still be undone and would charge
+  someone without an account. Unpaid invoices are voided. If Stripe does not confirm, nothing is deleted.
 - Taxes are not collected yet (`Stripe__AutomaticTax=false`). GST and QST come with the live account.
 - Add-ons (plans 5 $, recipes 10 $) were mentioned and are **not decided**.
 

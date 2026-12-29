@@ -199,7 +199,7 @@ export interface ClientSupplement { id: string; productId: string; productName: 
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
 /** testMode: the API runs on a Stripe test key (no real money): the test-card shortcuts may be shown. */
-export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; testMode?: boolean }
+export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; testMode?: boolean; needsPayment?: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
 export interface ExerciseInfo { code: string; label: string; met: number }
@@ -714,7 +714,7 @@ export const adminApi = {
   /** Billing of one member (admin role): payments and invoices from Stripe, refund, cancel, resume. */
   billing: (id: string) => request<MemberBilling>(`/admin/members/${id}/billing`),
   refund: (id: string, r: { paymentId: string; amountCents: number | null; reason: string; cancelNow: boolean; requestId: string }) =>
-    request<MemberPayment>(`/admin/members/${id}/billing/refund`, { method: "POST", body: json(r) }),
+    request<MemberPayment & { warning?: string | null }>(`/admin/members/${id}/billing/refund`, { method: "POST", body: json(r) }),
   cancelSubscription: (id: string, now: boolean, reason: string) => request<void>(`/admin/members/${id}/billing/cancel`, { method: "POST", body: json({ now, reason }) }),
   resumeSubscription: (id: string) => request<void>(`/admin/members/${id}/billing/resume`, { method: "POST", body: json({}) }),
   deleteMember: (id: string) => request<void>(`/admin/members/${id}`, { method: "DELETE" }),

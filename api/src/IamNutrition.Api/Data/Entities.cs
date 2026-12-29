@@ -415,6 +415,14 @@ public sealed class Subscription
 
     public bool IsPremium(DateTimeOffset now) =>
         Status is "active" or "trialing" && (CurrentPeriodEnd is null || CurrentPeriodEnd > now);
+
+    /// <summary>The last payment did not go through: Stripe still holds the subscription and tries the card again.</summary>
+    public bool NeedsPayment => IsUnpaid(Status);
+    /// <summary>Stripe can still charge for it. While this is true, no second subscription, and no silent account deletion.</summary>
+    public bool IsOngoing => IsOngoingStatus(Status);
+
+    public static bool IsUnpaid(string status) => status is "past_due" or "unpaid";
+    public static bool IsOngoingStatus(string status) => status is "active" or "trialing" or "paused" || IsUnpaid(status);
 }
 
 /// <summary>Pro portal access request (/professionnels form). Personal data: never logged (Law 25).</summary>

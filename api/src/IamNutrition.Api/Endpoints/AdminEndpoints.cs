@@ -322,19 +322,24 @@ public static class AdminEndpoints
         });
 
         // Permanent deletion (Law 25 request, spam). Not yourself, not an admin, and a running subscription is cancelled in Stripe first.
-        g.MapDelete("/members/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock) =>
+        g.MapDelete("/members/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock, IBillingGateway billing, CancellationToken ct) =>
         {
             if (id == http.User.UserId()) return Results.Problem("Tu ne peux pas supprimer ton propre compte ici.", statusCode: 409);
             var user = await users.FindByIdAsync(id.ToString());
             if (user is null) return Results.NotFound();
             if (await users.IsInRoleAsync(user, Roles.Admin)) return Results.Problem("Retire d'abord l'accès admin de ce compte.", statusCode: 409);
-            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id);
-            if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
-                return Results.Problem("Cet abonnement Stripe est encore actif : annule-le dans Stripe, puis supprime le compte.", statusCode: 409);
-            var email = user.Email ?? id.ToString();
-            if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
-            await AuditAsync(db, http, "member.delete", email);
-            return Results.NoContent();
+            return await MemberLock.RunAsync(db, id, async () =>
+            {
+                switch (await AccountEndpoints.ReleaseAsync(db, billing, id, clock.GetUtcNow(), ct))
+                {
+                    case AccountEndpoints.Release.StillPaying: return Results.Problem("Cet abonnement Stripe est encore actif : annule-le, puis supprime le compte.", statusCode: 409);
+                    case AccountEndpoints.Release.Unknown: return Results.Problem("Stripe n'a pas confirmé que l'abonnement est arrêté. Le compte n'est pas supprimé. Réessaie dans quelques minutes.", statusCode: 502);
+                }
+                var email = user.Email ?? id.ToString();
+                if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
+                await AuditAsync(db, http, "member.delete", email);
+                return Results.NoContent();
+            }, ct);
         });
     }
 
