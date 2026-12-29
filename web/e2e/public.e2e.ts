@@ -193,3 +193,21 @@ test("tablette paysage : chaque téléphone reste à côté de son texte", async
     }
   }
 });
+
+test("muscles : rotation, choix et sélection temporaire", async ({ page }) => {
+  await page.goto("/exercice#muscles");
+  const demo = page.locator("#muscles");
+  const button = (name: string) => demo.getByRole("button", {name,exact:true});
+  await expect(button("Squat")).toBeVisible();
+  await button("Fente arrière").click();
+  await button("+ Ajouter à ma sélection").click();
+  await button("Tourner à droite").click();
+  await expect(button("Afficher les muscles")).toBeVisible();
+  await demo.locator(".atlas-switch").getByText("Dos").click();
+  await button("Cibler Dos").click();
+  await expect(button("Tirage à un bras")).toBeVisible();
+  await demo.getByText("Ma sélection (1)").click();
+  await button("Retirer Fente arrière").click();
+  await expect(demo.getByText("Ma sélection (0)")).toBeVisible();
+  await expectNoOverflow(page);
+});

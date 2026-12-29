@@ -1,5 +1,6 @@
 "use client";
 
+import { MuscleExplorer } from "./MuscleExplorer";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -153,15 +154,10 @@ function Needs({ initial }: { initial: Goal | null }) {
 }
 
 const days = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
-const moves = [
-  ["Jambes", "Squat", "Fente arrière", "Montée sur banc"],
-  ["Dos", "Traction", "Tirage horizontal", "Tirage vertical"],
-  ["Abdos", "Planche", "Planche latérale", "Relevé de genoux"],
-  ["Pectoraux", "Pompe", "Développé couché", "Écarté avec haltères"],
-];
+
 
 function Week({ duration, selected, setSelected }: { duration: number; selected: number[]; setSelected: (value: number[]) => void }) {
-  const [region, setRegion] = useState(0);
+
   const total = duration * selected.length;
   return <>
     <section className="fv-needs move-week" id="semaine">
@@ -182,13 +178,7 @@ function Week({ duration, selected, setSelected }: { duration: number; selected:
         <strong aria-live="polite">{total} min · {selected.length} jour{selected.length > 1 ? "s" : ""} par semaine</strong>
       </div>
     </section>
-    <section className="fv-recap">
-      <div className="fv-label">Musculation</div>
-      <h2>Qu’est-ce qu’on <em>travaille?</em></h2>
-      <p>Explore des exemples de mouvements par groupe musculaire.</p>
-      <div className="fv-chips">{moves.map(([name],i) => <button key={name} aria-pressed={region === i} onClick={() => setRegion(i)}>{name}</button>)}</div>
-      <div className="move-list" aria-live="polite">{moves[region].slice(1).map((name,i) => <div key={name}><small>0{i+1}</small>{name}</div>)}</div>
-    </section>
+    <MuscleExplorer />
   </>;
 }
 
