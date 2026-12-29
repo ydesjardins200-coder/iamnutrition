@@ -620,8 +620,7 @@ export const api = {
   badges: () => request<Badge[]>("/badges"),
   /** useFridge = false: only marks the fridge item used (no quantity taken off). */
   /** Without network (and for a food already seen on this device): kept in the queue, sent later by flushQueue. */
-  addEntry: async (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }): Promise<JournalEntry> => {
-    const clientId = crypto.randomUUID(); // the API saves an add only once per clientId
+  addEntry: async (e: { date: string; meal: MealType; foodId: number; quantity: number; useFridge?: boolean }, clientId: string = crypto.randomUUID()): Promise<JournalEntry> => {
     try { return await request<JournalEntry>("/journal", { method: "POST", body: json({ ...e, clientId }) }); }
     catch (err) {
       const food = isNetworkError(err) ? offline.food(e.foodId) : null;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AdSpace } from "@/components/app/AdSpace";
 import { FoodPicker, QuantityStep } from "@/components/app/FoodPicker";
 import { ErrorNote, ICONS, Ico, MacroBar, MEAL_LABEL, MEALS, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, nf1 } from "@/components/app/ui";
@@ -22,6 +22,7 @@ function Journal() {
   const [day, setDay] = useState<JournalDay | null>(null);
   const [targets, setTargets] = useState<NutritionTargets | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const plateStatus = useRef<"empty" | "draft" | "saving" | "partial">("empty");
   const [adding, setAdding] = useState<MealType | null>(null);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [editMeal, setEditMeal] = useState<MealType>("Breakfast");
@@ -38,11 +39,22 @@ function Journal() {
   // "Mon frigo" was removed from the app: nothing to report after an add.
   const noteFridge = (_entries: JournalEntry[]) => { void _entries; };
 
-  const load = useCallback((d: string) => {
-    api.journal(addDays(d, -1)).then(setPrev).catch(() => setPrev(null));
-    assistApi.planned(d).then(setPlanned).catch(() => setPlanned(null));
-    assistApi.fill(d).then(setFill).catch(() => setFill(null));
-    return api.journal(d).then(setDay).catch(() => setError("Impossible de charger ton journal."));
+  const currentDate = useRef(date);
+  const revision = useRef(0);
+  const load = useCallback(async (d: string) => {
+    if (currentDate.current !== d) return;
+    const version = ++revision.current;
+    const current = () => version === revision.current && currentDate.current === d;
+    setError(null);
+    api.journal(addDays(d, -1)).then(value => { if(current()) setPrev(value); }).catch(() => { if(current()) setPrev(null); });
+    assistApi.planned(d).then(value => { if(current()) setPlanned(value); }).catch(() => { if(current()) setPlanned(null); });
+    assistApi.fill(d).then(value => { if(current()) setFill(value); }).catch(() => { if(current()) setFill(null); });
+    try {
+      const value = await api.journal(d);
+      if (current()) setDay(value);
+    } catch {
+      if (current()) setError("Impossible de charger ton journal.");
+    }
   }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
   // Adds made without network were sent: show the day as the server has it now.
@@ -87,7 +99,7 @@ function Journal() {
     <>
       <PageHead title="Journal" action={<Link href="/app/aliments" className="app-press btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.book} size={17} />Mes aliments</Link>} />
 
-      <WeekStrip date={date} onPick={(d) => { if (d !== date) { setDay(null); setDate(d); } }} refresh={day} />
+      <WeekStrip date={date} onPick={(d) => { if (d !== date) { currentDate.current = d; setDay(null); setPrev(null); setPlanned(null); setFill(null); setDate(d); } }} refresh={day} />
 
       {error && <ErrorNote>{error}</ErrorNote>}
       {toast && <Toast>{toast}</Toast>}
@@ -98,7 +110,7 @@ function Journal() {
           <button type="button" onClick={() => copy({ fromDate: addDays(date, -1), toDate: date }, "Journée d'hier copiée")} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-4"><Ico d={ICONS.copy} size={18} />Copier la journée d&apos;hier</button>
         </div>
       )}
-      {!day ? <JournalSkeleton /> : (
+      {!day ? (error ? <button className="btn-primary" onClick={() => load(date)}>Réessayer</button> : <JournalSkeleton />) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="space-y-4">
             {targets && <DayStrip kcal={day.totals.kcal} target={targets.targetKcal} p={[day.totals.proteinG, targets.proteinRefG]} c={[day.totals.carbG, targets.carbG.mid]} f={[day.totals.fatG, targets.fatG.mid]} />}
@@ -136,11 +148,11 @@ function Journal() {
                           const n = splitFoodName(e.food.name);
                           return (
                             <li key={e.id} className="border-b border-spruce/[0.05] last:border-0">
-                              <button type="button" onClick={() => { setEditing(e); setEditMeal(e.meal); }} aria-label={`${e.food.name}, ${nf1.format(e.quantity)} ${unitOf(e.food)}, ${nf0.format(e.nutrients.kcal)} kcal`} className="flex min-h-[64px] w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-sprout/25">
-                                <FoodTile group={e.food.group} image={e.food.imageUrl} />
+                              <button type="button" onClick={() => { setEditing(e); setEditMeal(e.meal); }} aria-label={`${e.food.name}, ${nf1.format(e.quantity)} ${unitOf(e.food)}, ${nf0.format(e.nutrients.kcal)} kcal`} className="flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sprout/25">
+                                <FoodTile group={e.food.group} image={e.food.imageUrl} size={52} />
                                 <div className="min-w-0 flex-1">
-                                  <div className="truncate font-bold">{n.title}</div>
-                                  <div className="truncate text-[13px] text-spruce/60">
+                                  <div className="line-clamp-2 font-bold">{n.title}</div>
+                                  <div className="line-clamp-2 text-[13px] text-spruce/70">
                                     {e.pending && <span className="mr-1.5 rounded-full bg-[#fdf1dc] px-1.5 py-0.5 text-[11px] font-bold text-[#6b4a10]">En attente</span>}
                                     {nf1.format(e.quantity)} {unitOf(e.food)}{n.detail && ` · ${n.detail}`}
                                   </div>
@@ -202,9 +214,22 @@ function Journal() {
         </div>
       )}
 
-      <Sheet open={adding !== null} onClose={() => { setAdding(null); setStart(undefined); }} title="Ajouter un aliment">
+      <Sheet open={adding !== null} onClose={() => {
+        const status = plateStatus.current;
+        if (status === "saving") return;
+        if (status === "draft" && !window.confirm("Fermer sans ajouter cette assiette au journal?")) return;
+        if (status === "partial" && !window.confirm("Quitter la reprise? Vérifie le journal avant de rajouter des aliments.")) return;
+        plateStatus.current = "empty";
+        setAdding(null); setStart(undefined);
+        if (status === "partial") void load(date);
+      }} title="Ajouter un aliment">
         {adding && (
-          <FoodPicker meal={adding} start={start} onAdd={async (food, quantity, meal) => {
+          <FoodPicker meal={adding} start={start} plate={{date, status:plateStatus, finish: queued=>{
+            setAdding(null);
+            setStart(undefined);
+            setToast(queued ? "Assiette notée · synchronisation en attente" : "Assiette enregistrée");
+            void load(date);
+          }}} onAdd={async (food, quantity, meal) => {
             const e = await api.addEntry({ date, meal, foodId: food.id, quantity });
             setAdding(null);
             noteFridge([e]);
@@ -376,17 +401,17 @@ function DayStrip({ kcal, target, p, c, f }: { kcal: number; target: number; p: 
   const left = Math.round(target - kcal);
   const bar = ([v, t]: [number, number], color: string, label: string) => (
     <div className="min-w-0 flex-1">
-      <div className="flex items-baseline justify-between text-[12px]"><span className="text-spruce/60">{label}</span><b className="tabular-nums">{nf0.format(v)}<span className="font-medium text-spruce/50">/{nf0.format(t)}</span></b></div>
+      <div className="flex flex-col items-start text-[12px]"><span className="text-spruce/60">{label}</span><b className="tabular-nums">{nf0.format(v)}<span className="font-medium text-spruce/50">/{nf0.format(t)}</span></b></div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-spruce/[0.07]"><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(100, t > 0 ? (v / t) * 100 : 0)}%`, background: color }} /></div>
     </div>
   );
   return (
-    <section aria-label="Résumé de la journée" className="glass-card app-rise !rounded-[24px] p-4 lg:hidden">
+    <section aria-label="Résumé de la journée" className="iam-log-summary app-rise rounded-[24px] p-5 lg:hidden">
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-display text-[1.6rem] font-bold leading-none tabular-nums">{nf0.format(Math.abs(left))}<span className="ml-1 font-sans text-[13px] font-semibold text-spruce/60">{left >= 0 ? "kcal restantes" : "kcal de plus"}</span></p>
         <p className="text-[13px] tabular-nums text-spruce/60">{nf0.format(kcal)} / {nf0.format(target)}</p>
       </div>
-      <div className="mt-3 flex gap-3">{bar(p, "#3e8e41", "Prot.")}{bar(c, "#e9a23b", "Gluc.")}{bar(f, "#9b74a6", "Lip.")}</div>
+      <div className="mt-3 flex gap-3">{bar(p, "#cefa8c", "Protéines")}{bar(c, "#ffc180", "Glucides")}{bar(f, "#c6b2fd", "Lipides")}</div>
     </section>
   );
 }

@@ -1,0 +1,88 @@
+.iam-picker>fieldset {margin:0 0 15px}
+.iam-picker legend {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.iam-picker fieldset button,.iam-portion fieldset button {font-size:clamp(11px,3.1vw,13px);min-height:42px}
+.iam-picker fieldset button[aria-pressed=true],.iam-portion fieldset button[aria-pressed=true] {background:#103d30;color:#e1ffb4;box-shadow:0 3px 8px #0b352821}
+.iam-finder {flex-wrap:wrap}
+.iam-finder>div {min-width:min(190px,100%)}
+.iam-finder>button:first-of-type {color:#123e2f;background:#d2f79e;border-color:transparent}
+.iam-clear {position:absolute;inset:4px 0 4px auto;width:42px;font-size:23px}
+.iam-picker [aria-label=Filtrer] button {height:42px}
+.iam-food-list {display:grid;gap:8px;margin-top:12px}
+.iam-food-list li {background:var(--surface);border-radius:21px;padding:3px 2px 3px 10px;box-shadow:0 2px 8px #17392808;border:1px solid #65907820}
+.iam-food-list li>button:first-child {order:2;padding:0;width:44px}
+.iam-food-list li>button+button {padding:9px 0;gap:11px}
+.iam-food-list li>button+button>span:last-child {display:none}
+.iam-food-list li>button+button>span:nth-last-child(2) {display:grid;text-align:right;font:700 18px/1.2 var(--font-display)}
+.iam-food-list li>button+button>span:nth-last-child(2) span {font:500 12px/1.25 var(--font-sans)}
+.iam-food-list li>button+button>div>div:first-child {flex-wrap:wrap}
+.iam-portion>div:first-of-type {padding:14px;border-radius:23px;background:var(--surface);border:1px solid #65907825}
+.iam-portion h3 {font-size:18px;overflow-wrap:anywhere}
+.iam-portion input {min-width:0;font-size:23px}
+.iam-portion button:disabled {opacity:.45}
+.iam-portion button[aria-pressed=true]:not(fieldset *) {background:#d6f6ae;color:#153d2d}
+.iam-portion button[aria-pressed] {min-height:44px}
+.iam-portion div[aria-live] {background:linear-gradient(118deg,#215d46,#092e26);gap:10px}
+.iam-portion button[type=submit] {background:#103d30;color:#f4ffeb;box-shadow:0 6px 22px #12352630}
+@media(max-width:370px) {
+  .iam-food-list li>button+button {gap:6px}
+  .iam-food-list li>button+button> :first-child {max-width:40px;max-height:40px}
+  .iam-portion button[aria-pressed]:not(fieldset *) {font-size:12px;white-space:normal;padding:2px}
+  .iam-portion div[aria-live] {flex-direction:column;align-items:stretch}
+  .iam-portion div[aria-live]>div:first-child {border:0;display:flex;align-items:baseline;gap:5px;justify-content:center}
+  .iam-portion fieldset>div,.iam-picker fieldset>div {grid-template-columns:repeat(2,1fr)}
+}
+
+.iam-log-summary {color:#fff;background:linear-gradient(115deg,#205944,#082d24);box-shadow:0 10px 26px -18px #12382a99}
+.iam-log-summary :is(p,span) {color:#d5e8df}
+.iam-log-summary .font-display {color:white}
+.iam-log-summary>div:first-child {flex-wrap:wrap;gap:5px}
+.iam-log-summary>div+div>div>div:last-child {background:#ffffff26}
+
+.plate-mode,.plate-back,.plate-confirm {display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;font-weight:700;font-size:14px}
+.plate-mode {background:var(--surface);color:var(--spruce);border:1px solid #56896648;border-radius:16px;width:100%;margin-bottom:12px}
+.plate-mode[aria-pressed=true] {background:#d6f5ae;color:#113e2d}
+.plate-back {margin:-4px 0 8px}
+.iam-picker .iam-food-list li:has([aria-pressed=true]:last-child) {border:1px solid #549443;box-shadow:inset 4px 0 #549443}
+.iam-food-list button[aria-pressed=true]:last-child>span:last-child {display:grid;height:24px;width:24px;background:#d2fa8a;color:#113e2d}
+.iam-food-list button[aria-pressed=true]:last-child>span:last-child svg {transform:rotate(45deg)}
+.plate-confirm {position:sticky;bottom:0;z-index:1;background:#0b3b2c;color:white;border-radius:22px;min-height:54px;width:100%;margin:16px 0 0;padding:10px 18px;box-shadow:0 6px 24px #0c302737;font-size:16px}
+.plate-confirm span+span {margin-left:auto;color:#daff9d;font-size:14px}
+.plate-total {background:radial-gradient(ellipse at top right,#296746,transparent 70%),#09392e;color:white;border-radius:24px;padding:20px}
+.plate-total p {font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.11em;color:#dbf9a9}
+.plate-total strong {display:block;font:700 42px/1.2 var(--font-display);margin:7px 0 14px}
+.plate-total small {font-size:18px}
+.plate-total>div {display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff36;padding-top:13px}
+.plate-total span {font-size:13px;color:#c7e4d8}
+.plate-total b {display:block;font-size:18px;color:white}
+.iam-plate ul {display:grid;gap:7px}
+.iam-plate li {display:flex;border-radius:18px;background:var(--surface);padding:9px 6px 9px 10px;align-items:center}
+.iam-plate li button {display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.iam-plate li button+button {min-height:44px;flex:0 0 44px;justify-content:center;opacity:.65}
+.iam-plate li small {display:block;opacity:.78}
+@media(max-width:370px) {.plate-total{padding:14px}.plate-total span{font-size:12px}.plate-confirm{font-size:14px;padding-inline:10px}}
+
+.iam-plate li b {display:block;line-height:1.2;font-size:14px}
+.iam-plate li small {margin-top:4px}
+.iam-plate .plate-confirm {position:static}
+.iam-plate fieldset button[aria-pressed=true] {background:#103d30;color:#dbfca3}
+.iam-picker:has(.plate-confirm) .iam-food-list button {scroll-margin-bottom:72px}
+@media(max-width:370px){.iam-plate fieldset button{font-size:11px}}
+
+.iam-save {margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid #67976742;border-radius:20px}
+.iam-save button,.iam-saved a {display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;color:var(--leaf-dark);font-weight:700;font-size:15px;margin:auto}
+.iam-save label {font-size:14px;font-weight:700}
+.iam-save input {display:block;border:1px solid #84998399;border-radius:14px;padding:12px;width:100%;margin:6px 0;font-size:16px}
+.iam-save form>div {display:flex;gap:8px;margin-top:10px}
+.iam-save button[type=submit] {padding-inline:16px;border-radius:22px;background:#cef498;color:#123d2f}
+.iam-save p,.iam-saved p {font-size:14px;line-height:1.5}
+.iam-save [role=status],.iam-saved [role=status] {margin-top:8px;color:var(--leaf-dark)}
+.iam-plate button:disabled,.iam-saved button:disabled {opacity:.5}
+.iam-saved h3 {font-size:26px;letter-spacing:-.035em;font-weight:700;margin-bottom:6px}
+.iam-saved-row {display:flex;align-items:center;gap:14px;padding:18px 14px;background:var(--surface);border-radius:20px;margin:13px 0;width:100%;text-align:left}
+.iam-saved-row span {flex:1;overflow-wrap:anywhere}
+.iam-saved-row small {display:block;opacity:.75}
+.iam-saved-row svg:first-child {color:#c34c47}
+.iam-save b {overflow-wrap:anywhere}
+
+/* Dark theme: the chosen meal had the colour of the track around it. */
+:root[data-theme="dark"] :is(.iam-picker,.iam-portion,.iam-plate) fieldset button[aria-pressed=true] {background:#d2f79e;color:#123e2f}
