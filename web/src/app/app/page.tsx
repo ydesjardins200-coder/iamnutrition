@@ -6,6 +6,7 @@ import { AdSpace } from "@/components/app/AdSpace";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
+import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useCountUp, useMounted } from "@/components/app/ui";
@@ -119,6 +120,8 @@ export default function TodayPage() {
 
       {/* What brings a member back tomorrow: the reminders, or the install card when they cannot be offered here. */}
       <NotificationsPrompt fallback={<InstallCard dismissible />} />
+
+      {!me.premium && <PremiumPromptCard date={date} />}
 
       {storyReady() && <StoryCard />}
 

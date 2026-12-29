@@ -5,7 +5,8 @@ namespace IamNutrition.Api.Prompts;
 /// <summary>
 /// A moment when Premium can be mentioned. Feature: what it is about; it is only shown while that feature is locked for the member, so moving
 /// a feature to Free in Admin › Forfaits silences its invitations. Wanted / Back: the lock's name and the page to return to once paid
-/// (web/src/lib/carry.ts, upgradeHref). Asked: the member opened the feature themselves; otherwise it comes after something they did.
+/// (web/src/lib/carry.ts, upgradeHref). Asked: the member opened the feature themselves and met its lock, which is always there: it is only counted.
+/// The others come by themselves, after something the member did.
 /// </summary>
 public sealed record PromptMoment(string Key, string Text, string Feature, string Wanted, string Back, bool Asked = false);
 
@@ -65,14 +66,6 @@ public static class PromptRules
         if (seen.Any(x => byItself.Any(y => y.Key == x.Key) && Within(x.LastShownOn, today, s.GapDays)) || seen.Any(x => Within(x.DismissedOn, today, s.GapDays))) return null;
         return byItself.FirstOrDefault(x => m.Locked.Contains(x.Feature) && Reached(x.Key, m, today, s)
             && !seen.Any(y => y.Key == x.Key && (y.DismissedOn is not null || y.ClickedOn is not null || y.DaysShown >= s.MaxDaysShown)));
-    }
-
-    /// <summary>The invitation of a feature the member just opened. Not held back by the others, only by its own refusal.</summary>
-    public static PromptMoment? For(string key, PromptMember m, IReadOnlyCollection<PromptSeen> seen, DateOnly today, PromptSettings s)
-    {
-        if (!s.Enabled || m.Paying) return null;
-        var moment = All.FirstOrDefault(x => x.Asked && x.Key == key);
-        return moment is not null && m.Locked.Contains(moment.Feature) && !seen.Any(x => x.Key == key && Within(x.DismissedOn, today, s.PauseDays)) ? moment : null;
     }
 
     private static bool Reached(string key, PromptMember m, DateOnly today, PromptSettings s) => key switch

@@ -7,6 +7,7 @@ import { PhotoCard } from "@/components/app/PhotoCard";
 import { ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { LockLink } from "@/components/app/PremiumPrompts";
 import { GOAL_ICON, TONE, expectedText } from "@/components/plans/templates";
 import {
   ApiError, api, assistApi, can, linkApi, planApi, templateApi,
@@ -217,11 +218,11 @@ function MyPlans({ mine, locked, followedId, onCreate }: { mine: PlanSummary[] |
         {!locked && <button type="button" onClick={onCreate} className="app-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark"><Ico d={ICONS.plus} size={16} />Créer mon plan</button>}
       </div>
       {locked ? (
-        <Link href={upgradeHref("plans", "/app/plans")} className="flex items-center gap-4 rounded-[24px] border border-dashed border-spruce/20 bg-white/70 p-4">
+        <LockLink moment="meal-planning" href={upgradeHref("plans", "/app/plans")} className="flex items-center gap-4 rounded-[24px] border border-dashed border-spruce/20 bg-white/70 p-4">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#fcefd6] text-[#8a5410]"><Ico d={ICONS.lock} size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block font-bold">Suis un plan et crée les tiens</span><span className="block text-sm text-spruce/60">Avec Premium : plans ajustés, épicerie, plan du jour dans ton journal.</span></span>
           <Ico d={ICONS.chevR} size={17} className="shrink-0 text-spruce/40" />
-        </Link>
+        </LockLink>
       ) : !mine ? <Spinner /> : mine.length === 0 ? (
         <button type="button" onClick={onCreate} className="flex w-full items-center gap-4 rounded-[24px] border-[1.5px] border-dashed border-[#c5d9b9] bg-[#f8fbf5] p-4 text-left">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-leaf-dark"><Ico d={ICONS.plus} size={22} /></span>

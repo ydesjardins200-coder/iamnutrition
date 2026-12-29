@@ -36,6 +36,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<CommerceEvent> CommerceEvents => Set<CommerceEvent>();
+    public DbSet<PremiumPrompt> PremiumPrompts => Set<PremiumPrompt>();
+    public DbSet<PromptSettingsRow> PromptSettings => Set<PromptSettingsRow>();
     public DbSet<ProAccessRequest> ProAccessRequests => Set<ProAccessRequest>();
     public DbSet<AdminAuditEntry> AdminAudit => Set<AdminAuditEntry>();
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
@@ -326,6 +328,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Payment).HasMaxLength(100);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
         });
+
+        b.Entity<PremiumPrompt>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.Key });
+            e.Property(x => x.Key).HasMaxLength(24);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PromptSettingsRow>(e => e.Property(x => x.Id).ValueGeneratedNever());
 
         b.Entity<Exercise>(e =>
         {

@@ -15,6 +15,7 @@
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |
 | Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée** |
 | Notifications | adresse d'abonnement du navigateur, préférences | Faible | Rappels |
+| Invitations à Premium | moment proposé (ex. « après trois jours de repas »), jours où la carte a été vue, suivie ou fermée; choix de ne plus en voir | Faible | Ne pas insister auprès du membre, compter les résultats. L'admin voit des totaux seulement. Rien ne va à une plateforme publicitaire. Effacé avec le compte |
 | Témoignages (Admin › Témoignages) | nom affiché, précision, texte, date de l'accord | Moyenne | Page d'accueil du site, avec l'accord écrit de la personne (gardé par l'équipe). Accord retiré : le témoignage est supprimé, pas caché. Le nom n'entre pas dans le journal des actions |
 | Journaux techniques | erreurs, statuts | Faible | Exploitation (aucune donnée personnelle par règle) |
 | Journal des erreurs (Admin › Erreurs) | type d'erreur, page, endroit dans notre code, famille de navigateur, nombre de fois | Faible | Réparer ce qui brise. Envoyé sans la session; aucun compte ni adresse IP conservés; nombres, courriels, adresses et textes entre guillemets retirés avant l'écriture; le message des erreurs de l'API n'est pas gardé. Effacé 90 jours après la dernière fois |
