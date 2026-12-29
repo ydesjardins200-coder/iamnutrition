@@ -74,8 +74,8 @@ type ChapterProps = {
 function Chapter({ index, name, title, children, demo, photo, hint, active, badge, progress }: ChapterProps) {
   const [id] = links[index];
   return (
-    <section className="fv-story" data-current={active === index} style={{ gridRow: index + 1 }}>
-      <div className="fv-copy" id={id} style={{ gridRow: index + 1 }}>
+    <section className="fv-story" data-current={active === index}>
+      <div className="fv-copy" id={id}>
         <div className="v7-kicker"><div className="fv-label">0{index + 1}　/　{name}</div>
           <a href="#bilan" aria-label={"Voir le bilan, " + progress + " étapes sur 5"}><Ring value={progress} total={5}/><b>{progress}/5</b></a></div>
         <h2>{title}</h2>

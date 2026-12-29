@@ -70,3 +70,21 @@ test("l’objectif de l’accueil suit la visite et le dîner modifié est conse
   await recap.getByRole("button", { name: /Réinitialiser/ }).click();
   await expect(recap).toContainText("0/5 étapes explorées");
 });
+
+test("tablette paysage : le texte et le téléphone occupent la même rangée", async ({ page }) => {
+  await page.goto("/fonctionnalites");
+  for (const [width, height] of [[1210, 740], [1210, 769], [1024, 768], [890, 810], [390, 844]]) {
+    await page.setViewportSize({width, height});
+    await expectNoOverflow(page);
+    const chapters = await page.locator(".fv-story").evaluateAll(items => items.map(item => {
+      const copy = item.querySelector(".fv-copy")!.getBoundingClientRect();
+      const scene = item.querySelector(".fv-scene")!.getBoundingClientRect();
+      return {
+        sideBySide: copy.right <= scene.left && Math.abs(copy.top + copy.height / 2 - scene.top - scene.height / 2) < 2,
+        stacked: scene.top >= copy.bottom && scene.top - copy.bottom < 60,
+      };
+    }));
+    expect(chapters).toHaveLength(4);
+    for (const chapter of chapters) expect(width > 800 ? chapter.sideBySide : chapter.stacked).toBe(true);
+  }
+});
