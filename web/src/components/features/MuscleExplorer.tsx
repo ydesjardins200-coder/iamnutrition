@@ -4,9 +4,30 @@ import "./muscles.css";
 import { renderer } from "./body";
 
 const zones = [
- ["Cuisses",0,55,64,0,1],["Abdos",0,50,36,2,3],["Pectoraux",0,45,25,4,5],
- ["Bras",0,64,34,6,8],["Épaules",4,61,24,7,4],["Dos",4,45,29,8,9],["Fessiers",4,55,50,10,11]
+ ["Cuisses",0,43,54,0,1],["Abdos",0,50,33,2,3],["Pectoraux",0,44,24,4,5],
+ ["Bras",0,64,28,6,8],["Épaules",4,62,20,7,4],["Dos",4,45,25,8,9],["Fessiers",4,56,44,10,11]
 ] as const;
+// Local coordinates in a single 100 × 200 frame, relative to its centre line.
+const highlights = {
+ Homme: [
+  "M3 92 Q11 87 18 95 Q21 110 15 124 L10 125 Q5 114 3 92Z",
+  "M-8 55 H8 L6 80 H-6Z",
+  "M1 41 Q13 36 18 46 L15 53 Q8 56 1 53Z",
+  "M19 48 Q26 44 28 61 L24 66 Q19 58 19 48Z",
+  "M13 33 Q24 32 25 45 L18 40Z",
+  "M-18 40 Q0 27 18 40 L11 62 L0 71 L-11 62Z",
+  "M1 78 Q16 72 18 94 Q11 101 1 96Z",
+ ],
+ Femme: [
+  "M3 97 L17 92 Q21 105 15 121 L10 121 Q6 111 3 97Z",
+  "M-7 55 H7 L6 74 H-6Z",
+  "M1 41 Q15 38 14 51 Q10 56 1 53Z",
+  "M16 48 Q22 45 25 60 L22 63Z",
+  "M12 36 Q22 34 22 48 L16 43Z",
+  "M-16 42 Q0 30 16 42 L10 59 L0 69 L-10 59Z",
+  "M1 78 Q15 72 17 91 Q10 99 1 95Z",
+ ],
+};
 const moves = [
  ["Squat","Poids du corps","Tes cuisses et tes fessiers travaillent ensemble quand tu te relèves."],
  ["Fente arrière","Poids du corps","La jambe avant te ramène en position debout."],
@@ -66,6 +87,7 @@ function Routine({items,update,days}:{items:Entry[];update:(items:Entry[])=>void
 const angles=[1.35,1.15,1.5,-1.25,1.4,1.4,.82,.25,Math.PI+.3,-1.15,1.5,1.4];
 
 export function MuscleExplorer({days}:{days:number[]}){
+ const [model,setModel]=useState<"Homme"|"Femme">("Homme");
  const [group,setGroup]=useState(0);
  const [frame,setFrame]=useState(0);
  const [index,setIndex]=useState(0);
@@ -87,7 +109,21 @@ export function MuscleExplorer({days}:{days:number[]}){
    function init(){
      if(!el)return;
      engine.current=renderer(el);
-     setReady(!!engine.current);
+     setReady(false);
+     const current=engine.current;
+     if(!current)return;
+     const image=new Image();
+     image.onload=()=>{
+       if(current!==engine.current)return;
+       const source=document.createElement("canvas");
+       source.width=image.naturalWidth;source.height=image.naturalHeight;
+       const ctx=source.getContext("2d");
+       if(!ctx)return;
+       ctx.drawImage(image,0,0);
+       current.setModel(model==="Femme",ctx.getImageData(0,0,source.width,source.height));
+       setReady(true);
+     };
+     image.src=model==="Homme"?"/v8/iam-homme.webp":"/v8/iam-femme.webp";
    }
    function lost(e:Event){e.preventDefault();engine.current=null;setReady(false);stop();}
    init();
@@ -96,11 +132,11 @@ export function MuscleExplorer({days}:{days:number[]}){
    return ()=>{
      el.removeEventListener("webglcontextlost",lost);
      el.removeEventListener("webglcontextrestored",init);
-     engine.current?.dispose();
+     engine.current?.dispose();engine.current=null;
    };
- },[]);
+ },[model]);
  useEffect(()=>{
-   if(!ready)return;
+   if(!ready||!demo)return;
    let request=0,last=0;
    const start=performance.now()-clock.current*1000;
    function tick(now:number){
@@ -121,13 +157,15 @@ export function MuscleExplorer({days}:{days:number[]}){
 
  const drag=useRef<{x:number;angle:number}|null>(null);
  const zone=zones[group];
+ const regions=highlights[model];
+ const offset=model==="Homme"?[5,6,1,0,4,1,0,-1][frame]:0;
  const added=items.some(r=>r.id===index);
  function choose(i:number){
    stop();setGroup(i); setFrame(zones[i][1]); setIndex(zones[i][4]);
  }
  function rotate(angle:number){
    stop();const raw=((angle%8)+8)%8;
-   const n=(raw<.09||raw>7.91)?0:Math.abs(raw-4)<.09?4:raw;
+   const n=Math.round(raw)%8;
    if(n===4 && zone[1]!==4) choose(5);
    else if(n===0 && zone[1]!==0) choose(0);
    else setFrame(n);
@@ -137,21 +175,34 @@ export function MuscleExplorer({days}:{days:number[]}){
    <h2>Qu’est-ce qu’on <em>travaille?</em></h2>
    <div className="atlas-grid">
     <div className="atlas-stage">
+     {!demo && <div className="atlas-model" role="group" aria-label="Modèle anatomique">
+       {(["Homme","Femme"] as const).map(label=><button key={label} aria-pressed={model===label} onClick={()=>setModel(label)}>{label}</button>)}
+     </div>}
      <div className="atlas-switch">
       <button aria-pressed={demo?facing>.9:frame===0} onClick={()=>rotate(0)}>Face</button>
       <button aria-pressed={demo?facing<-.9:frame===4} onClick={()=>rotate(4)}>Dos</button>
      </div>
-     <div className="atlas-body" data-live={ready} style={{backgroundPosition:(frame%4)*100/3+"% "+(frame<4?0:100)+"%"}}
+     <div className="atlas-body" data-live={demo}
        onPointerDown={e=>{
          if(demo||e.target!==e.currentTarget)return;
          drag.current={x:e.clientX,angle:frame};
          e.currentTarget.setPointerCapture(e.pointerId);
        }}
-       onPointerMove={e=>{if(drag.current)rotate(drag.current.angle+(ready?(e.clientX-drag.current.x)/40:Math.round((e.clientX-drag.current.x)/32)));}}
+       onPointerMove={e=>{if(drag.current)rotate(drag.current.angle+Math.round((e.clientX-drag.current.x)/34));}}
        onLostPointerCapture={()=>{drag.current=null;}}>
-       <canvas width="832" height="832" ref={canvas} aria-hidden="true" />
+       <canvas data-model={ready?model:undefined} width="832" height="832" ref={canvas} aria-hidden="true" />
+       {!demo&&<div aria-hidden className="atlas-athlete" style={{
+         transform:"translateX("+(-offset)+"%)",
+         backgroundImage:model==="Homme"?"url(/v8/iam-homme.webp)":"url(/v8/iam-femme.webp)",
+         backgroundPosition:(frame%4)*100/3+"% "+(frame<4?0:100)+"%"
+       }}>
+        {frame===zone[1]&&<svg viewBox="0 0 100 200" className="atlas-highlight"><g transform={`translate(${50+offset} 0)`}>
+          <path d={regions[group]}/>
+          {group!==1&&group!==5&&<path transform="scale(-1 1)" d={regions[group]}/>}
+        </g></svg>}
+       </div>}
        {!demo&&zones.map(([name,angle,x,y],i)=>angle===frame &&
-        <button key={name} className="atlas-pin" style={{left:x+"%",top:y+"%"}} aria-label={"Cibler "+name} aria-pressed={group===i} onClick={()=>choose(i)}>
+        <button key={name} className="atlas-pin" data-left={i===2||i===5||i===0} style={{left:x+"%",top:y+"%"}} aria-label={"Cibler "+name} aria-pressed={group===i} onClick={()=>choose(i)}>
           <span>{name}</span>
         </button>)}
      </div>
