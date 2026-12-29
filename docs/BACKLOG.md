@@ -24,6 +24,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
 | B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
+| B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
@@ -94,6 +95,7 @@ ramènent après le paiement.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)
+- [ ] Admin › Boutique : « Retirer les prix d'essai », puis inscrire les vrais prix et la vraie livraison. Les prix d'essai finissent tous par 97 cents.
 - [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
 - [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).
 - [ ] Taxes : inscription TPS/TVQ, « taxes en sus » sur les prix, catégorie fiscale du produit, puis `Stripe__AutomaticTax=true`. Retester ensuite la caisse maison (lignes TPS et TVQ, adresse de facturation de l'abonnement).
