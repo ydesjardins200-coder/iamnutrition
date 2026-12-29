@@ -109,7 +109,21 @@ export function MuscleExplorer({days}:{days:number[]}){
    function init(){
      if(!el)return;
      engine.current=renderer(el);
-     setReady(!!engine.current);
+     setReady(false);
+     const current=engine.current;
+     if(!current)return;
+     const image=new Image();
+     image.onload=()=>{
+       if(current!==engine.current)return;
+       const source=document.createElement("canvas");
+       source.width=image.naturalWidth;source.height=image.naturalHeight;
+       const ctx=source.getContext("2d");
+       if(!ctx)return;
+       ctx.drawImage(image,0,0);
+       current.setModel(model==="Femme",ctx.getImageData(0,0,source.width,source.height));
+       setReady(true);
+     };
+     image.src=model==="Homme"?"/v8/iam-homme.webp":"/v8/iam-femme.webp";
    }
    function lost(e:Event){e.preventDefault();engine.current=null;setReady(false);stop();}
    init();
@@ -118,9 +132,9 @@ export function MuscleExplorer({days}:{days:number[]}){
    return ()=>{
      el.removeEventListener("webglcontextlost",lost);
      el.removeEventListener("webglcontextrestored",init);
-     engine.current?.dispose();
+     engine.current?.dispose();engine.current=null;
    };
- },[]);
+ },[model]);
  useEffect(()=>{
    if(!ready||!demo)return;
    let request=0,last=0;
@@ -176,7 +190,7 @@ export function MuscleExplorer({days}:{days:number[]}){
        }}
        onPointerMove={e=>{if(drag.current)rotate(drag.current.angle+Math.round((e.clientX-drag.current.x)/34));}}
        onLostPointerCapture={()=>{drag.current=null;}}>
-       <canvas width="832" height="832" ref={canvas} aria-hidden="true" />
+       <canvas data-model={ready?model:undefined} width="832" height="832" ref={canvas} aria-hidden="true" />
        {!demo&&<div aria-hidden className="atlas-athlete" style={{
          transform:"translateX("+(-offset)+"%)",
          backgroundImage:model==="Homme"?"url(/v8/iam-homme.webp)":"url(/v8/iam-femme.webp)",

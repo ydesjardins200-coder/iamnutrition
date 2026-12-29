@@ -9,6 +9,9 @@ test("atlas IAM — le changement de modèle conserve la zone et la séance", as
   await atlas.getByRole("button", { name: "Femme", exact: true }).click();
   await expect(atlas.getByLabel("Cibler Bras")).toHaveAttribute("aria-pressed", "true");
   await expect(atlas.locator(".atlas-athlete")).toHaveCSS("background-image", /iam-femme/);
+  await atlas.getByRole("button", { name: /Voir le mouvement/ }).click();
+  await expect(atlas.locator(".atlas-body[data-live=true] canvas")).toHaveAttribute("data-model", "Femme");
+  await atlas.getByRole("button", { name: "Retour", exact: true }).click();
   await atlas.locator(".atlas-switch").getByText("Dos").click();
   await atlas.getByLabel("Cibler Fessiers").click();
   await expect(atlas.getByText("Pont fessier", {exact:true})).toBeVisible();
