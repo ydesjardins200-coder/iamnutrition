@@ -6,7 +6,7 @@ import { adminApi, type AdminPrompts } from "@/lib/api";
 
 const WHEN: Record<string, string> = {
   "first-meal": "Après le premier repas", "three-days": "Après trois jours de repas", "first-activity": "Après la première activité", "seven-days": "Après sept jours actifs",
-  "create-program": "Cadenas : créer un plan d'entraînement", micronutrients: "Cadenas : vitamines et minéraux", "meal-planning": "Cadenas : plans de repas",
+  "guided-session": "Cadenas : séance guidée", "create-program": "Cadenas : créer un plan d'entraînement", micronutrients: "Cadenas : vitamines et minéraux", "meal-planning": "Cadenas : plans de repas",
 };
 const field = "mt-1.5 block h-11 w-24 rounded-xl border border-spruce/15 bg-white px-3 text-base tabular-nums outline-none focus:border-leaf";
 

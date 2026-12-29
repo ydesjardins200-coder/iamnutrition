@@ -75,7 +75,7 @@ public static class TrainingEndpoints
     /// <summary>Standard MET formula: kcal = MET × body weight (kg) × hours.</summary>
     public static double KcalFor(double met, double weightKg, double minutes) => Math.Round(met * weightKg * minutes / 60.0);
 
-    private static async Task<double> WeightOnAsync(AppDbContext db, Profile p, DateOnly date) =>
+    internal static async Task<double> WeightOnAsync(AppDbContext db, Profile p, DateOnly date) =>
         await db.WeightLog.AsNoTracking().Where(w => w.ProfileId == p.Id && w.Date <= date).OrderByDescending(w => w.Date)
             .Select(w => (double?)w.WeightKg).FirstOrDefaultAsync() ?? p.WeightKg;
 
@@ -110,11 +110,11 @@ public static class TrainingEndpoints
     private static readonly DateOnly MinDate = new(2020, 1, 1);
     private static IResult NoProfile() => Results.Problem("Complète ton profil d'abord.", statusCode: 409);
     private static IResult InvalidDate() => Results.Problem("Date invalide.", statusCode: 400);
-    private static bool BadDate(DateOnly d, TimeProvider clock) => d < MinDate || d > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(1);
+    internal static bool BadDate(DateOnly d, TimeProvider clock) => d < MinDate || d > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(1);
     /// <summary>0 = Monday … 6 = Sunday.</summary>
     public static int DayIndexOf(DateOnly d) => ((int)d.DayOfWeek + 6) % 7;
 
-    private static EntryDto ToEntry(WorkoutLogEntry e) => new(e.Id, ToDto(e.Exercise!), e.Sets, e.Amount, e.WeightKg, e.Minutes, e.Kcal, e.PlanItemId);
+    internal static EntryDto ToEntry(WorkoutLogEntry e) => new(e.Id, ToDto(e.Exercise!), e.Sets, e.Amount, e.WeightKg, e.Minutes, e.Kcal, e.PlanItemId);
 
     private static void MapJournal(RouteGroupBuilder g)
     {
@@ -170,6 +170,8 @@ public static class TrainingEndpoints
             if (entry is null) return Results.NotFound();
             var error = Apply(entry, entry.Exercise!, r.Sets ?? entry.Sets, r.Amount ?? entry.Amount, r.WeightKg ?? entry.WeightKg, r.Minutes, null, await WeightOnAsync(db, p, entry.Date));
             if (error is not null) return Results.Problem(error, statusCode: 400);
+            // Corrected as a whole: the detail set by set would contradict it.
+            if (r.Sets is not null || r.Amount is not null || r.WeightKg is not null) entry.SetLog = null;
             await db.SaveChangesAsync();
             return Results.Ok(ToEntry(entry));
         });

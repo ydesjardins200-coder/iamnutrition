@@ -1928,6 +1928,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SetLog")
+                        .HasColumnType("jsonb");
+
                     b.Property<int?>("Sets")
                         .HasColumnType("integer");
 

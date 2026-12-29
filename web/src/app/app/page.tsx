@@ -113,7 +113,7 @@ export default function TodayPage() {
           <CoachCard date={date} d={d} move={move} />
         </div>
         <div className="order-2 flex flex-col gap-4 lg:order-3 lg:col-span-2 lg:gap-5">
-          <SessionCard training={training} move={move} onWalk={walk} />
+          <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
           <MealsRail d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         </div>
       </div>
@@ -199,7 +199,7 @@ function moveOf(t: TrainingDay | null | undefined): Move {
 }
 
 /** The training side of the day, at the same level as the meals: the planned session, what is done, or a way to start. */
-function SessionCard({ training, move, onWalk }: { training: TrainingDay | null | undefined; move: Move; onWalk: () => Promise<void> }) {
+function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay | null | undefined; move: Move; onWalk: () => Promise<void>; guided: boolean }) {
   const [walking, setWalking] = useState(false);
   const [walkError, setWalkError] = useState(false);
   if (training === undefined) return <Skeleton className="h-[132px] !rounded-[28px]" />;
@@ -232,7 +232,7 @@ function SessionCard({ training, move, onWalk }: { training: TrainingDay | null 
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {move.state === "todo" && <Link href="/app/entrainement" className="btn-primary min-h-12 flex-1 justify-center !px-5">{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}</Link>}
+        {move.state === "todo" && <Link href={guided ? "/app/entrainement/seance" : "/app/entrainement"} className="btn-primary min-h-12 flex-1 justify-center !px-5">{move.done > 0 ? "Continuer ma séance" : "Commencer ma séance"}</Link>}
         {move.state === "done" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Voir ma journée</Link>}
         {move.state === "rest" && <Link href="/app/entrainement" className="btn-ghost min-h-11 flex-1 justify-center border-spruce/15 bg-white !px-5">Ajouter une activité</Link>}
         {move.state === "free" && (

@@ -22,7 +22,7 @@ const COMPARE = [
 
 const FAQ = [
   { q: "Que puis-je faire gratuitement?", a: "Calcule tes besoins, note tes repas, scanne tes produits et consulte ton bilan hebdomadaire. Aucune carte de crédit n’est requise." },
-  { q: "Qu’est-ce que Premium ajoute pour l’entraînement?", a: "Tu peux créer et suivre tes propres plans gratuitement. Certains programmes sont aussi gratuits. Premium te donne accès à ceux qui portent la mention Premium." },
+  { q: "Qu’est-ce que Premium ajoute pour l’entraînement?", a: "Tu peux créer et suivre tes propres plans gratuitement. Certains programmes sont aussi gratuits. Premium te donne accès à ceux qui portent la mention Premium, et à la séance guidée : une série à la fois, avec la minuterie de repos, ce que tu as fait la dernière fois et tes records." },
   { q: "Est-ce que je peux annuler mon abonnement?", a: "Oui, en tout temps, à partir de la page Abonnement de ton compte. Ton accès Premium reste actif jusqu'à la fin de la période déjà payée." },
   { q: "Que se passe-t-il à la fin de ma période?", a: "L'abonnement se renouvelle automatiquement pour la même durée, au prix alors en vigueur. Nous t'avisons de tout changement de prix à l'avance. Si tu as annulé, ton compte revient au forfait Gratuit." },
   { q: "Les taxes sont-elles incluses?", a: "Non. Les prix sont en dollars canadiens, taxes en sus (TPS et TVQ au Québec). Le total avec taxes s'affiche avant de payer." },
