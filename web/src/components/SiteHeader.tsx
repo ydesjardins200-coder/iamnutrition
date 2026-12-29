@@ -17,7 +17,7 @@ const NAV = [
   { href: "/tarifs", label: "Tarifs" },
 ];
 /** These pages open on a full-width visual: the menu floats over it. Elsewhere it keeps its own line at the top. */
-const OVER_PHOTO = ["/", "/fonctionnalites", "/nutrition", "/exercice", "/objectifs"];
+const OVER_PHOTO = ["/", "/nutrition", "/exercice", "/objectifs"];
 
 /**
  * Site menu: a rounded bar that floats at the top of every page. It drops in on arrival, then tightens and

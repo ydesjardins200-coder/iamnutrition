@@ -3,7 +3,7 @@ import { GUIDES } from "@/lib/guides";
 import { productsWithSheet } from "@/lib/server";
 import { SITE } from "@/lib/site";
 
-const PAGES = ["", "/fonctionnalites", "/nutrition", "/exercice", "/objectifs", "/professionnels", "/tarifs", "/boutique", "/calculateur", "/a-propos", "/contact", "/confidentialite", "/conditions", "/avis-legal"];
+const PAGES = ["", "/nutrition", "/exercice", "/objectifs", "/professionnels", "/tarifs", "/boutique", "/calculateur", "/a-propos", "/contact", "/confidentialite", "/conditions", "/avis-legal"];
 
 /** Written on request: a product page enters it when the team shows it, and leaves it when they hide it. */
 export const dynamic = "force-dynamic";

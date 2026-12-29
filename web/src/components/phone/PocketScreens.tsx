@@ -176,7 +176,7 @@ export function HabitsScreen({ demo }: { demo?: { on: boolean[]; setOn: Dispatch
       <div className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-spruce/5">
         <Ring value={n} max={HABITS.length}><span className="font-display text-base font-bold">{n}/{HABITS.length}</span></Ring>
         <div>
-          <div className="font-display text-[15px] font-bold">{perfect ? "Journée parfaite!" : "Continue comme ça"}</div>
+          <div className="font-display text-[15px] font-bold">{perfect ? "Journée parfaite!" : n ? "Continue comme ça" : "À toi de jouer"}</div>
           <div className="text-[10px] text-spruce/70">Série : <b className="text-spruce">{perfect ? 7 : 6} jours</b></div>
         </div>
       </div>
@@ -280,7 +280,7 @@ export function ExerciseScreen({ demo }: { demo?: { mins: Record<string, number>
           </div>
         ))}
       </div>
-      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="mt-auto text-center text-[10px] font-semibold text-spruce/70 hover:text-spruce">Réinitialiser</button>}
+      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="-mb-2 mt-auto py-3.5 text-center text-[11px] font-semibold text-spruce/70 hover:text-spruce">Réinitialiser</button>}
     </BrandPhone>
   );
 }

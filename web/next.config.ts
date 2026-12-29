@@ -59,6 +59,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },
+  // The features page repeated Nutrition and Exercice: one address per subject for search engines.
+  async redirects() {
+    return [{ source: "/fonctionnalites", destination: "/nutrition", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

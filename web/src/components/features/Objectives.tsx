@@ -12,9 +12,9 @@ import "./features-v5.css";
 import "./objectifs.css";
 
 const profiles = [
- {goal:"Lose",label:"Perdre du poids",text:"Observe la tendance sur plusieurs semaines. Un chiffre isolé raconte peu de choses.",weights:[143,142.7,142.9,142,141.8,141.9,141.3,141.1,140.6,140.8,140.1,140]},
- {goal:"Maintain",label:"Maintenir mon poids",text:"Repère les habitudes que tu arrives à garder, même pendant les semaines chargées.",weights:[140,140.5,139.9,140.2,140.6,140.1,139.8,140.3,140,139.7,140.1,140]},
- {goal:"Gain",label:"Prendre de la masse",text:"Suis tes séances de musculation et l’évolution de ton poids. La balance seule ne mesure pas le gain de muscle.",weights:[137,137.3,137.2,137.9,138.5,138.3,138.8,139,139.6,139.3,139.8,140]}
+ {goal:"Lose",label:"Perdre du poids",text:"Observe la tendance sur plusieurs semaines. Un chiffre isolé raconte peu de choses.",weights:[163,162.7,162.9,162,161.8,161.9,161.3,161.1,160.6,160.8,160.1,160]},
+ {goal:"Maintain",label:"Maintenir mon poids",text:"Repère les habitudes que tu arrives à garder, même pendant les semaines chargées.",weights:[160,160.5,159.9,160.2,160.6,160.1,159.8,160.3,160,159.7,160.1,160]},
+ {goal:"Gain",label:"Prendre de la masse",text:"Suis tes séances de musculation et l’évolution de ton poids. La balance seule ne mesure pas le gain de muscle.",weights:[157,157.3,157.2,157.9,158.5,158.3,158.8,159,159.6,159.3,159.8,160]}
 ] as const;
 const weeks = {
  Lose:{logs:[3,4,3,5,4,6,4,5,6,4,5,6],sessions:[1,2,1,2,3,2,2,3,2,2,3,3]},
@@ -102,7 +102,7 @@ function WeekPlan({gain}:{gain:boolean}){
           {weekdays.map((day,j)=><span key={day} data-food={food.includes(j)} data-sport={sport.includes(j)}/>)}
         </div>)}
       </div>
-      <p aria-live="polite"><strong>{time}</strong> d’activité en <b>{count} séances</b> et <b>{food.length*duration} jours</b> au journal sur {duration} semaines.</p>
+      <p aria-live="polite"><strong>{time}</strong> d’activité en <b>{count} séance{count>1?"s":""}</b> et <b>{food.length*duration} jours</b> au journal sur {duration} semaines.</p>
       <div className="og-flex"><small>Simulation temporaire, indépendante du bilan d’exemple.</small>
        <button onClick={()=>{setFood([]);setSport([]);}}>Effacer les jours</button>
       </div>
@@ -124,10 +124,11 @@ export function Objectives(){
    const i=profiles.findIndex(p=>p.goal===stored);
    if(i>=0)setPick(i);
  },[]);
- const active=pick??0;
+ // Until the visitor chooses: "Maintenir", never weight loss by default.
+ const active=pick??1;
  const profile=profiles[active];
  const {logs,sessions}=weeks[profile.goal];
- const result=compute({age:34,sex:"F",weightKg:lbToKg(140),heightCm:feetInchesToCm(5,6),activityLevel:"Active",goal:profile.goal});
+ const result=compute({age:34,sex:"F",weightKg:lbToKg(160),heightCm:feetInchesToCm(5,6),activityLevel:"Active",goal:profile.goal});
  function select(i:number){setPick(i);rememberDemoGoal(profiles[i].goal);}
  function carry(){if(pick!==null)chooseCalculatorGoal(profile.goal);}
  const goals=<div className="og-goals" role="group" aria-label="Objectif de la démo">{profiles.map((p,i)=><button key={p.goal} aria-pressed={i===active} onClick={()=>select(i)}>{p.label}</button>)}</div>;
@@ -164,7 +165,7 @@ export function Objectives(){
      <div>
       <div className="fv-label">02　/　Tes repères</div>
       <h2>Même personne.<br/><em>Autre objectif.</em></h2>
-      <p>Compare les besoins estimés pour une femme active de 34 ans, de 5 pi 6 po et de 140 lb.</p>
+      <p>Compare les besoins estimés pour une femme active de 34 ans, de 5 pi 6 po et de 160 lb.</p>
       {goals}
       <Link className="fv-btn" href="/calculateur" onNavigate={carry}>Calculer mes besoins →</Link>
      </div>

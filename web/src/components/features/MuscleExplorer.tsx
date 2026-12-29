@@ -62,7 +62,8 @@ function Routine({items,update,days}:{items:Entry[];update:(items:Entry[])=>void
  </div>;
 }
 
-const angles=[1.35,1.15,1.5,.42,1.4,1.4,.82,.25,.3,-1.15,1.5,1.4];
+// Camera angle of each movement (0 = front, π = back). The pull-up is seen from behind: it works the back.
+const angles=[1.35,1.15,1.5,-1.25,1.4,1.4,.82,.25,Math.PI+.3,-1.15,1.5,1.4];
 
 export function MuscleExplorer({days}:{days:number[]}){
  const [group,setGroup]=useState(0);
@@ -76,6 +77,8 @@ export function MuscleExplorer({days}:{days:number[]}){
  const engine=useRef<ReturnType<typeof renderer>>(null);
  const clock=useRef(0);
  const demo=mode!=="body";
+ // Which side the visitor really sees: during a movement seen from the side, neither button is lit.
+ const facing=Math.cos(demo?angles[index]:frame*Math.PI/4);
  const seconds=timed(index)?(items.find(item=>item.id===index)?.amount??10):4;
  function stop(){setMode("body");clock.current=0;setTime(0);}
  useEffect(()=>{
@@ -135,8 +138,8 @@ export function MuscleExplorer({days}:{days:number[]}){
    <div className="atlas-grid">
     <div className="atlas-stage">
      <div className="atlas-switch">
-      <button aria-pressed={frame===0} onClick={()=>rotate(0)}>Face</button>
-      <button aria-pressed={frame===4} onClick={()=>rotate(4)}>Dos</button>
+      <button aria-pressed={demo?facing>.9:frame===0} onClick={()=>rotate(0)}>Face</button>
+      <button aria-pressed={demo?facing<-.9:frame===4} onClick={()=>rotate(4)}>Dos</button>
      </div>
      <div className="atlas-body" data-live={ready} style={{backgroundPosition:(frame%4)*100/3+"% "+(frame<4?0:100)+"%"}}
        onPointerDown={e=>{
