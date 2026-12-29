@@ -199,6 +199,11 @@ public static class BillingEndpoints
     {
         // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
         Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
+        // A refund can be told before the sale: the commission just written then follows it at once.
+        async Task TakeBackAsync(string sale)
+        {
+            foreach (var payment in await Commerce.RefundedPaymentsAsync(db, sale)) await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, payment, clock);
+        }
         var log = lf.CreateLogger("Billing.Webhook");
         if (string.IsNullOrWhiteSpace(opt.Value.WebhookSecret))
         {
@@ -225,16 +230,21 @@ public static class BillingEndpoints
             // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
             case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
                 if (!await Commerce.InvoicePaidAsync(db, inv, opt.Value.Prices, evt.Created)) return Results.StatusCode(503);
-                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
-                    inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
-                    inv.Id, inv.Subtotal, evt.Created);
-                if (inv.Metadata is { } om && om.TryGetValue("kind", out var ok) && ok == "shop") await NotifyShopAsync(inv.Id);
+                var order = Commerce.IsShop(inv);
+                // An invoice made by hand in Stripe is neither: no commission on it.
+                if (order || Commerce.IsSubscription(inv))
+                {
+                    await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId, order ? ReferralKind.Shop : ReferralKind.Subscription, inv.Id, inv.Subtotal, evt.Created);
+                    await TakeBackAsync(inv.Id);
+                }
+                if (order) await NotifyShopAsync(inv.Id);
                 break;
             // …and shop orders paid at the checkout (no invoice for those).
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
-                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
                 if (!await Commerce.ShopPaidAsync(db, shopSession, evt.Created)) return Results.StatusCode(503);
+                await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
+                await TakeBackAsync(shopSession.Id);
                 await NotifyShopAsync(shopSession.Id);
                 break;
             case EventTypes.InvoicePaymentFailed when evt.Data.Object is Invoice declined:

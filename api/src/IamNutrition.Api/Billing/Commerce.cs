@@ -48,9 +48,9 @@ public static class Commerce
         }
     }
 
-    private static bool IsShop(Invoice i) => i.Metadata is { } m && m.TryGetValue("kind", out var k) && k == "shop";
+    internal static bool IsShop(Invoice i) => i.Metadata is { } m && m.TryGetValue("kind", out var k) && k == "shop";
     /// <summary>Said by the invoice itself. An invoice made by hand in Stripe's dashboard is neither Premium nor the shop.</summary>
-    private static bool IsSubscription(Invoice i) =>
+    internal static bool IsSubscription(Invoice i) =>
         !string.IsNullOrEmpty(i.Parent?.SubscriptionDetails?.SubscriptionId) || i.BillingReason?.StartsWith("subscription", StringComparison.Ordinal) == true;
 
     /// <summary>A paid invoice: a first payment, a renewal, a change of duration, or a one-click order. False: try again later.</summary>
@@ -90,6 +90,10 @@ public static class Commerce
         await SettleAsync(db, sale.Source, ct);
         return true;
     }
+
+    /// <summary>The payments of a sale that already have a refund on record: told before the sale, their commission is still to be taken back.</summary>
+    public static Task<List<string>> RefundedPaymentsAsync(AppDbContext db, string source, CancellationToken ct = default) =>
+        db.CommerceEvents.AsNoTracking().Where(e => e.Source == source && e.Name == CommerceEvent.Refund && e.Payment != null).Select(e => e.Payment!).Distinct().ToListAsync(ct);
 
     /// <summary>A card declined, for a subscription or a one-click order: one line per attempt.</summary>
     public static async Task PaymentFailedAsync(AppDbContext db, Invoice i, StripePrices prices, DateTimeOffset at, CancellationToken ct = default)

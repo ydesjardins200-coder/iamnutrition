@@ -204,7 +204,30 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
-    public async Task Refund_notices_at_the_same_time_end_on_stripes_total_and_give_back_exactly_the_tax()
+    public async Task A_refund_read_early_and_written_late_does_not_undo_the_next_one()
+    {
+        var admin = await AdminAsync();
+        var (_, customer, _) = await MemberAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var before = await ViewAsync(admin);
+        await NoticeAsync("invoice.paid", Invoice("in_" + tag, customer, 9197, "subscription_create", tax: 1198));
+        Refunded("ch_" + tag, "in_" + tag, customer, 9197, 1000);
+        // The first notice reads 1000, then is slow. Meanwhile a second refund brings the total to 2000 and its notice is handled.
+        var read = new TaskCompletionSource();
+        factory.Billing.AfterRead = async row => { if (row.Id == "ch_" + tag && row.RefundedCents == 1000) { read.TrySetResult(); await Task.Delay(700); } };
+        try
+        {
+            var slow = NoticeAsync("charge.refunded", Charge("ch_" + tag, customer));
+            await read.Task;
+            factory.Billing.SetRefunded("ch_" + tag, 2000);
+            await Task.WhenAll(slow, NoticeAsync("charge.refunded", Charge("ch_" + tag, customer)));
+        }
+        finally { factory.Billing.AfterRead = null; }
+        await DbAsync(async db => Assert.Equal(2000, await db.CommerceEvents.Where(e => e.Payment == "ch_" + tag).SumAsync(e => e.AmountCents)));
+    }
+
+    [Fact]
+    public async Task Refunds_in_many_parts_give_back_exactly_the_tax()
     {
         var admin = await AdminAsync();
         var (_, customer, _) = await MemberAsync();
@@ -212,16 +235,11 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         var before = await ViewAsync(admin);
         await NoticeAsync("invoice.paid", Invoice("in_" + tag, customer, 9197, "subscription_create", tax: 1198));
         Refunded("ch_" + tag, "in_" + tag, customer, 9197, 0);
-        // Seven parts, each told while the previous ones are still being written.
-        var notices = new List<Task>();
         foreach (var total in new long[] { 333, 1000, 2111, 4444, 5555, 7777, 9197 })
         {
             factory.Billing.SetRefunded("ch_" + tag, total);
-            notices.Add(NoticeAsync("charge.refunded", Charge("ch_" + tag, customer)));
-            notices.Add(NoticeAsync("refund.updated", new { id = "re_" + total, @object = "refund", charge = "ch_" + tag }));
-            await Task.Delay(5);
+            await NoticeAsync("charge.refunded", Charge("ch_" + tag, customer));
         }
-        await Task.WhenAll(notices);
         Assert.Equal([0, 0, 1, 7999, 7999, 0], Change(before, await ViewAsync(admin), "premium"));
         await DbAsync(async db => Assert.Equal(1198, await db.CommerceEvents.Where(e => e.Payment == "ch_" + tag).SumAsync(e => e.TaxCents)));
     }
