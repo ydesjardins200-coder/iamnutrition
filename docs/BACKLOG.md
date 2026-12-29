@@ -24,6 +24,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
 | B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
+| B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
@@ -32,7 +33,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | En cours (P0) | Rétention, groupes d'inscription et période libre : faits, Admin › Tableau de bord › « Est-ce qu'ils reviennent ? ». Reste l'attrition des abonnés et les filtres par forfait, après B-22. Source et campagne : rien ne les enregistre encore. |
-| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | En cours (P0) | Après B-21. À relire par ChatGPT (paiements). |
+| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
@@ -80,7 +81,7 @@ ramènent après le paiement.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
-4b. [ ] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
+4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
 7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
@@ -95,6 +96,7 @@ ramènent après le paiement.
 
 ### Avant les vrais paiements (Stripe en mode réel)
 - [ ] **Claude, avant de changer la clé** : repartir à neuf pour les membres qui ont ouvert un paiement en bac à sable. Leur numéro de client Stripe n'existe pas en mode réel : leur paiement serait refusé, et un abonnement d'essai garderait Premium jusqu'à sa date de fin. Les lignes se reconnaissent (`Subscriptions.LiveMode = false`, B-22). Les ventes du bac à sable, elles, ne se mêlent déjà plus aux vraies.
+- [ ] Admin › Boutique : « Retirer les prix d'essai », puis inscrire les vrais prix et la vraie livraison. Les prix d'essai finissent tous par 97 cents.
 - [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
 - [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).
 - [ ] Taxes : inscription TPS/TVQ, « taxes en sus » sur les prix, catégorie fiscale du produit, puis `Stripe__AutomaticTax=true`. Retester ensuite la caisse maison (lignes TPS et TVQ, adresse de facturation de l'abonnement).

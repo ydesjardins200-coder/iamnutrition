@@ -770,6 +770,8 @@ export interface AdminShopProduct { id: string; name: string; brand: string; for
 export interface AdminSheet { description: string | null; ingredients: string | null; directions: string | null; warnings: string | null; npn: string | null; on: boolean }
 export interface AdminShop { products: AdminShopProduct[]; shippingCents: number | null; freeShippingFromCents: number | null; stripeReady: boolean }
 export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position" | "sheet">;
+/** Invented prices to try the payment (Stripe in test mode only): how many products carry one, and the delivery. */
+export interface ShopTrialPrices { allowed: boolean; count: number; shipping: boolean }
 /** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
 export interface AdminShopOrder {
   id: string; at: string; number: string | null; customerName: string | null; email: string | null;
@@ -785,6 +787,8 @@ export const shopAdminApi = {
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
   saveSheet: (id: string, s: AdminSheet) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}/sheet`, { method: "PUT", body: json(s) }),
   order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
+  trialPrices: () => request<ShopTrialPrices>("/admin/shop/trial-prices"),
+  setTrialPrices: (on: boolean) => request<ShopTrialPrices>("/admin/shop/trial-prices", { method: "PUT", body: json({ on }) }),
   settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),
 };
 
