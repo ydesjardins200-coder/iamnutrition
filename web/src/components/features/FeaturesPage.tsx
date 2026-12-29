@@ -1,249 +1,430 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import { MuscleExplorer } from "./MuscleExplorer";
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import bol from "@/assets/heroes/fonc-bol.jpg";
-import legumes from "@/assets/heroes/fonc-legumes.jpg";
-import suivi from "@/assets/heroes/fonc-suivi.jpg";
-import { compute, feetInchesToCm, lbToKg } from "@/lib/engine";
-import { FinalCta } from "../home/HomeClosing";
-import { PageHero } from "../marketing/PageHero";
-import { CtaBand, StickyCta } from "../marketing/PhotoHero";
-import { Arrow, Bullet, Glass, Kicker, Reveal, StatusChip, type Status } from "../marketing/Blocks";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { compute, exerciseKcal, feetInchesToCm, lbToKg } from "@/lib/engine";
 import { MacroOrbit } from "../hero/MacroOrbit";
-import { nf0 } from "../hero/shared";
-import { ExerciseScreen, HabitsScreen, LogScreen, PlanScreen, ProgressScreen } from "../phone/PocketScreens";
-import { JournalDemo } from "./JournalDemo";
+import { readDemoGoal, rememberDemoGoal } from "@/lib/demoGoal";
+import { chooseCalculatorGoal } from "@/lib/carry";
+import type { Goal } from "@/lib/api";
+import { nf0, useTween } from "../hero/shared";
+import { ACTS, GROCERY, HABITS, ExerciseScreen, HabitsScreen, PlanScreen, ProgressScreen } from "../phone/PocketScreens";
+import { FOODS, JournalDemo } from "./JournalDemo";
+import lake from "@/assets/heroes/fonc-suivi.jpg";
+import "./features-v5.css";
 
-/* ------------------------------------------------------------------ */
-/* /fonctionnalites V2. Goal: try the product, then the free calculator.
-/* Availability confirmed in the code (2026-10-21):
-/*   Disponible: needs calculation, food search + totals, exercise expenditure.
-/*   Also available since 2026-10-24: daily journal, weight tracking, habits, meal plans (Premium).
-/*   Since 2026-10-26: barcode scan, own foods and recipes, plan templates (Premium), reminders, weekly recap.
-/*   À venir: favorites, community, integrations.
-/* ------------------------------------------------------------------ */
-
-const EXAMPLE = compute({ age: 34, sex: "F", weightKg: lbToKg(140), heightCm: feetInchesToCm(5, 6), activityLevel: "Active" });
-
-const STRIP: { label: string; href: string; status: Status; d: string }[] = [
-  { label: "Calcul nutritionnel", href: "#nutrition", status: "dispo", d: "M4 3h16v18H4zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2" },
-  { label: "Journal alimentaire", href: "#journal", status: "dispo", d: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
-  { label: "Plans de repas", href: "#plans", status: "dispo", d: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" },
-  { label: "Suivi et progrès", href: "#suivi", status: "dispo", d: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
-  { label: "Entraînement", href: "#exercice", status: "dispo", d: "M14 4.5a1.8 1.8 0 1 0 0 .01M6 21l3.5-5.5 3 2.5V22M9.5 15.5 11 10l-3 1-2 3M11 10l3.5 1 2 3.5 3 .5" },
-  { label: "Intégrations", href: "#plus", status: "venir", d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" },
+const profile = { age: 34, sex: "F", weightKg: lbToKg(140), heightCm: feetInchesToCm(5, 6), activityLevel: "Active" } as const;
+const links = [
+  ["journal", "Journal", "M4 3h13a2 2 0 0 1 2 2v16H4zM8 3v18m4-13h4m-4 4h3"],
+  ["plans", "Menus", "M3 6h18v15H3zM7 3v5m10-5v5M3 11h18m-13 5h3"],
+  ["exercice", "Exercice", "m3 14 7 7m4-18 7 7M2 18l4 4M18 2l4 4M7 17 17 7"],
+  ["suivi", "Progrès", "M3 4v16h18M6 15l5-6 4 3 6-8"],
+  ["nutrition", "Calculateur", "M5 3h14v18H5zM9 8h6m-6 5h1m4 0h1m-6 4h1m4 0h1"],
 ];
 
-export function FeaturesPage() {
+const goals = ["Lose","Maintain","Gain"] as const;
+const labels = ["Perdre du poids", "Maintenir", "Prendre de la masse"];
+const dishes = [
+  { title: "Saumon et quinoa", items: [0,1], image: "b0" },
+  { title: "Poulet et riz brun", items: [3,4], image: "b1" },
+  { title: "Poulet, riz et œuf", items: [3,4,10], image: "m1" },
+];
+
+function Ring({ value, total }: { value: number; total: number }) {
+  return <svg viewBox="0 0 44 44" width="44" height="44" className="v7-ring" aria-hidden="true">
+    <circle cx="22" cy="22" r="18" opacity=".18" />
+    <circle cx="22" cy="22" r="18" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - 100 * value / total} strokeLinecap="round" />
+  </svg>;
+}
+
+function Run({ minutes, setMinutes }: { minutes: number; setMinutes: (n: number) => void }) {
+  const kcal = exerciseKcal(profile.weightKg, [{ activityCode: "run_10_12kmh", minutesPerDay: minutes }]);
+  const tween = useTween(kcal, 450);
   return (
-    <div className="relative isolate overflow-hidden">
-      <Background />
-      <StickyCta text="Tes besoins en 2 minutes, gratuitement." primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/tarifs", label: "Voir les tarifs" }} />
+    <div className="fv-run" role="group" aria-label="Simuler une course">
+      <div className="fv-line">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+          <circle cx="15" cy="4" r="2"/><path d="m4 12 2-4 5-1 4 5h5M11 8l-2 6 5 2-1 6M9 14l-3 5H2"/>
+        </svg>
+        Course <small>Exemple · 140 lb · 10–12 km/h</small>
+      </div>
+      <div className="fv-line">
+        <button aria-label="Retirer 5 minutes" disabled={minutes <= 0} onClick={() => setMinutes(minutes - 5)}>−</button>
+        <output>{minutes} min</output>
+        <button aria-label="Ajouter 5 minutes" disabled={minutes >= 90} onClick={() => setMinutes(minutes + 5)}>+</button>
+        <strong aria-live="polite"><span aria-hidden>{nf0.format(tween)}</span><span className="sr-only">{nf0.format(kcal)}</span> kcal</strong>
+      </div>
+      <svg className="v7-route" viewBox="0 0 340 49" aria-hidden="true">
+        <defs><path id="v7-trail" pathLength="100" d="M6 38C46 38 39 16 70 22S100 44 126 32S147 1 181 12S206 41 232 35S253 18 280 23S311 4 334 8"/></defs>
+        <use href="#v7-trail" stroke="#ffffff55" strokeDasharray="1 2" />
+        <use href="#v7-trail" stroke="#d2f69f" strokeDasharray="100" strokeDashoffset={100 - minutes / 90 * 100} />
+        <circle cx="6" cy="38" r="4" fill="#d2f69f" />
+        <circle cx="334" cy="8" r="4" fill="white" />
+      </svg>
+    </div>
+  );
+}
 
-      {/* ---------------- Hero (2 phones) ---------------- */}
-      <PageHero kicker="Tout dans une seule application" lines={["Mange mieux.", "Bouge mieux."]} accent="À ton rythme."
-        lead="Des outils simples pour connaître tes besoins, noter ce que tu manges, faire ta séance et suivre tes progrès. Essaie les écrans : ils sont interactifs."
-        primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "#journal", label: "Essayer le journal" }}
-        ticks={["Sans jugement", "Basé sur la science", "Téléphone et ordi"]}
-        visual={
-          <div className="relative mx-auto flex h-[470px] w-full max-w-[520px] justify-center sm:h-[520px] md:h-[460px] lg:h-[520px]">
-            <span aria-hidden className="home-drift absolute bottom-6 left-1/2 h-[380px] w-[380px] -translate-x-1/2 rounded-full bg-sprout/70 blur-2xl" />
-            <Phone className="hero-bob absolute left-[6%] top-0 z-10 -rotate-[4deg]" zoom={0.8}><LogScreen /></Phone>
-            <Phone className="absolute right-[2%] top-16 hidden rotate-[5deg] sm:block" zoom={0.7}><PlanScreen /></Phone>
+type ChapterProps = {
+  index: number; name: string; title: ReactNode; children: ReactNode;
+  demo: ReactNode; photo: string | typeof lake; hint: string; active: number; badge: string; progress: number;
+};
+
+function Chapter({ index, name, title, children, demo, photo, hint, active, badge, progress }: ChapterProps) {
+  const [id] = links[index];
+  return (
+    <section className="fv-story" data-current={active === index}>
+      <div className="fv-copy" id={id}>
+        <div className="v7-kicker"><div className="fv-label">{progress >= 0 && "0" + (index + 1) + "　/　"}{name}</div>
+          {progress >= 0 && <a href="#bilan" aria-label={"Voir le bilan, " + progress + " étapes sur 5"}><Ring value={progress} total={5}/><b>{progress}/5</b></a>}</div>
+        <h2>{title}</h2>
+        {children}
+      </div>
+      <div className="fv-scene" aria-label={name} role="group">
+        <Image src={photo} alt="" fill unoptimized={typeof photo === "string"} sizes="(max-width: 900px) 100vw, 45vw" className="fv-back" />
+        <div className="fv-phone">{demo}</div>
+        <div aria-hidden="true" className="v7-float"><i/><b key={badge}>{badge}</b></div>
+        <div className="fv-hint">{hint}</div>
+      </div>
+    </section>
+  );
+}
+
+// Keep each screen mounted so the search and chart range survive a round trip.
+function useChapter(cycle: number) {
+  const root = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    const boxes = Array.from(root.current?.querySelectorAll<HTMLElement>(".fv-copy") ?? []);
+    let frame = 0;
+    function read() {
+      frame = 0;
+      const center = innerHeight * .5 + 35;
+      const distances = boxes.map(el => {
+        const r = el.getBoundingClientRect();
+        return Math.abs((r.top + r.bottom) / 2 - center);
+      });
+      setCurrent(distances.indexOf(Math.min(...distances)));
+    }
+    function schedule() { if (!frame) frame = requestAnimationFrame(read); }
+    read();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [cycle]);
+  return { root, current };
+}
+
+function Needs({ initial }: { initial: Goal | null }) {
+  const [goal, setGoal] = useState<Goal>(initial ?? "Maintain");
+  const [edited, setEdited] = useState(false);
+  const result = compute({ ...profile, goal });
+  return (
+    <section id="nutrition" className="fv-needs">
+      <div className="fv-copy">
+        <div className="fv-label">Ton profil</div>
+        <h2>Et pour <em>toi?</em></h2>
+        <p>Compare les objectifs sur ce profil fictif. Pour obtenir tes propres repères, entre tes données dans le calculateur.</p>
+        <Link className="fv-btn" href="/calculateur" onNavigate={() => { if (initial || edited) chooseCalculatorGoal(goal); }}>Calculer mes besoins <span>→</span></Link>
+        <small>Gratuit · Sans compte · 2 minutes</small>
+      </div>
+      <div className="fv-result">
+        <b>Exemple de besoins quotidiens</b>
+        <p>Femme active · 34 ans · 140 lb · 5 pi 6 po</p>
+        <div className="fv-switch" role="group" aria-label="Objectif du profil fictif">
+          {(["Lose", "Maintain", "Gain"] as const).map((g, i) =>
+            <button key={g} aria-pressed={g === goal} onClick={() => { setGoal(g); setEdited(true); }}>{["Perdre", "Maintenir", "Gagner"][i]}</button>)}
+        </div>
+        <div className="fv-stats" aria-live="polite">
+          <MacroOrbit kcal={result.targetKcal} proteinG={result.proteinRefG} carbG={result.carbG.mid} fatG={result.fatG.mid} size={130} caption="kcal" />
+          <div>
+            {[["Protéines", result.proteinRefG], ["Glucides", result.carbG.mid], ["Lipides", result.fatG.mid]].map(([label, g]) =>
+              <div key={label}>{label} <b>{nf0.format(Number(g))} g</b></div>)}
           </div>
-        } />
+        </div>
+      </div>
+    </section>
+  );
+}
 
-      {/* ---------------- 6 capabilities strip ---------------- */}
-      <nav aria-label="Fonctionnalités" className="mx-auto max-w-[1240px] px-6 sm:px-8">
-        <ul className="plan-glass grid grid-cols-2 gap-1 rounded-[26px] p-3 sm:grid-cols-3 lg:grid-cols-6">
-          {STRIP.map((x) => (
-            <li key={x.label}>
-              <a href={x.href} className="group flex h-full flex-col items-center gap-2 rounded-2xl px-2 py-4 text-center transition hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-leaf">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sprout-2 text-spruce transition group-hover:bg-leaf group-hover:text-white"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={x.d} /></svg></span>
-                <span className="text-sm font-semibold text-spruce">{x.label}</span>
-                {x.status !== "dispo" && <StatusChip s={x.status} small />}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+const days = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
 
-      {/* ---------------- Nutrition (calculation) ---------------- */}
-      <Feature id="nutrition" status="dispo" icon={<LeafIcon />} kicker="Calcul nutritionnel" title="Tes besoins, calculés pour toi."
-        text="Calories, protéines, glucides, lipides, eau et fibres selon ton profil, ton activité et ton objectif."
-        bullets={["Équation de Mifflin-St Jeor", "Fourchettes de macros reconnues", "Cible ajustée à ton objectif"]}
-        cta={{ href: "/calculateur", label: "Calculer mes besoins" }}
-        visual={
-          <Glass className="mx-auto w-full max-w-[420px] p-6">
-            <p className="text-sm font-semibold text-spruce">Exemple de besoins quotidiens</p>
-            <div className="mt-4 flex items-center gap-5">
-              <div className="shrink-0 rounded-full bg-[radial-gradient(circle_at_40%_30%,rgba(255,255,255,.9),rgba(255,255,255,.35)_70%)] p-2 shadow-[inset_0_2px_8px_rgba(18,55,42,.14),0_18px_28px_-18px_rgba(18,55,42,.5)]">
-                <MacroOrbit kcal={EXAMPLE.targetKcal} proteinG={EXAMPLE.proteinRefG} carbG={EXAMPLE.carbG.mid} fatG={EXAMPLE.fatG.mid} size={128} caption="kcal" />
-              </div>
-              <ul className="min-w-0 flex-1 space-y-2 text-sm">
-                {[["Protéines", EXAMPLE.proteinRefG, "#3e8e41"], ["Glucides", EXAMPLE.carbG.mid, "#e9a23b"], ["Lipides", EXAMPLE.fatG.mid, "#7d5a86"]].map(([l, g, c]) => (
-                  <li key={String(l)} className="flex items-center gap-2 whitespace-nowrap"><span className="h-2.5 w-2.5 rounded-full" style={{ background: String(c) }} /><span className="text-spruce/75">{l}</span><b className="ml-auto pl-3 tabular-nums text-spruce">{nf0.format(Number(g))} g</b></li>
-                ))}
-              </ul>
+
+function Week({ duration, selected, setSelected }: { duration: number; selected: number[]; setSelected: (value: number[]) => void }) {
+
+  const total = duration * selected.length;
+  return <>
+    <section className="fv-needs move-week" id="semaine">
+      <div className="fv-copy">
+        <div className="fv-label">Ta routine</div>
+        <h2>Et si tu répétais <em>cette séance?</em></h2>
+        <p>Choisis tes journées. Chaque barre reprend les {duration} minutes de ta séance d’essai.</p>
+        <a className="fv-link" href="#exercice">Modifier la séance ↑</a>
+      </div>
+      <div className="fv-result">
+        <div className="fv-label">Simulation sur 7 jours</div>
+        <div className="week-bars">{days.map((day,i) => {
+          const on = selected.includes(i);
+          return <button key={day} aria-label={day} aria-pressed={on} onClick={() => setSelected(on ? selected.filter(d => d !== i) : [...selected,i])}>
+            <b>{on ? duration : "–"}</b><i style={{height: on ? Math.max(5,150*duration/(duration+60)) : 5}}/>{day.slice(0,3)}
+          </button>;
+        })}</div>
+        <strong aria-live="polite">{total} min · {selected.length} jour{selected.length > 1 ? "s" : ""} par semaine</strong>
+      </div>
+    </section>
+    <MuscleExplorer days={selected} />
+  </>;
+}
+
+export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
+  const [selectedDays, setSelectedDays] = useState([0,2,5]);
+  const [picked, setPicked] = useState<Goal | null>(null);
+  const [tried, setTried] = useState<number[]>([]);
+  const index = picked ? goals.indexOf(picked) : 0;
+  const dish = dishes[index];
+  const [base, setBase] = useState(0);
+  const progress = tried.length + Number(!!picked);
+  function mark(step: number) {
+    setTried(prev => prev.includes(step) ? prev : [...prev, step]);
+  }
+  function choose(goal: Goal) {
+    const i = goals.indexOf(goal);
+    setPicked(goal);
+    rememberDemoGoal(goal);
+    if (!tried.includes(1)) { setBase(i); setMeal(dishes[i].items.map(n => FOODS[n])); }
+    if (!tried.includes(2)) setDay(i);
+  }
+  const [habits, setHabits] = useState(true);
+  const [meal, setMeal] = useState([FOODS[0], FOODS[1]]);
+  const [mins, setMins] = useState<Record<string, number>>({ run_10_12kmh: 30 });
+  const [day, setDay] = useState(0);
+  const [view, setView] = useState<"week" | "grocery">("week");
+  const [done, setDone] = useState(new Set<string>());
+  const [on, setOn] = useState(HABITS.map(() => false));
+  useEffect(() => {
+    const stored = readDemoGoal();
+    if (!stored) return;
+    const i = goals.indexOf(stored);
+    setPicked(stored);
+    setDay(i);
+    setBase(i);
+    setMeal(dishes[i].items.map(n => FOODS[n]));
+  }, []);
+  const count = on.filter(Boolean).length;
+  const minutes = mins.run_10_12kmh ?? 0;
+  const duration = Object.values(mins).reduce((sum, n) => sum + n, 0);
+  const burned = exerciseKcal(profile.weightKg, Object.entries(mins).map(([activityCode, minutesPerDay]) => ({ activityCode, minutesPerDay })));
+  const energy = meal.reduce((sum, item) => sum + item.k, 0);
+  const protein = meal.reduce((sum, item) => sum + item.p, 0);
+  const [cycle, setCycle] = useState(0);
+  const { root, current } = useChapter(cycle);
+  function reset() {
+    setBase(0); setPicked(null); rememberDemoGoal(null); setTried([]);
+    setMeal([FOODS[0], FOODS[1]]);
+    setMins({ run_10_12kmh: 30 });
+    setDay(0); setView("week"); setDone(new Set());
+    setOn(HABITS.map(() => false)); setHabits(true);
+    setCycle(c => c + 1);
+  }
+  const chapters = [
+<Chapter key="0" progress={page ? -1 : progress} active={page ? 0 : current} index={0} badge={energy + " kcal"} name="Journal alimentaire" title={<>Ton dîner,<br /><em>à ta façon.</em></>}
+          photo="/v7/plate.webp" demo={<JournalDemo meal={meal} setMeal={setMeal} />} hint="Cherche un aliment ou touche le +">
+          <p>Ajoute un accompagnement. Les calories et les protéines se mettent à jour dans ton journal.</p>
+          <div className="v7-meal">
+            {meal.includes(FOODS[dishes[base].items[0]]) && <Image unoptimized key={base} src={"/v5/" + dishes[base].image + ".webp"} alt="" width={88} height={88}/>}
+            <div><b>{meal.length ? "Dans ton assiette" : "Choisis un aliment pour commencer"}</b>
+              <div aria-live="polite">{Array.from(new Set(meal)).map(item => {
+                const qty = meal.filter(f => f === item).length;
+                return <span key={item.n}>{qty > 1 ? qty + " × " : ""}{item.n.split(",")[0]}</span>;
+              })}</div>
             </div>
-            <p className="mt-4 text-xs text-spruce/60">Exemple : femme, 34 ans, 140 lb, 5 pi 6 po, active. Calculé par le moteur de l&apos;app.</p>
-          </Glass>
-        } />
-
-      {/* ---------------- Food journal (interactive demo) ---------------- */}
-      <Feature reverse tint id="journal" status="dispo" icon={<ForkIcon />} kicker="Journal alimentaire" title="Note tes repas en quelques secondes."
-        text="Cherche un aliment, ajoute-le : les calories et les macros de ton repas se mettent à jour. Essaie dans le téléphone."
-        bullets={["Plus de 1 100 aliments de Santé Canada, recherche sans accents", "Scan du code-barres des produits emballés", "Tes propres aliments et recettes, valeurs par portion", "Copie d'un repas ou de la journée d'hier en un geste"]}
-        later={["Favoris : à venir"]}
-        visual={
-          <div className="relative mx-auto flex w-full max-w-[540px] justify-center">
-            <Photo src={bol} alt="Bol de saumon, quinoa et légumes vu de haut" className="absolute -right-4 top-10 hidden h-64 w-64 rounded-full sm:block" pos="50% 50%" />
-            <Phone zoom={0.92} className="relative z-10"><JournalDemo /></Phone>
           </div>
-        } />
-
-      {/* ---------------- Meal plans ---------------- */}
-      <Feature id="plans" status="dispo" statusNote="Inclus avec Premium" icon={<PlateIcon />} kicker="Plans de repas" title="Des repas adaptés à tes objectifs."
-        text="Un plan pour la journée ou la semaine qui respecte tes cibles, avec ta liste d'épicerie prête à cocher. Touche les jours et l'onglet Épicerie."
-        bullets={["Repas construits selon tes macros", "Plans types préparés par I AM NUTRITION, ajustés à tes cibles", "Vue jour ou semaine", "Liste d'épicerie à partir du plan"]}
-        cta={{ href: "/tarifs", label: "Voir Premium", ghost: true }}
-        visual={
-          <div className="relative mx-auto flex w-full max-w-[540px] justify-center">
-            <Photo src={legumes} alt="Légumes et fruits verts frais" className="absolute -left-4 bottom-6 hidden h-52 w-60 sm:block" pos="50% 50%" />
-            <Phone zoom={0.92} className="relative z-10"><PlanScreen /></Phone>
+          <div className="fv-chips" aria-label="Accompagnements" role="group">
+            {[[2, "Brocoli"], [7, "Bleuets"], [5, "Yogourt grec"]].map(([i, label]) => {
+              const item = FOODS[Number(i)];
+              const selected = meal.includes(item);
+              return <button key={label} aria-pressed={selected} onClick={() => setMeal(selected ? meal.filter(f => f !== item) : [...meal, item])}>
+                {selected ? "✓" : "+"} {label}</button>;
+            })}
           </div>
-        } />
-
-      {/* ---------------- Training ---------------- */}
-      <Feature reverse tint id="exercice" status="dispo" icon={<DumbbellIcon />} kicker="Entraînement" title="Ta séance, au même endroit."
-        text="Des exercices expliqués, ta séance du jour et la dépense de tes activités, à côté de ta nutrition. Touche une activité dans le téléphone."
-        bullets={["Exercices expliqués, par groupe musculaire", "Ton plan d'entraînement de la semaine", "Programmes de l'équipe, prêts à suivre (Premium)", "Pas de programme? Trente minutes de marche, ça compte", "Un bilan de santé d'une minute avant de commencer"]}
-        cta={{ href: "/inscription", label: "Essayer gratuitement" }}
-        visual={<div className="relative mx-auto flex w-full max-w-[540px] justify-center"><Phone zoom={0.92} className="relative z-10"><ExerciseScreen /></Phone></div>} />
-
-      <div className="mx-auto max-w-[1240px] px-6 pt-16 sm:px-8 lg:pt-20">
-        <Reveal><CtaBand title="Commence par tes besoins." text="Calories, protéines, glucides, lipides, eau et fibres : gratuit, sans compte."
-          primary={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/inscription", label: "Créer un compte" }} /></Reveal>
-      </div>
-
-      {/* ---------------- Tracking (tabs) ---------------- */}
-      <TrackingSection />
-
-      {/* ---------------- Community & integrations ---------------- */}
-      <section id="plus" className="relative mx-auto grid max-w-[1240px] scroll-mt-24 gap-5 px-6 pb-16 sm:px-8 md:grid-cols-2 lg:pb-20">
-        <Reveal>
-          <Glass className="h-full p-7">
-            <div className="flex items-start justify-between gap-3"><Kicker icon={<UsersIcon />} label="Communauté" /><StatusChip s="venir" /></div>
-            <h3 className="mt-3 font-display text-2xl font-bold text-spruce">Avancer, ensemble.</h3>
-            <p className="mt-2 text-spruce/75">Partage tes réussites et relève des défis avec d&apos;autres membres. Tu choisiras ce qui est public.</p>
-          </Glass>
-        </Reveal>
-        <Reveal delay={1}>
-          <Glass className="h-full p-7">
-            <div className="flex items-start justify-between gap-3"><Kicker icon={<LinkIcon />} label="Intégrations" /><StatusChip s="venir" /></div>
-            <h3 className="mt-3 font-display text-2xl font-bold text-spruce">Tes appareils, synchronisés.</h3>
-            <ul className="mt-4 grid grid-cols-4 gap-2">
-              {["Garmin", "Fitbit", "Strava", "Oura"].map((n) => <li key={n} className="rounded-xl border border-line bg-paper px-2 py-2.5 text-center text-sm font-semibold text-spruce">{n}</li>)}
-            </ul>
-            <p className="mt-3 text-sm text-spruce/65">Apple Santé n&apos;est pas accessible à partir d&apos;une application web.</p>
-          </Glass>
-        </Reveal>
+          <div className="fv-live" aria-live="polite"><strong key={energy}>{energy} kcal</strong> {protein} g de protéines</div>
+          <small>Dans l’appli, tu peux aussi scanner un code-barres, créer tes recettes et consulter plus de 1 100 aliments de Santé Canada.</small>
+        </Chapter>,
+<Chapter key="1" progress={page ? -1 : progress} active={page ? 1 : current} index={1} badge={view === "week" ? ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"][day] : done.size + " / " + GROCERY.length} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
+          photo="/v7/basket.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
+          <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Dans l’appli, ton plan tient compte de tes cibles.</p>
+          <div className="fv-menu" aria-label="Suggestions de soupers" role="group">
+            {["Saumon et quinoa", "Poulet et patate douce", "Sauté de tofu"].map((title, i) =>
+              <button key={title} aria-pressed={view === "week" && day === i} onClick={() => { setView("week"); setDay(i); }}>
+                <Image width={130} height={130} alt="" unoptimized src={"/v5/" + ["b0","b1","m3"][i] + ".webp"}/>
+                <b>{["Lun.", "Mar.", "Mer."][i]}</b>{title}
+              </button>)}
+          </div>
+          <button className="fv-link" onClick={() => setView(view === "week" ? "grocery" : "week")}>{view === "week" ? "Ouvrir l’épicerie" : "Revoir le menu"} · {done.size}/{GROCERY.length} →</button>
+          {view === "grocery" && <div className="v7-basket" aria-live="polite">
+            {done.size ? Array.from(done).map(g => <span key={g}>✓ {g}</span>) : "Coche un ingrédient dans le téléphone."}
+          </div>}
+        </Chapter>,
+<Chapter key="2" progress={page ? -1 : progress} active={page ? 2 : current} index={2} badge={duration + " min"} name="Entraînement" title={page ? <>Ta séance,<br /><em>à la carte.</em></> : <>Chaque minute<br /><em>compte.</em></>}
+          photo="/v7/run.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
+          <p>{minutes ? "Ta course de " + minutes + " minutes est déjà au journal." : "Commence par une marche ou une sortie à vélo."} Combine les activités et vois comment la dépense estimée évolue pour ce profil de 140 lb.</p>
+          <div className="fv-activities">
+            {ACTS.map(a => {
+              const n = mins[a.code] ?? 0;
+              const max = a.code === "run_10_12kmh" ? 90 : 120;
+              return <div key={a.code}><span>{a.label}</span><i><i style={{ width: n / max * 100 + "%", background: a.color }}/></i>
+                <button aria-label={a.label + " moins cinq minutes"} disabled={!n} onClick={() => setMins({ ...mins, [a.code]: Math.max(0, n - 5) })}>−</button>
+                <b>{n} min</b>
+                <button aria-label={a.label + " plus cinq minutes"} disabled={n >= max} onClick={() => setMins({ ...mins, [a.code]: n + 5 })}>+</button>
+              </div>;
+            })}
+          </div>
+          <div className="fv-live" aria-live="polite"><strong key={duration}>{duration} min</strong> ≈ {nf0.format(burned)} kcal</div>
+          <small>Explore les exercices par groupe musculaire ou suis un programme guidé avec Premium.</small>
+        </Chapter>,
+<Chapter key="3" progress={page ? -1 : progress} active={page ? 3 : current} index={3} badge={habits ? count + " / " + on.length : "Tendance"} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
+          photo={lake} demo={<><div hidden={!habits}><HabitsScreen demo={{ on, setOn }} /></div><div hidden={habits}><ProgressScreen /></div></>}
+          hint={habits ? "Coche tes habitudes de la journée" : "Compare les 4 et 12 dernières semaines"}>
+          <p>Choisis une habitude à suivre, puis explore un exemple de courbe de poids sur plusieurs semaines.</p>
+          <div className="fv-switch" role="group" aria-label="Vue du suivi">
+            <button aria-pressed={habits} onClick={() => setHabits(true)}>Habitudes</button>
+            <button aria-pressed={!habits} onClick={() => setHabits(false)}>Poids</button>
+          </div>
+          {habits ? <div className="fv-checks">{HABITS.map((label, i) => <button key={label} aria-pressed={on[i]} onClick={() => setOn(on.map((v,j) => j === i ? !v : v))}><span>{on[i] ? "✓" : ""}</span>{label}</button>)}</div> :
+            <p>Le graphique présente des données fictives. Change la période ou passe aux calories dans le téléphone.</p>}
+          <a href="#bilan" className="fv-link">Voir mon bilan ↓</a>
+        </Chapter>
+  ];
+  if (page) {
+    const sport = page === "exercice";
+    return <div className={"fv pillar " + page}>
+      <section className="fv-hero">
+        <Image src={sport ? "/v5/trail.webp" : "/v7/morning.webp"} alt="" fill priority unoptimized className="fv-cover" />
+        <div className="fv-intro">
+          <div className="fv-label">{sport ? "Exercice" : "Nutrition"} · I AM</div>
+          <h1>{sport ? <>Chaque minute<br/><em>compte.</em></> : <>Bien manger,<br/><em>à ton goût.</em></>}</h1>
+          <p>{sport ? "Une marche après le souper ou une course en forêt? Ajoute tes activités et vois ce que ça donne sur une semaine." : "Découvre tes besoins, compose ton assiette et prépare ta liste d’épicerie pour la semaine."}</p>
+          <div className="fv-actions">
+            <a className="fv-btn" href={sport ? "#exercice" : "#journal"}>{sport ? "Créer ma séance" : "Essayer le journal"} <span>↓</span></a>
+            <a className="fv-link" href={sport ? "#semaine" : "#nutrition"}>{sport ? "Simuler ma semaine" : "Explorer mes besoins"}</a>
+          </div>
+        </div>
+        {sport ? <Run minutes={minutes} setMinutes={n => setMins({ ...mins, run_10_12kmh: n })} /> :
+          <div className="morning-note"><div className="fv-label">Au déjeuner</div><b>Yogourt grec et bleuets</b>
+          <span>{FOODS[5].s} · {FOODS[7].s}</span></div>}
       </section>
-
-      {/* ---------------- Final CTA ---------------- */}
-      <FinalCta title="Commence par connaître tes besoins." text="Deux minutes, gratuit, sans compte." cta={{ href: "/calculateur", label: "Calculer mes besoins" }} secondary={{ href: "/tarifs", label: "Voir les forfaits" }} />
-    </div>
-  );
-}
-
-const TABS = [
-  { id: "poids", label: "Poids", status: "dispo" as Status, Screen: ProgressScreen, text: "Ta courbe de poids et ta tendance sur 4 ou 12 semaines." },
-  { id: "habitudes", label: "Habitudes", status: "dispo" as Status, Screen: HabitsScreen, text: "Eau, pas, protéines, légumes et sommeil : coche et garde ta série." },
-];
-
-function TrackingSection() {
-  const [tab, setTab] = useState(0);
-  const T = TABS[tab];
-  return (
-    <section id="suivi" className="relative scroll-mt-24">
-      <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[1.08fr_1fr] lg:gap-16 lg:py-28">
-        <Reveal className="relative mx-auto flex w-full max-w-[560px] justify-center">
-          <Photo src={suivi} alt="Femme assise au bord d'un lac de montagne" className="absolute inset-y-6 -left-2 hidden w-[62%] sm:block" pos="40% 50%" />
-          <Phone zoom={0.92} className="relative z-10 sm:ml-[34%]"><div key={T.id} className="fx-fade"><T.Screen /></div></Phone>
-        </Reveal>
-        <Reveal delay={1}>
-          <Kicker icon={<ChartIcon />} label="Suivi et progression" />
-          <h2 className="mt-4 max-w-lg font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">Visualise tes progrès. Reste motivé.</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">Poids et habitudes : deux vues simples pour voir l&apos;effet de tes efforts. Données d&apos;exemple.</p>
-          <div role="tablist" aria-label="Vues de suivi" className="mt-6 inline-grid grid-cols-2 gap-1 rounded-full bg-spruce/[0.06] p-1">
-            {TABS.map((t, i) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === i} onClick={() => setTab(i)}
-                className={`min-h-11 rounded-full px-6 text-sm font-semibold transition ${tab === i ? "bg-spruce text-white shadow" : "text-spruce/70 hover:text-spruce"}`}>{t.label}</button>
-            ))}
+      <div className="pillar-scenes">
+        {sport ? <>{chapters[2]}<Week duration={duration} selected={selectedDays} setSelected={setSelectedDays}/></> : <>{chapters[0]}{chapters[1]}</>}
+      </div>
+      <div className="pillar-scenes">{chapters[3]}</div>
+      {!sport && <Needs key={picked} initial={picked} />}
+      {sport && <section className="fv-recap connections">
+        <div>
+          <div className="fv-label">Intégrations à venir</div>
+          <h2>Déjà sur <em>Strava?</em></h2>
+          <p>On prévoit de connecter I AM à Strava, Garmin, Fitbit et Oura pour que tu puisses retrouver tes activités dans ton journal sans les entrer deux fois.</p>
+          <small>La synchronisation n’est pas encore disponible. Tu peux déjà ajouter tes activités à la main.</small>
+        </div>
+        <div className="connect-map" aria-hidden="true">
+          <svg viewBox="0 0 400 200" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="5 6">
+            <path d="M65 40 C160 40 135 100 200 100 S245 40 335 40 M65 160 C160 160 135 100 200 100 S245 160 335 160"/>
+          </svg>
+          {["Strava","Garmin","Fitbit","Oura"].map(app => <b key={app}>{app}</b>)}<strong>I AM</strong>
+        </div>
+      </section>}
+      <section className="fv-recap finish" id="bilan">
+        <div className="finish-photo">
+          <Image src={sport ? "/v5/p1.webp" : "/v5/p5.webp"} alt="" fill unoptimized />
+          <div className="finish-card">
+            <div className="fv-label">{sport ? "Ta semaine" : "Ton dîner"} · Démo</div>
+            <strong aria-live="polite">{sport ? duration * selectedDays.length + " min" : energy + " kcal"}</strong>
+            {sport ? <div className="finish-days">{days.map((day,i) => <span key={day} data-on={selectedDays.includes(i) && duration > 0}>{day.slice(0,3)}</span>)}</div> :
+              <div>{meal.length} portion{meal.length > 1 ? "s" : ""} · {protein} g de protéines</div>}
+            <a href={sport ? "#semaine" : "#journal"} className="fv-link">{sport ? "Ajuster mes journées" : "Modifier mon assiette"} ↑</a>
           </div>
-          <div role="tabpanel" className="mt-4 flex items-start gap-3"><p className="text-spruce/80">{T.text}</p><StatusChip s={T.status} /></div>
-          <Link href="/inscription" className="btn-ghost mt-8 min-h-12 border-[#c9d6c2] bg-white !px-6">Créer mon compte gratuit <Arrow /></Link>
-        </Reveal>
+        </div>
+        <div>
+          <div className="fv-label">Ton journal gratuit</div>
+          <h2>{sport ? <>Ça commence<br/>par <em>une sortie.</em></> : <>Ce soir, on<br/>mange <em>quoi?</em></>}</h2>
+          <p>{sport ? "Note ta première marche, ta course ou ta séance de musculation. Au fil des semaines, tu verras tout le chemin parcouru." : "Note ce que tu as mangé aujourd’hui. Vois ce qu’il te reste en calories et en protéines pour choisir un souper qui te tente."}</p>
+          <div className="fv-actions"><Link className="fv-btn" href="/inscription">{sport ? "Noter ma première activité" : "Créer mon journal alimentaire"} →</Link></div>
+          <small>Tu commences avec un journal vide. La démo reste ici.</small>
+          <Link className="fv-link" href="/tarifs">{sport ? "Comparer les forfaits pour les programmes guidés" : "Comparer les forfaits pour les menus et l’épicerie"} →</Link>
+        </div>
+      </section>
+      <div className="fv-more"><Link className="fv-link" href="/objectifs">Explorer mes objectifs et mes progrès →</Link><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>
+    </div>;
+  }
+  return (
+    <div className="fv">
+      <section className="fv-hero" id="objectif" onClickCapture={e => { if ((e.target as Element).closest(".fv-run button")) mark(3); }}>
+        <Image src="/v5/trail.webp" alt="" fill priority unoptimized className="fv-cover" />
+        <div className="fv-intro">
+          <div className="fv-label">Les fonctionnalités</div>
+          <h1>Tes repas.<br />Tes sorties.<br /><em>Ton rythme.</em></h1>
+          <p>Choisis ton objectif et essaie une journée dans l’appli. Aucun compte requis.</p>
+          <div className="v7-goals" role="group" aria-label="Ton objectif">
+            {goals.map((g,i) => <button key={g} aria-pressed={picked === g} onClick={() => choose(g)}>
+              <span aria-hidden="true">{picked === g ? "✓" : ["↘","＝","↗"][i]}</span> {labels[i]}</button>)}
+          </div>
+          <div className="v7-answer" aria-live="polite">{picked ? (tried.includes(1) ? "Ton dîner modifié est conservé." : "Au menu · " + dish.title) : "Tu peux aussi explorer librement."}</div>
+          <div className="fv-actions">
+            <a className="fv-btn" href="#journal">Essayer le journal <span>↓</span></a>
+            <Link className="fv-link" href="/calculateur" onNavigate={() => { if (picked) chooseCalculatorGoal(picked); }}>Calculer mes besoins →</Link>
+          </div>
+        </div>
+        <Run minutes={minutes} setMinutes={n => setMins({ ...mins, run_10_12kmh: n })} />
+      </section>
+      <nav aria-label="Fonctionnalités" className="fv-nav">
+        {links.map(([id, label, d]) => <a key={id} href={"#" + id}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>{label}
+        </a>)}
+      </nav>
+      <div ref={root} className="fv-tour" onClickCapture={e => {
+        const button = (e.target as Element).closest("button");
+        const section = button?.closest(".fv-story")?.querySelector(".fv-copy")?.id;
+        const step = links.findIndex(([id]) => id === section);
+        if (step >= 0) mark(step + 1);
+      }} key={"tour" + cycle}>
+        {chapters[0]}
+        {chapters[1]}
+        {chapters[2]}
+        {chapters[3]}
       </div>
-    </section>
-  );
-}
-
-/* ------------------------------ Blocks ------------------------------ */
-
-function Feature({ id, reverse = false, tint = false, status, statusNote, icon, kicker, title, text, bullets, later, cta, visual }: {
-  id: string; reverse?: boolean; tint?: boolean; status: Status; statusNote?: string; icon: React.ReactNode; kicker: string; title: string; text: string;
-  bullets: string[]; later?: string[]; cta?: { href: string; label: string; ghost?: boolean }; visual: React.ReactNode;
-}) {
-  return (
-    <section id={id} className={`relative scroll-mt-24 ${tint ? "bg-sprout-2" : ""}`}>
-      <div className="mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[1fr_1.08fr] lg:gap-16 lg:py-28">
-        <Reveal className={reverse ? "lg:order-2" : ""}>
-          <div className="flex flex-wrap items-center gap-3"><Kicker icon={icon} label={kicker} /><StatusChip s={status} />{statusNote && <span className="text-sm text-spruce/65">{statusNote}</span>}</div>
-          <h2 className="mt-4 max-w-lg font-display text-3xl font-bold leading-[1.08] text-spruce sm:text-[2.6rem]">{title}</h2>
-          <p className="mt-4 max-w-md text-lg text-spruce/75">{text}</p>
-          <ul className="mt-6 space-y-3">{bullets.map((b) => <Bullet key={b}>{b}</Bullet>)}</ul>
-          {later && <ul className="mt-4 space-y-1.5">{later.map((l) => <li key={l} className="flex items-center gap-2 text-sm text-spruce/65"><span className="h-1.5 w-1.5 rounded-full bg-[#e9a23b]" />{l}</li>)}</ul>}
-          {cta && <Link href={cta.href} className={`${cta.ghost ? "btn-ghost border-[#c9d6c2] bg-white" : "btn-primary"} mt-8 min-h-12 !px-6`}>{cta.label} <Arrow /></Link>}
-        </Reveal>
-        <Reveal delay={1} className={reverse ? "lg:order-1" : ""}>{visual}</Reveal>
+      <section id="bilan" className="fv-recap">
+        <div className="fv-label">Ton bilan de démonstration</div>
+        <h2>{progress === 5 ? <>Ta première journée <em>prend vie.</em></> : <>Ta journée, <em>en un coup d’œil.</em></>}</h2>
+        <div className="v7-steps">
+          <strong><Ring value={progress} total={5}/><span aria-live="polite">{progress}/5 étapes explorées</span></strong>
+          {["Objectif","Dîner","Menu","Activité","Suivi"].map((step,i) => <a key={step} href={i ? "#" + links[i - 1][0] : "#objectif"} data-done={i ? tried.includes(i) : !!picked}>
+            <i>{(i ? tried.includes(i) : !!picked) ? "✓" : i+1}</i>{step}</a>)}
+        </div>
+        <div className="fv-receipt">
+          <a href="#journal">Ton dîner <b>{energy} kcal</b>{meal.length} aliment{meal.length > 1 ? "s" : ""} · {protein} g de protéines</a>
+          <a href="#plans">Ton épicerie <b>{done.size} / {GROCERY.length}</b>Ingrédients cochés</a>
+          <a href="#exercice">Tes activités <b>{duration} min</b>≈ {nf0.format(burned)} kcal dépensées</a>
+          <a href="#suivi">Tes habitudes <b>{count} / {HABITS.length}</b>Gestes accomplis</a>
+        </div>
+        <p>{picked ? ["Tu veux perdre du poids?","Tu veux maintenir ton poids?","Tu veux prendre de la masse?"][index] : "Envie de faire la même chose avec tes repas?"} Crée ton journal gratuit et suis tes progrès au fil des jours.</p>
+        <small>Les exemples de la démo ne seront pas transférés à ton compte.</small>
+        <div className="fv-actions">
+          <Link className="fv-btn" href="/inscription">Créer mon compte gratuit <span>→</span></Link>
+          <button className="fv-link" onClick={reset}>Réinitialiser la démo</button>
+        </div>
+      </section>
+      <div id="plus" className="fv-more">
+        <details><summary>Quelles fonctionnalités sont à venir?</summary>
+          <p>Les favoris, la communauté et les connexions avec Garmin, Fitbit, Strava et Oura sont en projet.</p>
+        </details>
+        <Link className="fv-link" href="/tarifs">Comparer les forfaits →</Link>
       </div>
-    </section>
-  );
-}
-
-function Background() {
-  return (
-    <div aria-hidden className="absolute inset-0 -z-10">
-      <div className="features-v2 absolute inset-0" />
+      <Needs key={cycle + "-" + picked} initial={picked} />
     </div>
   );
 }
-
-function Phone({ children, zoom, className = "" }: { children: React.ReactNode; zoom: number; className?: string }) {
-  return (
-    <div className={`relative drop-shadow-[0_30px_40px_rgba(18,55,42,.22)] ${className}`} style={{ zoom }}>
-      {children}
-    </div>
-  );
-}
-
-function Photo({ src, alt, className, pos }: { src: StaticImageData; alt: string; className: string; pos: string }) {
-  return (
-    <div className={`overflow-hidden rounded-[24px] border-4 border-white shadow-[0_24px_40px_-24px_rgba(18,55,42,.6)] ${className}`}>
-      <Image src={src} alt={alt} fill sizes="240px" className="object-cover" style={{ objectPosition: pos }} />
-    </div>
-  );
-}
-
-/* Icons */
-const ic = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
-const LeafIcon = () => <svg {...ic}><path d="M5 19c0-8 5.5-13 14-14-.5 8.5-5.5 13.5-14 14Z" /><path d="M5 19c3-4 6-7 10-9" /></svg>;
-const ForkIcon = () => <svg {...ic}><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>;
-const PlateIcon = () => <svg {...ic}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /></svg>;
-const DumbbellIcon = () => <svg {...ic}><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" /></svg>;
-const ChartIcon = () => <svg {...ic}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
-const UsersIcon = () => <svg {...ic}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
-const LinkIcon = () => <svg {...ic}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>;

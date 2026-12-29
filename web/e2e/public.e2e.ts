@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
+  for (const path of ["/", "/nutrition", "/exercice", "/objectifs", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
     "/guides/calories-par-jour", "/guides/proteines-par-jour", "/guides/calculer-ses-macros"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
@@ -175,4 +175,60 @@ test.describe("Site public", () => {
     expect((await request.get("/sw.js")).ok()).toBeTruthy();
     expect((await request.get("/hors-ligne")).ok()).toBeTruthy();
   });
+});
+
+test("tablette paysage : chaque téléphone reste à côté de son texte", async ({ page }) => {
+  await page.setViewportSize({ width: 1210, height: 740 });
+  for (const path of ["/nutrition", "/exercice", "/fonctionnalites"]) {
+    await page.goto(path);
+    const stories = page.locator(".fv-story");
+    await expect(stories).toHaveCount(path === "/nutrition" ? 3 : path === "/exercice" ? 2 : 4);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    for (const story of await stories.all()) {
+      const copy = await story.locator(".fv-copy").boundingBox();
+      const scene = await story.locator(".fv-scene").boundingBox();
+      if (!copy || !scene) throw new Error("Section incomplète sur " + path);
+      expect(Math.abs(copy.y + copy.height / 2 - scene.y - scene.height / 2)).toBeLessThan(20);
+      expect(Math.abs(copy.x - scene.x)).toBeGreaterThan(400);
+    }
+  }
+});
+
+test("muscles : rotation, choix et sélection temporaire", async ({ page }) => {
+  await page.goto("/exercice#muscles");
+  const demo = page.locator("#muscles");
+  const button = (name: string) => demo.getByRole("button", {name,exact:true});
+  await expect(button("Squat")).toBeVisible();
+  await button("▶ Voir le mouvement").click();
+  await expect(button("Pause")).toBeVisible();
+  await button("Retour").click();
+  await button("Fente arrière").click();
+  await button("+ Ajouter à ma sélection").click();
+  await button("Tourner à droite").click();
+  await expect(button("Afficher les muscles")).toBeVisible();
+  await demo.locator(".atlas-switch").getByText("Dos").click();
+  await button("Cibler Dos").click();
+  await expect(button("Tirage à un bras")).toBeVisible();
+  await expect(demo.getByText("Ma sélection (1)")).toBeVisible();
+  await button("Fente arrière : augmenter sér.").click();
+  await expect(demo.getByText(/6 séries par semaine/)).toBeVisible();
+  await button("Retirer Fente arrière").click();
+  await expect(demo.getByText("Ma sélection (0)")).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test("objectifs : profil, période et semaine d’essai", async ({page})=>{
+  await page.goto("/objectifs");
+  await page.locator("#objectif").getByRole("button",{name:"Prendre de la masse"}).click();
+  await expect(page.locator("#progres")).toContainText("gain de muscle");
+  await page.getByRole("button",{name:"4 sem.",exact:true}).click();
+  await expect(page.getByRole("slider",{name:"Explorer les semaines"})).toHaveAttribute("min","9");
+  await page.getByRole("button",{name:"Musculation mardi"}).click();
+  await page.getByRole("button",{name:"45 min",exact:true}).click();
+  await expect(page.locator("#plan")).toContainText("180 min");
+  await page.getByRole("button",{name:"8 semaines",exact:true}).click();
+  await expect(page.locator(".og-preview")).toContainText("24 h d’activité en 32 séances");
+  await page.getByRole("button",{name:"Effacer les jours"}).click();
+  await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séances");
+  await expectNoOverflow(page);
 });

@@ -9,14 +9,15 @@ import { BrandLogo } from "./BrandLogo";
 import { CartButton } from "./shop/CartDrawer";
 
 const NAV = [
-  { href: "/fonctionnalites", label: "Nutrition" },
-  { href: "/fonctionnalites#exercice", label: "Exercice" },
+  { href: "/nutrition", label: "Nutrition" },
+  { href: "/exercice", label: "Exercice" },
+  { href: "/objectifs", label: "Objectifs" },
   { href: "/boutique", label: "Produits" },
   { href: "/professionnels", label: "Pour les pros" },
   { href: "/tarifs", label: "Tarifs" },
 ];
-/** The home page opens on a full-width photo: the menu floats over it. Elsewhere it keeps its own line at the top. */
-const OVER_PHOTO = ["/"];
+/** These pages open on a full-width visual: the menu floats over it. Elsewhere it keeps its own line at the top. */
+const OVER_PHOTO = ["/", "/fonctionnalites", "/nutrition", "/exercice", "/objectifs"];
 
 /**
  * Site menu: a rounded bar that floats at the top of every page. It drops in on arrival, then tightens and
@@ -50,13 +51,13 @@ export function SiteHeader() {
 
   return (
     <header className={`${overlay ? "fixed inset-x-0" : "sticky"} pointer-events-none top-0 z-40 px-3 pt-3 sm:px-6 lg:pt-4`}>
-      <div className={`nav-drop pointer-events-auto relative mx-auto flex items-center gap-3 rounded-full border border-line py-2 pl-5 pr-2 backdrop-blur-xl transition-[max-width,box-shadow,background-color] duration-500 ease-out lg:gap-6 lg:py-2.5 lg:pl-7 lg:pr-3 ${
-        scrolled ? "max-w-[1080px] bg-white/95 shadow-[0_18px_40px_-20px_rgba(18,55,42,.55)]" : "max-w-[1180px] bg-white/85 shadow-[0_10px_30px_-18px_rgba(18,55,42,.4)]"
+      <div className={`nav-drop pointer-events-auto relative mx-auto flex items-center gap-3 rounded-full border border-line py-2 pl-5 pr-2 backdrop-blur-xl transition-[max-width,box-shadow,background-color] duration-500 ease-out lg:gap-3 xl:gap-5 lg:py-2.5 lg:pl-7 lg:pr-3 ${
+        scrolled ? "max-w-[1130px] bg-white/95 shadow-[0_18px_40px_-20px_rgba(18,55,42,.55)]" : "max-w-[1180px] bg-white/85 shadow-[0_10px_30px_-18px_rgba(18,55,42,.4)]"
       }`}>
         <Link href="/" className="flex items-center" aria-label="I AM NUTRITION, accueil">
           <BrandLogo height={38} />
         </Link>
-        <nav className="hidden items-center gap-5 lg:flex xl:ml-3 xl:gap-7" aria-label="Navigation principale">
+        <nav className="hidden items-center gap-3 lg:flex xl:gap-5" aria-label="Navigation principale">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className={link} aria-current={pathname === n.href ? "page" : undefined}>
               {n.label}<span aria-hidden className={`${underline} ${pathname === n.href ? "scale-x-100" : ""}`} />
@@ -66,7 +67,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2 lg:gap-2.5">
           {member
             ? <Link href="/app" className={`${link} px-2 max-[359px]:hidden lg:hidden`}>Mon espace</Link>
-            : <Link href="/connexion" className={`${link} px-2 max-[359px]:hidden lg:px-3`}>Se connecter</Link>}
+            : <Link href="/connexion" className={`${link} px-2 max-[359px]:hidden lg:px-1 xl:px-3`}>Se connecter</Link>}
           <CartButton />
           <Link href={member ? "/app" : "/inscription"} className="home-sheen hidden min-h-12 items-center rounded-full bg-leaf-dark px-6 text-[0.94rem] font-semibold text-white transition-colors hover:bg-spruce lg:inline-flex">
             {member ? "Mon espace" : <><span className="xl:hidden">Commencer</span><span className="hidden xl:inline">Commencer gratuitement</span></>}
