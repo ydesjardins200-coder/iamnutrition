@@ -25,6 +25,8 @@ public sealed class SandboxFactAttribute : FactAttribute
 /// </summary>
 public sealed class StripeSandboxTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
+    /// <summary>"IAM nutrition sandbox" (docs/BACKLOG.md, section 4). An account number is not a secret.</summary>
+    private const string Sandbox = "acct_1Ujey1BMJMjRnKuv";
     private readonly List<string> _customers = [];
     private readonly List<string> _clocks = [];
     private StripeClient _stripe = null!;
@@ -35,17 +37,17 @@ public sealed class StripeSandboxTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         if (SandboxFactAttribute.Key is not { } key) return;
         if (!key.StartsWith("sk_test_") && !key.StartsWith("rk_test_")) throw new InvalidOperationException("STRIPE_SANDBOX_KEY must be a test key. Nothing was sent to Stripe.");
-        _stripe = new StripeClient(key);
+        var client = new StripeClient(key);
+        // Reading only. A test key of another business would create things in the wrong place (it happened on 29 December 2026).
+        var account = (await new AccountService(client).GetSelfAsync()).Id;
+        if (account != Sandbox) throw new InvalidOperationException($"STRIPE_SANDBOX_KEY opens {account}, not the sandbox of I AM NUTRITION ({Sandbox}). Nothing was created.");
+        _stripe = client;
         _app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
             s.RemoveAll<IBillingGateway>();
             s.AddSingleton<IBillingGateway>(new StripeBillingGateway(_stripe));
         }));
-        // A price of our own: the real ones can change without breaking this.
-        _price = (await new PriceService(_stripe).CreateAsync(new PriceCreateOptions
-        {
-            Currency = "cad", UnitAmount = 999, Recurring = new() { Interval = "month" }, ProductData = new() { Name = "Essai automatique (à ignorer)" },
-        })).Id;
+        _price = await PriceAsync();
     }
 
     public async Task DisposeAsync()
@@ -54,8 +56,24 @@ public sealed class StripeSandboxTests(ApiFactory factory) : IClassFixture<ApiFa
         // Deleting a clock deletes its customers; deleting a customer ends its subscriptions.
         foreach (var c in _clocks) await new Stripe.TestHelpers.TestClockService(_stripe).DeleteAsync(c);
         foreach (var c in _customers) await new CustomerService(_stripe).DeleteAsync(c);
-        if (_price != "") await new PriceService(_stripe).UpdateAsync(_price, new PriceUpdateOptions { Active = false });
         await _app.DisposeAsync();
+    }
+
+    /// <summary>One price for these tests, made the first time and used again: the real ones can change without breaking this, and nothing piles up in the sandbox.</summary>
+    private async Task<string> PriceAsync()
+    {
+        const string key = "iam_essai_automatique";
+        var prices = new PriceService(_stripe);
+        async Task<string?> Find() => (await prices.ListAsync(new PriceListOptions { LookupKeys = [key], Active = true })).Data.FirstOrDefault()?.Id;
+        if (await Find() is { } id) return id;
+        try
+        {
+            return (await prices.CreateAsync(new PriceCreateOptions
+            {
+                Currency = "cad", UnitAmount = 999, LookupKey = key, Recurring = new() { Interval = "month" }, ProductData = new() { Name = "Essai automatique (à ignorer)" },
+            })).Id;
+        }
+        catch (StripeException) when (Find().Result is not null) { return (await Find())!; } // another run made it a moment before
     }
 
     private sealed record Member(HttpClient Client, HttpClient Admin, Guid UserId, string Customer, string Subscription);
