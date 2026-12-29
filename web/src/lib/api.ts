@@ -676,6 +676,9 @@ export interface AdminCommerce {
   premium: JourneyStats; shop: JourneyStats; plans: { plan: Plan; purchases: number }[];
   renewals: number; changes: number; cancellations: number; reactivations: number; expirations: number;
 }
+/** Who comes back after signing up: of the `eligible` accounts (old enough), `back` were active in the day or the week that starts on `day`. */
+export interface RetentionMark { day: number; eligible: number; back: number }
+export interface AdminRetention { from: string; to: string; by: "week" | "month"; size: number; marks: RetentionMark[]; cohorts: { start: string; size: number; marks: RetentionMark[] }[] }
 export interface AdminDashboard {
   users: { total: number; last7: number; last30: number };
   profiles: number;
@@ -731,6 +734,7 @@ export const adminApi = {
   resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
   commerce: (days: 7 | 30 | 90) => request<AdminCommerce>(`/admin/commerce?days=${days}`),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
+  retention: (from: string, to: string) => request<AdminRetention>(`/admin/retention?from=${from}&to=${to}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),
   audit: (take = 200) => request<AuditEntry[]>(`/admin/audit?take=${take}`),

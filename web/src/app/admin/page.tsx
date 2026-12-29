@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton, nf0 } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { Commerce } from "@/components/admin/Commerce";
+import { Retention } from "@/components/admin/Retention";
 import { adminApi, type AdminDashboard, type AdminFunnel } from "@/lib/api";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -46,6 +47,7 @@ export default function AdminHome() {
           </section>
 
           <MemberFunnel />
+          <Retention />
 
           <Commerce />
 
