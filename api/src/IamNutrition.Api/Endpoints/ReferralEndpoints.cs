@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using IamNutrition.Api.Auth;
+using IamNutrition.Api.Billing;
 using IamNutrition.Api.Data;
 using IamNutrition.Api.Email;
 using Microsoft.AspNetCore.Identity;
@@ -15,7 +16,8 @@ namespace IamNutrition.Api.Endpoints;
 /// </summary>
 public static class ReferralEndpoints
 {
-    public sealed record Totals(long SubscriptionCents, long ShopCents, long OwedCents, long PaidCents);
+    /// <summary>OwedCents is negative when a refund came after the payout: it is taken off the next one. RefundedCents: commission taken back, included in the others.</summary>
+    public sealed record Totals(long SubscriptionCents, long ShopCents, long OwedCents, long PaidCents, long RefundedCents = 0);
     public sealed record ProPromo(string Code, string Link, bool IsActive, int Members, Totals Earned, decimal SubscriptionRatePct, decimal ShopRatePct);
     public sealed record CodeRequest(string? Code);
     public sealed record CodeInfo(string ProName);
@@ -146,10 +148,12 @@ public static class ReferralEndpoints
         {
             var c = await db.ProPromoCodes.AsNoTracking().FirstOrDefaultAsync(x => x.ProUserId == proUserId);
             if (c is null) return Results.NotFound();
-            var owed = await db.ReferralEarnings.Where(e => e.ProUserId == proUserId && e.PaidOutAt == null).SumAsync(e => (long?)e.CommissionCents) ?? 0;
+            // Exactly the lines that were added up: one that arrives meanwhile (a payment, a refund) stays for the next payout.
+            var lines = await db.ReferralEarnings.AsNoTracking().Where(e => e.ProUserId == proUserId && e.PaidOutAt == null).Select(e => new { e.Id, e.CommissionCents }).ToListAsync();
+            var (owed, ids) = (lines.Sum(l => l.CommissionCents), lines.Select(l => l.Id).ToList());
             if (owed <= 0) return Results.Problem("Rien à payer pour ce professionnel.", statusCode: 409);
             var now = clock.GetUtcNow();
-            await db.ReferralEarnings.Where(e => e.ProUserId == proUserId && e.PaidOutAt == null).ExecuteUpdateAsync(s => s.SetProperty(e => e.PaidOutAt, now));
+            await db.ReferralEarnings.Where(e => ids.Contains(e.Id) && e.PaidOutAt == null).ExecuteUpdateAsync(s => s.SetProperty(e => e.PaidOutAt, now));
             await AdminEndpoints.AuditAsync(db, http, "referral.paid", c.Code, Money(owed));
             return Results.Ok(new { paidCents = owed });
         });
@@ -160,25 +164,73 @@ public static class ReferralEndpoints
     /// <summary>
     /// Credits the pro who referred this Stripe customer, once per payment. Nothing happens when the member has no
     /// referral, the rate is 0, or the payment was already counted.
+    /// A negative amount is an invoice that gives a credit (moving to a shorter plan before the end of the period). That
+    /// credit then pays the next invoices, which count in full: without a negative line, the same money would count twice.
     /// </summary>
     public static async Task RecordAsync(AppDbContext db, string? customerId, ReferralKind kind, string sourceId, long baseCents, DateTimeOffset at)
     {
-        if (string.IsNullOrEmpty(customerId) || baseCents <= 0) return;
+        if (string.IsNullOrEmpty(customerId) || baseCents == 0) return;
         var userId = await db.Subscriptions.AsNoTracking().Where(s => s.StripeCustomerId == customerId).Select(s => (Guid?)s.UserId).FirstOrDefaultAsync();
         if (userId is null) return;
         var referral = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId);
         if (referral is null) return;
         var s = await SettingsAsync(db, default);
         var rate = kind == ReferralKind.Shop ? s.ShopRatePct : s.SubscriptionRatePct;
-        if (rate <= 0) return;
+        long? floor = null;
+        if (baseCents < 0)
+        {
+            // Taken back at the rate it was given, and never more than this member brought.
+            var given = db.ReferralEarnings.AsNoTracking().Where(e => e.UserId == userId && e.ProUserId == referral.ProUserId && e.Kind == kind);
+            rate = await given.Where(e => e.CommissionCents > 0).OrderByDescending(e => e.At).Select(e => e.RatePct).FirstOrDefaultAsync();
+            floor = -Math.Max(0, await given.SumAsync(e => e.CommissionCents));
+        }
+        if (rate <= 0 || floor == 0) return;
         if (await db.ReferralEarnings.AnyAsync(e => e.SourceId == sourceId)) return;
+        var commission = (long)Math.Round(baseCents * rate / 100m, MidpointRounding.AwayFromZero);
         db.ReferralEarnings.Add(new ReferralEarning
         {
             ProUserId = referral.ProUserId, UserId = userId, Kind = kind, SourceId = sourceId, BaseCents = baseCents, RatePct = rate,
-            CommissionCents = (long)Math.Round(baseCents * rate / 100m, MidpointRounding.AwayFromZero), At = at,
+            CommissionCents = floor is { } f ? Math.Max(f, commission) : commission, At = at,
         });
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException) { db.ChangeTracker.Clear(); } // the same event delivered twice at once: counted once
+    }
+
+    /// <summary>
+    /// Brings the commission of a payment in line with what is left of it after refunds, in proportion (taxes and shipping
+    /// are refunded in the same proportion as the rest). Reads the total refunded from Stripe and adds only the
+    /// difference, so it can run any number of times, in any order: the webhook repeats, a refund in several parts, a refund
+    /// that fails afterwards (the commission comes back).
+    /// </summary>
+    public static async Task SyncRefundAsync(AppDbContext db, IBillingGateway billing, string paymentId, TimeProvider clock, CancellationToken ct = default)
+    {
+        if (await billing.SourceOfPaymentAsync(paymentId, ct) is not { } source) return;
+        // The connection retries on its own: the whole block must be able to run again.
+        await db.Database.CreateExecutionStrategy().ExecuteAsync(() => ReverseAsync(db, billing, paymentId, source, clock, ct));
+    }
+
+    private static async Task ReverseAsync(AppDbContext db, IBillingGateway billing, string paymentId, string source, TimeProvider clock, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // The original line is locked: two notices about the same payment go one after the other, each with a fresh amount.
+        var line = await db.ReferralEarnings.FromSql($"SELECT * FROM \"ReferralEarnings\" WHERE \"SourceId\" = {source} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
+        if (line is null) return; // no commission on this payment
+        var p = await billing.PaymentAsync(paymentId, ct);
+        if (p.AmountCents <= 0) return;
+        long Part(long cents) => (long)Math.Round((decimal)cents * p.RefundedCents / p.AmountCents, MidpointRounding.AwayFromZero);
+        var done = await db.ReferralEarnings.AsNoTracking().Where(e => e.ReversesId == line.Id).GroupBy(e => 1)
+            .Select(g => new { Commission = g.Sum(e => e.CommissionCents), Base = g.Sum(e => e.BaseCents) }).FirstOrDefaultAsync(ct);
+        var commission = -Part(line.CommissionCents) - (done?.Commission ?? 0);
+        if (commission == 0) return;
+        var id = Guid.NewGuid();
+        db.ReferralEarnings.Add(new ReferralEarning
+        {
+            Id = id, ReversesId = line.Id, SourceId = $"refund:{id:N}", ProUserId = line.ProUserId, UserId = line.UserId, Kind = line.Kind,
+            BaseCents = -Part(line.BaseCents) - (done?.Base ?? 0), RatePct = line.RatePct, CommissionCents = commission, At = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     // ---------------- Helpers ----------------
@@ -194,10 +246,10 @@ public static class ReferralEndpoints
     {
         var q = db.ReferralEarnings.AsNoTracking();
         if (proUserId is { } id) q = q.Where(e => e.ProUserId == id);
-        var rows = await q.GroupBy(e => new { e.ProUserId, e.Kind, Paid = e.PaidOutAt != null }).Select(g => new { g.Key.ProUserId, g.Key.Kind, g.Key.Paid, Cents = g.Sum(e => e.CommissionCents) }).ToListAsync(ct);
+        var rows = await q.GroupBy(e => new { e.ProUserId, e.Kind, Paid = e.PaidOutAt != null, Refund = e.ReversesId != null }).Select(g => new { g.Key.ProUserId, g.Key.Kind, g.Key.Paid, g.Key.Refund, Cents = g.Sum(e => e.CommissionCents) }).ToListAsync(ct);
         return rows.GroupBy(r => r.ProUserId).ToDictionary(g => g.Key, g => new Totals(
             g.Where(r => r.Kind == ReferralKind.Subscription).Sum(r => r.Cents), g.Where(r => r.Kind == ReferralKind.Shop).Sum(r => r.Cents),
-            g.Where(r => !r.Paid).Sum(r => r.Cents), g.Where(r => r.Paid).Sum(r => r.Cents)));
+            g.Where(r => !r.Paid).Sum(r => r.Cents), g.Where(r => r.Paid).Sum(r => r.Cents), -g.Where(r => r.Refund).Sum(r => r.Cents)));
     }
 
     private static async Task<ProPromo> ProViewAsync(AppDbContext db, IConfiguration config, ProPromoCode code)

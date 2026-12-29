@@ -404,6 +404,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.RatePct).HasPrecision(5, 2);
             e.HasIndex(x => x.SourceId).IsUnique();
             e.HasIndex(x => new { x.ProUserId, x.PaidOutAt });
+            e.HasIndex(x => x.ReversesId);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Cascade);
         });

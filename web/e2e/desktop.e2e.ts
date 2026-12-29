@@ -179,9 +179,21 @@ test("code promo d'un pro : lien d'inscription, membre compté, taux réglés pa
   // The pro sees one member; the admin sets the rates and sees the pro.
   await page.reload();
   await expect(page.getByText("Membres inscrits").locator("..").getByText("1", { exact: true })).toBeVisible();
+  // A commission already paid out, then the member is refunded: taken off the next payout, on both pages.
+  const line = (id: string, cents: number, paid: string, reverses: string) => sql(`insert into "ReferralEarnings" ("Id", "ProUserId", "Kind", "SourceId", "BaseCents", "RatePct", "CommissionCents", "At", "PaidOutAt", "ReversesId")
+    select '${id}', "Id", 'Subscription', 'e2e-${id}', ${cents * 5}, 20, ${cents}, now(), ${paid}, ${reverses} from "AspNetUsers" where "Email" = '${email}'`);
+  const first = crypto.randomUUID();
+  line(first, 1600, "now()", "null");
+  line(crypto.randomUUID(), -1600, "null", `'${first}'`);
+  await page.reload();
+  await expect(page.getByText("À déduire du prochain versement").locator("..").getByText("16,00 $", { exact: true })).toBeVisible();
   await admin.dispose();
   await loginAdmin(page.request);
   await page.goto("/admin/ristournes");
+  const row = page.getByRole("listitem").filter({ hasText: code });
+  await expect(row).toContainText(/À déduire du prochain versement\s*16,00/);
+  await expect(row).toContainText(/retiré après remboursement 16,00/);
+  await expect(row.getByRole("button", { name: /Marquer comme versé/ })).toHaveCount(0);
   await page.getByLabel("Abonnements (%)").fill("20");
   await page.getByLabel("Boutique (%)").fill("12,5");
   await page.getByRole("button", { name: "Enregistrer" }).click();

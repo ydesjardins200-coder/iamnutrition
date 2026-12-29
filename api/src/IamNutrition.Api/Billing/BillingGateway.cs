@@ -24,6 +24,10 @@ public interface IBillingGateway
     /// repeated request (double click, retry) refund only once.
     /// </summary>
     Task<PaymentRow> RefundAsync(string customerId, string paymentId, long? amountCents, string note, string requestKey, CancellationToken ct = default);
+    /// <summary>One payment as it stands now in Stripe (how much was refunded).</summary>
+    Task<PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default);
+    /// <summary>What a payment paid: its invoice, or its checkout session when there is no invoice. Null when neither.</summary>
+    Task<string?> SourceOfPaymentAsync(string paymentId, CancellationToken ct = default);
     /// <summary>Ends the subscription now, or at the end of the paid period.</summary>
     Task<Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default);
     /// <summary>Undoes "cancel at the end of the period".</summary>
@@ -55,6 +59,19 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
             new RefundCreateOptions { Charge = paymentId, Amount = amountCents, Reason = "requested_by_customer", Metadata = new() { ["note"] = note } },
             new RequestOptions { IdempotencyKey = $"refund-{requestKey}" }, ct);
         return Row(await charges.GetAsync(paymentId, cancellationToken: ct));
+    }
+
+    public async Task<PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default) => Row(await new ChargeService(stripe).GetAsync(paymentId, cancellationToken: ct));
+
+    // A charge no longer names its invoice: both are found through the payment intent.
+    public async Task<string?> SourceOfPaymentAsync(string paymentId, CancellationToken ct = default)
+    {
+        if ((await new ChargeService(stripe).GetAsync(paymentId, cancellationToken: ct)).PaymentIntentId is not { Length: > 0 } intent) return null;
+        var invoice = await new InvoicePaymentService(stripe).ListAsync(
+            new InvoicePaymentListOptions { Payment = new() { Type = "payment_intent", PaymentIntent = intent }, Limit = 1 }, cancellationToken: ct);
+        if (invoice.Data.FirstOrDefault()?.InvoiceId is { Length: > 0 } id) return id;
+        var session = await new Stripe.Checkout.SessionService(stripe).ListAsync(new Stripe.Checkout.SessionListOptions { PaymentIntent = intent, Limit = 1 }, cancellationToken: ct);
+        return session.Data.FirstOrDefault()?.Id;
     }
 
     public async Task<Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default)

@@ -1513,6 +1513,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<Guid?>("ReversesId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SourceId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1522,6 +1525,8 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReversesId");
 
                     b.HasIndex("SourceId")
                         .IsUnique();
