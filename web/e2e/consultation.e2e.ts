@@ -5,7 +5,7 @@ test("consultation : le membre montre son bilan depuis le plan partagé, sans ri
   const email = await member(page.request, "consultation");
   makePremium(email);
   // A real plan of this member stands for the one a pro would share: same shape, no pro account needed.
-  const plan = await (await page.request.post("/api/plans", { data: { name: "Semaine équilibrée", kind: "Week" } })).json();
+  const plan = await (await page.request.post("/api/meal-plans", { data: { name: "Semaine équilibrée", kind: "Weekly" } })).json();
   await page.route("**/api/shared/plans", (r) => r.fulfill({ json: [{ id: plan.id, name: plan.name, kind: plan.kind, proName: "Marie Roy", updatedAt: new Date().toISOString() }] }));
   await page.route(`**/api/shared/plans/${plan.id}`, (r) => r.fulfill({ json: plan }));
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });

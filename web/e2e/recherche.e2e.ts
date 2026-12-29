@@ -139,3 +139,49 @@ test("repas favori : sauvegarde privée et reprise du cœur sans deuxième recet
   expect(creations).toBe(1);
   expect(writes).toBe(0);
 });
+
+test("repas favori : un aliment corrigé suit, un aliment supprimé est laissé de côté, un refus ne bloque pas le reste", async ({ page }) => {
+  await member(page.request, "repas-corrige");
+  const own = { name: "Granola maison", unit: "Gram", portion: 50, kcal: 220, proteinG: 6, carbG: 28, fatG: 9 };
+  const granola = await (await page.request.post("/api/my-foods/foods", { data: own })).json();
+  const find = async (q: string) => (await (await page.request.get(`/api/foods?q=${q}&take=1`)).json())[0];
+  const banana = await find("banane"), apple = await find("pomme");
+  const recipe = await (await page.request.post("/api/my-foods/recipes", { data: { name: "Déjeuner du lundi", servings: 1, ingredients: [banana, granola, apple].map((f, i) => ({ foodId: f.id, quantity: i === 1 ? 50 : 1 })) } })).json();
+  expect((await page.request.put(`/api/foods/${recipe.food.id}/favorite`)).ok()).toBeTruthy();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const noted = async () => (await (await page.request.get(`/api/journal/${today}`)).json()).meals.flatMap((m: { entries: { food: { name: string; kcal: number } }[] }) => m.entries.map((e) => e.food));
+  const sheet = page.getByRole("dialog", { name: "Ajouter un aliment" });
+  const button = (name: string | RegExp) => sheet.getByRole("button", { name });
+  const open = async () => {
+    await page.goto("/app/journal?repas=Breakfast&ajouter=1");
+    await button(/Mes repas favoris/).click();
+    await button(/Déjeuner du lundi/).click();
+  };
+
+  // Corrected since: the plate takes the new version, and everything is noted.
+  const fixed = await (await page.request.put(`/api/my-foods/foods/${granola.id}`, { data: { ...own, kcal: 230 } })).json();
+  await open();
+  await button("Ajouter au journal").click();
+  await expect(sheet).toHaveCount(0);
+  expect((await noted()).map((f: { name: string }) => f.name)).toContain("Granola maison");
+  expect((await noted()).find((f: { name: string }) => f.name === "Granola maison").kcal).toBe(230);
+  expect(await noted()).toHaveLength(3);
+
+  // Deleted since: said, and left out.
+  expect((await page.request.delete(`/api/my-foods/${fixed.id}`)).ok()).toBeTruthy();
+  await open();
+  await expect(sheet.getByText(/Granola maison : plus dans Mes aliments/)).toBeVisible();
+  await expect(button(/Modifier la portion de Granola/)).toHaveCount(0);
+
+  // Refused by the server in the middle: the rest can still be noted.
+  await page.route("**/api/journal", async (r) => {
+    if (r.request().method() === "POST" && r.request().postDataJSON().foodId === apple.id) return r.fulfill({ status: 400, json: { detail: "Aliment introuvable." } });
+    return r.continue();
+  });
+  await button("Ajouter au journal").click();
+  await expect(sheet.getByRole("alert")).toContainText("n’est plus disponible");
+  await expect(button("Reprendre l’enregistrement")).toHaveCount(0);
+  await button("Continuer sans cet aliment").click();
+  await expect(sheet).toHaveCount(0);
+  expect(await noted()).toHaveLength(4);
+});

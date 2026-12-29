@@ -83,3 +83,6 @@
 .iam-saved-row small {display:block;opacity:.75}
 .iam-saved-row svg:first-child {color:#c34c47}
 .iam-save b {overflow-wrap:anywhere}
+
+/* Dark theme: the chosen meal had the colour of the track around it. */
+:root[data-theme="dark"] :is(.iam-picker,.iam-portion,.iam-plate) fieldset button[aria-pressed=true] {background:#d2f79e;color:#123e2f}

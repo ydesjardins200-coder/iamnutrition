@@ -9,7 +9,7 @@ import { MealPhoto } from "./MealPhoto";
 import { MealText } from "./MealText";
 import { useMe } from "../MeProvider";
 import { useOffline } from "./Offline";
-import { api, defaultQuantity, favoritesApi, myFoodsApi, can, offered, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
+import { api, ApiError, defaultQuantity, favoritesApi, myFoodsApi, can, offered, photoApi, textApi, type Food, type MealType, type PhotoStatus, type RecentFood, type TextStatus } from "@/lib/api";
 import { giBand, unitOf } from "@/lib/format";
 import { ICONS, Ico, MEAL_LABEL, MEALS, nf0, nf1 } from "./ui";
 import { FoodTile, GROUP_STYLE, splitFoodName } from "./FoodVisual";
@@ -97,6 +97,8 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   const [saved, setSaved] = useState(0);
   const [sending, setSending] = useState(false);
   const [interrupted, setInterrupted] = useState(false);
+  /** The API refused this line for good (a food since removed): sending it again would never work, unlike a lost connection. */
+  const [refused, setRefused] = useState(false);
   const [template, setTemplate] = useState<Food | null>(null);
   const [library, setLibrary] = useState(false);
   const [working, setWorking] = useState(false);
@@ -143,8 +145,9 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
       } catch {
         setNotice("Recette privée enregistrée dans Mes aliments. Le favori n’a pas été ajouté.");
       }
-    } catch {
-      setNotice("Enregistrement non confirmé. Vérifie Mes aliments avant de réessayer.");
+    } catch (e) {
+      // A refusal says why (too many personal foods, a food since removed); a lost connection leaves a doubt.
+      setNotice(e instanceof ApiError && e.status === 400 ? e.message : "Enregistrement non confirmé. Vérifie Mes aliments avant de réessayer.");
     } finally {
       plate.status.current = "draft";
       setWorking(false);
@@ -162,7 +165,20 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
         const quantity = (byFood.get(row.food.id)?.quantity ?? 0) + row.quantity;
         byFood.set(row.food.id, {food:row.food, quantity, clientId:crypto.randomUUID()});
       }
+      // Correcting a personal food makes a new version of it, and the recipe keeps the old one, which the journal refuses: take today's version.
+      const gone: string[] = [];
+      if (Array.from(byFood.values()).some(x=>x.food.mine)) {
+        const own = await myFoodsApi.list();
+        for (const [id, line] of Array.from(byFood)) {
+          if (!line.food.mine || own.some(f=>f.id===id)) continue;
+          byFood.delete(id);
+          const now = own.find(f=>!f.recipe && f.name===line.food.name && f.unit===line.food.unit);
+          if (now) byFood.set(now.id, {...line, food:now, quantity: line.quantity + (byFood.get(now.id)?.quantity ?? 0)});
+          else gone.push(line.food.name);
+        }
+      }
       const lines = Array.from(byFood.values());
+      if (!lines.length && gone.length) { setNotice("Les aliments de ce repas ne sont plus dans Mes aliments."); return; }
       if (recipe.servings !== 1 || !lines.length || lines.some(x=>x.quantity>5000)) {
         setLibrary(false);
         setPicked({food,quantity:1});
@@ -170,6 +186,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
       }
       changeItems(lines);
       setTemplate(food);
+      if (gone.length) setNotice(`${gone.join(", ")} : plus dans Mes aliments, laissé de côté.`);
       setLibrary(false);
       setMultiple(true);
       setReview(true);
@@ -191,14 +208,15 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
     <Link href="/app/aliments">Gérer mes recettes</Link>
   </div>;
 
-  async function confirmPlate() {
-    if (!plate || plate.status.current === "saving" || !items.length) return;
+  async function confirmPlate(rows = items) {
+    if (!plate || plate.status.current === "saving" || !rows.length) return;
     plate.status.current = "saving";
     setSending(true);
     setInterrupted(false);
+    setRefused(false);
     try {
-      for (let i = saved; i < items.length; i++) {
-        const { food, quantity, clientId } = items[i];
+      for (let i = saved; i < rows.length; i++) {
+        const { food, quantity, clientId } = rows[i];
         // Retry an uncertain write with the same id; never send a confirmed row again.
         const entry = await api.addEntry({date: plate.date, meal, foodId: food.id, quantity}, clientId);
         if (entry.pending) queued.current++;
@@ -206,11 +224,25 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
       }
       plate.status.current = "empty";
       plate.finish(queued.current);
-    } catch {
+    } catch (e) {
       plate.status.current = "partial";
+      setRefused(e instanceof ApiError && e.status === 400);
       setInterrupted(true);
       setSending(false);
     }
+  }
+
+  /** Leaves out the refused line and goes on with the others. What is already in the journal stays. */
+  function dropRefused() {
+    if (!plate) return;
+    const left = items.filter((_, i) => i !== saved);
+    setRefused(false);
+    setInterrupted(false);
+    if (saved === 0) { changeItems(left); return; }
+    setItems(left);
+    if (left.length > saved) { void confirmPlate(left); return; }
+    plate.status.current = "empty";
+    plate.finish(queued.current);
   }
 
   if (picked && multiple) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal}
@@ -250,9 +282,10 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
         </form> : <button type="button" onClick={()=>setNaming(true)}><Ico d={ICONS.heart} size={18}/>Garder ce repas en favori</button>}
       {notice && <p role="status">{notice}</p>}
     </div>}
-    {interrupted && <p role="alert" className="my-3 text-sm">Enregistrement interrompu. Reprends à partir de {items[saved]?.food.name}. Les aliments déjà confirmés sont conservés.</p>}
-    <button type="button" disabled={sending || working || naming} onClick={confirmPlate} className="plate-confirm">
-      {sending ? "Enregistrement…" : interrupted ? "Reprendre l’enregistrement" : "Ajouter au journal"}
+    {refused && <p role="alert" className="my-3 text-sm"><b>{items[saved]?.food.name}</b> n’est plus disponible.{saved > 0 && " Les aliments déjà confirmés sont conservés."}</p>}
+    {interrupted && !refused && <p role="alert" className="my-3 text-sm">Enregistrement interrompu. Reprends à partir de {items[saved]?.food.name}. Les aliments déjà confirmés sont conservés.</p>}
+    <button type="button" disabled={sending || working || naming} onClick={() => (refused ? dropRefused() : void confirmPlate())} className="plate-confirm">
+      {sending ? "Enregistrement…" : refused ? "Continuer sans cet aliment" : interrupted ? "Reprendre l’enregistrement" : "Ajouter au journal"}
     </button>
   </div>;
 
