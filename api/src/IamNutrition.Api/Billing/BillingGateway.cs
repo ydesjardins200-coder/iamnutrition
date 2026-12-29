@@ -28,10 +28,16 @@ public interface IBillingGateway
     Task<PaymentRow> PaymentAsync(string paymentId, CancellationToken ct = default);
     /// <summary>What a payment paid: its invoice, or its checkout session when there is no invoice. Null when neither.</summary>
     Task<string?> SourceOfPaymentAsync(string paymentId, CancellationToken ct = default);
-    /// <summary>Ends the subscription now, or at the end of the paid period.</summary>
+    /// <summary>Ends the subscription now (and voids what is still unpaid), or at the end of the paid period.</summary>
     Task<Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default);
     /// <summary>Undoes "cancel at the end of the period".</summary>
     Task<Subscription> ResumeAsync(string subscriptionId, CancellationToken ct = default);
+    /// <summary>A subscription as it stands now in Stripe: notices can arrive late or out of order. Null when it is unknown there.</summary>
+    Task<Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default);
+    /// <summary>The customer's subscriptions that Stripe can still charge for (see <see cref="Data.Subscription.IsOngoing"/>).</summary>
+    Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default);
+    /// <summary>Closes the Premium payment pages this customer left open, so that two of them can never both be paid.</summary>
+    Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default);
 }
 
 public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
@@ -77,6 +83,14 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
     public async Task<Subscription> CancelAsync(string subscriptionId, bool now, CancellationToken ct = default)
     {
         var subs = new SubscriptionService(stripe);
+        if (now)
+        {
+            // Ending a subscription does not stop Stripe from trying the card again for an invoice already due (seen in the sandbox
+            // on 29 December 2026). Those are voided first, so that a retry of this call after a failure still finds them.
+            var invoices = new InvoiceService(stripe);
+            foreach (var due in (await invoices.ListAsync(new InvoiceListOptions { Subscription = subscriptionId, Status = "open", Limit = 20 }, cancellationToken: ct)).Data)
+                await invoices.VoidInvoiceAsync(due.Id, cancellationToken: ct);
+        }
         return now
             ? await subs.CancelAsync(subscriptionId, cancellationToken: ct)
             : await subs.UpdateAsync(subscriptionId, new SubscriptionUpdateOptions { CancelAtPeriodEnd = true }, cancellationToken: ct);
@@ -84,4 +98,31 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
 
     public Task<Subscription> ResumeAsync(string subscriptionId, CancellationToken ct = default) =>
         new SubscriptionService(stripe).UpdateAsync(subscriptionId, new SubscriptionUpdateOptions { CancelAtPeriodEnd = false }, cancellationToken: ct);
+
+    public async Task<Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default)
+    {
+        try { return await new SubscriptionService(stripe).GetAsync(subscriptionId, cancellationToken: ct); }
+        catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
+    }
+
+    // Without a status, Stripe lists every subscription except the canceled ones.
+    public async Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default) =>
+        (await new SubscriptionService(stripe).ListAsync(new SubscriptionListOptions { Customer = customerId, Limit = 20 }, cancellationToken: ct)).Data
+            .Where(s => Data.Subscription.IsOngoingStatus(s.Status)).ToList();
+
+    public async Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default)
+    {
+        var sessions = new Stripe.Checkout.SessionService(stripe);
+        var open = await sessions.ListAsync(new Stripe.Checkout.SessionListOptions { Customer = customerId, Status = "open", Limit = 20 }, cancellationToken: ct);
+        foreach (var s in open.Data.Where(s => s.Mode == "subscription"))
+        {
+            try
+            {
+                // Marked first: a page we closed ourselves is not a payment the member gave up (no reminder).
+                await sessions.UpdateAsync(s.Id, new Stripe.Checkout.SessionUpdateOptions { Metadata = new() { [BillingEndpoints.Replaced] = "1" } }, cancellationToken: ct);
+                await sessions.ExpireAsync(s.Id, cancellationToken: ct);
+            }
+            catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.BadRequest) { /* paid or expired in the meantime: the caller checks the subscriptions after */ }
+        }
+    }
 }

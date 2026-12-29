@@ -22,7 +22,8 @@ export function useCheckout() {
     try {
       if ((await stripeSetup()).key) {
         // Who is asking first, so a visitor goes to sign-up and a subscriber to their subscription, as with the hosted page.
-        if ((await api.billingStatus()).premium) { router.push("/app/abonnement"); return; }
+        const status = await api.billingStatus();
+        if (status.premium || status.needsPayment) { router.push("/app/abonnement"); return; }
         router.push(`/app/abonnement/paiement?forfait=${plan}`);
         return;
       }

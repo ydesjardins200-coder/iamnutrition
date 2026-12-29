@@ -463,3 +463,21 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await page.getByRole("button", { name: /Payer 82,77/ }).click();
   await expect(page).toHaveURL(/\/boutique\/merci/);
 });
+
+test("paiement refusé au renouvellement : on demande la carte, sans revendre l'abonnement", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = await member(page.request, "retard");
+  makePremium(email);
+  sql(`update "Subscriptions" set "Status" = 'past_due' where "UserId" = (select "Id" from "AspNetUsers" where "Email" = '${email}')`);
+  let portal = 0;
+  await page.route("**/api/billing/portal", (r) => { portal++; return r.fulfill({ status: 503, json: { detail: "essai" } }); });
+  await page.goto("/app/abonnement");
+  await expect(page.getByText("Paiement en retard")).toBeVisible();
+  await expect(page.getByText("Ton dernier paiement n'a pas fonctionné.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Choisir/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Passe à Premium" })).toHaveCount(0);
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Mettre ma carte à jour" }).click();
+  await expect.poll(() => portal).toBe(1);
+  await expect(page.getByText("Le portail de gestion n'est pas disponible pour le moment.")).toBeVisible();
+});

@@ -61,6 +61,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.RemoveAll<IamNutrition.Api.Shop.IShopGateway>();
             s.AddSingleton<IamNutrition.Api.Shop.IShopGateway>(Shop);
             s.RemoveAll<IamNutrition.Api.Billing.ITestPayments>();
+            TestPayments.Billing = Billing;
             s.AddSingleton<IamNutrition.Api.Billing.ITestPayments>(TestPayments);
             s.RemoveAll<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer>();
             s.AddSingleton<IamNutrition.Api.MealPhoto.IMealPhotoAnalyzer, IamNutrition.Api.MealPhoto.FakeMealPhotoAnalyzer>();
@@ -156,6 +157,11 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
         s.CancelAtPeriodEnd = false;
         return Task.FromResult(s);
     }
+    public List<string> Closed { get; } = [];
+    public Task<Stripe.Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default) => Task.FromResult(Subscriptions.GetValueOrDefault(subscriptionId));
+    public Task<List<Stripe.Subscription>> OngoingAsync(string customerId, CancellationToken ct = default) =>
+        Task.FromResult(Subscriptions.Values.Where(s => s.CustomerId == customerId && Subscription.IsOngoingStatus(s.Status)).ToList());
+    public Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default) { lock (Closed) Closed.Add(customerId); return Task.CompletedTask; }
 }
 
 public sealed class FixedClock(DateTimeOffset now) : TimeProvider

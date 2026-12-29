@@ -17,6 +17,8 @@ public sealed class FakeTestPayments : ITestPayments
     public List<string> Cards { get; } = [];
     public List<(string Customer, string Card, string Price, Guid User)> Subscriptions { get; } = [];
     public TestShopGateway? Shop { get; set; }
+    /// <summary>Where the subscription is then found, as in Stripe.</summary>
+    public FakeBilling? Billing { get; set; }
 
     public Task<string> UseTestCardAsync(string customerId, CancellationToken ct = default)
     {
@@ -30,11 +32,13 @@ public sealed class FakeTestPayments : ITestPayments
     public Task<Stripe.Subscription> SubscribeAsync(string customerId, string paymentMethodId, string priceId, Guid userId, bool automaticTax, CancellationToken ct = default)
     {
         lock (Subscriptions) Subscriptions.Add((customerId, paymentMethodId, priceId, userId));
-        return Task.FromResult(new Stripe.Subscription
+        var sub = new Stripe.Subscription
         {
             Id = $"sub_test_{Guid.NewGuid():N}", CustomerId = customerId, Status = "active", Metadata = new() { ["userId"] = userId.ToString() },
             Items = new Stripe.StripeList<Stripe.SubscriptionItem> { Data = [new Stripe.SubscriptionItem { Price = new Stripe.Price { Id = priceId }, CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1) }] },
-        });
+        };
+        if (Billing is not null) Billing.Subscriptions[sub.Id] = sub;
+        return Task.FromResult(sub);
     }
 }
 

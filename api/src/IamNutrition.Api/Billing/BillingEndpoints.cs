@@ -19,8 +19,11 @@ public static class BillingEndpoints
     /// <summary>Url for the page hosted by Stripe, ClientSecret for a payment shown inside our pages: one or the other.</summary>
     public sealed record CheckoutResponse(string? Url, string? ClientSecret);
     public sealed record BillingConfig(string? PublishableKey, bool TestMode);
-    /// <summary>TestMode: the Stripe key is a test key, the app may show the test-card shortcuts.</summary>
-    public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, bool TestMode = false);
+    /// <summary>
+    /// TestMode: the Stripe key is a test key, the app may show the test-card shortcuts.
+    /// NeedsPayment: the last payment was declined; the member updates their card in the portal instead of subscribing again.
+    /// </summary>
+    public sealed record BillingStatus(bool Premium, string Status, string? Plan, DateTimeOffset? CurrentPeriodEnd, bool CancelAtPeriodEnd, bool TestMode = false, bool NeedsPayment = false);
 
     public static void MapBilling(this IEndpointRouteBuilder app)
     {
@@ -36,7 +39,7 @@ public static class BillingEndpoints
         // What the browser needs to show Stripe's payment page inside the app (nothing secret here).
         g.MapGet("/config", (IOptions<StripeOptions> opt) => new BillingConfig(opt.Value.UsablePublishableKey, opt.Value.IsTestMode)).AllowAnonymous();
 
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, CancellationToken ct) =>
         {
             var o = opt.Value;
             var priceId = o.Prices.ForPlan(req.Plan);
@@ -44,8 +47,9 @@ public static class BillingEndpoints
 
             var userId = http.User.UserId();
             var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
-            if (sub.IsPremium(DateTimeOffset.UtcNow))
-                return Results.Problem("Abonnement déjà actif. Utilisez le portail pour changer de forfait.", statusCode: 409);
+            // The pages left open are closed first, then Stripe is asked: a payment finished in another tab is seen here.
+            await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
+            if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
 
             var webUrl = WebUrl(config);
             var inPage = req.Elements || req.Embedded;
@@ -60,7 +64,6 @@ public static class BillingEndpoints
                 ReturnUrl = inPage ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
                 SuccessUrl = inPage ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
                 CancelUrl = inPage ? null : $"{webUrl}/tarifs?annule=1",
-                AllowPromotionCodes = true,
                 Locale = "fr-CA",
                 AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
                 CustomerUpdate = o.AutomaticTax ? new SessionCustomerUpdateOptions { Address = "auto" } : null,
@@ -108,7 +111,7 @@ public static class BillingEndpoints
         });
 
         // Premium in one touch, paid with the test card (no hosted payment page).
-        t.MapPost("/subscribe", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, ITestPayments test, TimeProvider clock, CancellationToken ct) =>
+        t.MapPost("/subscribe", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IStripeClient stripe, IBillingGateway billing, ITestPayments test, TimeProvider clock, CancellationToken ct) =>
         {
             var o = opt.Value;
             if (!o.IsTestMode) return Results.NotFound();
@@ -118,7 +121,7 @@ public static class BillingEndpoints
             try
             {
                 var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
-                if (sub.IsPremium(clock.GetUtcNow())) return Results.Problem("Abonnement déjà actif.", statusCode: 409);
+                if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
                 var card = await test.UseTestCardAsync(sub.StripeCustomerId, ct);
                 // The webhook brings the same state a moment later; copying it now shows Premium without waiting.
                 await SyncAsync(db, await test.SubscribeAsync(sub.StripeCustomerId, card, priceId, userId, o.AutomaticTax, ct));
@@ -130,12 +133,29 @@ public static class BillingEndpoints
 
     private static BillingStatus Status(Subscription? sub, StripeOptions o, DateTimeOffset now) => sub is null
         ? new BillingStatus(false, "none", null, null, false, o.IsTestMode)
-        : new BillingStatus(sub.IsPremium(now), sub.Status, o.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, o.IsTestMode);
+        : new BillingStatus(sub.IsPremium(now), sub.Status, o.Prices.PlanFor(sub.StripePriceId), sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, o.IsTestMode, sub.NeedsPayment);
+
+    /// <summary>
+    /// 409 when Stripe can still charge this member for a subscription, in good standing or not. Stripe itself is asked, not only
+    /// our copy: a notice may not have arrived yet. After a declined payment, a second subscription would mean two charges.
+    /// </summary>
+    internal static async Task<IResult?> AlreadySubscribedAsync(AppDbContext db, IBillingGateway billing, Subscription sub, CancellationToken ct)
+    {
+        var ongoing = await billing.OngoingAsync(sub.StripeCustomerId, ct);
+        // The one in good standing first, if there are several.
+        if (ongoing.OrderBy(s => Subscription.IsUnpaid(s.Status)).FirstOrDefault() is not { } live) return null;
+        await SyncAsync(db, live);
+        return Subscription.IsUnpaid(live.Status)
+            ? Results.Problem("Ton dernier paiement n'a pas fonctionné. Mets ta carte à jour dans Abonnement : ton forfait reprend, sans payer deux fois.", statusCode: 409)
+            : Results.Problem("Tu as déjà un abonnement actif. Tu peux le gérer dans Abonnement.", statusCode: 409);
+    }
 
     /// <summary>Checkout Session ui_mode for the full payment page shown inside our own page.</summary>
     internal const string EmbeddedPage = "embedded_page";
     /// <summary>Checkout Session ui_mode for our own payment page, built with Stripe's Elements (card fields, wallets, address).</summary>
     internal const string ElementsPage = "elements";
+    /// <summary>Metadata of a checkout session we closed because the member opened another one.</summary>
+    internal const string Replaced = "replaced";
 
     /// <summary>The ui_mode of a session: our own page first, then Stripe's page inside ours, else the page hosted by Stripe (null).</summary>
     public static string? UiMode(bool elements, bool embedded) => elements ? ElementsPage : embedded ? EmbeddedPage : null;
@@ -186,7 +206,7 @@ public static class BillingEndpoints
         {
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId }:
                 // Re-read the subscription to get the full state.
-                await SyncAsync(db, await new SubscriptionService(stripe).GetAsync(subId));
+                if (await billing.SubscriptionAsync(subId) is { } paid) await SyncAsync(db, paid);
                 break;
             // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
             case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
@@ -217,7 +237,9 @@ public static class BillingEndpoints
             case EventTypes.CustomerSubscriptionDeleted:
             case EventTypes.CustomerSubscriptionPaused:
             case EventTypes.CustomerSubscriptionResumed:
-                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, s);
+                // Stripe does not deliver its notices in order: an old "active" arriving after "canceled" must not give Premium back.
+                // So the notice only says which subscription to read again.
+                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, await billing.SubscriptionAsync(s.Id) ?? s);
                 break;
         }
         log.LogInformation("Webhook Stripe traité : {Type} {Id}", evt.Type, evt.Id);
@@ -237,13 +259,17 @@ public static class BillingEndpoints
         // Ignore an older event for a replaced subscription.
         if (row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is "canceled" or "incomplete_expired")
             return;
+        // Another subscription of the same customer replaces the one we follow only if it is paid: an attempt left unpaid never takes Premium away.
+        if (row.IsOngoing && row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is not ("active" or "trialing"))
+            return;
 
         var item = s.Items?.Data?.FirstOrDefault();
         row.StripeSubscriptionId = s.Id;
         row.StripePriceId = item?.Price?.Id;
         row.Status = s.Status;
         row.CurrentPeriodEnd = item is null ? null : new DateTimeOffset(DateTime.SpecifyKind(item.CurrentPeriodEnd, DateTimeKind.Utc));
-        row.CancelAtPeriodEnd = s.CancelAtPeriodEnd;
+        // Ending on a date (cancel_at) is the same news for the member as ending with the period.
+        row.CancelAtPeriodEnd = s.CancelAtPeriodEnd || s.CancelAt is not null;
         row.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
     }

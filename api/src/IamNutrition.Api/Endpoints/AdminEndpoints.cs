@@ -322,7 +322,7 @@ public static class AdminEndpoints
         });
 
         // Permanent deletion (Law 25 request, spam). Not yourself, not an admin, and a running subscription is cancelled in Stripe first.
-        g.MapDelete("/members/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock) =>
+        g.MapDelete("/members/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock, IBillingGateway billing, CancellationToken ct) =>
         {
             if (id == http.User.UserId()) return Results.Problem("Tu ne peux pas supprimer ton propre compte ici.", statusCode: 409);
             var user = await users.FindByIdAsync(id.ToString());
@@ -331,6 +331,8 @@ public static class AdminEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id);
             if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
                 return Results.Problem("Cet abonnement Stripe est encore actif : annule-le dans Stripe, puis supprime le compte.", statusCode: 409);
+            if (!await AccountEndpoints.StopUnpaidAsync(sub, billing, ct))
+                return Results.Problem("L'abonnement impayé n'a pas pu être arrêté chez Stripe. Réessaie dans quelques minutes.", statusCode: 502);
             var email = user.Email ?? id.ToString();
             if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
             await AuditAsync(db, http, "member.delete", email);

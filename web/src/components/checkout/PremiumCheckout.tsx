@@ -68,7 +68,7 @@ export function PremiumCheckout() {
     // An API not yet updated answers with Stripe's hosted page: go there rather than fail.
     if (r.url) { window.location.href = r.url; return new Promise<string>(() => {}); }
     throw new Error("no client secret");
-  }, (e) => (e instanceof ApiError && e.status === 409 ? "Tu as déjà un abonnement actif. Tu peux le gérer dans Abonnement." : null));
+  }, (e) => (e instanceof ApiError && e.status === 409 ? e.message || "Tu as déjà un abonnement actif. Tu peux le gérer dans Abonnement." : null));
 
   // Measured once per duration shown with its payment fields (only if the visitor accepted measurement).
   const shown = page.state === "ready";

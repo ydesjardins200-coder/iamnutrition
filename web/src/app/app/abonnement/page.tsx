@@ -122,6 +122,13 @@ function Subscription() {
             <p className="text-sm text-[#c9e3b8]">Factures, carte de paiement, changement de forfait ou annulation, dans le portail sécurisé de Stripe.</p>
           </div>
         )}
+        {status.needsPayment && (
+          <div className="mt-5 border-t border-spruce/10 pt-5" role="alert">
+            <p className="font-bold">Ton dernier paiement n&apos;a pas fonctionné.</p>
+            <p className="mt-1 text-spruce/70">Mets ta carte à jour et règle la facture en attente : Premium reprend tout de suite, sans payer deux fois. Tes données sont toujours là.</p>
+            <button type="button" className="app-press mt-4 inline-flex min-h-11 items-center rounded-full bg-leaf-dark px-5 text-sm font-bold text-white hover:bg-spruce" onClick={portal}>Mettre ma carte à jour</button>
+          </div>
+        )}
         {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
       </section>
 
@@ -140,7 +147,7 @@ function Subscription() {
         </section>
       )}
 
-      {!status.premium && !staff && (
+      {!status.premium && !staff && !status.needsPayment && (
         <section className="mt-8" aria-labelledby="premium-titre">
           <h2 id="premium-titre" className="font-display text-2xl font-bold">Passe à Premium</h2>
           {want

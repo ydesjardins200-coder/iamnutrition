@@ -160,7 +160,7 @@ public static class AccountEndpoints
         });
 
         // Permanent deletion. Password required; an active subscription must be cancelled first (Stripe portal).
-        account.MapDelete("/", async ([Microsoft.AspNetCore.Mvc.FromBody] DeleteAccountRequest r, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db, TimeProvider clock) =>
+        account.MapDelete("/", async ([Microsoft.AspNetCore.Mvc.FromBody] DeleteAccountRequest r, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db, TimeProvider clock, Billing.IBillingGateway billing, CancellationToken ct) =>
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
@@ -169,6 +169,8 @@ public static class AccountEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
             if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
                 return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
+            if (!await StopUnpaidAsync(sub, billing, ct))
+                return Results.Problem("On n'a pas pu arrêter ton abonnement chez Stripe. Réessaie dans quelques minutes.", statusCode: 502);
             await signIn.SignOutAsync();
             return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
         });
@@ -199,6 +201,17 @@ public static class AccountEndpoints
             await users.UpdateSecurityStampAsync(user);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>
+    /// A subscription with a declined payment gives no access, but Stripe keeps trying the card. Before the account goes, it is
+    /// ended there, or a person without an account could still be charged. False when Stripe did not answer: nothing is deleted.
+    /// </summary>
+    internal static async Task<bool> StopUnpaidAsync(Subscription? sub, Billing.IBillingGateway billing, CancellationToken ct)
+    {
+        if (sub is not { NeedsPayment: true, StripeSubscriptionId: { Length: > 0 } id }) return true;
+        try { await billing.CancelAsync(id, now: true, ct); return true; }
+        catch (Stripe.StripeException e) { return e.HttpStatusCode == System.Net.HttpStatusCode.NotFound; }
     }
 
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>

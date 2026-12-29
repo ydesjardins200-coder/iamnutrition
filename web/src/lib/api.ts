@@ -199,7 +199,7 @@ export interface ClientSupplement { id: string; productId: string; productName: 
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
 /** testMode: the API runs on a Stripe test key (no real money): the test-card shortcuts may be shown. */
-export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; testMode?: boolean }
+export interface BillingStatus { premium: boolean; status: string; plan: Plan | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; testMode?: boolean; needsPayment?: boolean }
 
 export interface ActivityLevelInfo { code: ActivityLevel; label: string; factorMale: number; factorFemale: number }
 export interface ExerciseInfo { code: string; label: string; met: number }
