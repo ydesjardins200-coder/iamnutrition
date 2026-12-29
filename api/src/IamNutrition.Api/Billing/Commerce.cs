@@ -162,6 +162,8 @@ public static class Commerce
             : !wasEnding && now.CancelAtPeriodEnd ? CommerceEvent.Cancelled
             : wasEnding && !now.CancelAtPeriodEnd ? CommerceEvent.Reactivated : null;
         if (name is null) return;
+        // An account being deleted ends its subscription without the prices at hand: the plan is the one last paid for.
+        plan ??= await db.CommerceEvents.AsNoTracking().Where(e => e.UserId == now.UserId && !e.Shop && e.Plan != null && Sales.Contains(e.Name)).OrderByDescending(e => e.At).Select(e => e.Plan).FirstOrDefaultAsync();
         var n = await db.CommerceEvents.CountAsync(e => e.Source == id && e.Name == name);
         db.CommerceEvents.Add(new CommerceEvent { Key = $"{id}:{name}:{n + 1}", Source = id, Live = now.LiveMode, Name = name, UserId = now.UserId, Plan = plan, At = now.UpdatedAt });
     }
