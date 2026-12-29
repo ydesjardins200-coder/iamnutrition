@@ -66,6 +66,9 @@ the subscription page, which names the feature and returns there after payment.
 `admin` (everything), `content` (recipes, plan templates, exercises and programs: Dominic's role), `pro`
 (the pro portal: clients who consented, plans, notes, recommended supplements). A member is a user without a role.
 
+One API and one database serve members and pros (Yan, 29 December 2026). This replaces the two backends discussed with
+Dominic on 1 December. What separates them: roles, each pro's own client files, and the client's consent.
+
 ## Professionals, promo codes, commissions
 
 - A pro has a promo code and a sign-up link. A member who signs up with it is counted for that pro.

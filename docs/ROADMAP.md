@@ -35,7 +35,7 @@ Google and Apple sign-in.
    search guides are online.
 4. **Dominic's answers** (B-11 to B-14): free starter plan, training calories added to the day's targets,
    product suggestions from deficiencies, what the health check changes.
-5. **Later**: AI coach (proposal written, nothing coded), pro version on a second backend (B-15), wearables
+5. **Later**: AI coach (proposal written, nothing coded), wearables
    (Garmin, Fitbit, Strava, Oura; Apple Health is not reachable from the web), community.
 
 The task list with owners is `docs/BACKLOG.md`. This file changes when the order changes, not at every PR.

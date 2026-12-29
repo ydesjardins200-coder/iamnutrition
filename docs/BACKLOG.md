@@ -32,6 +32,8 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-35 | Nutrition et entraînement en consultation | ChatGPT | Fait | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
 | B-36 | Aujourd’hui · résumé du membre | ChatGPT | Fait | Nutrition, accès aux exercices et état indisponible. |
 | B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
+| B-41 | Portail pro : volet Exercice (prescrire, suivre, ajuster) | Claude | Maquette en cours | Yan, 29 décembre : le portail pro n'est pas fini côté concept, il manque l'exercice. Maquette d'abord, à valider par Yan et Dom, puis le code. |
+| B-15 | Version Pro sur un 2e backend | – | Abandonné | Yan, 29 décembre : on garde un seul backend et une seule base, pour les membres et les pros. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Fait | Premium. Fonctionne avec les plans des membres et les programmes; ceux de Dom en profiteront tels quels. |
@@ -55,7 +57,6 @@ Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
 | B-12 | Calories d'entraînement ajoutées aux cibles du jour | Dom : au complet ou en partie, règle contre le double comptage (réponse 1). Change une règle de l'Excel. |
 | B-13 | Suggestions de produits selon les carences | Dom : le tableau carence → produit (réponse 8) |
 | B-14 | Bilan de santé qui change les conseils | Dom : sens de « plus bilan », règles par cas (réponse 3). À faire valider par l'avocat. |
-| B-15 | Version Pro sur un 2e backend, 2 bases Postgres liées | Yan : configuration à faire ensemble |
 | B-16 | Témoignages sur le site | Yan ou Dom : de vrais témoignages, à écrire dans Admin › Témoignages |
 
 ## 1b. Constats de l'audit B-1 (28 décembre 2026)
