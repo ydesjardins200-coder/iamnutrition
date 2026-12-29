@@ -281,7 +281,7 @@ export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
             {done.size ? Array.from(done).map(g => <span key={g}>✓ {g}</span>) : "Coche un ingrédient dans le téléphone."}
           </div>}
         </Chapter>,
-<Chapter key="2" progress={page ? -1 : progress} active={page ? 2 : current} index={2} badge={duration + " min"} name="Entraînement" title={<>Chaque minute<br /><em>compte.</em></>}
+<Chapter key="2" progress={page ? -1 : progress} active={page ? 2 : current} index={2} badge={duration + " min"} name="Entraînement" title={page ? <>Ta séance,<br /><em>à la carte.</em></> : <>Chaque minute<br /><em>compte.</em></>}
           photo="/v7/run.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
           <p>{minutes ? "Ta course de " + minutes + " minutes est déjà au journal." : "Commence par une marche ou une sortie à vélo."} Combine les activités et vois comment la dépense estimée évolue pour ce profil de 140 lb.</p>
           <div className="fv-activities">
@@ -318,7 +318,7 @@ export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
         <Image src={sport ? "/v5/trail.webp" : "/v7/morning.webp"} alt="" fill priority unoptimized className="fv-cover" />
         <div className="fv-intro">
           <div className="fv-label">{sport ? "Exercice" : "Nutrition"} · I AM</div>
-          <h1>{sport ? <>Chaque minute<br/><em>compte.</em></> : <>Bien manger,<br/><em>à ton goût.</em>}</h1>
+          <h1>{sport ? <>Chaque minute<br/><em>compte.</em></> : <>Bien manger,<br/><em>à ton goût.</em></>}</h1>
           <p>{sport ? "Une marche après le souper ou une course en forêt? Ajoute tes activités et vois ce que ça donne sur une semaine." : "Découvre tes besoins, compose ton assiette et prépare ta liste d’épicerie pour la semaine."}</p>
           <div className="fv-actions">
             <a className="fv-btn" href={sport ? "#exercice" : "#journal"}>{sport ? "Créer ma séance" : "Essayer le journal"} <span>↓</span></a>

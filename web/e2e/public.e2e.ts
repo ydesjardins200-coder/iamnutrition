@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
+  for (const path of ["/", "/nutrition", "/exercice", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
     "/guides/calories-par-jour", "/guides/proteines-par-jour", "/guides/calculer-ses-macros"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
@@ -175,4 +175,21 @@ test.describe("Site public", () => {
     expect((await request.get("/sw.js")).ok()).toBeTruthy();
     expect((await request.get("/hors-ligne")).ok()).toBeTruthy();
   });
+});
+
+test("tablette paysage : chaque téléphone reste à côté de son texte", async ({ page }) => {
+  await page.setViewportSize({ width: 1210, height: 740 });
+  for (const path of ["/nutrition", "/exercice", "/fonctionnalites"]) {
+    await page.goto(path);
+    const stories = page.locator(".fv-story");
+    await expect(stories).toHaveCount(path === "/nutrition" ? 3 : path === "/exercice" ? 2 : 4);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    for (const story of await stories.all()) {
+      const copy = await story.locator(".fv-copy").boundingBox();
+      const scene = await story.locator(".fv-scene").boundingBox();
+      if (!copy || !scene) throw new Error("Section incomplète sur " + path);
+      expect(Math.abs(copy.y + copy.height / 2 - scene.y - scene.height / 2)).toBeLessThan(20);
+      expect(Math.abs(copy.x - scene.x)).toBeGreaterThan(400);
+    }
+  }
 });
