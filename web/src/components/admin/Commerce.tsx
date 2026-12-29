@@ -66,10 +66,10 @@ export function Commerce() {
               <dl className="divide-y divide-spruce/[0.07] text-[15px]">
                 <Line k="Annulations demandées" v={nf0.format(c.cancellations)} />
                 <Line k="Annulations reprises" v={nf0.format(c.reactivations)} />
-                <Line k="Abonnements terminés" v={nf0.format(c.expirations)} />
               </dl>
             </div>
-            <p className="mt-3 text-[13px] text-spruce/55">Montants avant taxes. {c.since ? `Compté depuis le ${day(c.since)}.` : "Rien à compter pour l'instant : les ventes s'inscrivent à partir de maintenant."}</p>
+            <Churn c={c} />
+            <p className="mt-3 text-[13px] text-spruce/65">Montants avant taxes. {c.since ? `Compté depuis le ${day(c.since)}.` : "Rien à compter pour l'instant : les ventes s'inscrivent à partir de maintenant."}</p>
           </>
         )}
     </section>
@@ -93,6 +93,34 @@ function Journey({ title, j, unit }: { title: string; j: JourneyStats; unit: str
   );
 }
 
+/** Who left: the share first, then why, then per plan. The figures are always shown beside the share. */
+function Churn({ c }: { c: AdminCommerce }) {
+  const { ended, asked, rate, plans } = c.churn;
+  return (
+    <div className="mt-4 rounded-2xl bg-spruce/[0.035] p-4">
+      <h3 className="font-bold">Attrition</h3>
+      <div className="mt-1 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+        <div>
+          <p className="font-display text-2xl font-bold tabular-nums">{rate === null ? "–" : `${rate.toLocaleString("fr-CA")} %`}</p>
+          <p className="text-[13px] leading-snug text-spruce/65">
+            {rate === null ? "Aucun abonnement payant sur la période." : `${nf0.format(ended)} terminé${ended > 1 ? "s" : ""} sur ${nf0.format(ended + c.subscribers)} abonnements qui ont roulé pendant la période.`}
+          </p>
+          <dl className="mt-2 divide-y divide-spruce/[0.07] text-[15px]">
+            <Line k="Le membre l'avait demandé" v={nf0.format(asked)} />
+            <Line k="Paiement refusé, équipe ou compte supprimé" v={nf0.format(ended - asked)} />
+          </dl>
+        </div>
+        <dl className="divide-y divide-spruce/[0.07] text-[15px]">
+          {PLANS.map((p) => {
+            const x = plans.find((y) => y.plan === p.id);
+            return <Line key={p.id} k={p.label} v={`${nf0.format(x?.ended ?? 0)} terminé${(x?.ended ?? 0) > 1 ? "s" : ""} · ${nf0.format(x?.running ?? 0)} en cours`} />;
+          })}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
 function Line({ k, v }: { k: string; v: string }) {
-  return <div className="flex items-baseline justify-between gap-3 py-2"><dt className="text-spruce/75">{k}</dt><dd className="whitespace-nowrap font-bold tabular-nums">{v}</dd></div>;
+  return <div className="flex items-baseline justify-between gap-3 py-2"><dt className="min-w-0 text-spruce/75">{k}</dt><dd className="whitespace-nowrap font-bold tabular-nums">{v}</dd></div>;
 }

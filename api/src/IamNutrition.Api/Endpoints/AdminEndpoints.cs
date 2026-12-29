@@ -34,7 +34,14 @@ public static class AdminEndpoints
     /// Testers, the team and the pros are left out. TestMode: Stripe's sandbox, so none of it is real money. Since: the first fact on record.
     /// </summary>
     public sealed record CommerceView(int Days, DateTimeOffset? Since, bool TestMode, decimal Mrr, decimal Arr, decimal? RevenuePerSubscriber, int Subscribers,
-        JourneyStats Premium, JourneyStats Shop, List<PlanCount> Plans, int Renewals, int Changes, int Cancellations, int Reactivations, int Expirations);
+        JourneyStats Premium, JourneyStats Shop, List<PlanCount> Plans, int Renewals, int Changes, int Cancellations, int Reactivations, int Expirations, ChurnStats Churn);
+    /// <summary>
+    /// Subscriptions that ended in the period. Rate: out of all those that ran at some point in it (still running + ended), so it is never
+    /// above 100 % and does not depend on how many joined before these records began. Null when there were none. Asked: the
+    /// member had asked to stop; the others ended on an unpaid renewal, by the team, or with the account.
+    /// </summary>
+    public sealed record ChurnStats(int Ended, int Asked, decimal? Rate, List<PlanChurn> Plans);
+    public sealed record PlanChurn(string Plan, int Running, int Ended);
     /// <summary>Started: people (Premium) or carts (shop) that opened a payment page; Finished: those among them that then paid. Failed: payments declined.</summary>
     public sealed record JourneyStats(int Started, int Finished, int Purchases, long CollectedCents, long RefundedCents, int Failed);
     public sealed record PlanCount(string Plan, int Purchases);
@@ -182,9 +189,17 @@ public static class AdminEndpoints
             var live = (await db.Subscriptions.AsNoTracking().Where(s => s.LiveMode == isLive).ToListAsync(ct)).Where(s => s.Status == "active" && s.IsPremium(now) && !left.Contains(s.UserId)).ToList();
             var mrr = Mrr(live, prices);
             var plans = events.Where(e => e.Name == CommerceEvent.PremiumPurchase && e.Plan != null).GroupBy(e => e.Plan!).Select(x => new PlanCount(x.Key, x.Count())).ToList();
+
+            // Who left. The request to stop is often older than the period, so it is looked for in all the records, by subscription.
+            var ended = events.Where(e => e.Name == CommerceEvent.Expired).ToList();
+            var endedIds = ended.Select(e => e.Source).Distinct().ToList();
+            var asked = (await facts.Where(e => endedIds.Contains(e.Source) && (e.Name == CommerceEvent.Cancelled || e.Name == CommerceEvent.Reactivated)).Select(e => new { e.Source, e.Name, e.At }).ToListAsync(ct))
+                .GroupBy(e => e.Source).Count(x => x.OrderBy(e => e.At).Last().Name == CommerceEvent.Cancelled);
+            var byPlan = new[] { "monthly", "six_months", "yearly" }.Select(p => new PlanChurn(p, live.Count(s => prices.PlanFor(s.StripePriceId) == p), ended.Where(e => e.Plan == p).Select(e => e.Source).Distinct().Count())).ToList();
+            var churn = new ChurnStats(endedIds.Count, asked, live.Count + endedIds.Count > 0 ? Math.Round(endedIds.Count * 100m / (live.Count + endedIds.Count), 1) : null, byPlan);
             return Results.Ok(new CommerceView(span, since, stripe.Value.IsTestMode, Math.Round(mrr, 2), Math.Round(mrr * 12, 2), live.Count > 0 ? Math.Round(mrr / live.Count, 2) : null, live.Count,
                 Journey(false, CommerceEvent.PremiumCheckout, CommerceEvent.PremiumPurchase), Journey(true, CommerceEvent.ShopCheckout, CommerceEvent.ShopPurchase), plans,
-                Count(CommerceEvent.Renewed), Count(CommerceEvent.Changed), Count(CommerceEvent.Cancelled), Count(CommerceEvent.Reactivated), Count(CommerceEvent.Expired)));
+                Count(CommerceEvent.Renewed), Count(CommerceEvent.Changed), Count(CommerceEvent.Cancelled), Count(CommerceEvent.Reactivated), Count(CommerceEvent.Expired), churn));
         });
 
         // ---------- Team: who has a role ----------

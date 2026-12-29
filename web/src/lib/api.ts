@@ -675,6 +675,8 @@ export interface AdminCommerce {
   days: number; since: string | null; testMode: boolean; mrr: number; arr: number; revenuePerSubscriber: number | null; subscribers: number;
   premium: JourneyStats; shop: JourneyStats; plans: { plan: Plan; purchases: number }[];
   renewals: number; changes: number; cancellations: number; reactivations: number; expirations: number;
+  /** Subscriptions ended in the period. rate: % of all those that ran at some point in it. asked: the member had asked to stop. */
+  churn: { ended: number; asked: number; rate: number | null; plans: { plan: Plan; running: number; ended: number }[] };
 }
 export interface AdminDashboard {
   users: { total: number; last7: number; last30: number };

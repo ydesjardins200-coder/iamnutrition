@@ -313,4 +313,56 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard")).GetProperty("premium").GetProperty("mrr").GetDecimal());
         Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/admin/funnel?days=30")).GetProperty("checkout").GetInt32());
     }
+
+    [Fact]
+    public async Task Churn_is_out_of_all_the_subscriptions_that_ran_and_tells_why_they_ended()
+    {
+        await DbAsync(db => db.CommerceEvents.ExecuteDeleteAsync());
+        await DbAsync(db => db.Subscriptions.ExecuteDeleteAsync());
+        var admin = await AdminAsync();
+        async Task<JsonElement> Churn(int days = 30) => (await ViewAsync(admin, days)).GetProperty("churn");
+        static string Read(JsonElement c) => $"{c.GetProperty("ended").GetInt32()} {c.GetProperty("asked").GetInt32()} {c.GetProperty("rate")}";
+        static string Yearly(JsonElement c) { var p = c.GetProperty("plans").EnumerateArray().Single(x => x.GetProperty("plan").GetString() == "yearly"); return $"{p.GetProperty("ended").GetInt32()}/{p.GetProperty("running").GetInt32()}"; }
+        Assert.Equal("0 0 ", Read(await Churn()));
+
+        async Task<(HttpClient, Guid, Stripe.Subscription)> PayingAsync(bool tester = false)
+        {
+            var (c, customer, id) = await MemberAsync(tester);
+            var s = factory.Billing.AddSubscription(customer, $"sub_{Guid.NewGuid():N}");
+            await NoticeAsync("customer.subscription.created", Sub(s));
+            await NoticeAsync("invoice.paid", Invoice($"in_{Guid.NewGuid():N}", customer, 7999, "subscription_create"));
+            return (c, id, s);
+        }
+        async Task Change(Stripe.Subscription s, string status, bool ending) { s.Status = status; s.CancelAtPeriodEnd = ending; await NoticeAsync("customer.subscription.updated", Sub(s)); }
+
+        var (_, _, asks) = await PayingAsync();
+        var (_, _, unpaid) = await PayingAsync();
+        var (leaves, _, gone) = await PayingAsync();
+        var (_, _, stays) = await PayingAsync();
+        var (_, _, tester) = await PayingAsync(tester: true);
+        Assert.Equal(("0 0 0", "0/4"), (Read(await Churn()), Yearly(await Churn())));
+
+        // Asked to stop, still running: not lost yet. Then its period ends.
+        await Change(asks, "active", true);
+        Assert.Equal("0 0 0", Read(await Churn()));
+        await Change(asks, "canceled", false);
+        Assert.Equal("1 1 25", Read(await Churn()));
+        // Had asked, changed their mind, then the card was declined for good: not asked.
+        await Change(unpaid, "active", true);
+        await Change(unpaid, "active", false);
+        await Change(unpaid, "canceled", false);
+        Assert.Equal("2 1 50", Read(await Churn()));
+        // The account is deleted after asking to stop: still counted, with its plan, without the person.
+        await Change(gone, "active", true);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaves.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "Password123" }) })).StatusCode);
+        await Change(tester, "canceled", false); // never counted
+        var c = await Churn();
+        Assert.Equal(("3 2 75", "3/1"), (Read(c), Yearly(c)));
+        Assert.Equal("active", stays.Status);
+
+        // Ended before the period, though asked within the records: out.
+        await DbAsync(db => db.CommerceEvents.Where(e => e.Source == asks.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.At, DateTimeOffset.UtcNow.AddDays(-20))));
+        Assert.Equal("2 1 66.7", Read(await Churn(7)));
+        Assert.Equal("3 2 75", Read(await Churn(30)));
+    }
 }

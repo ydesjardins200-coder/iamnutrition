@@ -66,6 +66,7 @@ test("administration : ventes, Premium et la boutique séparés, montants avant 
   await expect(section.getByRole("heading", { name: "Premium" })).toBeVisible();
   await expect(section.getByRole("heading", { name: "Boutique" })).toBeVisible();
   await expect(section.getByText("Compté depuis le")).toBeVisible();
+  await expect(section.getByRole("heading", { name: "Attrition" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Parcours des nouveaux membres" }).getByText("Paiement Premium ouvert")).toBeVisible();
   await expectNoOverflow(page);
   await section.getByRole("button", { name: "7 jours" }).click();
