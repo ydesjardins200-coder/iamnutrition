@@ -161,15 +161,15 @@
 #exercice + .fv-scene .fv-back{object-position:25% center}
 @media(min-width:901px) and (min-height:770px){
 .fv-tour{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 6vw;padding:46px var(--edge);position:relative}
-.fv-story{display:contents}
+.fv-tour .fv-story{display:contents}
 /* Only the shared desktop grid has four rows. Each tablet chapter owns one row. */
-.fv-story:nth-child(1) .fv-copy{grid-row:1}
-.fv-story:nth-child(2) .fv-copy{grid-row:2}
-.fv-story:nth-child(3) .fv-copy{grid-row:3}
-.fv-story:nth-child(4) .fv-copy{grid-row:4}
-.fv-story .fv-copy{grid-column:2;align-self:center;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:max(690px,83vh);padding-block:50px;border-bottom:1px solid #14322322}
+.fv-tour .fv-story:nth-child(1) .fv-copy{grid-row:1}
+.fv-tour .fv-story:nth-child(2) .fv-copy{grid-row:2}
+.fv-tour .fv-story:nth-child(3) .fv-copy{grid-row:3}
+.fv-tour .fv-story:nth-child(4) .fv-copy{grid-row:4}
+.fv-tour .fv-story .fv-copy{grid-column:2;align-self:center;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:max(690px,83vh);padding-block:50px;border-bottom:1px solid #14322322}
 .fv-copy :is(.fv-activities,.fv-live,.fv-switch,.fv-menu){width:100%}
-.fv-scene{grid-column:1;grid-row:1/5;position:sticky;top:max(96px,calc(50vh - 307px));align-self:start;visibility:hidden;opacity:0;pointer-events:none;padding:29px 0 22px;transition:opacity .32s,visibility .32s}
+.fv-tour .fv-scene{grid-column:1;grid-row:1/5;position:sticky;top:max(96px,calc(50vh - 307px));align-self:start;visibility:hidden;opacity:0;pointer-events:none;padding:29px 0 22px;transition:opacity .32s,visibility .32s}
 .fv-story[data-current=true] .fv-scene{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
 .fv-story[data-current=true] .fv-phone{animation:fv-up .4s both}
 .fv-story[data-current=true] .fv-back{animation:fv-focus .65s both}
@@ -307,3 +307,37 @@
  .fv *, .fv *:before, .fv *:after{animation:none!important;transition:none!important}
  .fv-scene .fv-phone>div{transform:none!important}
 }
+
+/* Dedicated pages keep each demo and its copy in one independent row. */
+.pillar .fv-hero{min-height:84svh}
+.pillar .fv-actions{margin-top:32px}
+.pillar .fv-story{background:#fbfcf6}
+.pillar .fv-story:nth-child(even){background:#edf3e6}
+.pillar .fv-story .fv-copy{min-width:0}
+.pillar .fv-scene{align-self:center}
+.pillar .fv-needs{scroll-margin-top:88px}
+.pillar.nutrition .fv-hero{color:var(--pine);background:#faf7ef}
+.pillar.nutrition .fv-hero:before{background:linear-gradient(90deg,#faf7ef 3%,#faf7eff5 27%,#faf7ef99 46%,transparent 68%),linear-gradient(#faf7ef 78px,transparent 26%)}
+.pillar.nutrition .fv-hero :is(em,.fv-label),.pillar .move-week .fv-result .fv-label{color:var(--leaf)}
+.pillar.nutrition .fv-intro p{color:#355344}
+.pillar.nutrition .fv-intro .fv-btn{background:var(--pine);color:white}
+.morning-note{display:grid;gap:5px;background:#fffffff0;border:1px solid white;border-radius:24px;padding:20px 28px;box-shadow:0 15px 55px #34281522;backdrop-filter:blur(14px);animation:fv-up .65s both}
+.morning-note b{font-size:1.2em}
+.morning-note span{font-size:.84em}
+.week-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:20px 0}
+.week-bars button{height:212px;display:flex;align-items:center;justify-content:end;flex-direction:column;gap:9px;font-size:14px;border-radius:16px;padding-bottom:12px}
+.week-bars button:hover{background:#eaf2df}
+.week-bars i{background:#bdcbbb;width:64%;border-radius:20px;transition:height .4s}
+.week-bars button[aria-pressed=true] i{background:linear-gradient(#98cf55,#276839)}
+.move-list{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}
+.move-list div{border-top:1px solid #20483555;padding:16px 0;font-size:1.2em;font-weight:bold}
+@media(min-width:901px){.pillar .fv-story:nth-child(odd) .fv-copy{order:2}}
+@media(max-width:900px){.pillar .fv-story{grid-template-columns:1fr}.pillar .fv-story .fv-copy{order:0}}
+@media(max-width:800px){
+.pillar .fv-hero{min-height:0}
+.pillar.nutrition .fv-hero:before{background:linear-gradient(#faf7ef 60px,transparent 105px,transparent 42vw,#faf7ef min(77vw,460px))}
+.morning-note{display:none}
+.move-list{grid-template-columns:1fr;gap:0}
+.pillar .fv-actions{margin-top:20px}
+}
+@media(prefers-reduced-motion:reduce){.pillar *{animation:none!important;transition:none!important}}

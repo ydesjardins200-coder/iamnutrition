@@ -9,14 +9,14 @@ import { BrandLogo } from "./BrandLogo";
 import { CartButton } from "./shop/CartDrawer";
 
 const NAV = [
-  { href: "/fonctionnalites", label: "Nutrition" },
-  { href: "/fonctionnalites#exercice", label: "Exercice" },
+  { href: "/nutrition", label: "Nutrition" },
+  { href: "/exercice", label: "Exercice" },
   { href: "/boutique", label: "Produits" },
   { href: "/professionnels", label: "Pour les pros" },
   { href: "/tarifs", label: "Tarifs" },
 ];
 /** These pages open on a full-width visual: the menu floats over it. Elsewhere it keeps its own line at the top. */
-const OVER_PHOTO = ["/", "/fonctionnalites"];
+const OVER_PHOTO = ["/", "/fonctionnalites", "/nutrition", "/exercice"];
 
 /**
  * Site menu: a rounded bar that floats at the top of every page. It drops in on arrival, then tightens and

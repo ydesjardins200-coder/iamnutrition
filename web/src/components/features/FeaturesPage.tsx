@@ -76,8 +76,8 @@ function Chapter({ index, name, title, children, demo, photo, hint, active, badg
   return (
     <section className="fv-story" data-current={active === index}>
       <div className="fv-copy" id={id}>
-        <div className="v7-kicker"><div className="fv-label">0{index + 1}　/　{name}</div>
-          <a href="#bilan" aria-label={"Voir le bilan, " + progress + " étapes sur 5"}><Ring value={progress} total={5}/><b>{progress}/5</b></a></div>
+        <div className="v7-kicker"><div className="fv-label">{progress >= 0 && "0" + (index + 1) + "　/　"}{name}</div>
+          {progress >= 0 && <a href="#bilan" aria-label={"Voir le bilan, " + progress + " étapes sur 5"}><Ring value={progress} total={5}/><b>{progress}/5</b></a>}</div>
         <h2>{title}</h2>
         {children}
       </div>
@@ -152,7 +152,48 @@ function Needs({ initial }: { initial: Goal | null }) {
   );
 }
 
-export function FeaturesPage() {
+const days = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+const moves = [
+  ["Jambes", "Squat", "Fente arrière", "Montée sur banc"],
+  ["Dos", "Traction", "Tirage horizontal", "Tirage vertical"],
+  ["Abdos", "Planche", "Planche latérale", "Relevé de genoux"],
+  ["Pectoraux", "Pompe", "Développé couché", "Écarté avec haltères"],
+];
+
+function Week({ duration }: { duration: number }) {
+  const [region, setRegion] = useState(0);
+  const [selected, setSelected] = useState([0,2,5]);
+  const total = duration * selected.length;
+  return <>
+    <section className="fv-needs move-week" id="semaine">
+      <div className="fv-copy">
+        <div className="fv-label">Ta routine</div>
+        <h2>Et si tu répétais <em>cette séance?</em></h2>
+        <p>Choisis tes journées. Chaque barre reprend les {duration} minutes de ta séance d’essai.</p>
+        <a className="fv-link" href="#exercice">Modifier la séance ↑</a>
+      </div>
+      <div className="fv-result">
+        <div className="fv-label">Simulation sur 7 jours</div>
+        <div className="week-bars">{days.map((day,i) => {
+          const on = selected.includes(i);
+          return <button key={day} aria-label={day} aria-pressed={on} onClick={() => setSelected(on ? selected.filter(d => d !== i) : [...selected,i])}>
+            <b>{on ? duration : "–"}</b><i style={{height: on ? Math.max(5,150*duration/(duration+60)) : 5}}/>{day.slice(0,3)}
+          </button>;
+        })}</div>
+        <strong aria-live="polite">{total} min · {selected.length} jour{selected.length > 1 ? "s" : ""} par semaine</strong>
+      </div>
+    </section>
+    <section className="fv-recap">
+      <div className="fv-label">Musculation</div>
+      <h2>Qu’est-ce qu’on <em>travaille?</em></h2>
+      <p>Explore des exemples de mouvements par groupe musculaire.</p>
+      <div className="fv-chips">{moves.map(([name],i) => <button key={name} aria-pressed={region === i} onClick={() => setRegion(i)}>{name}</button>)}</div>
+      <div className="move-list" aria-live="polite">{moves[region].slice(1).map((name,i) => <div key={name}><small>0{i+1}</small>{name}</div>)}</div>
+    </section>
+  </>;
+}
+
+export function FeaturesPage({page}: {page?: "nutrition" | "exercice"}) {
   const [picked, setPicked] = useState<Goal | null>(null);
   const [tried, setTried] = useState<number[]>([]);
   const index = picked ? goals.indexOf(picked) : 0;
@@ -201,6 +242,108 @@ export function FeaturesPage() {
     setOn(HABITS.map(() => false)); setHabits(true);
     setCycle(c => c + 1);
   }
+  const chapters = [
+<Chapter key="0" progress={page ? -1 : progress} active={page ? 0 : current} index={0} badge={energy + " kcal"} name="Journal alimentaire" title={<>Ton dîner,<br /><em>à ta façon.</em></>}
+          photo="/v7/plate.webp" demo={<JournalDemo meal={meal} setMeal={setMeal} />} hint="Cherche un aliment ou touche le +">
+          <p>Ajoute un accompagnement. Les calories et les protéines se mettent à jour dans ton journal.</p>
+          <div className="v7-meal">
+            {meal.includes(FOODS[dishes[base].items[0]]) && <Image unoptimized key={base} src={"/v5/" + dishes[base].image + ".webp"} alt="" width={88} height={88}/>}
+            <div><b>{meal.length ? "Dans ton assiette" : "Choisis un aliment pour commencer"}</b>
+              <div aria-live="polite">{Array.from(new Set(meal)).map(item => {
+                const qty = meal.filter(f => f === item).length;
+                return <span key={item.n}>{qty > 1 ? qty + " × " : ""}{item.n.split(",")[0]}</span>;
+              })}</div>
+            </div>
+          </div>
+          <div className="fv-chips" aria-label="Accompagnements" role="group">
+            {[[2, "Brocoli"], [7, "Bleuets"], [5, "Yogourt grec"]].map(([i, label]) => {
+              const item = FOODS[Number(i)];
+              const selected = meal.includes(item);
+              return <button key={label} aria-pressed={selected} onClick={() => setMeal(selected ? meal.filter(f => f !== item) : [...meal, item])}>
+                {selected ? "✓" : "+"} {label}</button>;
+            })}
+          </div>
+          <div className="fv-live" aria-live="polite"><strong key={energy}>{energy} kcal</strong> {protein} g de protéines</div>
+          <small>Dans l’appli, tu peux aussi scanner un code-barres, créer tes recettes et consulter plus de 1 100 aliments de Santé Canada.</small>
+        </Chapter>,
+<Chapter key="1" progress={page ? -1 : progress} active={page ? 1 : current} index={1} badge={view === "week" ? ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"][day] : done.size + " / " + GROCERY.length} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
+          photo="/v7/basket.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
+          <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Dans l’appli, ton plan tient compte de tes cibles.</p>
+          <div className="fv-menu" aria-label="Suggestions de soupers" role="group">
+            {["Saumon et quinoa", "Poulet et patate douce", "Sauté de tofu"].map((title, i) =>
+              <button key={title} aria-pressed={view === "week" && day === i} onClick={() => { setView("week"); setDay(i); }}>
+                <Image width={130} height={130} alt="" unoptimized src={"/v5/" + ["b0","b1","m3"][i] + ".webp"}/>
+                <b>{["Lun.", "Mar.", "Mer."][i]}</b>{title}
+              </button>)}
+          </div>
+          <button className="fv-link" onClick={() => setView(view === "week" ? "grocery" : "week")}>{view === "week" ? "Ouvrir l’épicerie" : "Revoir le menu"} · {done.size}/{GROCERY.length} →</button>
+          {view === "grocery" && <div className="v7-basket" aria-live="polite">
+            {done.size ? Array.from(done).map(g => <span key={g}>✓ {g}</span>) : "Coche un ingrédient dans le téléphone."}
+          </div>}
+        </Chapter>,
+<Chapter key="2" progress={page ? -1 : progress} active={page ? 2 : current} index={2} badge={duration + " min"} name="Entraînement" title={<>Chaque minute<br /><em>compte.</em></>}
+          photo="/v7/run.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
+          <p>{minutes ? "Ta course de " + minutes + " minutes est déjà au journal." : "Commence par une marche ou une sortie à vélo."} Combine les activités et vois comment la dépense estimée évolue pour ce profil de 140 lb.</p>
+          <div className="fv-activities">
+            {ACTS.map(a => {
+              const n = mins[a.code] ?? 0;
+              const max = a.code === "run_10_12kmh" ? 90 : 120;
+              return <div key={a.code}><span>{a.label}</span><i><i style={{ width: n / max * 100 + "%", background: a.color }}/></i>
+                <button aria-label={a.label + " moins cinq minutes"} disabled={!n} onClick={() => setMins({ ...mins, [a.code]: Math.max(0, n - 5) })}>−</button>
+                <b>{n} min</b>
+                <button aria-label={a.label + " plus cinq minutes"} disabled={n >= max} onClick={() => setMins({ ...mins, [a.code]: n + 5 })}>+</button>
+              </div>;
+            })}
+          </div>
+          <div className="fv-live" aria-live="polite"><strong key={duration}>{duration} min</strong> ≈ {nf0.format(burned)} kcal</div>
+          <small>Explore les exercices par groupe musculaire ou suis un programme guidé avec Premium.</small>
+        </Chapter>,
+<Chapter key="3" progress={page ? -1 : progress} active={page ? 3 : current} index={3} badge={habits ? count + " / " + on.length : "Tendance"} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
+          photo={lake} demo={<><div hidden={!habits}><HabitsScreen demo={{ on, setOn }} /></div><div hidden={habits}><ProgressScreen /></div></>}
+          hint={habits ? "Coche tes habitudes de la journée" : "Compare les 4 et 12 dernières semaines"}>
+          <p>Choisis une habitude à suivre, puis explore un exemple de courbe de poids sur plusieurs semaines.</p>
+          <div className="fv-switch" role="group" aria-label="Vue du suivi">
+            <button aria-pressed={habits} onClick={() => setHabits(true)}>Habitudes</button>
+            <button aria-pressed={!habits} onClick={() => setHabits(false)}>Poids</button>
+          </div>
+          {habits ? <div className="fv-checks">{HABITS.map((label, i) => <button key={label} aria-pressed={on[i]} onClick={() => setOn(on.map((v,j) => j === i ? !v : v))}><span>{on[i] ? "✓" : ""}</span>{label}</button>)}</div> :
+            <p>Le graphique présente des données fictives. Change la période ou passe aux calories dans le téléphone.</p>}
+          <a href="#bilan" className="fv-link">Voir mon bilan ↓</a>
+        </Chapter>
+  ];
+  if (page) {
+    const sport = page === "exercice";
+    return <div className={"fv pillar " + page}>
+      <section className="fv-hero">
+        <Image src={sport ? "/v5/trail.webp" : "/v7/morning.webp"} alt="" fill priority unoptimized className="fv-cover" />
+        <div className="fv-intro">
+          <div className="fv-label">{sport ? "Exercice" : "Nutrition"} · I AM</div>
+          <h1>{sport ? <>Chaque minute<br/><em>compte.</em></> : <>Bien manger,<br/><em>à ton goût.</em>}</h1>
+          <p>{sport ? "Une marche après le souper ou une course en forêt? Ajoute tes activités et vois ce que ça donne sur une semaine." : "Découvre tes besoins, compose ton assiette et prépare ta liste d’épicerie pour la semaine."}</p>
+          <div className="fv-actions">
+            <a className="fv-btn" href={sport ? "#exercice" : "#journal"}>{sport ? "Créer ma séance" : "Essayer le journal"} <span>↓</span></a>
+            <a className="fv-link" href={sport ? "#semaine" : "#nutrition"}>{sport ? "Simuler ma semaine" : "Explorer mes besoins"}</a>
+          </div>
+        </div>
+        {sport ? <Run minutes={minutes} setMinutes={n => setMins({ ...mins, run_10_12kmh: n })} /> :
+          <div className="morning-note"><div className="fv-label">Au déjeuner</div><b>Yogourt grec et bleuets</b>
+          <span>{FOODS[5].s} · {FOODS[7].s}</span></div>}
+      </section>
+      <div className="pillar-scenes">
+        {sport ? <>{chapters[2]}<Week duration={duration}/></> : <>{chapters[0]}{chapters[1]}</>}
+      </div>
+      <div className="pillar-scenes">{chapters[3]}</div>
+      {!sport && <Needs key={picked} initial={picked} />}
+      <section className="fv-recap" id="bilan">
+        <div className="fv-label">Gratuit pour commencer</div>
+        <h2>{sport ? <>Ta prochaine <em>sortie.</em></> : <>Ton prochain <em>repas.</em></>}</h2>
+        <p>{sport ? "Commence par noter tes activités gratuitement. Avec Premium, suis un programme guidé." : "Commence avec le journal gratuit. Avec Premium, planifie tes repas et prépare ton épicerie."}</p>
+        <div className="fv-actions"><Link className="fv-btn" href="/inscription">Créer mon compte gratuit →</Link><Link className="fv-link" href="/tarifs">Comparer les forfaits</Link></div>
+        <small>Les exemples de la démo ne seront pas transférés à ton compte.</small>
+      </section>
+      <div className="fv-more"><Link className="fv-link" href={sport ? "/nutrition" : "/exercice"}>{sport ? "Découvrir le journal alimentaire" : "Ajouter une activité physique"} →</Link></div>
+    </div>;
+  }
   return (
     <div className="fv">
       <section className="fv-hero" id="objectif" onClickCapture={e => { if ((e.target as Element).closest(".fv-run button")) mark(3); }}>
@@ -232,73 +375,10 @@ export function FeaturesPage() {
         const step = links.findIndex(([id]) => id === section);
         if (step >= 0) mark(step + 1);
       }} key={"tour" + cycle}>
-        <Chapter progress={progress} active={current} index={0} badge={energy + " kcal"} name="Journal alimentaire" title={<>Ton dîner,<br /><em>à ta façon.</em></>}
-          photo="/v7/plate.webp" demo={<JournalDemo meal={meal} setMeal={setMeal} />} hint="Cherche un aliment ou touche le +">
-          <p>Ajoute un accompagnement. Les calories et les protéines se mettent à jour dans ton journal.</p>
-          <div className="v7-meal">
-            {meal.includes(FOODS[dishes[base].items[0]]) && <Image unoptimized key={base} src={"/v5/" + dishes[base].image + ".webp"} alt="" width={88} height={88}/>}
-            <div><b>{meal.length ? "Dans ton assiette" : "Choisis un aliment pour commencer"}</b>
-              <div aria-live="polite">{Array.from(new Set(meal)).map(item => {
-                const qty = meal.filter(f => f === item).length;
-                return <span key={item.n}>{qty > 1 ? qty + " × " : ""}{item.n.split(",")[0]}</span>;
-              })}</div>
-            </div>
-          </div>
-          <div className="fv-chips" aria-label="Accompagnements" role="group">
-            {[[2, "Brocoli"], [7, "Bleuets"], [5, "Yogourt grec"]].map(([i, label]) => {
-              const item = FOODS[Number(i)];
-              const selected = meal.includes(item);
-              return <button key={label} aria-pressed={selected} onClick={() => setMeal(selected ? meal.filter(f => f !== item) : [...meal, item])}>
-                {selected ? "✓" : "+"} {label}</button>;
-            })}
-          </div>
-          <div className="fv-live" aria-live="polite"><strong key={energy}>{energy} kcal</strong> {protein} g de protéines</div>
-          <small>Dans l’appli, tu peux aussi scanner un code-barres, créer tes recettes et consulter plus de 1 100 aliments de Santé Canada.</small>
-        </Chapter>
-        <Chapter progress={progress} active={current} index={1} badge={view === "week" ? ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"][day] : done.size + " / " + GROCERY.length} name="Plans de repas · Premium" title={<>Ta semaine<br /><em>dans ton panier.</em></>}
-          photo="/v7/basket.webp" demo={<PlanScreen demo={{ day, setDay, done, setDone, view, setView }} />} hint="Passe du menu à ta liste d’épicerie">
-          <p>Explore les repas de la semaine ou coche les ingrédients déjà dans ton frigo. Dans l’appli, ton plan tient compte de tes cibles.</p>
-          <div className="fv-menu" aria-label="Suggestions de soupers" role="group">
-            {["Saumon et quinoa", "Poulet et patate douce", "Sauté de tofu"].map((title, i) =>
-              <button key={title} aria-pressed={view === "week" && day === i} onClick={() => { setView("week"); setDay(i); }}>
-                <Image width={130} height={130} alt="" unoptimized src={"/v5/" + ["b0","b1","m3"][i] + ".webp"}/>
-                <b>{["Lun.", "Mar.", "Mer."][i]}</b>{title}
-              </button>)}
-          </div>
-          <button className="fv-link" onClick={() => setView(view === "week" ? "grocery" : "week")}>{view === "week" ? "Ouvrir l’épicerie" : "Revoir le menu"} · {done.size}/{GROCERY.length} →</button>
-          {view === "grocery" && <div className="v7-basket" aria-live="polite">
-            {done.size ? Array.from(done).map(g => <span key={g}>✓ {g}</span>) : "Coche un ingrédient dans le téléphone."}
-          </div>}
-        </Chapter>
-        <Chapter progress={progress} active={current} index={2} badge={duration + " min"} name="Entraînement" title={<>Chaque minute<br /><em>compte.</em></>}
-          photo="/v7/run.webp" demo={<ExerciseScreen demo={{ mins, setMins }} />} hint="Ajoute une activité dans le téléphone">
-          <p>{minutes ? "Ta course de " + minutes + " minutes est déjà au journal." : "Commence par une marche ou une sortie à vélo."} Combine les activités et vois comment la dépense estimée évolue pour ce profil de 140 lb.</p>
-          <div className="fv-activities">
-            {ACTS.map(a => {
-              const n = mins[a.code] ?? 0;
-              const max = a.code === "run_10_12kmh" ? 90 : 120;
-              return <div key={a.code}><span>{a.label}</span><i><i style={{ width: n / max * 100 + "%", background: a.color }}/></i>
-                <button aria-label={a.label + " moins cinq minutes"} disabled={!n} onClick={() => setMins({ ...mins, [a.code]: Math.max(0, n - 5) })}>−</button>
-                <b>{n} min</b>
-                <button aria-label={a.label + " plus cinq minutes"} disabled={n >= max} onClick={() => setMins({ ...mins, [a.code]: n + 5 })}>+</button>
-              </div>;
-            })}
-          </div>
-          <div className="fv-live" aria-live="polite"><strong key={duration}>{duration} min</strong> ≈ {nf0.format(burned)} kcal</div>
-          <small>Explore les exercices par groupe musculaire ou suis un programme guidé avec Premium.</small>
-        </Chapter>
-        <Chapter progress={progress} active={current} index={3} badge={habits ? count + " / " + on.length : "Tendance"} name="Suivi et progrès" title={<>Un petit geste<br /><em>à la fois.</em></>}
-          photo={lake} demo={<><div hidden={!habits}><HabitsScreen demo={{ on, setOn }} /></div><div hidden={habits}><ProgressScreen /></div></>}
-          hint={habits ? "Coche tes habitudes de la journée" : "Compare les 4 et 12 dernières semaines"}>
-          <p>Choisis une habitude à suivre, puis explore un exemple de courbe de poids sur plusieurs semaines.</p>
-          <div className="fv-switch" role="group" aria-label="Vue du suivi">
-            <button aria-pressed={habits} onClick={() => setHabits(true)}>Habitudes</button>
-            <button aria-pressed={!habits} onClick={() => setHabits(false)}>Poids</button>
-          </div>
-          {habits ? <div className="fv-checks">{HABITS.map((label, i) => <button key={label} aria-pressed={on[i]} onClick={() => setOn(on.map((v,j) => j === i ? !v : v))}><span>{on[i] ? "✓" : ""}</span>{label}</button>)}</div> :
-            <p>Le graphique présente des données fictives. Change la période ou passe aux calories dans le téléphone.</p>}
-          <a href="#bilan" className="fv-link">Voir mon bilan ↓</a>
-        </Chapter>
+        {chapters[0]}
+        {chapters[1]}
+        {chapters[2]}
+        {chapters[3]}
       </div>
       <section id="bilan" className="fv-recap">
         <div className="fv-label">Ton bilan de démonstration</div>
