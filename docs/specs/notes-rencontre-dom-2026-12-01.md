@@ -50,6 +50,8 @@ Yan et Dom définissent la liste exacte par niveau; Yan revient avec la liste.
 - À fournir : niveau de chaque fonction, limites par jour, et la répartition pour les nouveaux volets Exercice et Produits.
 
 ## Note 4 — Structure serveur : un backend client et un backend PRO
+> **Remplacée le 29 décembre 2026 (Yan)** : on garde un seul backend et une seule base. Le reste de la note est gardé pour mémoire.
+
 Décision de Yan et Dom : 2 backends sur Railway (iamnutrition CLIENT, déjà en ligne; iamnutrition PRO, nouveau) et 2 bases Postgres (Postgres et Postgres-s2FB). Il faut pouvoir associer un membre client à un membre pro et l'inverse. Configuration à faire ensemble.
 
 Existant : une seule API et une seule base. Le lien pro-client existe déjà (ProClientLinks, ProInvitations, ProNotes, ClientSupplements, questionnaires, plans faits par le pro).
