@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, PageHead, Skeleton, nf0 } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { Retention } from "@/components/admin/Retention";
 import { adminApi, type AdminDashboard, type AdminFunnel } from "@/lib/api";
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -45,6 +46,7 @@ export default function AdminHome() {
           </section>
 
           <MemberFunnel />
+          <Retention />
 
           <div className="grid gap-4 lg:grid-cols-3">
             <section className="rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.05]">
