@@ -49,7 +49,7 @@ public static class ShopEndpoints
         var g = app.MapGroup("/api/shop").WithTags("Shop");
 
         // One-time purchase, with or without an account. Stripe collects email and delivery address.
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, ShopCatalog catalog, IOptions<StripeOptions> stripeOpt, IConfiguration config, IStripeClient stripe) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, ShopCatalog catalog, IOptions<StripeOptions> stripeOpt, IConfiguration config, IStripeClient stripe, ILoggerFactory lf) =>
         {
             var shop = await catalog.OptionsAsync(); // prices and shipping from Admin › Boutique
             var (cart, error) = ShopPricing.Price(shop, req.Items);
@@ -105,6 +105,7 @@ public static class ShopEndpoints
                 CancelUrl = inPage ? null : inApp ? $"{webUrl}/app/produits" : $"{webUrl}/boutique",
                 Metadata = new Dictionary<string, string> { ["kind"] = "shop" },
             });
+            await Commerce.StartedAsync(db, session.Id, session.Livemode, member ? http.User.UserId() : null, shop: true, null, DateTimeOffset.UtcNow, lf.CreateLogger("Billing.Commerce"));
             return Results.Ok(new BillingEndpoints.CheckoutResponse(session.Url, session.ClientSecret));
         }).AllowAnonymous();
 

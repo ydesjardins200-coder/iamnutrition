@@ -410,6 +410,8 @@ public sealed class Subscription
     /// <summary>Stripe status: active, trialing, past_due, canceled, incomplete…</summary>
     public string Status { get; set; } = "none";
     public DateTimeOffset? CurrentPeriodEnd { get; set; }
+    /// <summary>From a live Stripe key (true) or the sandbox (false, the default: every row before the launch).</summary>
+    public bool LiveMode { get; set; }
     public bool CancelAtPeriodEnd { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 

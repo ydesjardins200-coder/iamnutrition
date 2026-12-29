@@ -14,7 +14,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | No | Tâche | Qui | État | Notes |
 |---|---|---|---|---|
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
-| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. « Caisse ouverte » compte Premium et la boutique ensemble : rien ne les distingue dans nos données. |
+| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. Depuis B-22, le paiement Premium et la caisse de la boutique sont comptés à part. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
@@ -33,8 +33,8 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | En cours (P0) | Rétention, groupes d'inscription et période libre : faits, Admin › Tableau de bord › « Est-ce qu'ils reviennent ? ». Reste l'attrition des abonnés et les filtres par forfait, après B-22. Source et campagne : rien ne les enregistre encore. |
-| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | En cours (P0) | Après B-21. À relire par ChatGPT (paiements). |
-| B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | PR #156, attend la relecture de ChatGPT (P0) | Trouvé dans l'audit Premium. |
+| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
+| B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
@@ -81,7 +81,7 @@ ramènent après le paiement.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
-4b. [ ] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
+4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
 7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
@@ -95,6 +95,7 @@ ramènent après le paiement.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)
+- [ ] **Claude, avant de changer la clé** : repartir à neuf pour les membres qui ont ouvert un paiement en bac à sable. Leur numéro de client Stripe n'existe pas en mode réel : leur paiement serait refusé, et un abonnement d'essai garderait Premium jusqu'à sa date de fin. Les lignes se reconnaissent (`Subscriptions.LiveMode = false`, B-22). Les ventes du bac à sable, elles, ne se mêlent déjà plus aux vraies.
 - [ ] Admin › Boutique : « Retirer les prix d'essai », puis inscrire les vrais prix et la vraie livraison. Les prix d'essai finissent tous par 97 cents.
 - [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
 - [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).

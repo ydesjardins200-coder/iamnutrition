@@ -18,7 +18,12 @@ public sealed class MemberLock : IAsyncDisposable
     private MemberLock(NpgsqlConnection connection) => _connection = connection;
 
     /// <summary>Waits for its turn. Null when the wait was too long: nothing was done, the caller asks to try again.</summary>
-    public static async Task<MemberLock?> TakeAsync(AppDbContext db, Guid userId, CancellationToken ct = default)
+    public static Task<MemberLock?> TakeAsync(AppDbContext db, Guid userId, CancellationToken ct = default) => TakeAsync(db, $"billing:{userId:N}", ct);
+
+    /// <summary>The same for one sale and its refunds: Stripe's total and our lines are read and written in one turn.</summary>
+    public static Task<MemberLock?> TakeSaleAsync(AppDbContext db, string source, CancellationToken ct = default) => TakeAsync(db, $"sale:{source}", ct);
+
+    private static async Task<MemberLock?> TakeAsync(AppDbContext db, string what, CancellationToken ct)
     {
         var connection = new NpgsqlConnection(db.Database.GetConnectionString());
         try
@@ -26,7 +31,9 @@ public sealed class MemberLock : IAsyncDisposable
             await connection.OpenAsync(ct);
             // Held by the transaction: closing the connection, for any reason, gives the turn to the next one.
             await connection.BeginTransactionAsync(ct);
-            await using var take = new NpgsqlCommand($"set local lock_timeout = {(int)Patience.TotalMilliseconds}; select pg_advisory_xact_lock(hashtextextended('billing:{userId:N}', 0))", connection);
+            await using (var limit = new NpgsqlCommand($"set local lock_timeout = {(int)Patience.TotalMilliseconds}", connection)) await limit.ExecuteNonQueryAsync(ct);
+            await using var take = new NpgsqlCommand("select pg_advisory_xact_lock(hashtextextended(@what, 0))", connection);
+            take.Parameters.AddWithValue("what", what);
             await take.ExecuteNonQueryAsync(ct);
             return new MemberLock(connection);
         }
