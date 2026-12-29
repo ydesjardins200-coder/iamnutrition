@@ -58,6 +58,8 @@ the subscription page, which names the feature and returns there after payment.
   until Yan sets them.
 - A refund takes the commission back in proportion, whether it is made in the admin or in Stripe. If the pro was
   already paid, the amount is taken off the next payout. The lines are never edited: a refund adds a negative one.
+- Moving to a shorter plan gives the member a credit that pays the next invoices. The credit counts as a negative
+  commission, so the total stays on what the member really paid.
 - The member gets no discount from the code for now (open question).
 
 ## Shop

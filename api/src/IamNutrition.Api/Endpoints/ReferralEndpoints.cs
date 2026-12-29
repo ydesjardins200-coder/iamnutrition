@@ -164,22 +164,33 @@ public static class ReferralEndpoints
     /// <summary>
     /// Credits the pro who referred this Stripe customer, once per payment. Nothing happens when the member has no
     /// referral, the rate is 0, or the payment was already counted.
+    /// A negative amount is an invoice that gives a credit (moving to a shorter plan before the end of the period). That
+    /// credit then pays the next invoices, which count in full: without a negative line, the same money would count twice.
     /// </summary>
     public static async Task RecordAsync(AppDbContext db, string? customerId, ReferralKind kind, string sourceId, long baseCents, DateTimeOffset at)
     {
-        if (string.IsNullOrEmpty(customerId) || baseCents <= 0) return;
+        if (string.IsNullOrEmpty(customerId) || baseCents == 0) return;
         var userId = await db.Subscriptions.AsNoTracking().Where(s => s.StripeCustomerId == customerId).Select(s => (Guid?)s.UserId).FirstOrDefaultAsync();
         if (userId is null) return;
         var referral = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId);
         if (referral is null) return;
         var s = await SettingsAsync(db, default);
         var rate = kind == ReferralKind.Shop ? s.ShopRatePct : s.SubscriptionRatePct;
-        if (rate <= 0) return;
+        long? floor = null;
+        if (baseCents < 0)
+        {
+            // Taken back at the rate it was given, and never more than this member brought.
+            var given = db.ReferralEarnings.AsNoTracking().Where(e => e.UserId == userId && e.ProUserId == referral.ProUserId && e.Kind == kind);
+            rate = await given.Where(e => e.CommissionCents > 0).OrderByDescending(e => e.At).Select(e => e.RatePct).FirstOrDefaultAsync();
+            floor = -Math.Max(0, await given.SumAsync(e => e.CommissionCents));
+        }
+        if (rate <= 0 || floor == 0) return;
         if (await db.ReferralEarnings.AnyAsync(e => e.SourceId == sourceId)) return;
+        var commission = (long)Math.Round(baseCents * rate / 100m, MidpointRounding.AwayFromZero);
         db.ReferralEarnings.Add(new ReferralEarning
         {
             ProUserId = referral.ProUserId, UserId = userId, Kind = kind, SourceId = sourceId, BaseCents = baseCents, RatePct = rate,
-            CommissionCents = (long)Math.Round(baseCents * rate / 100m, MidpointRounding.AwayFromZero), At = at,
+            CommissionCents = floor is { } f ? Math.Max(f, commission) : commission, At = at,
         });
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException) { db.ChangeTracker.Clear(); } // the same event delivered twice at once: counted once

@@ -211,6 +211,23 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
         (await WebhookAsync(Refunded("charge.refunded", chShop))).EnsureSuccessStatusCode();
         Assert.Equal((0, 0, -1000, 1000, 2600), await EarnedAsync());
 
+        // From 6 months (49,99 $) to 1 month on day 21 (amounts of a real Stripe preview): the invoice gives a 41,01 $ credit,
+        // which then pays the monthly invoices. In the end, the commission is on what was really paid: 49,99 $.
+        var before = (await EarnedAsync()).Sub;
+        (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, 4999))).EnsureSuccessStatusCode();
+        var credit = InvoicePaid($"in_{Guid.NewGuid():N}", customer, -4101);
+        (await WebhookAsync(credit)).EnsureSuccessStatusCode();
+        (await WebhookAsync(credit)).EnsureSuccessStatusCode();
+        Assert.Equal(before + 1000 - 820, (await EarnedAsync()).Sub);
+        // A credit never takes back more than the member brought.
+        (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, -90000))).EnsureSuccessStatusCode();
+        Assert.Equal(0, (await EarnedAsync()).Sub);
+        // A member nobody was credited for: nothing.
+        var (late, _, lateCustomer) = await AccountAsync();
+        (await late.PostAsJsonAsync("/api/account/promo", new { code })).EnsureSuccessStatusCode();
+        (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", lateCustomer, -4101))).EnsureSuccessStatusCode();
+        Assert.Equal(0, (await EarnedAsync()).Sub);
+
         // Back to no commission for the other tests.
         (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode();
     }
