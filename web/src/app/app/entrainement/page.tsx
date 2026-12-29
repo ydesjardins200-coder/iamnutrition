@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, Toast, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { LockLink } from "@/components/app/PremiumPrompts";
 import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
 import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
@@ -255,7 +256,7 @@ function MyPlans() {
   }
 
   if (!allowed) return (
-    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<Link href={upgradeHref("plans-entrainement", "/app/entrainement")} className="btn-primary min-h-11">Voir Premium</Link>}>
+    <EmptyState icon={ICONS.lock} title="Tes propres plans, avec Premium" actions={<LockLink moment="create-program" href={upgradeHref("plans-entrainement", "/app/entrainement")} className="btn-primary min-h-11">Voir Premium</LockLink>}>
       Crée ta semaine d&apos;entraînement, jour par jour. En attendant, les programmes gratuits sont ouverts à tous.
     </EmptyState>
   );

@@ -160,17 +160,22 @@ public static class AccountEndpoints
         });
 
         // Permanent deletion. Password required; an active subscription must be cancelled first (Stripe portal).
-        account.MapDelete("/", async ([Microsoft.AspNetCore.Mvc.FromBody] DeleteAccountRequest r, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db, TimeProvider clock) =>
+        account.MapDelete("/", async ([Microsoft.AspNetCore.Mvc.FromBody] DeleteAccountRequest r, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db, TimeProvider clock, Billing.IBillingGateway billing, CancellationToken ct) =>
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
             if (!await users.CheckPasswordAsync(user, r.Password ?? ""))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["Mot de passe incorrect."] });
-            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
-            if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
-                return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
-            await signIn.SignOutAsync();
-            return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+            return await Billing.MemberLock.RunAsync(db, user.Id, async () =>
+            {
+                switch (await ReleaseAsync(db, billing, user.Id, clock.GetUtcNow(), ct))
+                {
+                    case Release.StillPaying: return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
+                    case Release.Unknown: return Results.Problem("On n'a pas pu confirmer que ton abonnement est arrêté chez Stripe. Ton compte n'est pas supprimé. Réessaie dans quelques minutes.", statusCode: 502);
+                }
+                await signIn.SignOutAsync();
+                return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+            }, ct);
         });
 
         var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
@@ -201,9 +206,43 @@ public static class AccountEndpoints
         });
     }
 
+    internal enum Release { Free, StillPaying, Unknown }
+
+    /// <summary>
+    /// Before an account goes, in the member's turn (<see cref="Billing.MemberLock"/>): nothing at Stripe may still charge the person. Stripe
+    /// is asked, not our copy, which can be late by a notice. A subscription that runs and is not set to end stops the deletion
+    /// (StillPaying). Every other one is ended now, even with paid days left: "ends on the 30th" can be undone, from the admin or from a
+    /// Stripe page already open, and would then charge someone who has no account anymore. "Canceled" cannot. Payment pages are closed
+    /// and unpaid invoices voided. Unknown: Stripe did not confirm that all of it is over, so nothing is deleted.
+    /// </summary>
+    internal static async Task<Release> ReleaseAsync(AppDbContext db, Billing.IBillingGateway billing, Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct);
+        if (sub is null) return Release.Free;
+        // Not a Stripe customer (made by hand for a demonstration): our own copy is all there is.
+        if (!sub.StripeCustomerId.StartsWith("cus_")) return sub.IsPremium(now) && !sub.CancelAtPeriodEnd ? Release.StillPaying : Release.Free;
+        try
+        {
+            await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
+            var left = await billing.UnfinishedAsync(sub.StripeCustomerId, ct);
+            if (left.FirstOrDefault(s => s.Status is "active" or "trialing" or "paused" && !s.CancelAtPeriodEnd && s.CancelAt is null) is { } running)
+            {
+                await Billing.BillingEndpoints.SyncAsync(db, running); // the page Abonnement shows it, with the button to cancel
+                return Release.StillPaying;
+            }
+            foreach (var s in left) await Billing.BillingEndpoints.SyncAsync(db, await billing.CancelAsync(s.Id, now: true, ct));
+            await billing.VoidUnpaidAsync(sub.StripeCustomerId, ct);
+            return (await billing.UnfinishedAsync(sub.StripeCustomerId, ct)).Count == 0 ? Release.Free : Release.Unknown;
+        }
+        catch (Exception e) when (e is Stripe.StripeException or HttpRequestException or TaskCanceledException) { return Release.Unknown; }
+    }
+
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
     internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
     {
+        // The amounts stay, without the person. Those of a tester, the team or a pro are marked: without their owner they would read as real sales.
+        if (user.IsTester || await db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+            await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.Internal, true));
         // Clients created by a pro (no account of their own) go with the pro's account.
         await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
         if (user.Email is { } email)

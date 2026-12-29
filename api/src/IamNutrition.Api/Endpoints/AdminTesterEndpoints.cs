@@ -76,7 +76,7 @@ public static class AdminTesterEndpoints
 
         // End of the tests: every tester account goes, with its data. Kept: accounts with a team role (admin, pro, contenu),
         // yourself, and anyone with a running Stripe subscription (mark them "not a tester" or handle them one by one).
-        g.MapDelete("/testers", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock) =>
+        g.MapDelete("/testers", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, TimeProvider clock, Billing.IBillingGateway billing, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow();
             var me = http.User.UserId();
@@ -84,8 +84,10 @@ public static class AdminTesterEndpoints
             int deleted = 0, kept = 0;
             foreach (var u in list)
             {
+                await using var turn = await Billing.MemberLock.TakeAsync(db, u.Id, ct);
                 var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == u.Id);
-                if (u.Id == me || await db.UserRoles.AnyAsync(x => x.UserId == u.Id) || (sub is not null && sub.IsPremium(now)) || !await AccountEndpoints.DeleteUserAsync(db, users, u)) kept++;
+                if (turn is null || u.Id == me || await db.UserRoles.AnyAsync(x => x.UserId == u.Id) || (sub is not null && sub.IsPremium(now))
+                    || await AccountEndpoints.ReleaseAsync(db, billing, u.Id, now, ct) != AccountEndpoints.Release.Free || !await AccountEndpoints.DeleteUserAsync(db, users, u)) kept++;
                 else deleted++;
             }
             if (deleted > 0) await AdminEndpoints.AuditAsync(db, http, "tester.delete-all", $"{deleted} compte{(deleted > 1 ? "s" : "")} testeur{(deleted > 1 ? "s" : "")}", kept > 0 ? $"{kept} gardé{(kept > 1 ? "s" : "")}" : null);

@@ -14,7 +14,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | No | Tâche | Qui | État | Notes |
 |---|---|---|---|---|
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
-| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. « Caisse ouverte » compte Premium et la boutique ensemble : rien ne les distingue dans nos données. |
+| B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. Depuis B-22, le paiement Premium et la caisse de la boutique sont comptés à part. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
@@ -23,17 +23,19 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
-| B-31 | Boutique publique et fiches produit | ChatGPT | En revue | Catalogue et fiches publiques (#160). |
+| B-31 | Boutique publique et fiches produit | ChatGPT | Fait | Catalogue et fiches publiques (#160). |
+| B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
+| B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
-| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | En cours | Règles de décision faites, rien de branché. La table et les routes suivent #158 (une seule migration ouverte à la fois). Contrat pour le visuel : `docs/handoff/2026-12-29-claude-b26-invitations.md`. |
+| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
-| B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | À faire (P0) | Après B-22. |
-| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | En cours (P0) | Après B-21. À relire par ChatGPT (paiements). |
-| B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | PR #156, attend la relecture de ChatGPT (P0) | Trouvé dans l'audit Premium. |
+| B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | Fait | Rétention (#161) et attrition des abonnés, au total et par forfait (#162). Pas de filtre par source ni campagne : rien ne les enregistre encore, à prévoir avec GTM ou un code dans l'adresse. |
+| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
+| B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
@@ -80,7 +82,9 @@ ramènent après le paiement.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
+4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
+5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée. Avant, trancher le texte « Découvre un programme adapté à ton rythme. » : les programmes sont les mêmes pour tous.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
 7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
@@ -93,6 +97,8 @@ ramènent après le paiement.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)
+- [ ] **Claude, avant de changer la clé** : repartir à neuf pour les membres qui ont ouvert un paiement en bac à sable. Leur numéro de client Stripe n'existe pas en mode réel : leur paiement serait refusé, et un abonnement d'essai garderait Premium jusqu'à sa date de fin. Les lignes se reconnaissent (`Subscriptions.LiveMode = false`, B-22). Les ventes du bac à sable, elles, ne se mêlent déjà plus aux vraies.
+- [ ] Admin › Boutique : « Retirer les prix d'essai », puis inscrire les vrais prix et la vraie livraison. Les prix d'essai finissent tous par 97 cents.
 - [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
 - [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).
 - [ ] Taxes : inscription TPS/TVQ, « taxes en sus » sur les prix, catégorie fiscale du produit, puis `Stripe__AutomaticTax=true`. Retester ensuite la caisse maison (lignes TPS et TVQ, adresse de facturation de l'abonnement).

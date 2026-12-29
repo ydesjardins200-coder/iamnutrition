@@ -19,6 +19,8 @@ public sealed class AppUser : IdentityUser<Guid>
     /// (Compte, or the link at the bottom of each of these emails). Account emails (password, receipts) are not concerned.
     /// </summary>
     public bool EmailReminders { get; set; } = true;
+    /// <summary>Invitations to Premium in the app: on until the member says "Ne plus me proposer" (Compte brings them back).</summary>
+    public bool PremiumPrompts { get; set; } = true;
     /// <summary>When the last reminder email was sent: at most one a week.</summary>
     public DateTimeOffset? LastReminderEmailAt { get; set; }
 }
@@ -410,11 +412,21 @@ public sealed class Subscription
     /// <summary>Stripe status: active, trialing, past_due, canceled, incomplete…</summary>
     public string Status { get; set; } = "none";
     public DateTimeOffset? CurrentPeriodEnd { get; set; }
+    /// <summary>From a live Stripe key (true) or the sandbox (false, the default: every row before the launch).</summary>
+    public bool LiveMode { get; set; }
     public bool CancelAtPeriodEnd { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public bool IsPremium(DateTimeOffset now) =>
         Status is "active" or "trialing" && (CurrentPeriodEnd is null || CurrentPeriodEnd > now);
+
+    /// <summary>The last payment did not go through: Stripe still holds the subscription and tries the card again.</summary>
+    public bool NeedsPayment => IsUnpaid(Status);
+    /// <summary>Stripe can still charge for it. While this is true, no second subscription, and no silent account deletion.</summary>
+    public bool IsOngoing => IsOngoingStatus(Status);
+
+    public static bool IsUnpaid(string status) => status is "past_due" or "unpaid";
+    public static bool IsOngoingStatus(string status) => status is "active" or "trialing" or "paused" || IsUnpaid(status);
 }
 
 /// <summary>Pro portal access request (/professionnels form). Personal data: never logged (Law 25).</summary>

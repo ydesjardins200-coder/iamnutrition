@@ -214,6 +214,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("PremiumPrompts")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ProDisplayName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -285,6 +288,73 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("CoachMessages");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.CommerceEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Internal")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<bool>("Live")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Payment")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("Pending")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Plan")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<bool>("Shop")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("TaxCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("Source");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Name", "At");
+
+                    b.ToTable("CommerceEvents");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.ErrorReport", b =>
@@ -1051,6 +1121,32 @@ namespace IamNutrition.Api.Data.Migrations
                     b.ToTable("PlanPrograms");
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.PremiumPrompt", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateOnly?>("ClickedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DaysShown")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("DismissedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LastShownOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("PremiumPrompts");
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.ProAccessRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1334,6 +1430,28 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("ProfileId");
 
                     b.ToTable("ProfileExercises");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.PromptSettingsRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("GapDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PauseDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PromptSettings");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.PushDevice", b =>
@@ -1676,6 +1794,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<DateTimeOffset?>("CurrentPeriodEnd")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("LiveMode")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2111,6 +2232,14 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("IamNutrition.Api.Data.CommerceEvent", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("IamNutrition.Api.Data.FavoriteFood", b =>
                 {
                     b.HasOne("IamNutrition.Api.Data.Food", "Food")
@@ -2258,6 +2387,15 @@ namespace IamNutrition.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("TemplateId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.PremiumPrompt", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.ProClientLink", b =>

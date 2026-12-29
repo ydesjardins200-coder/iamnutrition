@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardTitle, ErrorNote, ICONS, Ico, PageHead } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
+import { PremiumPromptsSetting } from "@/components/app/PremiumPrompts";
 import { readTheme, saveTheme, type ThemeChoice } from "@/lib/theme";
 import { InstallCard } from "@/components/app/InstallCard";
 import { NotificationsCard } from "@/components/app/Notifications";
@@ -38,6 +39,7 @@ export default function AccountPage() {
         <ThemeCard />
         <NotificationsCard />
         <RemindersCard />
+        {!me.premium && <PremiumPromptsSetting />}
         <InstallCard />
       </Group>
       <Group title="Confidentialité">
@@ -158,7 +160,7 @@ function DeleteCard() {
 
   return (
     <Card className="ring-1 ring-[#f1d3cf]">
-      <CardTitle icon={ICONS.trash} tone="danger" title="Supprimer mon compte" sub={<>Ton compte et toutes tes données (profil, journal, pesées, habitudes) sont effacés définitivement. Si tu as un abonnement actif, annule-le d&apos;abord.</>} />
+      <CardTitle icon={ICONS.trash} tone="danger" title="Supprimer mon compte" sub={<>Ton compte et toutes tes données (profil, journal, pesées, habitudes) sont effacés définitivement. Si tu as un abonnement actif, annule-le d&apos;abord. S&apos;il te reste des jours Premium déjà payés, ils prennent fin avec ton compte.</>} />
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac] hover:bg-[#fbeceb]">Supprimer mon compte…</button>
       ) : (

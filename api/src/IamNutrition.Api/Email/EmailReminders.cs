@@ -103,6 +103,7 @@ public static class EmailReminders
         try
         {
             if (!mail.CanSendReminders || !Guid.TryParse(s.ClientReferenceId, out var userId)) return; // a visitor is never written to
+            if (s.Metadata?.ContainsKey(BillingEndpoints.Replaced) == true) return; // closed by us: the member opened another payment page
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
             var now = clock.GetUtcNow();
             if (user is not { EmailReminders: true, Email.Length: > 0 } || (user.LastReminderEmailAt is { } last && now - last < Pause)) return;
@@ -114,7 +115,7 @@ public static class EmailReminders
                 // Premium since (paid another way, or offered): nothing to remind.
                 if (user.OfferedPremiumUntil is { } until && until > now) return;
                 var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId, ct);
-                if (sub is not null && sub.IsPremium(now)) return;
+                if (sub is { IsOngoing: true }) return;
                 var plan = s.Metadata is { } m && m.TryGetValue("plan", out var p) && stripe.Prices.ForPlan(p) is not null ? p : null;
                 var label = plan switch { "monthly" => "1 mois", "six_months" => "6 mois", "yearly" => "12 mois", _ => null };
                 message = EmailTemplates.PaymentReminder(user.Email, label, $"{webUrl}/app/abonnement/paiement{(plan is null ? "" : $"?forfait={plan}")}", footer);

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using IamNutrition.Api.Billing;
 using IamNutrition.Api.Data;
 using IamNutrition.Api.Endpoints;
 using Microsoft.EntityFrameworkCore;
@@ -69,13 +70,25 @@ public sealed class AdminFunnelTests(ApiFactory factory) : IClassFixture<ApiFact
 
         Assert.Equal([3, 2, 2, 1, 0, 0, 0, 0], Read(await Funnel()));
 
-        // B opens a payment (a Stripe customer exists), then the subscription becomes active.
+        // B goes to the shop's checkout: a Stripe customer exists, and that is not a step toward Premium.
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var user = await db.Users.SingleAsync(u => u.Email == bEmail);
             db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}" });
             await db.SaveChangesAsync();
+            await Commerce.StartedAsync(db, "cs_funnel_shop", false, user.Id, shop: true, null, DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        }
+        var shopOnly = await Funnel();
+        Assert.Equal([3, 2, 2, 1, 0, 0, 0, 0], Read(shopOnly));
+        Assert.Equal(1, shopOnly.GetProperty("shopCheckout").GetInt32());
+        // Then opens a Premium payment, twice (two durations): one member.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == bEmail);
+            await Commerce.StartedAsync(db, "cs_funnel_1", false, user.Id, shop: false, "yearly", DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            await Commerce.StartedAsync(db, "cs_funnel_2", false, user.Id, shop: false, "monthly", DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         }
         Assert.Equal([3, 2, 2, 1, 1, 0, 0, 0], Read(await Funnel()));
         using (var scope = factory.Services.CreateScope())
