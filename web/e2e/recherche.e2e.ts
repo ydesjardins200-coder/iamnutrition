@@ -42,3 +42,33 @@ test("premier ajout : des aliments courants sont proposés, puis la recherche me
   await expect(again.getByRole("button", { name: /^Banane,/ })).toBeVisible();
   await expect(again.getByRole("button", { name: /^Oeufs brouillés,/ })).toHaveCount(0);
 });
+
+test("une réponse tardive ne remplace pas le dernier aliment cherché", async ({ page }) => {
+  await member(page.request, "recherche-retard");
+  const foods = await (await page.request.get("/api/foods?q=banane&take=1")).json();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/foods?q=ban&*", async route => {
+    await gate;
+    await route.fulfill({ json: foods });
+  });
+  await page.goto("/app/journal?repas=Lunch&ajouter=1");
+  const sheet = page.getByRole("dialog", {name:"Ajouter un aliment"});
+  const search = sheet.getByPlaceholder(/Poulet, riz brun/);
+  const delayed = page.waitForRequest("**/api/foods?q=ban&*");
+  await search.fill("ban");
+  await delayed;
+  await search.fill("poulet");
+  const chicken = sheet.getByRole("button", {name:/^Poulet/}).first();
+  await expect(chicken).toBeVisible();
+  const finished = page.waitForResponse("**/api/foods?q=ban&*");
+  release();
+  await (await finished).finished();
+  await expect(sheet.getByRole("button", {name:/^Banane,/})).toHaveCount(0);
+  await chicken.click();
+  await sheet.locator("#qty").fill("");
+  await expect(sheet.getByRole("button",{name:"Diminuer"})).toBeDisabled();
+  await sheet.locator("#qty").fill("125,5");
+  await expect(sheet.getByRole("button",{name:"Ajouter au dîner"})).toBeEnabled();
+  await expectNoOverflow(page);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import "./picker.css";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarcodeScanner } from "./BarcodeScanner";
@@ -38,7 +39,12 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const [labelMode, setLabelMode] = useState(start === "etiquette" && canPhoto && labelOn);
   const [q, setQ] = useState("");
   const { down } = useOffline();
-  const [results, setResults] = useState<Food[] | null>(null);
+  const [search, setSearch] = useState<{query:string; foods:Food[] | null} | null>(null);
+  const [attempt, retry] = useState(0);
+  const query = q.trim();
+  const searching = query.length >= 2;
+  const results = searching && search?.query === query ? search.foods : null;
+  const failed = searching && search?.query === query && !search.foods;
   const [recent, setRecent] = useState<RecentFood[]>([]);
   const [picked, setPicked] = useState<{ food: Food; quantity: number } | null>(null);
   const [meal, setMeal] = useState(initialMeal);
@@ -56,6 +62,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   const firstEntry = loaded && recent.length === 0 && favs.length === 0;
   useEffect(() => {
     if (!firstEntry) return;
+    setStarters([]);
     let stale = false;
     api.starterFoods(meal).then((l) => { if (!stale) setStarters(l); }).catch(() => {});
     return () => { stale = true; };
@@ -74,10 +81,14 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
     if (canText) textApi.status().then(setText).catch(() => {});
   }, [onAddMany, canPhoto, canText]);
   useEffect(() => {
-    if (q.trim().length < 2) { setResults(null); return; }
-    const t = setTimeout(() => api.searchFoods(q).then(setResults).catch(() => setResults([])), 220);
-    return () => clearTimeout(t);
-  }, [q]);
+    if (query.length < 2) { setSearch(null); return; }
+    let active = true;
+    const timer = setTimeout(() => {
+      api.searchFoods(query).then(foods => { if (active) setSearch({query, foods}); })
+        .catch(() => { if (active) setSearch({query, foods:null}); });
+    }, 220);
+    return () => { active = false; clearTimeout(timer); };
+  }, [query, attempt]);
 
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
   if (textMode && onAddMany) return <MealText meal={meal} onCancel={() => setTextMode(false)} onAddMany={onAddMany} />;
@@ -90,23 +101,25 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
   // Favorites first: in search results, and above recent foods when nothing is typed.
   const favFirst = (l: Food[]) => [...l.filter((f) => isFav(f.id)), ...l.filter((f) => !isFav(f.id))];
   const idle = [...favs, ...recent.map((r) => r.food).filter((f) => !isFav(f.id))];
-  const base = filter === "recent" ? recent.map((r) => r.food)
+  const base = filter === "recent" ? recent.map((r) => r.food).filter(f => !results || results.some(x => x.id === f.id))
     : filter === "favorites" ? (results ? results.filter((f) => isFav(f.id)) : favs)
     : filter === "mine" ? (results ? results.filter((f) => f.mine) : mine ?? [])
     : results ? favFirst(results) : idle.length ? idle : proposing ? starters : idle;
-  const list = filter === "Protein" || filter === "Carb" || filter === "Fat" ? base.filter((f) => f.group === filter) : base;
-  const heading = results && filter !== "recent" ? `${list.length} résultat${list.length > 1 ? "s" : ""}`
+  const list = (query && !results) ? [] : filter === "Protein" || filter === "Carb" || filter === "Fat" ? base.filter((f) => f.group === filter) : base;
+  const heading = query.length === 1 ? "Tape encore une lettre" : failed ? "Recherche indisponible" : searching && !results ? "Recherche…" : results ? `${list.length} résultat${list.length > 1 ? "s" : ""}`
     : filter === "mine" ? "Mes aliments" : filter === "favorites" ? "Favoris"
     : filter === "recent" ? "Récents" : favs.length && recent.length ? "Favoris et récents" : favs.length ? "Favoris" : recent.length ? "Récents" : proposing ? "Pour commencer" : "Commence à taper pour chercher";
   return (
-    <div>
-      <div className="flex gap-2">
-      <label className="relative block min-w-0 flex-1">
+    <div className="iam-picker">
+      <MealChips value={meal} onChange={setMeal} />
+      <div className="iam-finder flex gap-2">
+      <div className="relative min-w-0 flex-1"><label className="relative block">
         <span className="sr-only">Rechercher un aliment</span>
         <Ico d={ICONS.search} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-spruce/45" />
-        <input data-autofocus value={q} onChange={(e) => { setQ(e.target.value); if (filter === "recent") setFilter("all"); }} placeholder="Poulet, riz brun, pomme…" autoComplete="off" enterKeyHint="search"
-          className="h-[52px] w-full rounded-2xl border border-spruce/15 bg-white pl-12 pr-4 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
+        <input data-autofocus value={q} onChange={(e) => { setQ(e.target.value); }} placeholder="Poulet, riz brun, pomme…" autoComplete="off" enterKeyHint="search"
+          className="h-[52px] w-full rounded-2xl border border-spruce/15 bg-white pl-12 pr-10 text-base outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
       </label>
+      {q && <button type="button" className="iam-clear" aria-label="Effacer la recherche" onClick={e=>{setQ(""); e.currentTarget.parentElement?.querySelector("input")?.focus();}}>×</button>}</div>
       <button type="button" onClick={() => setScanning(true)} aria-label="Scanner un code-barres" title="Scanner un code-barres"
         className="app-press grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-spruce hover:border-leaf hover:text-leaf"><Ico d={ICONS.barcode} size={22} /></button>
       {photo?.enabled && photoOn && onAddMany && (
@@ -146,36 +159,41 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
         ))}
       </div>
       {down && <p role="status" className="mt-3 rounded-xl bg-[#fdf1dc] px-3 py-2 text-[13px] text-[#5c3a0a]">Hors ligne : la recherche se fait dans les aliments que tu as déjà vus sur cet appareil.</p>}
-      <p className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-spruce/55">{heading}</p>
+      {failed && <button type="button" className="mt-2 min-h-11 font-bold underline" onClick={()=>{setSearch(null);retry(x=>x+1);}}>Réessayer la recherche</button>}
+      <p role="status" className="mt-3 text-xs font-bold uppercase tracking-[0.08em] text-spruce/55">{heading}</p>
       {results && results.length === 0 && (
         <p className="mt-3 text-sm text-spruce/65">Aucun aliment trouvé. Essaie un autre mot (ex. « poulet » plutôt que « poitrine de poulet grillée »), ou{" "}
           <Link href={`/app/aliments?nouveau=1&nom=${encodeURIComponent(q.trim())}`} className="font-semibold text-leaf">crée « {q.trim()} » dans Mes aliments</Link>.</p>
       )}
       {results && results.length > 0 && list.length === 0 && <p className="mt-3 text-sm text-spruce/65">Aucun résultat dans ce filtre.</p>}
-      {!results && filter === "favorites" && favs.length === 0 && <p className="mt-3 text-sm text-spruce/65">Touche le cœur à côté d&apos;un aliment pour l&apos;ajouter à tes favoris. Ils apparaîtront ici et en premier dans la recherche.</p>}
+      {!query && filter === "favorites" && favs.length === 0 && <p className="mt-3 text-sm text-spruce/65">Touche le cœur à côté d&apos;un aliment pour l&apos;ajouter à tes favoris. Ils apparaîtront ici et en premier dans la recherche.</p>}
       {list.length > 0 && (
-        <ul className="mt-2 overflow-hidden rounded-[20px] bg-white">
+        <ul className="iam-food-list">
           {list.map((f) => {
             const last = recent.find((r) => r.food.id === f.id);
             const n = splitFoodName(f.name);
+            const quantity = last?.lastQuantity ?? defaultQuantity(f);
+            const amount = quantity === defaultQuantity(f) ? shownAmount(f) : nf1.format(quantity)+" "+unitOf(f);
+            const energy = nf0.format(f.kcal * quantity / f.portion);
             return (
               <li key={f.id} className="flex items-center border-b border-spruce/[0.06] last:border-0">
                 <button type="button" onClick={() => toggleFav(f)} aria-pressed={isFav(f.id)} aria-label={isFav(f.id) ? "Retirer des favoris" : "Ajouter aux favoris"}
                   className={`grid h-11 w-10 shrink-0 place-items-center pl-1.5 ${isFav(f.id) ? "text-[#c2453a]" : "text-spruce/30 hover:text-[#c2453a]"}`}>
                   <Ico d={ICONS.heart} size={19} className={isFav(f.id) ? "fill-current" : ""} />
                 </button>
-                <button type="button" onClick={() => setPicked({ food: f, quantity: last?.lastQuantity ?? defaultQuantity(f) })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${shownAmount(f)}, ${nf0.format(shownKcal(f))} kcal`}
+                <button type="button" onClick={() => setPicked({ food: f, quantity })} aria-label={`${f.name}${f.mine ? (f.recipe ? ", Recette" : ", Perso") : ""}, ${amount}, ${energy} kcal`}
                   className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-1.5 pr-2.5 text-left transition-colors hover:bg-sprout/30">
-                  <FoodTile group={f.group} image={f.imageUrl} />
+                  <FoodTile group={f.group} image={f.imageUrl} size={54} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="line-clamp-2 font-bold leading-snug">{n.title}</span>
                       {f.mine && <span className="shrink-0 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">{f.recipe ? "Recette" : "Perso"}</span>}
                       {last && results && <span className="shrink-0 rounded-full bg-[#eef5fb] px-1.5 py-0.5 text-[11px] font-bold text-[#1d4f7a]">Récent</span>}
                     </div>
-                    <div className="truncate text-[13px] text-spruce/60">{n.detail ? `${n.detail} · ` : ""}{shownAmount(f)}{f.glycemicIndex != null ? ` · IG ${giBand(f.glycemicIndex)}` : ""}</div>
+                    {n.detail && <div className="line-clamp-2 text-[13px] text-spruce/70">{n.detail}</div>}
+                    <div className="text-[13px] text-spruce/75">{amount}{f.glycemicIndex != null ? ` · IG ${giBand(f.glycemicIndex)}` : ""}</div>
                   </div>
-                  <span className="shrink-0 text-sm font-bold tabular-nums">{nf0.format(shownKcal(f))}<span className="font-medium text-spruce/55"> kcal</span></span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">{energy}<span className="font-medium text-spruce/55"> kcal</span></span>
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark"><Ico d={ICONS.plus} size={18} /></span>
                 </button>
               </li>
@@ -183,8 +201,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
           })}
         </ul>
       )}
-      {/* Meal choice stays visible so a search can go to any meal */}
-      <MealChips value={meal} onChange={setMeal} />
+
       <Link href="/app/aliments" className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf">Mes aliments et recettes<Ico d={ICONS.chevR} size={16} /></Link>
     </div>
   );
@@ -192,7 +209,6 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start }: {
 
 /** List rows show the serving when the food has one ("1 poitrine (212 g)"), else the reference portion. */
 const shownAmount = (f: Food) => f.servingQuantity ? `${f.servingLabel ?? "1 portion"} (${nf1.format(f.servingQuantity)} ${unitOf(f)})` : `${nf1.format(f.portion)} ${unitOf(f)}`;
-const shownKcal = (f: Food) => f.kcal * (f.servingQuantity ?? f.portion) / f.portion;
 
 /** Sodium, saturated fat and sugars for the chosen quantity, when the food has them. */
 function Extras({ food, quantity }: { food: Food; quantity: number }) {
@@ -230,8 +246,8 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
   const [qty, setQty] = useState(String(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const n = Number(qty.replace(",", "."));
-  const valid = Number.isFinite(n) && n > 0 && n <= 5000;
+  const n = Math.round(Number(qty.replace(",", ".")) * 100) / 100;
+  const valid = Number.isFinite(n) && n >= 0.01 && n <= 5000;
   const ratio = valid ? n / food.portion : 0;
   const nut = useMemo(() => ({ kcal: food.kcal * ratio, p: food.proteinG * ratio, c: food.carbG * ratio, f: food.fatG * ratio }), [food, ratio]);
   const serving = food.servingQuantity ?? null;
@@ -251,10 +267,10 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="iam-portion" onSubmit={submit}>
       {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-leaf"><Ico d={ICONS.chevL} size={16} />Retour à la recherche</button>}
       <div className="flex items-center gap-3">
-        <FoodTile group={food.group} image={food.imageUrl} size={52} />
+        <FoodTile group={food.group} image={food.imageUrl} size={80} />
         <div className="min-w-0">
           <h3 className="font-display text-xl font-bold leading-snug">{food.name}</h3>
           <p className="text-sm text-spruce/60">{serving
@@ -265,15 +281,16 @@ export function QuantityStep({ food, initial, meal, onMeal, onBack, onAdd, submi
 
       <label htmlFor="qty" className="mt-5 block text-sm font-bold">Quantité ({unitOf(food)})</label>
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" aria-label="Diminuer" onClick={() => setQty(String(Math.max(step, Math.round((n - step) * 100) / 100)))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">−</button>
+        <button type="button" aria-label="Diminuer" disabled={!valid || n - step < 0.00999} onClick={() => setQty(String(Math.round((n - step) * 100) / 100))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">−</button>
         <input id="qty" data-autofocus inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={!valid}
           className="h-12 w-full rounded-2xl border border-spruce/15 bg-white text-center text-lg font-bold tabular-nums outline-none focus:border-leaf focus:ring-4 focus:ring-leaf/15" />
-        <button type="button" aria-label="Augmenter" onClick={() => setQty(String(Math.round(((valid ? n : 0) + step) * 100) / 100))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">+</button>
+        <button type="button" aria-label="Augmenter" disabled={valid && n + step > 5000} onClick={() => setQty(String(Math.round(((valid ? n : 0) + step) * 100) / 100))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-spruce/15 bg-white text-xl font-bold">+</button>
       </div>
+      {!valid && <p className="mt-2 text-sm" role="alert">Entre une quantité de 0,01 à 5 000 {unitOf(food)}.</p>}
       {serving && valid && <p className="mt-1.5 text-center text-sm text-spruce/60" aria-live="polite">= {nf1.format(n / serving)} × {servingName}</p>}
       <div className="mt-2 flex gap-2">
         {shortcuts.map(([q, label]) => (
-          <button key={label} type="button" onClick={() => setQty(String(Math.round(q * 100) / 100))}
+          <button key={label} type="button" aria-pressed={valid && n === Math.round(q * 100) / 100} onClick={() => setQty(String(Math.round(q * 100) / 100))}
             className="min-h-10 min-w-0 flex-1 truncate rounded-xl bg-spruce/[0.05] px-1.5 text-sm font-semibold text-spruce/75 hover:bg-sprout">{label}</button>
         ))}
       </div>
