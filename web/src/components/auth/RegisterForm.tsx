@@ -91,9 +91,9 @@ export function RegisterForm() {
 
   return (
     <div className="auth-in">
-      <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Crée ton compte.</h1>
-      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Une dernière étape avant Premium : ton compte." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur te suivent : rien à retaper." : "Gratuit, sans carte. Tes besoins et ton journal, au même endroit."}</p>
-      {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 : ton compte. Le paiement sécurisé vient juste après." />}
+      <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] tracking-[-0.03em] text-spruce sm:text-[3.2rem]">Crée ton <em>compte.</em></h1>
+      <p className="mt-3 text-[17px] text-spruce/70">{plan ? "Aucun débit à cette étape. Tu confirmeras ton paiement ensuite." : fromCalc ? "Gratuit, sans carte. Tes réponses du calculateur te suivent. Rien à retaper." : "Gratuit, sans carte. Commence par calculer tes besoins ou noter ton premier repas."}</p>
+      {plan && <ChosenPlan plan={plan} step="Étape 1 de 2 · Compte → Paiement sécurisé" />}
 
       <SocialButtons next={next} onward={plan !== null} />
       <form onSubmit={submit} noValidate className={SOCIAL.length ? "mt-5" : plan ? "mt-6" : "mt-9"} aria-describedby={error ? errId : undefined}>
@@ -116,7 +116,7 @@ export function RegisterForm() {
             </svg>
           </button>
         </div>
-        <ul id={rulesId} className="mt-3 grid gap-1.5 text-sm">
+        <ul id={rulesId} className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {RULES.map(([label, test]) => {
             const pass = test(password);
             return (

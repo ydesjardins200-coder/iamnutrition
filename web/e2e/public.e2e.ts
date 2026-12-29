@@ -232,3 +232,30 @@ test("objectifs : profil, période et semaine d’essai", async ({page})=>{
   await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séance et");
   await expectNoOverflow(page);
 });
+
+test("tarifs : les durées, menus et simulations restent reliés",async({page})=>{
+ await page.goto("/tarifs");
+ const clickOption=async(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await clickOption("6 mois");
+ await expect(page.locator(".t-paid")).toContainText("49,99");
+ await clickOption("1 mois");
+ await expect(page.locator(".t-paid")).toContainText("9,99");
+ await clickOption("Remplacer le repas · Dîner");
+ await expect(page.locator(".t-meal")).toContainText("Wrap au poulet");
+ await clickOption("Maison");
+ await clickOption("4 jours");
+ await clickOption("30 min");
+ await clickOption("8 semaines");
+ await expect(page.locator(".t-progress")).toContainText("32 séances · 16 h");
+ await expect(page.locator(".t-review")).toContainText("Wrap au poulet");
+ await page.getByText("Comparer toutes les fonctionnalités").click();
+ const comparison = page.locator(".t-compare");
+ const ownPlan = comparison.getByRole("row", { name: /Créer tes propres plans d’entraînement/ });
+ await expect(ownPlan.getByRole("cell")).toHaveText(["Oui", "Oui"]);
+ await expect(comparison.getByRole("row", { name: /Liste d’épicerie/ }).getByRole("cell")).toHaveText(["—", "Oui"]);
+ await expect(page.locator(".t4")).not.toContainText(/rappels|analyses avancées|coaching personnalisé|recettes exclusives/i);
+ await expect(page.locator(".t4 a[href='/fonctionnalites']")).toHaveCount(0);
+ await page.getByText("Qu’est-ce que Premium ajoute pour l’entraînement?").click();
+ await expect(page.locator(".t-faq")).toContainText("tes propres plans gratuitement");
+ await expectNoOverflow(page);
+});

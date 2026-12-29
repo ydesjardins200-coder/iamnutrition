@@ -10,8 +10,8 @@ import {Week} from "./Week";
 import "./home-v5.css";
 
 const cards=[
- ["Mange.","Trouve une recette selon ce qu’il te reste pour la journée.","/nutrition","nutrition"],
- ["Bouge.","Choisis un programme ou note simplement ta marche du jour.","/exercice","exercice"],
+ ["Mange.","Note tes repas et vois où tu en es dans ta journée.","/nutrition","nutrition"],
+ ["Bouge.","Crée ton plan d’entraînement ou note ta marche du jour.","/exercice","exercice"],
  ["Complète.","Explore la boutique et les suggestions de ton professionnel.","/boutique","produits"]
 ];
 

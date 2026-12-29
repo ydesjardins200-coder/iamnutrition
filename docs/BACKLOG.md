@@ -29,7 +29,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
 | B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | En cours | Règles de décision faites, rien de branché. La table et les routes suivent #158 (une seule migration ouverte à la fois). Contrat pour le visuel : `docs/handoff/2026-12-29-claude-b26-invitations.md`. |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
-| B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | À faire (P0) | Section 5 de l'audit : rappels, plans d'entraînement, « analyses avancées ». |
+| B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | À faire (P0) | Après B-22. |
 | B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | En cours (P0) | Après B-21. À relire par ChatGPT (paiements). |
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | PR #156, attend la relecture de ChatGPT (P0) | Trouvé dans l'audit Premium. |
