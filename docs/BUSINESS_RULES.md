@@ -23,6 +23,13 @@ the two is wrong, and Yan decides which.
 - Taxes are not collected yet (`Stripe__AutomaticTax=false`). GST and QST come with the live account.
 - Add-ons (plans 5 $, recipes 10 $) were mentioned and are **not decided**.
 
+## Invitations to Premium (B-26)
+
+- Off until Yan turns them on (Admin › Forfaits). A card on the member's Today page, never a window, never in the meal entry.
+- At most one at a time, 3 days between two, each on 2 days at most. Followed or closed: it never comes back. Two refusals: 30 days
+  of silence. « Ne plus me proposer » stops them all; Compte brings them back.
+- Never for someone with Premium in any way, the team, or a member whose renewal waits for a card. Only about a feature that is locked.
+
 ## Free or Premium
 
 Set in Admin › Forfaits, per feature, with a daily limit where it applies. Defaults in

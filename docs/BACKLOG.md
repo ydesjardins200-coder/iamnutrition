@@ -29,7 +29,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
-| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | En cours | Règles de décision faites, rien de branché. La table et les routes suivent #158 (une seule migration ouverte à la fois). Contrat pour le visuel : `docs/handoff/2026-12-29-claude-b26-invitations.md`. |
+| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | Fait | Rétention (#161) et attrition des abonnés, au total et par forfait (#162). Pas de filtre par source ni campagne : rien ne les enregistre encore, à prévoir avec GTM ou un code dans l'adresse. |
@@ -83,6 +83,7 @@ ramènent après le paiement.
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
 4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
+5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée. Avant, trancher le texte « Découvre un programme adapté à ton rythme. » : les programmes sont les mêmes pour tous.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
 7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.

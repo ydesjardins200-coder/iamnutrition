@@ -1,4 +1,4 @@
-import { markMember } from "./carry";
+import { markMember, type WantedKey } from "./carry";
 import { PENDING, isNetworkError, offline, pendingEntry, setNetworkDown, type PendingAdd } from "./offline";
 import type { ProductSheet } from "./server";
 // HTTP client for the API. Every call goes through /api (Next rewrite → Railway), cookie included.
@@ -569,6 +569,11 @@ export const api = {
   shopCheckout: (items: ShopItem[], from?: "app", elements = false) =>
     request<Checkout>("/shop/checkout", { method: "POST", body: json({ items, from, elements }) }),
   /** Compte: reminder emails about a payment or an order left unfinished (on until the member says no). */
+  /** Today's invitation to Premium, or undefined: most days there is none. */
+  nextPrompt: (today: string) => request<PremiumPrompt | undefined>(`/prompts/next?today=${today}`),
+  notePrompt: (key: string, what: "view" | "click" | "dismiss", today: string) => request<void>(`/prompts/${key}/${what}?today=${today}`, { method: "POST" }),
+  promptPreference: () => request<PromptPreference>("/prompts/preference"),
+  setPromptPreference: (on: boolean) => request<PromptPreference>("/prompts/preference", { method: "PUT", body: json({ on }) }),
   emailReminders: () => request<{ reminders: boolean }>("/account/email-reminders"),
   setEmailReminders: (reminders: boolean) => request<{ reminders: boolean }>("/account/email-reminders", { method: "PUT", body: json({ reminders }) }),
   /** Public: the link at the bottom of a reminder email (no login). Always answers the same way. */
@@ -678,6 +683,12 @@ export interface AdminCommerce {
   /** Subscriptions ended in the period. rate: % of all those that ran at some point in it. asked: the member had asked to stop. */
   churn: { ended: number; asked: number; rate: number | null; plans: { plan: Plan; running: number; ended: number }[] };
 }
+/** An invitation to Premium: wanted and back go to upgradeHref (lib/carry.ts). */
+export interface PremiumPrompt { key: string; text: string; wanted: WantedKey; back: string }
+/** on: the member accepts them. enabled: the team turned them on. */
+export interface PromptPreference { on: boolean; enabled: boolean }
+/** Members, not views. asked: the lock of a feature they opened. premium: paid the day they followed it, or later. */
+export interface AdminPrompts { enabled: boolean; gapDays: number; pauseDays: number; optedOut: number; results: { key: string; text: string; asked: boolean; shown: number; clicked: number; dismissed: number; premium: number }[] }
 /** Who comes back after signing up: of the `eligible` accounts (old enough), `back` were active in the day or the week that starts on `day`. */
 export interface RetentionMark { day: number; eligible: number; back: number }
 export interface AdminRetention { from: string; to: string; by: "week" | "month"; size: number; marks: RetentionMark[]; cohorts: { start: string; size: number; marks: RetentionMark[] }[] }
@@ -736,6 +747,8 @@ export const adminApi = {
   resolveError: (id: string, resolved: boolean) => request<void>(`/admin/errors/${id}/resolved`, { method: "PUT", body: json({ resolved }) }),
   commerce: (days: 7 | 30 | 90) => request<AdminCommerce>(`/admin/commerce?days=${days}`),
   funnel: (days: 7 | 30 | 90) => request<AdminFunnel>(`/admin/funnel?days=${days}`),
+  prompts: () => request<AdminPrompts>("/admin/prompts"),
+  setPrompts: (s: { enabled: boolean; gapDays: number; pauseDays: number }) => request<AdminPrompts>("/admin/prompts", { method: "PUT", body: json(s) }),
   retention: (from: string, to: string) => request<AdminRetention>(`/admin/retention?from=${from}&to=${to}`),
   team: () => request<TeamMember[]>("/admin/team"),
   setRoles: (email: string, roles: StaffRole[]) => request<{ roles: StaffRole[] }>(`/admin/team/${encodeURIComponent(email)}`, { method: "PUT", body: json({ roles }) }),

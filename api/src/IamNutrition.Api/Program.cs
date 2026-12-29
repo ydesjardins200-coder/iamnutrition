@@ -277,6 +277,7 @@ app.MapBroadcasts();
 app.MapAdminBilling();
 app.MapAdminTesters();
 app.MapRetention();
+app.MapPrompts();
 app.MapNotifications();
 app.MapMyFoods();
 app.MapRecap();

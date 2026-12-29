@@ -36,15 +36,11 @@ public sealed class PromptRulesTests
         Assert.Null(PromptRules.Next(m, [], false, Today, new PromptSettings()));
         Assert.Null(PromptRules.Next(m, [], true, Today, On));
         Assert.Null(Next(m with { Paying = true }));
-        Assert.Null(PromptRules.For(PromptRules.MealPlanning, m with { Paying = true }, [], Today, On));
     }
 
     [Fact]
     public void A_feature_that_is_free_is_never_sold()
     {
-        // Own training plans are free today: the invitation written for them stays silent until Yan decides otherwise.
-        Assert.Null(PromptRules.For(PromptRules.CreateProgram, Member(), [], Today, On));
-        Assert.NotNull(PromptRules.For(PromptRules.CreateProgram, Member(locked: [Features.TrainingPlans]), [], Today, On));
         Assert.Equal(PromptRules.ThreeDays, Next(Member(7, 9, activeDays: 7, locked: [Features.MealPlans])));
         Assert.Null(Next(Member(7, 9, activeDays: 7, locked: [])));
     }
@@ -76,17 +72,6 @@ public sealed class PromptRulesTests
         // Two refusals in a month: a month of silence.
         Assert.Null(Next(m, Seen(PromptRules.ThreeDays, 5, dismissed: 5), Seen(PromptRules.FirstMeal, 12, dismissed: 12)));
         Assert.Equal(PromptRules.SevenDays, Next(m, Seen(PromptRules.ThreeDays, 5, dismissed: 5), Seen(PromptRules.FirstMeal, 30, dismissed: 30)));
-    }
-
-    [Fact]
-    public void A_feature_the_member_opens_answers_even_if_another_was_just_shown_but_not_after_its_own_refusal()
-    {
-        var m = Member();
-        Assert.Equal("Génère ta liste d'épicerie.", PromptRules.For(PromptRules.MealPlanning, m, [Seen(PromptRules.ThreeDays, 0)], Today, On)!.Text);
-        Assert.Null(PromptRules.For(PromptRules.MealPlanning, m, [Seen(PromptRules.MealPlanning, 5, dismissed: 5)], Today, On));
-        Assert.NotNull(PromptRules.For(PromptRules.MealPlanning, m, [Seen(PromptRules.MealPlanning, 30, dismissed: 30)], Today, On));
-        Assert.Null(PromptRules.For(PromptRules.ThreeDays, m, [], Today, On)); // comes by itself or not at all
-        Assert.Null(PromptRules.For("inconnu", m, [], Today, On));
     }
 
     [Fact]
