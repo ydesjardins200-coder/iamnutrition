@@ -206,7 +206,9 @@ test("muscles : rotation, choix et sélection temporaire", async ({ page }) => {
   await demo.locator(".atlas-switch").getByText("Dos").click();
   await button("Cibler Dos").click();
   await expect(button("Tirage à un bras")).toBeVisible();
-  await demo.getByText("Ma sélection (1)").click();
+  await expect(demo.getByText("Ma sélection (1)")).toBeVisible();
+  await button("Fente arrière : augmenter sér.").click();
+  await expect(demo.getByText(/6 séries par semaine/)).toBeVisible();
   await button("Retirer Fente arrière").click();
   await expect(demo.getByText("Ma sélection (0)")).toBeVisible();
   await expectNoOverflow(page);

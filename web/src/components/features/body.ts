@@ -1,0 +1,225 @@
+// Coordinates in centimetres. Y points up and Z points forward.
+type V = [number,number,number];
+type Section = [number,number,number,number?];
+type Paint = (origin:V,end:V,shape:Section[],color:number,axis?:V)=>void;
+const add=(a:V,x:number,y:number,z:number):V=>[a[0]+x,a[1]+y,a[2]+z];
+const along=(a:V,b:V,t:number):V=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const diff=(a:V,b:V):V=>add(a,-b[0],-b[1],-b[2]);
+const cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function unit(v:V):V{
+ const d=Math.hypot(...v)||1;
+ return [v[0]/d,v[1]/d,v[2]/d];
+}
+
+const torso:Section[]=[[0,14,10],[.17,13,9],[.3,12,9],[.48,14,10],[.67,17,11],[.84,19,11],[.96,20,8],[1.04,12,6],[1.11,5,5]];
+const thigh:Section[]=[[-.09,5,6],[0,8,9],[.23,8.8,10],[.44,8,9.5],[.67,6.7,8],[.85,5,6],[1,4.8,5],[1.07,3,3]];
+const calf:Section[]=[[-.08,3,3],[0,4.6,5],[.14,5.3,6],[.32,5.7,6.6,-1],[.55,4.2,5,-1],[.83,2.6,3],[1,3,3.4]];
+const arm:Section[]=[[-.15,3,3],[0,5.3,5.5],[.2,5,5.6],[.52,4.7,5.8],[.8,3.8,4.2],[1,3.2,3.4],[1.08,2,2]];
+const fore:Section[]=[[-.08,2,2],[.08,3.9,4.1],[.26,4.3,4.6],[.5,3.5,3.6],[.87,2.5,2.3],[1,2.6,2]];
+const head:Section[]=[[0,3.6,4.2,3],[.22,6.3,8,1],[.55,7.8,9.5],[.77,7.4,8.8],[.93,5,6],[1,1,1]];
+const round=(w:number,d=w):Section[]=>Array.from({length:11},(_,i)=>{
+ const a=i*Math.PI/10;
+ return [(1-Math.cos(a))/2,w*Math.sin(a),d*Math.sin(a)];
+});
+const rod=(w:number):Section[]=>[[0,w,w],[1,w,w]];
+const axis:V=[1,0,0];
+
+function pose(draw:Paint,id:number,t:number){
+ let hip:V=[0,94,0], shoulder:V=[0,148,0];
+ const push=id===4||id===5, incline=id===5?34:0;
+ const plank=id===2||id===3;
+ if(id===0||id===1){
+   const bend=t*(id===0?1.44:1.51);
+   hip=[0,7+43*Math.cos(.33*t)+44*Math.cos(bend),43*Math.sin(.33*t)-44*Math.sin(bend)];
+   shoulder=add(hip,0,54*Math.cos(.46*t),54*Math.sin(.46*t));
+ }
+ if(push||plank){
+   const h=plank?(id===3?54:34):59-35*t+incline;
+   const angle=Math.asin((h-7)/141);
+   hip=[0,7+87*Math.sin(angle),-54*Math.cos(angle)];
+   shoulder=[0,h,0];
+ }
+ if(id===8){
+   shoulder=[0,127+45*t,0]; hip=add(shoulder,0,-54,0);
+   draw([-47,185,8],[47,185,8],rod(2),9,[0,1,0]);
+ }
+ if(id===9||id===11){
+   hip=[0,id===9?88:48,-31]; shoulder=add(hip,0,id===11?9:5,53);
+ }
+ if(id===10){
+   shoulder=[0,10,-57];
+   hip=add(shoulder,0,22*t,Math.sqrt(54*54-484*t*t));
+ }
+ const up=unit(diff(shoulder,hip));
+ const right:V=id===3?[0,up[2],-up[1]]:axis;
+ const front=cross(right,up);
+ function local(p:V,x:number,y:number,z:number):V{
+   return [0,1,2].map(i=>p[i]+x*right[i]+y*up[i]+z*front[i]) as V;
+ }
+ function oval(p:V,w:number,h:number,d:number,c:number){
+   draw(local(p,0,-h,0),local(p,0,h,0),round(w,d),c,right);
+ }
+ draw(hip,shoulder,torso,-1,right);
+ draw(shoulder,local(shoulder,0,16,0),rod(5.4),-1,right);
+ draw(local(shoulder,0,11,1),id===10?add(shoulder,0,0,-34):local(shoulder,0,34,1),head,-1,right);
+ oval(hip,16,12,11,7);
+ for(const s of [-1,1]){
+   oval(local(shoulder,8*s,-6,6.6),9.6,7.7,4.6,2);
+   oval(local(shoulder,8*s,-12,-4.7),9.5,16,6.6,5);
+   for(let i=0;i<4;i++)oval(local(shoulder,3.5*s,-16-i*5.6,9.5-i*.32),4.5,3.65,1.65,1);
+   oval(local(hip,7*s,-1,-6),8.6,10,7,6);
+   const socket=local(hip,8*s,0,0),joint=local(shoulder,19*s,-1,0);
+   let knee:V=[s*10,50,0],foot:V=[s*11,7,0],elbow:V=[s*27,117,0],hand:V=[s*35,90,0];
+   if(id===0||id===1){
+     knee=[s*10,7+43*Math.cos(.33*t),43*Math.sin(.33*t)]; foot=[s*11,7,0];
+     if(id===1&&s<0){
+       knee=add(socket,0,-44*Math.cos(.31*t),-44*Math.sin(.31*t));
+       foot=add(knee,0,-43*Math.cos(1.53*t),-43*Math.sin(1.53*t));
+     }
+     elbow=add(joint,0,-6,30);hand=add(elbow,0,6,27);
+   }
+   if(push||plank){
+     knee=local(socket,0,-44,0);foot=local(socket,0,-87,0);
+     hand=[s*24,5+incline,0];
+     const dy=joint[1]-hand[1];
+     elbow=add(along(joint,hand,.5),0,0,-Math.sqrt(Math.max(0,29*29-dy*dy/4)));
+     if(id===2){elbow=[s*19,4,0];hand=add(elbow,0,0,27);}
+     if(id===3){elbow=add(joint,0,s*30,0);hand=s<0?add(elbow,27,0,0):add(elbow,0,27,0);}
+   }
+   if(id===6){
+     elbow=add(joint,2*s,-31,0);hand=add(elbow,0,-27*Math.cos(2.4*t+.1),27*Math.sin(2.4*t+.1));
+   }
+   if(id===7||id===8){
+     const u=id===7?t:1-t;
+     const rise=31*Math.sin(-.46+1.84*u);
+     elbow=add(joint,s*Math.sqrt(961-rise*rise),rise,0);
+     hand=id===7?add(elbow,-s*5,26,0):[s*30,185,8];
+     if(id===8){
+       const y=hand[1]-joint[1],z=Math.sqrt(Math.max(0,31*31-y*y/4-30));
+       elbow=add(along(joint,hand,.5),z*s*.56,0,-z*.83);
+       knee=add(socket,0,-43,6);foot=add(knee,0,-32,-29);
+     }
+   }
+   if(id===9||id===11){
+     knee=add(socket,0,-44,0);foot=add(knee,0,0,-43);
+     hand=add(joint,0,-54,0);elbow=add(joint,0,-29,-7);
+     if(id===9&&s>0){
+       foot=add(knee,0,-39,-10);elbow=add(joint,0,-30*Math.cos(1.97*t),-30*Math.sin(1.97*t));hand=add(elbow,0,-27,0);
+     }
+     if(id===11&&s>0){
+       knee=add(socket,0,-44*Math.cos(1.58*t),-44*Math.sin(1.58*t));foot=add(knee,0,43*Math.sin(1.58*t),-43*Math.cos(1.58*t));
+     }
+   }
+   if(id===10){
+     foot=[s*10,6,57];
+     const v=unit(diff(foot,socket)),lift=Math.sqrt(44**2-(Math.hypot(...diff(foot,socket))/2)**2);
+     knee=add(along(socket,foot,.5),0,v[2]*lift,-v[1]*lift);
+     elbow=add(joint,4*s,-5,30);hand=add(elbow,4*s,0,27);
+   }
+   draw(socket,knee,thigh,0);
+   draw(socket,along(socket,knee,.39),[[0,9,11],[.52,9.5,11.2],[1,9,10.6]],7);
+   draw(knee,foot,calf,-1);
+   if(push||plank||id===11||id===9&&s<0||id===1&&s<0&&t>.5)
+     draw(add(foot,0,-4,0),add(foot,0,12,-7),round(4.5,4),7);
+   else draw(add(foot,0,0,-5),add(foot,0,-3,14),round(4.5,4),7);
+   draw(joint,elbow,arm,3);
+   oval(along(joint,elbow,.13),6.8,7.8,7,4);
+   draw(elbow,hand,fore,-1);
+   draw(along(elbow,hand,.94),push||id===11||id===9&&s<0?add(hand,0,-1,13):along(elbow,hand,1.44),round(3.2,3.7),-1);
+   if(id===6||id===7||(id===9&&s>0)){
+     const h=along(elbow,hand,1.18);
+     draw(add(h,-11,0,0),add(h,11,0,0),rod(1.5),9,[0,1,0]);
+     for(const k of [-1,1])draw(add(h,7*k,0,0),add(h,12*k,0,0),rod(6),8,[0,1,0]);
+   }
+ }
+ if(id===5||id===9){
+   const x=id===5?0:-13;
+   const z=id===5?0:-17,w=id===5?39:15,d=id===5?17:64;
+   draw([x,27,z],[x,34,z],[[0,w,d],[1,w,d]],9);
+   for(const k of [-1,1])draw([x,0,z+k*d*.7],[x,28,z+k*d*.7],rod(4),9);
+ }
+}
+
+export function renderer(canvas:HTMLCanvasElement){
+ const gl=canvas.getContext("webgl",{alpha:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ if(!program)return null;
+ function compile(kind:number,src:string){
+   if(!gl||!program)return;
+   const shader=gl.createShader(kind);
+   if(!shader)return;
+   gl.shaderSource(shader,src);gl.compileShader(shader);gl.attachShader(program,shader);gl.deleteShader(shader);
+ }
+ compile(gl.VERTEX_SHADER,`
+ attribute vec3 pos, normal, color;
+ uniform vec4 camera;
+ varying vec3 rgb;
+ void main(){
+   float c=cos(camera.x),s=sin(camera.x);
+   mat3 rot=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+   vec3 p=rot*pos;
+   vec3 n=normalize(rot*normal);
+   gl_Position=vec4((p.x-camera.w)/camera.z,(p.y-camera.y)/camera.z,-p.z/180.,1.);
+   float key=max(dot(n,normalize(vec3(-.6,.75,.62))),0.);
+   float fill=max(dot(n,normalize(vec3(.8,.3,.1))),0.);
+   float rim=pow(1.-abs(n.z),3.);
+   rgb=color*(.48+.56*key+.22*fill)+vec3(.16,.29,.22)*rim;
+ }`);
+ compile(gl.FRAGMENT_SHADER,`precision mediump float; varying vec3 rgb; void main(){gl_FragColor=vec4(rgb,1.);}`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+ gl.useProgram(program);
+ gl.enable(gl.DEPTH_TEST);
+ gl.clearColor(0,0,0,0);
+ const camera=gl.getUniformLocation(program,"camera");
+ const buf=gl.createBuffer(),indices=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);
+ ["pos","normal","color"].forEach((key,i)=>{
+   const loc=gl.getAttribLocation(program,key);
+   gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);
+ });
+ const vertices=new Float32Array(160000),faces=new Uint16Array(100000);
+ const sides=24;
+ let count=0,n=0,highlight=0;
+ const draw:Paint=(a,b,shape,color,ref=axis)=>{
+   const y=unit(diff(b,a)),z=unit(cross(Math.abs(unit(diff(b,a))[0])>.999&&ref===axis?[0,1,0]:ref,y)),x=cross(y,z);
+   const col=color===highlight?[.74,1,.29]:color===7||color===6?[.09,.29,.23]:color===8?[.69,.95,.48]:color===9?[.32,.49,.45]:[.91,.95,.88];
+   const len=Math.hypot(...diff(b,a));
+   for(let j=0;j<shape.length;j++){
+     const [u,w,d,offset=0]=shape[j],lo=shape[Math.max(j-1,0)],hi=shape[Math.min(j+1,shape.length-1)];
+     const center=along(a,b,u);
+     for(let i=0;i<sides;i++){
+       const theta=i*Math.PI*2/sides,c=Math.cos(theta),s=Math.sin(theta);
+       const slope=((hi[1]-lo[1])*c*c+(hi[2]-lo[2])*s*s)/((hi[0]-lo[0])*len);
+       const k=count/9,l=k+(i===sides-1?1-sides:1);
+       if(j){
+         faces[n++]=k;faces[n++]=l;faces[n++]=k-sides;
+         faces[n++]=l;faces[n++]=l-sides;faces[n++]=k-sides;
+       }
+       for(let h=0;h<3;h++)vertices[count++]=center[h]+x[h]*w*c+z[h]*(d*s+offset);
+       for(let h=0;h<3;h++)vertices[count++]=x[h]*c+z[h]*s-y[h]*slope;
+       for(let h=0;h<3;h++)vertices[count++]=col[h];
+     }
+   }
+ };
+ let last="";
+ return {
+   render(angle:number,zone:number,id:number,t:number){
+     const key=zone+"/"+id+"/"+t;
+     if(key!==last){
+       count=0;n=0;highlight=zone;
+       pose(draw,id,t);
+       gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,count),gl.DYNAMIC_DRAW);
+       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces.subarray(0,n),gl.DYNAMIC_DRAW);
+       last=key;
+     }
+     const floor=id>=2&&id<=5||id===10||id===11;
+     gl.uniform4f(camera,angle,id<0?94:floor?43:id===9?60:105,id<0?96:floor?120:id===9?96:122,floor&&id<6?-52*Math.sin(angle):0);
+     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+     gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);
+   },
+   dispose(){gl.deleteBuffer(buf);gl.deleteBuffer(indices);gl.deleteProgram(program);}
+ };
+}

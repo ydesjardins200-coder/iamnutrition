@@ -178,7 +178,7 @@ function Week({ duration, selected, setSelected }: { duration: number; selected:
         <strong aria-live="polite">{total} min · {selected.length} jour{selected.length > 1 ? "s" : ""} par semaine</strong>
       </div>
     </section>
-    <MuscleExplorer />
+    <MuscleExplorer days={selected} />
   </>;
 }
 
