@@ -27,7 +27,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
-| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | À faire (P1) | |
+| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | En cours | Règles de décision faites, rien de branché. La table et les routes suivent #158 (une seule migration ouverte à la fois). Contrat pour le visuel : `docs/handoff/2026-12-29-claude-b26-invitations.md`. |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | À faire (P0) | Section 5 de l'audit : rappels, plans d'entraînement, « analyses avancées ». |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | À faire (P0) | Après B-22. |
