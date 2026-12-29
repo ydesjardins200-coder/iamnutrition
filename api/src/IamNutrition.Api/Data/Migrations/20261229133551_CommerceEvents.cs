@@ -11,6 +11,13 @@ namespace IamNutrition.Api.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<bool>(
+                name: "LiveMode",
+                table: "Subscriptions",
+                type: "boolean",
+                nullable: false,
+                defaultValue: false);
+
             migrationBuilder.CreateTable(
                 name: "CommerceEvents",
                 columns: table => new
@@ -20,6 +27,10 @@ namespace IamNutrition.Api.Data.Migrations
                     Name = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     UserId = table.Column<Guid>(type: "uuid", nullable: true),
                     Source = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Payment = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    Pending = table.Column<bool>(type: "boolean", nullable: false),
+                    Live = table.Column<bool>(type: "boolean", nullable: false),
+                    Internal = table.Column<bool>(type: "boolean", nullable: false),
                     Shop = table.Column<bool>(type: "boolean", nullable: false),
                     Plan = table.Column<string>(type: "character varying(12)", maxLength: 12, nullable: true),
                     AmountCents = table.Column<long>(type: "bigint", nullable: false),
@@ -64,6 +75,10 @@ namespace IamNutrition.Api.Data.Migrations
         {
             migrationBuilder.DropTable(
                 name: "CommerceEvents");
+
+            migrationBuilder.DropColumn(
+                name: "LiveMode",
+                table: "Subscriptions");
         }
     }
 }

@@ -36,8 +36,14 @@ public interface IBillingGateway
     Task<Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default);
     /// <summary>The customer's subscriptions that Stripe can still charge for (see <see cref="Data.Subscription.IsOngoing"/>).</summary>
     Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default);
-    /// <summary>Closes the Premium payment pages this customer left open, so that two of them can never both be paid.</summary>
+    /// <summary>
+    /// Closes every Premium payment page this customer left open, so that two of them can never both be paid. The shop's stay open.
+    /// Throws when one of them could not be closed (a payment is going through): the caller must not go on.
+    /// </summary>
     Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default);
+    Task<Stripe.Checkout.Session> OpenCheckoutAsync(Stripe.Checkout.SessionCreateOptions options, CancellationToken ct = default);
+    /// <summary>Voids every invoice of this customer that Stripe could still collect, even from a subscription already over.</summary>
+    Task VoidUnpaidAsync(string customerId, CancellationToken ct = default);
 }
 
 public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
@@ -87,9 +93,7 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
         {
             // Ending a subscription does not stop Stripe from trying the card again for an invoice already due (seen in the sandbox
             // on 29 December 2026). Those are voided first, so that a retry of this call after a failure still finds them.
-            var invoices = new InvoiceService(stripe);
-            foreach (var due in (await invoices.ListAsync(new InvoiceListOptions { Subscription = subscriptionId, Status = "open", Limit = 20 }, cancellationToken: ct)).Data)
-                await invoices.VoidInvoiceAsync(due.Id, cancellationToken: ct);
+            await VoidAsync(new InvoiceListOptions { Subscription = subscriptionId, Status = "open", Limit = 100 }, ct);
         }
         return now
             ? await subs.CancelAsync(subscriptionId, cancellationToken: ct)
@@ -105,24 +109,51 @@ public sealed class StripeBillingGateway(IStripeClient stripe) : IBillingGateway
         catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
     }
 
+    /// <summary>Every page of a list, read to the end before anything is changed: acting while paging would skip rows.</summary>
+    private static async Task<List<T>> AllAsync<T>(IAsyncEnumerable<T> pages, CancellationToken ct)
+    {
+        var all = new List<T>();
+        try { await foreach (var x in pages.WithCancellation(ct)) all.Add(x); }
+        // A customer this Stripe account does not know (created with the test key, before going live) has nothing to charge.
+        catch (StripeException e) when (e.StripeError is { Code: "resource_missing", Param: "customer" }) { }
+        return all;
+    }
+
     // Without a status, Stripe lists every subscription except the canceled ones.
     public async Task<List<Subscription>> OngoingAsync(string customerId, CancellationToken ct = default) =>
-        (await new SubscriptionService(stripe).ListAsync(new SubscriptionListOptions { Customer = customerId, Limit = 20 }, cancellationToken: ct)).Data
+        (await AllAsync(new SubscriptionService(stripe).ListAutoPagingAsync(new SubscriptionListOptions { Customer = customerId, Limit = 100 }, cancellationToken: ct), ct))
             .Where(s => Data.Subscription.IsOngoingStatus(s.Status)).ToList();
 
     public async Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default)
     {
         var sessions = new Stripe.Checkout.SessionService(stripe);
-        var open = await sessions.ListAsync(new Stripe.Checkout.SessionListOptions { Customer = customerId, Status = "open", Limit = 20 }, cancellationToken: ct);
-        foreach (var s in open.Data.Where(s => s.Mode == "subscription"))
+        var open = await AllAsync(sessions.ListAutoPagingAsync(new Stripe.Checkout.SessionListOptions { Customer = customerId, Status = "open", Limit = 100 }, cancellationToken: ct), ct);
+        foreach (var id in open.Where(s => s.Mode == "subscription").Select(s => s.Id).ToList())
         {
             try
             {
                 // Marked first: a page we closed ourselves is not a payment the member gave up (no reminder).
-                await sessions.UpdateAsync(s.Id, new Stripe.Checkout.SessionUpdateOptions { Metadata = new() { [BillingEndpoints.Replaced] = "1" } }, cancellationToken: ct);
-                await sessions.ExpireAsync(s.Id, cancellationToken: ct);
+                await sessions.UpdateAsync(id, new Stripe.Checkout.SessionUpdateOptions { Metadata = new() { [BillingEndpoints.Replaced] = "1" } }, cancellationToken: ct);
+                await sessions.ExpireAsync(id, cancellationToken: ct);
             }
-            catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.BadRequest) { /* paid or expired in the meantime: the caller checks the subscriptions after */ }
+            catch (StripeException)
+            {
+                // Paid or expired in the meantime: fine, the caller reads the subscriptions after. Still open: it could be paid, so stop here.
+                if ((await sessions.GetAsync(id, cancellationToken: ct)).Status == "open") throw;
+            }
         }
+    }
+
+    public Task<Stripe.Checkout.Session> OpenCheckoutAsync(Stripe.Checkout.SessionCreateOptions options, CancellationToken ct = default) =>
+        new Stripe.Checkout.SessionService(stripe).CreateAsync(options, cancellationToken: ct);
+
+    public Task VoidUnpaidAsync(string customerId, CancellationToken ct = default) =>
+        VoidAsync(new InvoiceListOptions { Customer = customerId, Status = "open", Limit = 100 }, ct);
+
+    private async Task VoidAsync(InvoiceListOptions which, CancellationToken ct)
+    {
+        var invoices = new InvoiceService(stripe);
+        foreach (var id in (await AllAsync(invoices.ListAutoPagingAsync(which, cancellationToken: ct), ct)).Select(i => i.Id).ToList())
+            await invoices.VoidInvoiceAsync(id, cancellationToken: ct);
     }
 }

@@ -31,8 +31,19 @@ public sealed class CommerceEvent
     public string Name { get; set; } = "";
     /// <summary>Null for a visitor of the shop, and once the member deleted their account (the amount stays, without the person).</summary>
     public Guid? UserId { get; set; }
-    /// <summary>The Stripe object it comes from: checkout session, invoice, subscription or charge.</summary>
+    /// <summary>The Stripe object it comes from: checkout session, invoice or subscription. For a refund: the sale it gives back (invoice or session).</summary>
     public string Source { get; set; } = "";
+    /// <summary>For a refund: the Stripe payment it was made on.</summary>
+    public string? Payment { get; set; }
+    /// <summary>
+    /// A refund Stripe told us about before the sale itself (its notices come in any order). Not counted until the sale is written;
+    /// it stays so when the sale is older than these records.
+    /// </summary>
+    public bool Pending { get; set; }
+    /// <summary>Real money (true) or Stripe's sandbox (false). The two are never added together, even after a change of key.</summary>
+    public bool Live { get; set; }
+    /// <summary>A tester, the team or a pro: set when the account goes, since nothing else would tell afterwards.</summary>
+    public bool Internal { get; set; }
     public bool Shop { get; set; }
     /// <summary>monthly, six_months, yearly; null for the shop or when unknown.</summary>
     public string? Plan { get; set; }

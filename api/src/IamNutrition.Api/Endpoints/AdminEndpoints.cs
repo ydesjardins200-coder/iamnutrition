@@ -34,9 +34,9 @@ public static class AdminEndpoints
     /// Testers, the team and the pros are left out. TestMode: Stripe's sandbox, so none of it is real money. Since: the first fact on record.
     /// </summary>
     public sealed record CommerceView(int Days, DateTimeOffset? Since, bool TestMode, decimal Mrr, decimal Arr, decimal? RevenuePerSubscriber, int Subscribers,
-        JourneyStats Premium, JourneyStats Shop, List<PlanCount> Plans, int Renewals, int Changes, int Cancellations, int Reactivations, int Expirations, int FailedPayments);
-    /// <summary>Started: people (Premium) or carts (shop) that opened a payment page; Finished: those among them that then paid.</summary>
-    public sealed record JourneyStats(int Started, int Finished, int Purchases, long CollectedCents, long RefundedCents);
+        JourneyStats Premium, JourneyStats Shop, List<PlanCount> Plans, int Renewals, int Changes, int Cancellations, int Reactivations, int Expirations);
+    /// <summary>Started: people (Premium) or carts (shop) that opened a payment page; Finished: those among them that then paid. Failed: payments declined.</summary>
+    public sealed record JourneyStats(int Started, int Finished, int Purchases, long CollectedCents, long RefundedCents, int Failed);
     public sealed record PlanCount(string Plan, int Purchases);
 
     public sealed record TeamMember(string Email, List<string> Roles, bool EmailConfirmed, DateTimeOffset CreatedAt, bool IsMe);
@@ -71,7 +71,7 @@ public static class AdminEndpoints
             var profiles = await db.Profiles.CountAsync(p => p.UserId != null && real.Any(u => u.Id == p.UserId), ct);
 
             // Testers, the team and the pros may hold a subscription: it is not revenue.
-            var subs = await db.Subscriptions.AsNoTracking().Where(s => real.Any(u => u.Id == s.UserId) && !db.UserRoles.Any(r => r.UserId == s.UserId)).ToListAsync(ct);
+            var subs = await db.Subscriptions.AsNoTracking().Where(s => s.LiveMode == stripe.Value.IsLive && real.Any(u => u.Id == s.UserId) && !db.UserRoles.Any(r => r.UserId == s.UserId)).ToListAsync(ct);
             var live = subs.Where(s => s.IsPremium(now)).ToList();
             var prices = stripe.Value.Prices;
             int Count(string plan) => live.Count(s => prices.PlanFor(s.StripePriceId) == plan);
@@ -111,8 +111,9 @@ public static class AdminEndpoints
         });
 
         // Where new members stop: account, profile, first food, a second day, a Premium payment opened, a shop checkout opened, Premium, back in week 2.
-        g.MapGet("/funnel", async (int? days, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/funnel", async (int? days, AppDbContext db, IOptions<StripeOptions> stripe, TimeProvider clock, CancellationToken ct) =>
         {
+            var isLive = stripe.Value.IsLive; // the sandbox and real payments are never counted together
             var span = days is 7 or 30 or 90 ? days.Value : 30;
             var now = clock.GetUtcNow();
             var from = now.AddDays(-span);
@@ -127,10 +128,10 @@ public static class AdminEndpoints
             var food = await db.FoodLog.AsNoTracking().Where(e => pids.Contains(e.ProfileId)).Select(e => new { e.ProfileId, e.Date }).Distinct().ToListAsync(ct);
             var move = await db.WorkoutLog.AsNoTracking().Where(e => pids.Contains(e.ProfileId)).Select(e => new { e.ProfileId, e.Date }).Distinct().ToListAsync(ct);
             var active = food.Concat(move).GroupBy(x => x.ProfileId).ToDictionary(x => x.Key, x => x.Select(d => d.Date).ToHashSet());
-            var subs = await db.Subscriptions.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct);
+            var subs = await db.Subscriptions.AsNoTracking().Where(s => s.LiveMode == isLive && ids.Contains(s.UserId)).ToListAsync(ct);
 
             // Premium and the shop are two journeys. A subscription without its "opened" fact is older than these counts: it did open one.
-            var opened = await db.CommerceEvents.AsNoTracking().Where(e => e.UserId != null && ids.Contains(e.UserId.Value) && (e.Name == CommerceEvent.PremiumCheckout || e.Name == CommerceEvent.ShopCheckout))
+            var opened = await db.CommerceEvents.AsNoTracking().Where(e => e.Live == isLive && e.UserId != null && ids.Contains(e.UserId.Value) && (e.Name == CommerceEvent.PremiumCheckout || e.Name == CommerceEvent.ShopCheckout))
                 .Select(e => new { UserId = e.UserId!.Value, e.Shop }).Distinct().ToListAsync(ct);
             var premiumOpened = opened.Where(e => !e.Shop).Select(e => e.UserId).Union(subs.Where(s => s.StripeSubscriptionId != null).Select(s => s.UserId)).Count();
 
@@ -157,30 +158,33 @@ public static class AdminEndpoints
             var now = clock.GetUtcNow();
             var from = now.AddDays(-span);
             var left = (await db.Users.Where(u => u.IsTester || db.UserRoles.Any(r => r.UserId == u.Id)).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
-            var events = (await db.CommerceEvents.AsNoTracking().Where(e => e.At >= from).ToListAsync(ct)).Where(e => e.UserId is not { } u || !left.Contains(u)).ToList();
-            var since = await db.CommerceEvents.MinAsync(e => (DateTimeOffset?)e.At, ct);
+            // One mode at a time: with a live key, nothing from the sandbox, not even the starting date.
+            var isLive = stripe.Value.IsLive;
+            var facts = db.CommerceEvents.AsNoTracking().Where(e => e.Live == isLive);
+            var events = (await facts.Where(e => e.At >= from && !e.Internal && !e.Pending).ToListAsync(ct)).Where(e => e.UserId is not { } u || !left.Contains(u)).ToList();
+            var since = await facts.MinAsync(e => (DateTimeOffset?)e.At, ct);
             int Count(string name) => events.Count(e => e.Name == name);
 
-            string[] paid = [CommerceEvent.PremiumPurchase, CommerceEvent.Renewed, CommerceEvent.Changed, CommerceEvent.ShopPurchase];
             long Net(bool shop, Func<CommerceEvent, bool> which) => events.Where(e => e.Shop == shop && which(e)).Sum(e => e.AmountCents - e.TaxCents);
             JourneyStats Journey(bool shop, string started, string purchase)
             {
                 var opened = events.Where(e => e.Name == started).ToList();
                 var bought = events.Where(e => e.Name == purchase).ToList();
-                // A member may open the page several times (another duration, another day): one person, one journey. A visitor of the shop is only a cart.
-                string Who(CommerceEvent e) => e.UserId?.ToString() ?? e.Source;
+                // Premium: a member may open the page several times (another duration, another day), one person, one journey. The shop: each cart
+                // is its own, so a one-click order never passes for the cart left the day before.
+                string Who(CommerceEvent e) => shop ? e.Source : e.UserId?.ToString() ?? e.Source;
                 var people = opened.GroupBy(Who).ToDictionary(x => x.Key, x => x.Min(e => e.At));
                 var finished = people.Count(p => bought.Any(b => Who(b) == p.Key && b.At >= p.Value.AddMinutes(-1)));
-                return new(people.Count, finished, bought.Count, Net(shop, e => paid.Contains(e.Name)), Net(shop, e => e.Name == CommerceEvent.Refund));
+                return new(people.Count, finished, bought.Count, Net(shop, e => Commerce.Sales.Contains(e.Name)), Net(shop, e => e.Name == CommerceEvent.Refund), events.Count(e => e.Shop == shop && e.Name == CommerceEvent.PaymentFailed));
             }
 
             var prices = stripe.Value.Prices;
-            var live = (await db.Subscriptions.AsNoTracking().ToListAsync(ct)).Where(s => s.Status == "active" && s.IsPremium(now) && !left.Contains(s.UserId)).ToList();
-            var mrr = Math.Round(Mrr(live, prices), 2);
+            var live = (await db.Subscriptions.AsNoTracking().Where(s => s.LiveMode == isLive).ToListAsync(ct)).Where(s => s.Status == "active" && s.IsPremium(now) && !left.Contains(s.UserId)).ToList();
+            var mrr = Mrr(live, prices);
             var plans = events.Where(e => e.Name == CommerceEvent.PremiumPurchase && e.Plan != null).GroupBy(e => e.Plan!).Select(x => new PlanCount(x.Key, x.Count())).ToList();
-            return Results.Ok(new CommerceView(span, since, stripe.Value.IsTestMode, mrr, mrr * 12, live.Count > 0 ? Math.Round(mrr / live.Count, 2) : null, live.Count,
+            return Results.Ok(new CommerceView(span, since, stripe.Value.IsTestMode, Math.Round(mrr, 2), Math.Round(mrr * 12, 2), live.Count > 0 ? Math.Round(mrr / live.Count, 2) : null, live.Count,
                 Journey(false, CommerceEvent.PremiumCheckout, CommerceEvent.PremiumPurchase), Journey(true, CommerceEvent.ShopCheckout, CommerceEvent.ShopPurchase), plans,
-                Count(CommerceEvent.Renewed), Count(CommerceEvent.Changed), Count(CommerceEvent.Cancelled), Count(CommerceEvent.Reactivated), Count(CommerceEvent.Expired), Count(CommerceEvent.PaymentFailed)));
+                Count(CommerceEvent.Renewed), Count(CommerceEvent.Changed), Count(CommerceEvent.Cancelled), Count(CommerceEvent.Reactivated), Count(CommerceEvent.Expired)));
         });
 
         // ---------- Team: who has a role ----------
@@ -371,15 +375,18 @@ public static class AdminEndpoints
             var user = await users.FindByIdAsync(id.ToString());
             if (user is null) return Results.NotFound();
             if (await users.IsInRoleAsync(user, Roles.Admin)) return Results.Problem("Retire d'abord l'accès admin de ce compte.", statusCode: 409);
-            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id);
-            if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
-                return Results.Problem("Cet abonnement Stripe est encore actif : annule-le dans Stripe, puis supprime le compte.", statusCode: 409);
-            if (!await AccountEndpoints.StopUnpaidAsync(sub, billing, ct))
-                return Results.Problem("L'abonnement impayé n'a pas pu être arrêté chez Stripe. Réessaie dans quelques minutes.", statusCode: 502);
-            var email = user.Email ?? id.ToString();
-            if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
-            await AuditAsync(db, http, "member.delete", email);
-            return Results.NoContent();
+            return await MemberLock.RunAsync(db, id, async () =>
+            {
+                switch (await AccountEndpoints.ReleaseAsync(db, billing, id, clock.GetUtcNow(), ct))
+                {
+                    case AccountEndpoints.Release.StillPaying: return Results.Problem("Cet abonnement Stripe est encore actif : annule-le, puis supprime le compte.", statusCode: 409);
+                    case AccountEndpoints.Release.Unknown: return Results.Problem("Stripe n'a pas confirmé que l'abonnement est arrêté. Le compte n'est pas supprimé. Réessaie dans quelques minutes.", statusCode: 502);
+                }
+                var email = user.Email ?? id.ToString();
+                if (!await AccountEndpoints.DeleteUserAsync(db, users, user)) return Results.Problem("La suppression n'a pas fonctionné.", statusCode: 500);
+                await AuditAsync(db, http, "member.delete", email);
+                return Results.NoContent();
+            }, ct);
         });
     }
 

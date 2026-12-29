@@ -77,7 +77,7 @@ public sealed class AdminFunnelTests(ApiFactory factory) : IClassFixture<ApiFact
             var user = await db.Users.SingleAsync(u => u.Email == bEmail);
             db.Subscriptions.Add(new Subscription { UserId = user.Id, StripeCustomerId = $"cus_{Guid.NewGuid():N}" });
             await db.SaveChangesAsync();
-            await Commerce.StartedAsync(db, "cs_funnel_shop", user.Id, shop: true, null, DateTimeOffset.UtcNow);
+            await Commerce.StartedAsync(db, "cs_funnel_shop", false, user.Id, shop: true, null, DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         }
         var shopOnly = await Funnel();
         Assert.Equal([3, 2, 2, 1, 0, 0, 0, 0], Read(shopOnly));
@@ -87,8 +87,8 @@ public sealed class AdminFunnelTests(ApiFactory factory) : IClassFixture<ApiFact
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var user = await db.Users.SingleAsync(u => u.Email == bEmail);
-            await Commerce.StartedAsync(db, "cs_funnel_1", user.Id, shop: false, "yearly", DateTimeOffset.UtcNow);
-            await Commerce.StartedAsync(db, "cs_funnel_2", user.Id, shop: false, "monthly", DateTimeOffset.UtcNow);
+            await Commerce.StartedAsync(db, "cs_funnel_1", false, user.Id, shop: false, "yearly", DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            await Commerce.StartedAsync(db, "cs_funnel_2", false, user.Id, shop: false, "monthly", DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         }
         Assert.Equal([3, 2, 2, 1, 1, 0, 0, 0], Read(await Funnel()));
         using (var scope = factory.Services.CreateScope())

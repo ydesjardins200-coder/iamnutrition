@@ -81,6 +81,7 @@ ramènent après le paiement.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)
+- [ ] **Claude, avant de changer la clé** : repartir à neuf pour les membres qui ont ouvert un paiement en bac à sable. Leur numéro de client Stripe n'existe pas en mode réel : leur paiement serait refusé, et un abonnement d'essai garderait Premium jusqu'à sa date de fin. Les lignes se reconnaissent (`Subscriptions.LiveMode = false`, B-22). Les ventes du bac à sable, elles, ne se mêlent déjà plus aux vraies.
 - [ ] Activer le compte Stripe : nom légal de l'entreprise, adresse, compte bancaire.
 - [ ] Refaire en mode réel : produit, 3 prix, webhook, portail; remplacer les variables Railway, la clé secrète et la clé publique (les deux clés du même genre).
 - [ ] Taxes : inscription TPS/TVQ, « taxes en sus » sur les prix, catégorie fiscale du produit, puis `Stripe__AutomaticTax=true`. Retester ensuite la caisse maison (lignes TPS et TVQ, adresse de facturation de l'abonnement).

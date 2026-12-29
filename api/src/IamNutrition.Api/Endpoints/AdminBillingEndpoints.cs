@@ -54,7 +54,7 @@ public static class AdminBillingEndpoints
                 if (r.CancelNow && sub.StripeSubscriptionId is { Length: > 0 } sid && sub.Status != "canceled")
                 {
                     // The refund is done and logged: a failure here must not read as "refund refused".
-                    try { await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(sid, now: true, ct), opt.Value.Prices); }
+                    try { if (!await ChangeAsync(db, id, opt.Value.Prices, () => billing.CancelAsync(sid, now: true, ct), ct)) return Busy(); }
                     catch (StripeException) { return Results.Problem("Le remboursement est fait, mais l'annulation de l'abonnement a échoué. Annule-le avec le bouton « Annuler l'abonnement ».", statusCode: 502); }
                     await AdminEndpoints.AuditAsync(db, http, "billing.cancel", user.Email ?? "", $"tout de suite, avec le remboursement · {reason}");
                 }
@@ -72,7 +72,7 @@ public static class AdminBillingEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id, ct);
             if (user is null || sub?.StripeSubscriptionId is not { Length: > 0 } sid) return Results.NotFound();
             if (sub.Status == "canceled") return Results.Problem("Cet abonnement est déjà terminé.", statusCode: 409);
-            try { await BillingEndpoints.SyncAsync(db, await billing.CancelAsync(sid, r.Now, ct), opt.Value.Prices); }
+            try { if (!await ChangeAsync(db, id, opt.Value.Prices, () => billing.CancelAsync(sid, r.Now, ct), ct)) return Busy(); }
             catch (StripeException e) { return Results.Problem($"Stripe a refusé l'annulation : {e.StripeError?.Message ?? "erreur inconnue"}", statusCode: 502); }
             await AdminEndpoints.AuditAsync(db, http, "billing.cancel", user.Email ?? "", $"{(r.Now ? "tout de suite" : "à la fin de la période payée")} · {reason}");
             return Results.NoContent();
@@ -85,12 +85,23 @@ public static class AdminBillingEndpoints
             var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == id, ct);
             if (user is null || sub?.StripeSubscriptionId is not { Length: > 0 } sid) return Results.NotFound();
             if (!sub.CancelAtPeriodEnd || sub.Status == "canceled") return Results.Problem("Il n'y a pas d'annulation à défaire.", statusCode: 409);
-            try { await BillingEndpoints.SyncAsync(db, await billing.ResumeAsync(sid, ct), opt.Value.Prices); }
+            try { if (!await ChangeAsync(db, id, opt.Value.Prices, () => billing.ResumeAsync(sid, ct), ct)) return Busy(); }
             catch (StripeException e) { return Results.Problem($"Stripe a refusé : {e.StripeError?.Message ?? "erreur inconnue"}", statusCode: 502); }
             await AdminEndpoints.AuditAsync(db, http, "billing.resume", user.Email ?? "");
             return Results.NoContent();
         });
     }
+
+    /// <summary>Changes the subscription in Stripe and copies the result, in the member's turn. False when the turn did not come.</summary>
+    private static async Task<bool> ChangeAsync(AppDbContext db, Guid userId, StripePrices prices, Func<Task<Stripe.Subscription>> change, CancellationToken ct)
+    {
+        await using var turn = await MemberLock.TakeAsync(db, userId, ct);
+        if (turn is null) return false;
+        await BillingEndpoints.SyncAsync(db, await change(), prices);
+        return true;
+    }
+
+    private static IResult Busy() => Results.Problem("Une autre opération est en cours sur cet abonnement : l'abonnement n'a pas changé. Réessaie dans un instant.", statusCode: 503);
 
     private static async Task<string?> CustomerAsync(AppDbContext db, Guid userId, CancellationToken ct) =>
         await db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId && s.StripeCustomerId.StartsWith("cus_")).Select(s => s.StripeCustomerId).FirstOrDefaultAsync(ct);

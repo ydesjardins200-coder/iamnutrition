@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IamNutrition.Tests;
 
-/// <summary>Admin › sales: what Stripe confirmed, once each, Premium and the shop apart. Its own database, so the counts are exact.</summary>
+/// <summary>Admin › sales: what Stripe confirmed, once each, Premium and the shop apart. Its own database; each test looks at what it changed.</summary>
 public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private async Task<(HttpClient Client, string Customer, Guid UserId)> MemberAsync(bool tester = false)
@@ -34,6 +34,21 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         using var scope = factory.Services.CreateScope();
         await work(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
+
+    private static Task Start(AppDbContext db, string id, Guid? userId, bool shop, string? plan) =>
+        Commerce.StartedAsync(db, id, false, userId, shop, plan, DateTimeOffset.UtcNow, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+    private async Task<HttpClient> AdminAsync()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        return admin;
+    }
+
+    private static int[] Journey(JsonElement v, string k) => new[] { "started", "finished", "purchases", "collectedCents", "refundedCents", "failed" }.Select(x => v.GetProperty(k).GetProperty(x).GetInt32()).ToArray();
+    /// <summary>What changed between two looks: the tests of this class share a database.</summary>
+    private static int[] Change(JsonElement a, JsonElement b, string k) => Journey(b, k).Zip(Journey(a, k), (x, y) => x - y).ToArray();
+    private static Task<JsonElement> ViewAsync(HttpClient admin, int days = 30) => admin.GetFromJsonAsync<JsonElement>($"/api/admin/commerce?days={days}");
 
     private async Task NoticeAsync(string type, object obj, int times = 1)
     {
@@ -60,23 +75,23 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task Each_fact_counts_once_premium_and_shop_apart_testers_out()
     {
-        var admin = factory.NewClient();
-        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
-        async Task<JsonElement> View(int days = 30) => await admin.GetFromJsonAsync<JsonElement>($"/api/admin/commerce?days={days}");
-        static int[] Journey(JsonElement v, string k) => new[] { "started", "finished", "purchases", "collectedCents", "refundedCents" }.Select(x => v.GetProperty(k).GetProperty(x).GetInt32()).ToArray();
+        await DbAsync(db => db.CommerceEvents.ExecuteDeleteAsync());
+        await DbAsync(db => db.Subscriptions.ExecuteDeleteAsync());
+        var admin = await AdminAsync();
+        async Task<JsonElement> View(int days = 30) => await ViewAsync(admin, days);
         static int N(JsonElement v, string k) => v.GetProperty(k).GetInt32();
 
         var empty = await View();
-        Assert.Equal([0, 0, 0, 0, 0], Journey(empty, "premium"));
+        Assert.Equal([0, 0, 0, 0, 0, 0], Journey(empty, "premium"));
         Assert.Equal(JsonValueKind.Null, empty.GetProperty("since").ValueKind);
 
         // A opens the payment page for two durations and pays the yearly plan (tax included, amounts shown before tax). Every notice comes twice.
         var (a, aCustomer, aId) = await MemberAsync();
         await DbAsync(async db =>
         {
-            await Commerce.StartedAsync(db, "cs_a1", aId, false, "monthly", DateTimeOffset.UtcNow);
-            await Commerce.StartedAsync(db, "cs_a2", aId, false, "yearly", DateTimeOffset.UtcNow);
-            await Commerce.StartedAsync(db, "cs_a2", aId, false, "yearly", DateTimeOffset.UtcNow);
+            await Start(db, "cs_a1", aId, false, "monthly");
+            await Start(db, "cs_a2", aId, false, "yearly");
+            await Start(db, "cs_a2", aId, false, "yearly");
         });
         var sub = factory.Billing.AddSubscription(aCustomer, $"sub_{Guid.NewGuid():N}");
         await NoticeAsync("customer.subscription.created", Sub(sub), 2);
@@ -85,25 +100,26 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         var (_, bCustomer, bId) = await MemberAsync();
         await DbAsync(async db =>
         {
-            await Commerce.StartedAsync(db, "cs_b", bId, false, "yearly", DateTimeOffset.UtcNow);
-            await Commerce.StartedAsync(db, "cs_v1", null, true, null, DateTimeOffset.UtcNow);
-            await Commerce.StartedAsync(db, "cs_v2", null, true, null, DateTimeOffset.UtcNow);
+            await Start(db, "cs_b", bId, false, "yearly");
+            await Start(db, "cs_v1", null, true, null);
+            await Start(db, "cs_v2", null, true, null);
         });
         await NoticeAsync("checkout.session.completed", new { id = "cs_v1", @object = "checkout.session", mode = "payment", payment_status = "paid", amount_subtotal = 5000, amount_total = 6200, metadata = new Dictionary<string, string> { ["kind"] = "shop" } }, 2);
         await NoticeAsync("invoice.paid", Invoice("in_b1", bCustomer, 3000, "manual", shop: true));
         // A tester does everything: never counted. Nor is a customer who is not a member.
         var (_, tCustomer, tId) = await MemberAsync(tester: true);
-        await DbAsync(db => Commerce.StartedAsync(db, "cs_t", tId, false, "yearly", DateTimeOffset.UtcNow));
+        await DbAsync(db => Start(db, "cs_t", tId, false, "yearly"));
         await NoticeAsync("customer.subscription.created", Sub(factory.Billing.AddSubscription(tCustomer, $"sub_{Guid.NewGuid():N}")));
         await NoticeAsync("invoice.paid", Invoice("in_t", tCustomer, 7999, "subscription_create"));
         await NoticeAsync("invoice.paid", Invoice("in_x", "cus_unknown", 7999, "subscription_create"));
 
         var v = await View();
-        Assert.Equal([2, 1, 1, 7999, 0], Journey(v, "premium"));
-        Assert.Equal([2, 1, 2, 9200, 0], Journey(v, "shop"));
+        Assert.Equal([2, 1, 1, 7999, 0, 0], Journey(v, "premium"));
+        Assert.Equal([2, 1, 2, 9200, 0, 0], Journey(v, "shop"));
         Assert.Equal("yearly", v.GetProperty("plans")[0].GetProperty("plan").GetString());
         Assert.Equal(1, N(v, "subscribers"));
         Assert.Equal(6.67m, v.GetProperty("mrr").GetDecimal());
+        Assert.Equal(79.99m, v.GetProperty("arr").GetDecimal()); // from the exact monthly value, not the rounded one
         Assert.Equal(6.67m, (await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard")).GetProperty("premium").GetProperty("mrr").GetDecimal());
 
         // Renewal, plan change, two declined attempts of the same invoice.
@@ -112,8 +128,8 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         await NoticeAsync("invoice.payment_failed", Invoice("in_a4", aCustomer, 0, "subscription_cycle", attempts: 1), 2);
         await NoticeAsync("invoice.payment_failed", Invoice("in_a4", aCustomer, 0, "subscription_cycle", attempts: 2));
         v = await View();
-        Assert.Equal([2, 1, 1, 7999 + 7999 + 1000, 0], Journey(v, "premium"));
-        Assert.Equal([1, 1, 2], new[] { N(v, "renewals"), N(v, "changes"), N(v, "failedPayments") });
+        Assert.Equal([2, 1, 1, 7999 + 7999 + 1000, 0, 2], Journey(v, "premium"));
+        Assert.Equal([1, 1], new[] { N(v, "renewals"), N(v, "changes") });
 
         // A refund in two parts, then a part that fails after all. The tax part is left out.
         factory.Billing.AddPayment(aCustomer, "ch_a1", 9197);
@@ -150,5 +166,133 @@ public sealed class CommerceTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal(7999 + 7999 + 1000, Journey(await View(90), "premium")[3]);
         Assert.Equal(HttpStatusCode.Forbidden, (await (await MemberAsync()).Client.GetAsync("/api/admin/commerce")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/admin/commerce")).StatusCode);
+    }
+
+    private static object Charge(string id, string customer) => new { id, @object = "charge", customer };
+    private void Refunded(string payment, string source, string customer, long amount, long refunded)
+    {
+        factory.Billing.AddPayment(customer, payment, amount);
+        factory.Billing.Sources[payment] = source;
+        factory.Billing.SetRefunded(payment, refunded);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refund_told_before_its_sale_counts_the_same(bool shop)
+    {
+        var admin = await AdminAsync();
+        var (_, customer, _) = await MemberAsync();
+        var (tag, k) = (Guid.NewGuid().ToString("N")[..8], shop ? "shop" : "premium");
+        var source = (shop ? "cs_" : "in_") + tag;
+        async Task Sale()
+        {
+            if (shop) await NoticeAsync("checkout.session.completed", new { id = source, @object = "checkout.session", mode = "payment", payment_status = "paid", customer, amount_subtotal = 8000, amount_total = 9197, total_details = new { amount_tax = 1198 }, metadata = new Dictionary<string, string> { ["kind"] = "shop" } });
+            else await NoticeAsync("invoice.paid", Invoice(source, customer, 9197, "subscription_create", tax: 1198));
+        }
+        Refunded("ch_" + tag, source, customer, 9197, 3000);
+        var before = await ViewAsync(admin);
+        await NoticeAsync("charge.refunded", Charge("ch_" + tag, customer));
+        Assert.All(new[] { "premium", "shop" }, j => Assert.Equal(new int[6], Change(before, ViewAsync(admin).Result, j))); // no money back without the money
+        await Sale();
+        await Sale();
+        factory.Billing.SetRefunded("ch_" + tag, 9197);
+        await NoticeAsync("charge.refunded", Charge("ch_" + tag, customer));
+        var after = await ViewAsync(admin);
+        Assert.Equal([0, 0, 1, 7999, 7999, 0], Change(before, after, k));
+        Assert.Equal(new int[6], Change(before, after, shop ? "premium" : "shop"));
+    }
+
+    [Fact]
+    public async Task Refund_notices_at_the_same_time_end_on_stripes_total_and_give_back_exactly_the_tax()
+    {
+        var admin = await AdminAsync();
+        var (_, customer, _) = await MemberAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var before = await ViewAsync(admin);
+        await NoticeAsync("invoice.paid", Invoice("in_" + tag, customer, 9197, "subscription_create", tax: 1198));
+        Refunded("ch_" + tag, "in_" + tag, customer, 9197, 0);
+        // Seven parts, each told while the previous ones are still being written.
+        var notices = new List<Task>();
+        foreach (var total in new long[] { 333, 1000, 2111, 4444, 5555, 7777, 9197 })
+        {
+            factory.Billing.SetRefunded("ch_" + tag, total);
+            notices.Add(NoticeAsync("charge.refunded", Charge("ch_" + tag, customer)));
+            notices.Add(NoticeAsync("refund.updated", new { id = "re_" + total, @object = "refund", charge = "ch_" + tag }));
+            await Task.Delay(5);
+        }
+        await Task.WhenAll(notices);
+        Assert.Equal([0, 0, 1, 7999, 7999, 0], Change(before, await ViewAsync(admin), "premium"));
+        await DbAsync(async db => Assert.Equal(1198, await db.CommerceEvents.Where(e => e.Payment == "ch_" + tag).SumAsync(e => e.TaxCents)));
+    }
+
+    [Fact]
+    public async Task Only_what_an_invoice_says_it_is()
+    {
+        var admin = await AdminAsync();
+        var (_, customer, _) = await MemberAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var before = await ViewAsync(admin);
+        // Made by hand in the dashboard for a known customer: neither Premium nor the shop, paid or not.
+        await NoticeAsync("invoice.paid", Invoice("in_m" + tag, customer, 5000, "manual"));
+        await NoticeAsync("invoice.payment_failed", Invoice("in_m2" + tag, customer, 0, "manual"));
+        // A one-click order declined belongs to the shop.
+        await NoticeAsync("invoice.payment_failed", Invoice("in_q" + tag, customer, 0, "manual", shop: true));
+        var after = await ViewAsync(admin);
+        Assert.Equal(new int[6], Change(before, after, "premium"));
+        Assert.Equal([0, 0, 0, 0, 0, 1], Change(before, after, "shop"));
+    }
+
+    [Fact]
+    public async Task A_one_click_order_is_not_the_cart_left_the_day_before()
+    {
+        var admin = await AdminAsync();
+        var (_, customer, id) = await MemberAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var before = await ViewAsync(admin);
+        await DbAsync(db => Start(db, "cs_l" + tag, id, true, null));
+        await NoticeAsync("invoice.paid", Invoice("in_c" + tag, customer, 3000, "manual", shop: true));
+        Assert.Equal([1, 0, 1, 3000, 0, 0], Change(before, await ViewAsync(admin), "shop"));
+    }
+
+    [Fact]
+    public async Task A_pros_purchases_stay_out_after_their_account_is_gone()
+    {
+        var admin = await AdminAsync();
+        var (_, customer, id) = await MemberAsync();
+        await DbAsync(async db =>
+        {
+            var role = await db.Roles.SingleAsync(r => r.Name == "pro");
+            db.UserRoles.Add(new() { UserId = id, RoleId = role.Id });
+            await db.SaveChangesAsync();
+        });
+        var before = await ViewAsync(admin);
+        await NoticeAsync("invoice.paid", Invoice($"in_{Guid.NewGuid():N}", customer, 7999, "subscription_create"));
+        Assert.Equal(new int[6], Change(before, await ViewAsync(admin), "premium"));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/members/{id}")).StatusCode);
+        Assert.Equal(new int[6], Change(before, await ViewAsync(admin), "premium"));
+    }
+
+    [Fact]
+    public async Task Going_live_leaves_the_sandbox_behind()
+    {
+        var (_, customer, id) = await MemberAsync();
+        await DbAsync(db => Start(db, $"cs_{Guid.NewGuid():N}", id, false, "yearly"));
+        await NoticeAsync("customer.subscription.created", Sub(factory.Billing.AddSubscription(customer, $"sub_{Guid.NewGuid():N}")));
+        await NoticeAsync("invoice.paid", Invoice($"in_{Guid.NewGuid():N}", customer, 7999, "subscription_create"));
+        Assert.True((await ViewAsync(await AdminAsync())).GetProperty("mrr").GetDecimal() > 0);
+
+        // The same database, with a live key.
+        using var live = factory.WithWebHostBuilder(b => b.UseSetting("Stripe:SecretKey", "sk_live_fake_never_called"));
+        var admin = live.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        var v = await ViewAsync(admin);
+        Assert.False(v.GetProperty("testMode").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, v.GetProperty("since").ValueKind);
+        Assert.Equal(0, v.GetProperty("mrr").GetDecimal());
+        Assert.Equal(new int[6], Journey(v, "premium"));
+        Assert.Equal(new int[6], Journey(v, "shop"));
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard")).GetProperty("premium").GetProperty("mrr").GetDecimal());
+        Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>("/api/admin/funnel?days=30")).GetProperty("checkout").GetInt32());
     }
 }

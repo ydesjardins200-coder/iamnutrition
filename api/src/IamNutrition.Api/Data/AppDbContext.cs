@@ -323,6 +323,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Name).HasMaxLength(40);
             e.Property(x => x.Source).HasMaxLength(100);
             e.Property(x => x.Plan).HasMaxLength(12);
+            e.Property(x => x.Payment).HasMaxLength(100);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
         });
 

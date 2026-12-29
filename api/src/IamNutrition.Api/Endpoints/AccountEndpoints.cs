@@ -166,13 +166,16 @@ public static class AccountEndpoints
             if (user is null) return Results.Unauthorized();
             if (!await users.CheckPasswordAsync(user, r.Password ?? ""))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["Mot de passe incorrect."] });
-            var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == user.Id);
-            if (sub is not null && sub.IsPremium(clock.GetUtcNow()) && !sub.CancelAtPeriodEnd)
-                return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
-            if (!await StopUnpaidAsync(sub, billing, ct))
-                return Results.Problem("On n'a pas pu arrêter ton abonnement chez Stripe. Réessaie dans quelques minutes.", statusCode: 502);
-            await signIn.SignOutAsync();
-            return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+            return await Billing.MemberLock.RunAsync(db, user.Id, async () =>
+            {
+                switch (await ReleaseAsync(db, billing, user.Id, clock.GetUtcNow(), ct))
+                {
+                    case Release.StillPaying: return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
+                    case Release.Unknown: return Results.Problem("On n'a pas pu confirmer que ton abonnement est arrêté chez Stripe. Ton compte n'est pas supprimé. Réessaie dans quelques minutes.", statusCode: 502);
+                }
+                await signIn.SignOutAsync();
+                return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+            }, ct);
         });
 
         var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
@@ -203,22 +206,41 @@ public static class AccountEndpoints
         });
     }
 
+    internal enum Release { Free, StillPaying, Unknown }
+
     /// <summary>
-    /// A subscription with a declined payment gives no access, but Stripe keeps trying the card. Before the account goes, it is
-    /// ended there, or a person without an account could still be charged. False when Stripe did not answer: nothing is deleted.
+    /// Before an account goes, in the member's turn (<see cref="Billing.MemberLock"/>): nothing at Stripe may still charge the person. Stripe
+    /// is asked, not our copy, which can be late by a notice. Open payment pages are closed, an overdue subscription is ended, unpaid
+    /// invoices are voided. StillPaying: a subscription runs and is not set to end. Unknown: Stripe did not confirm, so nothing is deleted.
     /// </summary>
-    internal static async Task<bool> StopUnpaidAsync(Subscription? sub, Billing.IBillingGateway billing, CancellationToken ct)
+    internal static async Task<Release> ReleaseAsync(AppDbContext db, Billing.IBillingGateway billing, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
-        if (sub is not { NeedsPayment: true, StripeSubscriptionId: { Length: > 0 } id }) return true;
-        try { await billing.CancelAsync(id, now: true, ct); return true; }
-        catch (Stripe.StripeException e) { return e.HttpStatusCode == System.Net.HttpStatusCode.NotFound; }
+        var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct);
+        if (sub is null) return Release.Free;
+        // Not a Stripe customer (made by hand for a demonstration): our own copy is all there is.
+        if (!sub.StripeCustomerId.StartsWith("cus_")) return sub.IsPremium(now) && !sub.CancelAtPeriodEnd ? Release.StillPaying : Release.Free;
+        try
+        {
+            await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
+            var ongoing = await billing.OngoingAsync(sub.StripeCustomerId, ct);
+            if (ongoing.FirstOrDefault(s => !Subscription.IsUnpaid(s.Status) && !s.CancelAtPeriodEnd && s.CancelAt is null) is { } running)
+            {
+                await Billing.BillingEndpoints.SyncAsync(db, running); // the page Abonnement shows it, with the button to cancel
+                return Release.StillPaying;
+            }
+            foreach (var overdue in ongoing.Where(s => Subscription.IsUnpaid(s.Status))) await billing.CancelAsync(overdue.Id, now: true, ct);
+            await billing.VoidUnpaidAsync(sub.StripeCustomerId, ct);
+            return (await billing.OngoingAsync(sub.StripeCustomerId, ct)).Any(s => Subscription.IsUnpaid(s.Status)) ? Release.Unknown : Release.Free;
+        }
+        catch (Exception e) when (e is Stripe.StripeException or HttpRequestException) { return Release.Unknown; }
     }
 
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
     internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
     {
-        // A tester's facts go with the account: without their owner, they would read as real sales. A member's amounts stay, without the person.
-        if (user.IsTester) await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteDeleteAsync();
+        // The amounts stay, without the person. Those of a tester, the team or a pro are marked: without their owner they would read as real sales.
+        if (user.IsTester || await db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+            await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.Internal, true));
         // Clients created by a pro (no account of their own) go with the pro's account.
         await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
         if (user.Email is { } email)

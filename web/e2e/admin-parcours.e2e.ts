@@ -50,8 +50,8 @@ test("administration : ventes, Premium et la boutique séparés, montants avant 
   const sales = async () => (await page.request.get("/api/admin/commerce?days=30")).json();
   const before = await sales();
   const tag = Date.now();
-  sql(`insert into "CommerceEvents" ("Id","Key","Name","UserId","Source","Shop","Plan","AmountCents","TaxCents","At")
-       select gen_random_uuid(), x.k || '${tag}', x.n, u."Id", 'src_${tag}', x.s, x.p, x.a, x.t, now()
+  sql(`insert into "CommerceEvents" ("Id","Key","Name","UserId","Source","Shop","Plan","AmountCents","TaxCents","At","Pending","Live","Internal")
+       select gen_random_uuid(), x.k || '${tag}', x.n, u."Id", 'src_${tag}', x.s, x.p, x.a, x.t, now(), false, false, false
        from "AspNetUsers" u, (values ('a','premium_checkout_started',false,'yearly',0,0), ('b','premium_purchase',false,'yearly',9197,1198), ('c','shop_checkout_started',true,null,0,0)) x(k,n,s,p,a,t)
        where u."Email" = '${email}'`);
   const after = await sales();

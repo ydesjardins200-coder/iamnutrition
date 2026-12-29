@@ -39,44 +39,53 @@ public static class BillingEndpoints
         // What the browser needs to show Stripe's payment page inside the app (nothing secret here).
         g.MapGet("/config", (IOptions<StripeOptions> opt) => new BillingConfig(opt.Value.UsablePublishableKey, opt.Value.IsTestMode)).AllowAnonymous();
 
-        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/checkout", async (CheckoutRequest req, HttpContext http, AppDbContext db, IOptions<StripeOptions> opt, IConfiguration config, IStripeClient stripe, IBillingGateway billing, TimeProvider clock, ILoggerFactory lf, CancellationToken ct) =>
         {
             var o = opt.Value;
             var priceId = o.Prices.ForPlan(req.Plan);
             if (priceId is null) return Results.Problem("Forfait inconnu ou non configuré.", statusCode: 400);
 
             var userId = http.User.UserId();
-            var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
-            // The pages left open are closed first, then Stripe is asked: a payment finished in another tab is seen here.
-            await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
-            if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
-
-            var webUrl = WebUrl(config);
-            var inPage = req.Elements || req.Embedded;
-            var session = await new SessionService(stripe).CreateAsync(new SessionCreateOptions
+            // In the member's turn from the first check to the new page: of two requests at once, the second closes the page of the first.
+            return await MemberLock.RunAsync(db, userId, async () =>
             {
-                Mode = "subscription",
-                Customer = sub.StripeCustomerId,
-                ClientReferenceId = userId.ToString(),
-                LineItems = [new() { Price = priceId, Quantity = 1 }],
-                // Inside our page: one return address. Hosted by Stripe: where to come back after paying, or giving up.
-                UiMode = UiMode(req.Elements, req.Embedded),
-                ReturnUrl = inPage ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
-                SuccessUrl = inPage ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
-                CancelUrl = inPage ? null : $"{webUrl}/tarifs?annule=1",
-                Locale = "fr-CA",
-                AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
-                CustomerUpdate = o.AutomaticTax ? new SessionCustomerUpdateOptions { Address = "auto" } : null,
-                BillingAddressCollection = o.AutomaticTax ? "required" : null,
-                // Which duration was chosen: read back if this payment is left unfinished (the reminder leads to the same one).
-                Metadata = new Dictionary<string, string> { ["plan"] = req.Plan },
-                SubscriptionData = new SessionSubscriptionDataOptions
+                if (!await db.Users.AnyAsync(u => u.Id == userId, ct)) return Results.Unauthorized(); // deleted while waiting
+                var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
+                try
                 {
-                    Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
-                },
-            });
-            await Commerce.StartedAsync(db, session.Id, userId, shop: false, req.Plan, clock.GetUtcNow(), ct);
-            return Results.Ok(new CheckoutResponse(session.Url, session.ClientSecret));
+                    // The pages left open are closed first, then Stripe is asked: a payment finished in another tab is seen here.
+                    await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
+                    if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
+                }
+                catch (StripeException) { return Results.Problem("Un paiement est peut-être déjà en cours. Attends une minute, puis réessaie.", statusCode: 502); }
+
+                var webUrl = WebUrl(config);
+                var inPage = req.Elements || req.Embedded;
+                var session = await billing.OpenCheckoutAsync(new SessionCreateOptions
+                {
+                    Mode = "subscription",
+                    Customer = sub.StripeCustomerId,
+                    ClientReferenceId = userId.ToString(),
+                    LineItems = [new() { Price = priceId, Quantity = 1 }],
+                    // Inside our page: one return address. Hosted by Stripe: where to come back after paying, or giving up.
+                    UiMode = UiMode(req.Elements, req.Embedded),
+                    ReturnUrl = inPage ? $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}" : null,
+                    SuccessUrl = inPage ? null : $"{webUrl}/app/abonnement?succes=1&session_id={{CHECKOUT_SESSION_ID}}",
+                    CancelUrl = inPage ? null : $"{webUrl}/tarifs?annule=1",
+                    Locale = "fr-CA",
+                    AutomaticTax = o.AutomaticTax ? new SessionAutomaticTaxOptions { Enabled = true } : null,
+                    CustomerUpdate = o.AutomaticTax ? new SessionCustomerUpdateOptions { Address = "auto" } : null,
+                    BillingAddressCollection = o.AutomaticTax ? "required" : null,
+                    // Which duration was chosen: read back if this payment is left unfinished (the reminder leads to the same one).
+                    Metadata = new Dictionary<string, string> { ["plan"] = req.Plan },
+                    SubscriptionData = new SessionSubscriptionDataOptions
+                    {
+                        Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
+                    },
+                }, ct);
+                await Commerce.StartedAsync(db, session.Id, session.Livemode, userId, shop: false, req.Plan, clock.GetUtcNow(), lf.CreateLogger("Billing.Commerce"), ct);
+                return Results.Ok(new CheckoutResponse(session.Url, session.ClientSecret));
+            }, ct);
         }).RequireAuthorization();
 
         g.MapPost("/portal", async (HttpContext http, AppDbContext db, IConfiguration config, IStripeClient stripe) =>
@@ -119,16 +128,21 @@ public static class BillingEndpoints
             var priceId = o.Prices.ForPlan(req.Plan);
             if (priceId is null) return Results.Problem("Forfait inconnu ou non configuré.", statusCode: 400);
             var userId = http.User.UserId();
-            try
+            return await MemberLock.RunAsync(db, userId, async () =>
             {
-                var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
-                if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
-                var card = await test.UseTestCardAsync(sub.StripeCustomerId, ct);
-                // The webhook brings the same state a moment later; copying it now shows Premium without waiting.
-                await SyncAsync(db, await test.SubscribeAsync(sub.StripeCustomerId, card, priceId, userId, o.AutomaticTax, ct));
-            }
-            catch (StripeException) { return Results.Problem("Stripe n'a pas pu créer l'abonnement de test. Réessaie dans un instant.", statusCode: 502); }
-            return Results.Ok(Status(await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId), o, clock.GetUtcNow()));
+                if (!await db.Users.AnyAsync(u => u.Id == userId, ct)) return Results.Unauthorized();
+                try
+                {
+                    var sub = await GetOrCreateCustomerAsync(db, stripe, userId, http.User.Identity?.Name);
+                    await billing.CloseOpenCheckoutsAsync(sub.StripeCustomerId, ct);
+                    if (await AlreadySubscribedAsync(db, billing, sub, ct) is { } refused) return refused;
+                    var card = await test.UseTestCardAsync(sub.StripeCustomerId, ct);
+                    // The webhook brings the same state a moment later; copying it now shows Premium without waiting.
+                    await SyncAsync(db, await test.SubscribeAsync(sub.StripeCustomerId, card, priceId, userId, o.AutomaticTax, ct));
+                }
+                catch (StripeException) { return Results.Problem("Stripe n'a pas pu créer l'abonnement de test. Réessaie dans un instant.", statusCode: 502); }
+                return Results.Ok(Status(await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId), o, clock.GetUtcNow()));
+            }, ct);
         });
     }
 
@@ -173,7 +187,7 @@ public static class BillingEndpoints
             PreferredLocales = ["fr-CA", "en-CA"],
             Metadata = new Dictionary<string, string> { ["userId"] = userId.ToString() },
         });
-        sub = new Subscription { UserId = userId, StripeCustomerId = customer.Id };
+        sub = new Subscription { UserId = userId, StripeCustomerId = customer.Id, LiveMode = customer.Livemode };
         db.Subscriptions.Add(sub);
         await db.SaveChangesAsync();
         return sub;
@@ -205,13 +219,12 @@ public static class BillingEndpoints
 
         switch (evt.Type)
         {
-            case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId }:
-                // Re-read the subscription to get the full state.
-                if (await billing.SubscriptionAsync(subId) is { } paid) await SyncAsync(db, paid, opt.Value.Prices);
+            case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { SubscriptionId: { } subId } done:
+                if (!await FollowAsync(db, billing, subId, done.CustomerId, done.ClientReferenceId, null, opt.Value.Prices, log)) return Results.StatusCode(503);
                 break;
             // Commission of the pro who referred this member (Admin › Ristournes): subscription invoices and one-click orders…
             case EventTypes.InvoicePaid when evt.Data.Object is Invoice inv:
-                await Commerce.InvoicePaidAsync(db, inv, opt.Value.Prices, evt.Created);
+                if (!await Commerce.InvoicePaidAsync(db, inv, opt.Value.Prices, evt.Created)) return Results.StatusCode(503);
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId,
                     inv.Metadata is { } im && im.TryGetValue("kind", out var k) && k == "shop" ? ReferralKind.Shop : ReferralKind.Subscription,
                     inv.Id, inv.Subtotal, evt.Created);
@@ -221,7 +234,7 @@ public static class BillingEndpoints
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
                 && shopSession.Metadata is { } sm && sm.TryGetValue("kind", out var sk) && sk == "shop":
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
-                await Commerce.ShopPaidAsync(db, shopSession, evt.Created);
+                if (!await Commerce.ShopPaidAsync(db, shopSession, evt.Created)) return Results.StatusCode(503);
                 await NotifyShopAsync(shopSession.Id);
                 break;
             case EventTypes.InvoicePaymentFailed when evt.Data.Object is Invoice declined:
@@ -230,11 +243,11 @@ public static class BillingEndpoints
             // A payment refunded, in full or in part, here or in Stripe's dashboard (or a refund that failed after all): the commission follows.
             case EventTypes.ChargeRefunded when evt.Data.Object is Charge charge:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, charge.Id, clock);
-                await Commerce.RefundedAsync(db, billing, charge.Id, evt.Created);
+                if (!await Commerce.RefundedAsync(db, billing, charge.Id, evt.Livemode, evt.Created)) return Results.StatusCode(503);
                 break;
             case EventTypes.RefundUpdated or EventTypes.RefundFailed when evt.Data.Object is Refund { ChargeId: { Length: > 0 } refunded }:
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.SyncRefundAsync(db, billing, refunded, clock);
-                await Commerce.RefundedAsync(db, billing, refunded, evt.Created);
+                if (!await Commerce.RefundedAsync(db, billing, refunded, evt.Livemode, evt.Created)) return Results.StatusCode(503);
                 break;
             // A payment page or a checkout opened by a member and left: one reminder (see EmailReminders; off until emails are set up).
             case EventTypes.CheckoutSessionExpired when evt.Data.Object is Session expired:
@@ -245,31 +258,53 @@ public static class BillingEndpoints
             case EventTypes.CustomerSubscriptionDeleted:
             case EventTypes.CustomerSubscriptionPaused:
             case EventTypes.CustomerSubscriptionResumed:
-                // Stripe does not deliver its notices in order: an old "active" arriving after "canceled" must not give Premium back.
-                // So the notice only says which subscription to read again.
-                if (evt.Data.Object is Stripe.Subscription s) await SyncAsync(db, await billing.SubscriptionAsync(s.Id) ?? s, opt.Value.Prices);
+                if (evt.Data.Object is Stripe.Subscription s && !await FollowAsync(db, billing, s.Id, s.CustomerId, s.Metadata?.GetValueOrDefault("userId"), s, opt.Value.Prices, log))
+                    return Results.StatusCode(503);
                 break;
         }
         log.LogInformation("Webhook Stripe traité : {Type} {Id}", evt.Type, evt.Id);
         return Results.Ok();
     }
 
-    /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer.</summary>
-    public static async Task SyncAsync(AppDbContext db, Stripe.Subscription s, StripePrices? prices = null)
+    /// <summary>
+    /// Follows a notice about a subscription. Stripe does not deliver them in order (an old "active" can arrive after "canceled"), so
+    /// the notice only says which subscription to read again, in the member's turn: of two notices at once, the last to write is
+    /// the last to have read. False when the member's turn did not come: Stripe sends the notice again.
+    /// </summary>
+    private static async Task<bool> FollowAsync(AppDbContext db, IBillingGateway billing, string subscriptionId, string? customerId, string? userId, Stripe.Subscription? notice, StripePrices prices, ILogger log)
+    {
+        var member = await db.Subscriptions.AsNoTracking().Where(x => x.StripeCustomerId == customerId).Select(x => (Guid?)x.UserId).FirstOrDefaultAsync()
+            ?? (Guid.TryParse(userId, out var id) ? id : null);
+        if (member is null) return true; // not a member's subscription
+        await using var turn = await MemberLock.TakeAsync(db, member.Value);
+        if (turn is null) return false;
+        var now = await billing.SubscriptionAsync(subscriptionId);
+        // Gone from Stripe: only an ending may still be copied from the notice, never an old "active".
+        if (now is null && notice is { Status: "canceled" or "incomplete_expired" }) now = notice;
+        if (now is null) { log.LogWarning("Abonnement {Id} introuvable chez Stripe : avis ignoré", subscriptionId); return true; }
+        if (!await SyncAsync(db, now, prices) && Subscription.IsOngoingStatus(now.Status))
+            log.LogError("Abonnement {Id} encore actif chez Stripe pour un compte supprimé : à annuler dans Stripe", subscriptionId);
+        return true;
+    }
+
+    /// <summary>Copies the Stripe state into our table (idempotent). Looks up by customer. False when the account no longer exists.</summary>
+    public static async Task<bool> SyncAsync(AppDbContext db, Stripe.Subscription s, StripePrices? prices = null)
     {
         var row = await db.Subscriptions.FirstOrDefaultAsync(x => x.StripeCustomerId == s.CustomerId);
         if (row is null)
         {
-            if (!s.Metadata.TryGetValue("userId", out var uid) || !Guid.TryParse(uid, out var userId)) return;
+            if (!s.Metadata.TryGetValue("userId", out var uid) || !Guid.TryParse(uid, out var userId)) return false;
+            // A notice that arrives after the account was deleted must not bring anything back.
+            if (!await db.Users.AnyAsync(u => u.Id == userId)) return false;
             row = new Subscription { UserId = userId, StripeCustomerId = s.CustomerId };
             db.Subscriptions.Add(row);
         }
         // Ignore an older event for a replaced subscription.
         if (row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is "canceled" or "incomplete_expired")
-            return;
+            return true;
         // Another subscription of the same customer replaces the one we follow only if it is paid: an attempt left unpaid never takes Premium away.
         if (row.IsOngoing && row.StripeSubscriptionId is not null && row.StripeSubscriptionId != s.Id && s.Status is not ("active" or "trialing"))
-            return;
+            return true;
 
         var (beforeId, before, wasEnding) = (row.StripeSubscriptionId, row.Status, row.CancelAtPeriodEnd);
         var item = s.Items?.Data?.FirstOrDefault();
@@ -279,8 +314,10 @@ public static class BillingEndpoints
         row.CurrentPeriodEnd = item is null ? null : new DateTimeOffset(DateTime.SpecifyKind(item.CurrentPeriodEnd, DateTimeKind.Utc));
         // Ending on a date (cancel_at) is the same news for the member as ending with the period.
         row.CancelAtPeriodEnd = s.CancelAtPeriodEnd || s.CancelAt is not null;
+        row.LiveMode = s.Livemode;
         row.UpdatedAt = DateTimeOffset.UtcNow;
+        await Commerce.AddChangeAsync(db, beforeId, before, wasEnding, row, prices?.PlanFor(row.StripePriceId));
         await db.SaveChangesAsync();
-        await Commerce.SubscriptionChangedAsync(db, beforeId, before, wasEnding, row, prices?.PlanFor(row.StripePriceId));
+        return true;
     }
 }

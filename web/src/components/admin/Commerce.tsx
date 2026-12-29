@@ -67,7 +67,6 @@ export function Commerce() {
                 <Line k="Annulations demandées" v={nf0.format(c.cancellations)} />
                 <Line k="Annulations reprises" v={nf0.format(c.reactivations)} />
                 <Line k="Abonnements terminés" v={nf0.format(c.expirations)} />
-                <Line k="Paiements refusés" v={nf0.format(c.failedPayments)} />
               </dl>
             </div>
             <p className="mt-3 text-[13px] text-spruce/55">Montants avant taxes. {c.since ? `Compté depuis le ${day(c.since)}.` : "Rien à compter pour l'instant : les ventes s'inscrivent à partir de maintenant."}</p>
@@ -88,6 +87,7 @@ function Journey({ title, j, unit }: { title: string; j: JourneyStats; unit: str
         <Line k="… puis payé" v={`${nf0.format(j.finished)} · ${pct(j.finished, j.started)}`} />
         <Line k="Achats" v={nf0.format(j.purchases)} />
         <Line k="Remboursé" v={formatMoney(j.refundedCents)} />
+        <Line k="Paiements refusés" v={nf0.format(j.failed)} />
       </dl>
     </div>
   );
