@@ -1,0 +1,77 @@
+.t4{font:clamp(17px,1.3vw,21px)/1.48 IamDM,sans-serif;letter-spacing:-.023em}
+.t4 .t-pad{padding:clamp(54px,6vw,106px) var(--edge)}
+.t4 .t-pad p,.t4 .fv-intro p{max-width:30em;margin:16px 0}
+.t4 .t-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:7vw}
+.t4 .t-offers{text-align:center}
+.t4 .t-offers .t-grid{gap:24px;text-align:left;align-items:stretch;max-width:1100px;margin:38px auto 0}
+.t4 article,.t4 .t-panel{background:white;border:1px solid #11342933;padding:clamp(24px,3vw,54px);border-radius:32px;box-shadow:0 18px 52px #12392812}
+.t4 article{display:flex;flex-direction:column}
+.t4 .t-paid{background:linear-gradient(125deg,#10392bfd,#0c3026e8),url(/v7/run.webp) center/cover;color:white}
+.t4 .t-pad h3{font-size:clamp(26px,2.4vw,44px);letter-spacing:-.055em;line-height:1.1;font-weight:700}
+.t4 .t-paid h3:before{content:"✦ ";color:var(--mint)}
+.t4 article strong{font-size:clamp(45px,4.5vw,78px);display:block;letter-spacing:-.06em;line-height:1.2;animation:t-enter .35s both}
+.t4 article small{font-size:18px;letter-spacing:-.03em}
+.t4 article ul{margin:24px 0 32px;display:grid;gap:11px}
+.t4 article li{display:flex;gap:12px}
+.t4 article li:before{content:"✓";font-weight:bold;color:var(--leaf)}
+.t4 .t-paid li:before,.t4 .t-paid span{color:var(--mint)}
+.t4 .t-btn{border:1px solid var(--pine);color:var(--pine);min-height:54px;border-radius:45px;display:grid;place-items:center;font-weight:700;margin-top:auto;padding:10px 15px;text-align:center}
+.t4 .t-paid .t-btn,.t4 .t-btn:hover{background:var(--mint)}
+.t4 .t-btn:hover{transform:translateY(-3px)}
+.t4 .t-options{display:flex;align-items:center;border-radius:30px;padding:4px;border:1px solid #204c3744;margin:18px 0;max-width:450px}
+.t4 .t-options button{flex:1;border-radius:28px;padding:7px 2px;font-size:15px;min-height:42px;font-weight:bold}
+.t4 .t-options [aria-pressed=true]{background:var(--pine);color:white}
+.t4 :is(.t-paid,.t-training) .t-options{border-color:#ffffff88;background:#0e362bac}
+.t4 :is(.t-paid,.t-training) [aria-pressed=true]{background:var(--mint);color:var(--pine)}
+.t4 p.t-terms{font-size:15px;max-width:760px;margin:24px auto;line-height:1.6}
+.t4 details{text-align:left;border-top:1px solid #10372944}
+.t4 summary{font-weight:bold;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:20px 0;list-style:none}
+.t4 summary:after{content:"+";font-size:26px;line-height:1}
+.t4 details[open] summary:after{content:"−"}
+.t4 .t-compare{max-width:1100px;margin:auto;border-bottom:1px solid #10372944}
+.t4 .t-compare table{width:100%;font-size:16px}
+.t4 .t-compare :is(th,td){padding:14px 6px;border-top:1px solid #14392222;overflow-wrap:anywhere}
+.t4 .t-compare tbody th{font-weight:400}
+.t4 .t-meal{background:linear-gradient(90deg,#edf5da00 12%,#edf5dae6 50%,#e5efda 62%),url('/v7/plate.webp') left center/55% auto no-repeat,#e5efda}
+.t4 .t-panel{width:100%;max-width:520px;justify-self:end;background:#ffffffef;backdrop-filter:blur(18px);padding:clamp(24px,2.5vw,40px)}
+.t4 .t-meal .t-panel{max-width:400px}
+.t4 .t-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:14px 0;border-top:1px solid #173d2a24}
+.t4 .t-row small{display:block}
+.t4 button.t-row>span+span{font-size:26px;color:var(--leaf);transition:transform .3s}
+.t4 button.t-row:hover>span+span{transform:rotate(60deg)}
+.t4 .t-link{display:inline-block;font-weight:bold;text-decoration:underline;text-underline-offset:6px;padding:16px 0}
+.t4 .t-training{background:linear-gradient(90deg,#09281fef,transparent 75%),url('/v8/gym.webp') center 15%/cover;color:white}
+.t4 :is(.t-training,.t-end) :is(.fv-label,em){color:var(--mint)}
+.t4 .t-training .t-panel{align-self:end;max-width:390px;background:#102922c9;border-color:#ffffff70}
+.t4 .t-training .t-row{border-color:#ffffff33}
+.t4 .t-training .t-panel small{display:block;margin:12px 0 18px}
+.t4 .t-soon{background:#ffd6b8;color:#432818;display:inline-block;font-size:14px;padding:6px 12px;border-radius:20px;font-weight:bold}
+.t4 .t-progress{background:radial-gradient(ellipse at 22% 45%,#d9efb9,transparent 58%)}
+.t4 .t-bars{display:flex;align-items:end;height:148px;gap:6px;background:repeating-linear-gradient(#15452616 0 1px,transparent 1px 25%)}
+.t4 .t-bars i{flex:1;background:linear-gradient(#aade6a,#216037);border-radius:9px 9px 2px 2px;transition:height .4s}
+.t4 .t-faq{align-items:start;background:#fff}
+.t4 .t-end{text-align:center;color:white;background:linear-gradient(#06292066,#07221ecd),url('/v8/summit.webp') center 45%/cover;padding-block:10vw}
+@keyframes t-enter{from{opacity:0;transform:translateY(9px)}}
+@media(max-width:900px){
+.t4 .t-grid{grid-template-columns:minmax(0,1fr);gap:30px}
+.t4 .t-offers .t-grid{max-width:600px}
+.t4 .t-panel{justify-self:center}
+.t4 .t-meal,.t4 .t-progress{display:flex;flex-direction:column-reverse;align-items:stretch}
+.t4 .t-meal{background:linear-gradient(#edf5da 34%,transparent 80%),url('/v7/plate.webp') center bottom/cover}
+.t4 .t-training{background:linear-gradient(#0b2b21 40%,transparent 67%,#071f19bb),url('/v8/gym.webp') 77% bottom/auto 65% no-repeat,#0b2b21}
+.t4 .t-training .t-panel{margin-top:180px}
+.t4 .t-panel{margin-inline:auto}
+.t4 .t-end{padding-block:80px}
+}
+@media(max-width:530px){
+.t4 .t-options button{font-size:13px}
+.t4 article,.t4 .t-panel{padding:20px;border-radius:24px}
+.t4 .t-compare table{font-size:13px;table-layout:fixed}
+.t4 .t-compare th:first-child{width:44%}
+.t4 .t-compare :is(th,td){padding:12px 3px}
+.t4 .t-pad h2{font-size:clamp(36px,10vw,48px)}
+.t4 .t-paid b span{display:block}
+.t4 .t-training{background-position: center,75% bottom}
+.t4 .t-training .t-panel{margin-top:155px}
+}
+@media(prefers-reduced-motion:reduce){.t4 *{transition:none!important;animation:none!important}}

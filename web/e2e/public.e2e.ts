@@ -232,3 +232,21 @@ test("objectifs : profil, période et semaine d’essai", async ({page})=>{
   await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séances");
   await expectNoOverflow(page);
 });
+
+test("tarifs : les durées, menus et simulations restent reliés",async({page})=>{
+ await page.goto("/tarifs");
+ const clickOption=async(name:string)=>page.getByRole("button",{name,exact:true}).click();
+ await clickOption("6 mois");
+ await expect(page.locator(".t-paid")).toContainText("49,99");
+ await clickOption("1 mois");
+ await expect(page.locator(".t-paid")).toContainText("9,99");
+ await clickOption("Remplacer le repas · Dîner");
+ await expect(page.locator(".t-meal")).toContainText("Wrap au poulet");
+ await clickOption("Maison");
+ await clickOption("4 jours");
+ await clickOption("30 min");
+ await clickOption("8 semaines");
+ await expect(page.locator(".t-progress")).toContainText("32 séances · 16 h");
+ await page.getByText("Comparer toutes les fonctionnalités").click();
+ await expectNoOverflow(page);
+});
