@@ -55,7 +55,7 @@ export function JournalDemo({ meal, setMeal }: { meal: F[]; setMeal: React.Dispa
       <div className="mt-auto rounded-2xl bg-spruce p-3 text-white">
         <div className="flex items-baseline justify-between">
           <span className="text-[10px] text-sprout/80">Ton dîner · {meal.length} aliment{meal.length > 1 ? "s" : ""}</span>
-          <button type="button" onClick={() => setMeal([])} className="text-[10px] text-sprout/70 underline hover:text-white">Vider</button>
+          <button type="button" onClick={() => setMeal([])} className="-my-3 -mr-3 px-4 py-3.5 text-[11px] text-sprout/80 underline hover:text-white">Vider</button>
         </div>
         <div key={meal.length} className="fx-pop font-display text-xl font-bold tabular-nums">{nf0.format(t.k)} kcal</div>
         <div className="mt-1.5 grid grid-cols-3 gap-1 text-[9px] text-white/80">

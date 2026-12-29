@@ -124,7 +124,7 @@ export function ProPage() {
               </details>
             ))}
           </div>
-          <p className="mt-5 text-sm text-spruce/65">Tu cherches l&apos;app pour toi-même? <Link href="/fonctionnalites" className="font-semibold text-spruce underline">Voir les fonctionnalités</Link> ou <Link href="/calculateur" className="font-semibold text-spruce underline">calculer tes besoins</Link>.</p>
+          <p className="mt-5 text-sm text-spruce/65">Tu cherches l&apos;app pour toi-même? <Link href="/nutrition" className="font-semibold text-spruce underline">Voir les fonctionnalités</Link> ou <Link href="/calculateur" className="font-semibold text-spruce underline">calculer tes besoins</Link>.</p>
         </Reveal>
       </section>
     </div>

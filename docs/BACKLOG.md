@@ -1,8 +1,9 @@
 # À faire : I AM NUTRITION
 
-Mis à jour le 28 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
+Mis à jour le 29 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
 tenue à jour par Claude dans le projet Claude de Yan (`specs/todo.md`).
 
+Audit Premium et conversion (29 décembre) : `docs/handoff/PREMIUM-CONVERSION-AUDIT.md`.
 Ce qui est déjà fait : `docs/CHANGELOG.md`. Les règles de travail : `AGENTS.md`.
 
 ## 1. Travail des assistants
@@ -22,6 +23,17 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
+| B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
+| B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
+| B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Plus tard (P2) | Le contenu attend Dom. |
+| B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Partagé | À faire (P1) | Après B-26. |
+| B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude (logique), ChatGPT (visuel) | À faire (P1) | |
+| B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
+| B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
+| B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | À faire (P0) | Après B-22. |
+| B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | En cours (P0) | Après B-21. À relire par ChatGPT (paiements). |
+| B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | PR #156, attend la relecture de ChatGPT (P0) | Trouvé dans l'audit Premium. |
+| B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
 | B-17 | Recherche d'aliments : classer aussi selon ce que les membres notent le plus | Libre | À faire, quand il y aura des données | Un compte par aliment, sans donnée personnelle. Réglerait « lait », où le lait 2 % arrive après le lait de poule. |

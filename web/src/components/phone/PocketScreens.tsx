@@ -176,7 +176,7 @@ export function HabitsScreen({ demo }: { demo?: { on: boolean[]; setOn: Dispatch
       <div className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-spruce/5">
         <Ring value={n} max={HABITS.length}><span className="font-display text-base font-bold">{n}/{HABITS.length}</span></Ring>
         <div>
-          <div className="font-display text-[15px] font-bold">{perfect ? "Journée parfaite!" : "Continue comme ça"}</div>
+          <div className="font-display text-[15px] font-bold">{perfect ? "Journée parfaite!" : n ? "Continue comme ça" : "À toi de jouer"}</div>
           <div className="text-[10px] text-spruce/70">Série : <b className="text-spruce">{perfect ? 7 : 6} jours</b></div>
         </div>
       </div>
@@ -280,7 +280,7 @@ export function ExerciseScreen({ demo }: { demo?: { mins: Record<string, number>
           </div>
         ))}
       </div>
-      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="mt-auto text-center text-[10px] font-semibold text-spruce/70 hover:text-spruce">Réinitialiser</button>}
+      {rows.length > 0 && <button type="button" onClick={() => setMins({})} className="-mb-2 mt-auto py-3.5 text-center text-[11px] font-semibold text-spruce/70 hover:text-spruce">Réinitialiser</button>}
     </BrandPhone>
   );
 }
@@ -296,18 +296,18 @@ const APPS = [
 export function IntegrationsScreen() {
   const [asked, setAsked] = useState<string | null>(null);
   return (
-    <BrandPhone title="Intégrations" subtitle="Connexions prévues" tab="profile">
+    <BrandPhone title="Intégrations" subtitle="Connexions à l’étude" tab="profile">
       {APPS.map((a) => (
         <button key={a.n} type="button" onClick={() => setAsked(a.n)}
           className={`flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-left ring-1 transition ${asked === a.n ? "ring-leaf/50" : "ring-spruce/5 hover:ring-leaf/30"}`}>
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold text-white" style={{ background: a.c }}>{a.n[0]}</span>
           <span className="min-w-0 flex-1"><span className="block font-semibold">{a.n}</span><span className="block truncate text-[9px] text-spruce/70">{a.d}</span></span>
-          <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-[9px] font-semibold text-[#7a4c0c]">Bientôt</span>
+          <span className="rounded-full bg-[#fcefd6] px-2 py-0.5 text-[9px] font-semibold text-[#7a4c0c]">À l’étude</span>
         </button>
       ))}
       {asked && (
         <div key={asked} className="fx-rise rounded-2xl bg-spruce p-3 text-[11px] text-white">
-          <b>{asked}</b> arrive bientôt. Tes pas, ton sommeil et tes entraînements se synchroniseront automatiquement.
+          La connexion à <b>{asked}</b> est à l’étude. Pour le moment, ajoute tes activités à la main.
         </div>
       )}
       <div className="mt-auto text-center text-[9px] text-spruce/70">Apple Santé n&apos;est pas accessible à partir d&apos;une application web.</div>

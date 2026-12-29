@@ -1,30 +1,27 @@
 // Site content shared between pages (home, pricing, features).
 
 export const FREE_FEATURES = [
-  "Calcul de tes calories, protéines, glucides, lipides, eau et fibres",
-  "Journal alimentaire : recherche, scan du code-barres, tes aliments et recettes",
-  "Exercices expliqués et séance du jour",
-  "Suivi du poids, de l'eau et des habitudes",
-  "Bilan de la semaine et rappels sur ton téléphone",
+  "Calcul de tes besoins et de tes macros",
+  "Journal alimentaire et scan de codes-barres",
+  "Tes aliments et tes recettes",
+  "Activités et calories dépensées",
+  "Créer tes propres plans d’entraînement",
+  "Suivi du poids, de l’eau et des habitudes",
+  "Bilan de la semaine",
 ];
 
-/** Premium benefits with their real status: `soon` = not delivered yet, always shown as such. */
 export const PREMIUM_LIST: { label: string; soon?: boolean }[] = [
-  { label: "Plan de repas hebdomadaire personnalisé, avec liste d'épicerie" },
-  { label: "Plans types préparés par I AM NUTRITION, ajustés à tes cibles" },
-  { label: "Programmes d'entraînement de l'équipe" },
-  { label: "Vitamines et minéraux dans ton bilan de la semaine" },
-  { label: "Analyses avancées de tes progrès", soon: true },
-  { label: "Recettes exclusives", soon: true },
-  { label: "Coaching personnalisé par IA", soon: true },
-  { label: "Défis et contenu exclusif", soon: true },
+  { label: "Création de ton menu de la semaine" },
+  { label: "Liste d’épicerie tirée de ton menu" },
+  { label: "Plans types ajustés à tes cibles" },
+  { label: "Vitamines et minéraux dans ton bilan" },
 ];
 export const PREMIUM_FEATURES = PREMIUM_LIST.map((p) => p.label);
 
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Est-ce que c'est gratuit?",
-    a: "Le calcul de tes besoins, le journal alimentaire (avec le scan du code-barres et tes recettes), le suivi de ton poids et ton bilan de la semaine sont gratuits. Premium ajoute le plan de repas hebdomadaire avec liste d'épicerie et les plans types préparés par I AM NUTRITION, à partir de 6,67 $ par mois. Les analyses avancées, les recettes exclusives, le coaching et les défis arrivent ensuite.",
+    a: "Oui. Tu peux noter tes repas, créer tes plans d’entraînement et suivre tes progrès gratuitement. Avec Premium, tu peux aussi composer tes menus ou partir d’un plan type ajusté à tes cibles. Ta liste d’épicerie se fait à partir de ton menu.",
   },
   {
     q: "Sur quoi reposent les calculs?",
@@ -36,7 +33,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Est-ce que ça se connecte à ma montre?",
-    a: "Les connexions à Garmin, Fitbit, Strava et Oura sont prévues. Apple Santé n'est pas accessible à partir d'une application web, donc il ne sera pas offert pour l'instant.",
+    a: "Pas pour l'instant. On étudie les connexions possibles, en commençant par Strava. En attendant, tu ajoutes tes activités à la main. Apple Santé n'est pas accessible à partir d'une application web, donc il ne sera pas offert pour l'instant.",
   },
   {
     q: "Qu'arrive-t-il à mes données?",

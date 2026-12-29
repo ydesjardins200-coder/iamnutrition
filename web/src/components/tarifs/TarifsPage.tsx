@@ -7,51 +7,28 @@ import { useState, useEffect } from "react";
 import { track } from "@/lib/measure";
 import { PLANS } from "@/lib/format";
 import { useCheckout } from "@/lib/useCheckout";
-import type { Status } from "../marketing/Blocks";
+import { FREE_FEATURES, PREMIUM_LIST } from "@/lib/content";
 import { StickyCta } from "../marketing/PhotoHero";
 import "../features/features-v5.css";
 import "./tarifs.css";
 
 const Atlas = dynamic(()=>import("../features/MuscleExplorer").then(m=>m.MuscleExplorer),{ssr:false});
 
-/** Premium benefits (same list as lib/content PREMIUM_FEATURES) with real availability. */
-const PREMIUM: { label: string; status: Status; icon: string }[] = [
-  { label: "Plan de repas hebdomadaire et liste d'épicerie", status: "dispo", icon: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" },
-  { label: "Plans types préparés par I AM NUTRITION, ajustés à tes cibles", status: "dispo", icon: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 12h3M8 16h6" },
-  { label: "Programmes d'entraînement de l'équipe", status: "dispo", icon: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" },
-  { label: "Vitamines et minéraux dans ton bilan de la semaine", status: "dispo", icon: "M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7ZM7 10l7 7" },
-  { label: "Analyses avancées de tes progrès", status: "dev", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
-  { label: "Recettes exclusives", status: "dev", icon: "M5 11h14a7 7 0 0 1-14 0ZM9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3" },
-  { label: "Coaching personnalisé par IA", status: "venir", icon: "M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z" },
-  { label: "Défis et contenu exclusif", status: "venir", icon: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0ZM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" },
-  { label: "Support prioritaire", status: "venir", icon: "M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-1L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5Z" },
-];
-
-/** Gratuit vs Premium comparison (real status). */
-const COMPARE: { label: string; free: boolean; status: Status }[] = [
-  { label: "Calcul de tes calories, protéines, glucides, lipides, eau et fibres", free: true, status: "dispo" },
-  { label: "Recherche parmi plus de 1 100 aliments de Santé Canada", free: true, status: "dispo" },
-  { label: "Dépense selon ton activité", free: true, status: "dispo" },
-  { label: "Journal alimentaire, copie d'un repas en un geste", free: true, status: "dispo" },
-  { label: "Scan du code-barres des produits emballés", free: true, status: "dispo" },
-  { label: "Tes propres aliments et recettes, valeurs calculées par portion", free: true, status: "dispo" },
-  { label: "Suivi du poids, de l'eau et des habitudes", free: true, status: "dispo" },
-  { label: "Bilan de la semaine", free: true, status: "dispo" },
-  { label: "Rappels sur ton téléphone (app installable)", free: true, status: "dispo" },
-  {label:"Créer tes propres plans d’entraînement",free:false,status:"dispo"},
-  ...PREMIUM.filter((p) => p.label !== "Support prioritaire").map((p) => ({ label: p.label, free: false, status: p.status })),
-  { label: "Support prioritaire", free: false, status: "venir" },
+const paidFeatures = PREMIUM_LIST.filter(p => !p.soon).map(p => p.label);
+const COMPARE = [
+  ...FREE_FEATURES.map(label => ({ label, free: true })),
+  ...paidFeatures.map(label => ({ label, free: false })),
 ];
 
 const FAQ = [
   { q: "Que puis-je faire gratuitement?", a: "Calcule tes besoins, note tes repas, scanne tes produits et consulte ton bilan hebdomadaire. Aucune carte de crédit n’est requise." },
-  { q: "Qu’est-ce que Premium ajoute pour l’entraînement?", a: "Tu peux créer tes propres plans et accéder aux programmes Premium de l’équipe. La génération automatique d’un programme sur mesure reste une démonstration." },
+  { q: "Qu’est-ce que Premium ajoute pour l’entraînement?", a: "Tu peux créer et suivre tes propres plans gratuitement. Certains programmes sont aussi gratuits. Premium te donne accès à ceux qui portent la mention Premium." },
   { q: "Est-ce que je peux annuler mon abonnement?", a: "Oui, en tout temps, à partir de la page Abonnement de ton compte. Ton accès Premium reste actif jusqu'à la fin de la période déjà payée." },
   { q: "Que se passe-t-il à la fin de ma période?", a: "L'abonnement se renouvelle automatiquement pour la même durée, au prix alors en vigueur. Nous t'avisons de tout changement de prix à l'avance. Si tu as annulé, ton compte revient au forfait Gratuit." },
   { q: "Les taxes sont-elles incluses?", a: "Non. Les prix sont en dollars canadiens, taxes en sus (TPS et TVQ au Québec). Le total avec taxes s'affiche avant de payer." },
   { q: "Quelles méthodes de paiement sont acceptées?", a: "Les cartes de crédit, sur la page de paiement sécurisée de Stripe. Nous ne conservons pas tes numéros de carte." },
   { q: "Puis-je changer de forfait plus tard?", a: "Tu gères ton abonnement à partir de la page Abonnement, qui ouvre le portail sécurisé de Stripe. Tu peux aussi annuler, puis choisir un autre forfait à la fin de ta période." },
-  { q: "Quelles fonctionnalités sont disponibles maintenant?", a: "Le calcul de tes besoins, le journal alimentaire avec le scan du code-barres, tes aliments et recettes, le suivi du poids, de l'eau et des habitudes, le bilan de la semaine et les rappels sont disponibles. Avec Premium : les plans de repas, la liste d’épicerie, les programmes d’entraînement de l’équipe et le bilan des vitamines et minéraux. Les analyses avancées, les recettes exclusives et le coaching sont en développement : leur statut est indiqué sur cette page." },
+  { q: "Quelles fonctionnalités sont disponibles maintenant?", a: "Tu peux noter tes repas et tes activités, créer tes plans d’entraînement et consulter ton bilan gratuitement. Avec Premium, compose tes menus ou pars d’un plan type ajusté à tes cibles. Ta liste d’épicerie se prépare à partir de tes repas, et ton bilan inclut tes vitamines et minéraux." },
 ];
 
 
@@ -78,14 +55,14 @@ function Offers(){
    <article><h3>Gratuit</h3>
     <p>Pour noter tes repas et suivre tes progrès.</p>
     <strong>0 $</strong><b>Sans carte de crédit</b>
-    <ul><li>Calcul de tes besoins</li><li>Journal alimentaire et scan</li><li>Estimation de ta dépense physique</li><li>Suivi du poids, de l’eau et des habitudes</li><li>Bilan de la semaine</li></ul>
+    <ul>{FREE_FEATURES.map(label => <li key={label}>{label}</li>)}</ul>
     <Link className="t-btn" href="/inscription">Commencer gratuitement</Link>
    </article>
    <article className="t-paid"><h3>Premium</h3>
     <Options label="Durée de facturation" values={PLANS.map(p=>p.label)} index={term} change={i=>{if(!busy){setTerm(i);track("pricing_duration_change",{forfait:PLANS[i].id})}}}/>
     <div aria-live="polite"><strong key={term}>{plan.price} <small>/ {plan.label}</small></strong>
      <b>{plan.perMonth} {saving>0&&<span> · Économise {saving} %</span>}</b></div>
-    <ul><li>Tout le forfait Gratuit</li><li>Menus et liste d’épicerie</li><li>Plans types adaptés à tes cibles</li><li>Tes plans et les programmes Premium</li><li>Bilan des vitamines et minéraux</li></ul>
+    <ul><li>Tout le forfait Gratuit</li>{paidFeatures.map(label => <li key={label}>{label}</li>)}</ul>
     <small className="t-bill" aria-live="polite">{plan.price} {plan.months===1?"par mois":"tous les "+plan.label}{saving>0?" · "+((monthly.cents*plan.months-plan.cents)/100).toFixed(2).replace(".",",")+" $ de moins qu’au mois":""}</small>
     <button className="t-btn" disabled={busy!==null} onClick={()=>choose(plan.id)}>{busy?"Ouverture du paiement…":"Choisir "+plan.label+" de Premium"}</button>
    </article>
@@ -94,7 +71,7 @@ function Offers(){
   <p className="t-terms">Prix en dollars canadiens, taxes en sus. Le montant complet est facturé pour la durée choisie. Renouvellement automatique, annulable en tout temps. Économies calculées par rapport au tarif mensuel.</p>
   <details className="t-compare"><summary>Comparer toutes les fonctionnalités</summary>
     <table><thead><tr><th>Fonctionnalité</th><th>Gratuit</th><th>Premium</th></tr></thead>
-     <tbody>{COMPARE.map(p=><tr key={p.label}><th scope="row">{p.label}</th><td>{p.free?"Oui":"—"}</td><td>{p.status==="dispo"?"Oui":p.status==="dev"?"En développement":"À venir"}</td></tr>)}</tbody>
+     <tbody>{COMPARE.map(p=><tr key={p.label}><th scope="row">{p.label}</th><td>{p.free?"Oui":"—"}</td><td>Oui</td></tr>)}</tbody>
     </table>
   </details>
  </section>;
@@ -126,8 +103,8 @@ function WeekPreview(){
    <small>Menu fictif · ↻ pour essayer un autre plat</small>
   </div>
   <div><div className="fv-label">01 / Nutrition · Premium</div>
-   <h2>Tes repas,<br/><em>déjà planifiés.</em></h2>
-   <p>Pars d’un plan de l’équipe, ajuste tes repas à tes goûts et retrouve les ingrédients dans ta liste d’épicerie.</p>
+   <h2>Compose ton<br/><em>menu.</em></h2>
+   <p>Choisis tes repas ou pars d’un plan type ajusté à tes cibles. Ta liste d’épicerie se prépare à partir de ton menu.</p>
    <Link href="/nutrition" className="t-link">Explorer la nutrition ↗</Link>
   </div>
  </section>
@@ -146,9 +123,9 @@ function Training({meals,day,setDay}:Preview){
  return <>
   <section className="t-pad t-grid t-training">
    <div><div className="fv-label">02 / Entraînement</div>
-    <h2>Ta séance,<br/><em>sur mesure.</em></h2>
-    <p>Premium inclut les programmes de l’équipe. Essaie ici un aperçu du futur planificateur.</p>
-    <small className="t-soon">Plan sur mesure à venir · Non inclus</small>
+    <h2>Tes séances,<br/><em>à ton rythme.</em></h2>
+    <p>Crée ton propre plan d’entraînement gratuitement. Ici, essaie différents horaires pour voir combien de temps tu consacrerais à tes séances.</p>
+    <small className="t-soon">Simulation seulement · Rien n’est enregistré</small>
     <Options label="Lieu" values={["Maison","Gym"]} index={place} change={setPlace}/>
     <Options label="Durée par séance" values={["15 min","30 min","45 min","60 min"]} index={length} change={setLength}/>
     <Options label="Fréquence par semaine" values={["2 jours","3 jours","4 jours","5 jours"]} index={frequency} change={setFrequency}/>
@@ -187,7 +164,7 @@ function ProgressDemo({meals,day,setDay,selected,moves,minutes}:Preview & {selec
   </div>
   <div><div className="fv-label">03 / Progression</div><h2>Tout se <em>rejoint.</em></h2>
    <p>Retrouve les repas et les séances que tu viens de choisir. Le point sous chaque jour indique une séance prévue.</p><p>Ton bilan hebdomadaire est gratuit. Avec Premium, tu peux aussi suivre tes apports en vitamines et minéraux.</p>
-   <small className="t-soon">Analyses avancées à venir · Non incluses</small><br/>
+
    <a className="fv-btn" href="#forfaits">Revoir les forfaits ↑</a>
   </div>
  </section>;
@@ -198,8 +175,8 @@ export function TarifsPage({notice}:{notice?:React.ReactNode}){
   <section className="fv-hero">
    <Image src="/v5/trail.webp" alt="" fill priority unoptimized className="fv-cover"/>
    <div className="fv-intro"><div className="fv-label">Tarifs</div>
-    <h1>Ta semaine,<br/><em>déjà organisée.</em></h1>
-    <p>Note tes repas gratuitement. Avec Premium, prépare tes menus et choisis un programme d’entraînement.</p>
+    <h1>Ta semaine,<br/><em>à ta façon.</em></h1>
+    <p>Note tes repas et planifie tes entraînements gratuitement. Avec Premium, compose tes menus et obtiens ta liste d’épicerie.</p>
     <div className="t-choices"><Link className="fv-btn" href="/inscription">Commencer gratuitement</Link><a className="t-link" href="#forfaits">Voir les forfaits ↓</a></div>
     {notice}
    </div>

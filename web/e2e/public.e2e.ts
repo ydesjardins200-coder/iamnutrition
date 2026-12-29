@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoOverflow } from "./helpers";
 
 test.describe("Site public", () => {
-  for (const path of ["/", "/nutrition", "/exercice", "/objectifs", "/fonctionnalites", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
+  for (const path of ["/", "/nutrition", "/exercice", "/objectifs", "/tarifs", "/professionnels", "/boutique", "/calculateur", "/connexion", "/inscription",
     "/guides/calories-par-jour", "/guides/proteines-par-jour", "/guides/calculer-ses-macros"]) {
     test(`${path} s'affiche sans débordement`, async ({ page }) => {
       const res = await page.goto(path);
@@ -179,10 +179,10 @@ test.describe("Site public", () => {
 
 test("tablette paysage : chaque téléphone reste à côté de son texte", async ({ page }) => {
   await page.setViewportSize({ width: 1210, height: 740 });
-  for (const path of ["/nutrition", "/exercice", "/fonctionnalites"]) {
+  for (const path of ["/nutrition", "/exercice"]) {
     await page.goto(path);
     const stories = page.locator(".fv-story");
-    await expect(stories).toHaveCount(path === "/nutrition" ? 3 : path === "/exercice" ? 2 : 4);
+    await expect(stories).toHaveCount(path === "/nutrition" ? 3 : 2);
     await page.evaluate(() => document.fonts.ready.then(() => true));
     for (const story of await stories.all()) {
       const copy = await story.locator(".fv-copy").boundingBox();
@@ -229,7 +229,7 @@ test("objectifs : profil, période et semaine d’essai", async ({page})=>{
   await page.getByRole("button",{name:"8 semaines",exact:true}).click();
   await expect(page.locator(".og-preview")).toContainText("24 h d’activité en 32 séances");
   await page.getByRole("button",{name:"Effacer les jours"}).click();
-  await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séances");
+  await expect(page.locator(".og-preview")).toContainText("0 min d’activité en 0 séance et");
   await expectNoOverflow(page);
 });
 
@@ -249,5 +249,13 @@ test("tarifs : les durées, menus et simulations restent reliés",async({page})=
  await expect(page.locator(".t-progress")).toContainText("32 séances · 16 h");
  await expect(page.locator(".t-review")).toContainText("Wrap au poulet");
  await page.getByText("Comparer toutes les fonctionnalités").click();
+ const comparison = page.locator(".t-compare");
+ const ownPlan = comparison.getByRole("row", { name: /Créer tes propres plans d’entraînement/ });
+ await expect(ownPlan.getByRole("cell")).toHaveText(["Oui", "Oui"]);
+ await expect(comparison.getByRole("row", { name: /Liste d’épicerie/ }).getByRole("cell")).toHaveText(["—", "Oui"]);
+ await expect(page.locator(".t4")).not.toContainText(/rappels|analyses avancées|coaching personnalisé|recettes exclusives/i);
+ await expect(page.locator(".t4 a[href='/fonctionnalites']")).toHaveCount(0);
+ await page.getByText("Qu’est-ce que Premium ajoute pour l’entraînement?").click();
+ await expect(page.locator(".t-faq")).toContainText("tes propres plans gratuitement");
  await expectNoOverflow(page);
 });
