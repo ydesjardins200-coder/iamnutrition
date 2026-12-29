@@ -35,12 +35,12 @@ public sealed class OverdueSubscriptionTests(ApiFactory factory) : IClassFixture
         return s;
     }
 
-    private async Task NoticeAsync(string type, string id, string customer, string status)
+    private async Task NoticeAsync(string type, string id, string customer, string status, Guid? userId = null)
     {
         var payload = JsonSerializer.Serialize(new
         {
             id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type, livemode = false, pending_webhooks = 1,
-            data = new { @object = new { id, @object = "subscription", customer, status, cancel_at_period_end = false, metadata = new Dictionary<string, string>() } },
+            data = new { @object = new { id, @object = "subscription", customer, status, cancel_at_period_end = false, metadata = userId is { } u ? new Dictionary<string, string> { ["userId"] = u.ToString() } : new() } },
         });
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var sig = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(ApiFactory.WebhookSecret), Encoding.UTF8.GetBytes($"{ts}.{payload}"))).ToLowerInvariant();
@@ -59,10 +59,11 @@ public sealed class OverdueSubscriptionTests(ApiFactory factory) : IClassFixture
         var (c, _, customer, _) = await MemberAsync();
         // Our copy knows nothing yet: only Stripe says the subscription is overdue.
         var sub = Add(customer, unpaid);
+        factory.Billing.AddPage(customer, "subscription");
         var res = await c.PostAsJsonAsync("/api/billing/checkout", new { plan = "yearly", elements = true });
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
         Assert.Contains("Mets ta carte", await res.Content.ReadAsStringAsync());
-        Assert.Contains(customer, factory.Billing.Closed); // payment pages left open in another tab are closed first
+        Assert.Empty(factory.Billing.OpenPages(customer)); // payment pages left open in another tab are closed first
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync("/api/billing/test/subscribe", new { plan = "yearly" })).StatusCode);
 
         var status = await StatusAsync(c);
@@ -144,5 +145,104 @@ public sealed class OverdueSubscriptionTests(ApiFactory factory) : IClassFixture
         Assert.Equal("canceled", sub.Status);
         using var scope = factory.Services.CreateScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AnyAsync(u => u.Id == userId));
+    }
+
+    private async Task<HttpResponseMessage> DeleteAsync(HttpClient c, Guid userId, bool byAdmin)
+    {
+        if (!byAdmin) return await c.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = "Password123" }) });
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        return await admin.DeleteAsync($"/api/admin/members/{userId}");
+    }
+
+    private async Task<T> DbAsync<T>(Func<AppDbContext, Task<T>> read)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await read(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    [Fact]
+    public async Task Requests_at_the_same_time_leave_one_payment_page_and_the_shops_open()
+    {
+        var (c, _, customer, _) = await MemberAsync();
+        factory.Billing.AddPage(customer, "payment");
+        factory.Billing.AddPage(customer, "subscription");
+        var all = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => c.PostAsJsonAsync("/api/billing/checkout", new { plan = i % 2 == 0 ? "yearly" : "monthly", elements = true })));
+        Assert.All(all, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Single(factory.Billing.OpenPages(customer), p => p.Mode == "subscription");
+        Assert.Single(factory.Billing.OpenPages(customer), p => p.Mode == "payment");
+    }
+
+    [Fact]
+    public async Task No_payment_page_opens_when_the_others_could_not_be_closed()
+    {
+        var (c, _, customer, _) = await MemberAsync();
+        factory.Billing.AddPage(customer, "subscription");
+        factory.Billing.Down.Add((customer, "close"));
+        Assert.Equal(HttpStatusCode.BadGateway, (await c.PostAsJsonAsync("/api/billing/checkout", new { plan = "yearly", elements = true })).StatusCode);
+        Assert.Single(factory.Billing.OpenPages(customer));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_account_renewed_in_stripe_is_not_deleted_on_our_late_copy(bool byAdmin)
+    {
+        var (c, _, customer, userId) = await MemberAsync();
+        var sub = Add(customer, "active");
+        await NoticeAsync("customer.subscription.updated", sub.Id, customer, "active");
+        // The period is over in our copy; Stripe renewed it and its notice is late.
+        await DbAsync(db => db.Subscriptions.Where(x => x.UserId == userId).ExecuteUpdateAsync(x => x.SetProperty(y => y.CurrentPeriodEnd, DateTimeOffset.UtcNow.AddMinutes(-5))));
+        Assert.Equal(HttpStatusCode.Conflict, (await DeleteAsync(c, userId, byAdmin)).StatusCode);
+        Assert.Equal("active", sub.Status);
+        Assert.True((await StatusAsync(c)).GetProperty("premium").GetBoolean()); // and our copy is now right
+
+        // Set to end: the account can go.
+        sub.CancelAtPeriodEnd = true;
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(c, userId, byAdmin)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, "close")]
+    [InlineData(false, "ongoing")]
+    [InlineData(false, "void")]
+    [InlineData(true, "close")]
+    [InlineData(true, "ongoing")]
+    [InlineData(true, "void")]
+    public async Task Nothing_is_deleted_while_stripe_does_not_confirm(bool byAdmin, string step)
+    {
+        var (c, _, customer, userId) = await MemberAsync();
+        Add(customer, "past_due");
+        factory.Billing.AddPage(customer, "subscription");
+        factory.Billing.Down.Add((customer, step));
+        Assert.Equal(HttpStatusCode.BadGateway, (await DeleteAsync(c, userId, byAdmin)).StatusCode);
+        Assert.True(await DbAsync(db => db.Users.AnyAsync(u => u.Id == userId)));
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/billing/status")).StatusCode); // still signed in
+
+        // Stripe is back: everything is stopped, then the account goes.
+        factory.Billing.Down.Remove((customer, step));
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(c, userId, byAdmin)).StatusCode);
+        Assert.Empty(factory.Billing.OpenPages(customer));
+        Assert.Contains(customer, factory.Billing.Voided);
+        Assert.DoesNotContain(factory.Billing.Subscriptions.Values, x => x.CustomerId == customer && x.Status != "canceled");
+    }
+
+    [Fact]
+    public async Task A_notice_after_the_account_was_deleted_brings_nothing_back()
+    {
+        var (c, _, customer, userId) = await MemberAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(c, userId, false)).StatusCode);
+        var sub = Add(customer, "active");
+        sub.Metadata = new() { ["userId"] = userId.ToString() };
+        await NoticeAsync("customer.subscription.updated", sub.Id, customer, "active", userId);
+        Assert.False(await DbAsync(db => db.Subscriptions.AnyAsync(x => x.StripeCustomerId == customer)));
+    }
+
+    [Fact]
+    public async Task An_active_notice_about_a_subscription_stripe_no_longer_knows_is_ignored()
+    {
+        var (c, _, customer, _) = await MemberAsync();
+        await NoticeAsync("customer.subscription.updated", $"sub_{Guid.NewGuid():N}", customer, "active");
+        Assert.False((await StatusAsync(c)).GetProperty("premium").GetBoolean());
     }
 }

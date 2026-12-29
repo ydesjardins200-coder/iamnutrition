@@ -157,11 +157,34 @@ public sealed class FakeBilling : IamNutrition.Api.Billing.IBillingGateway
         s.CancelAtPeriodEnd = false;
         return Task.FromResult(s);
     }
-    public List<string> Closed { get; } = [];
+    /// <summary>Set to make Stripe unavailable for a customer, at a given step ("close", "ongoing", "void").</summary>
+    public HashSet<(string Customer, string Step)> Down { get; } = [];
+    private void Check(string customer, string step) { if (Down.Contains((customer, step))) throw new Stripe.StripeException("indisponible"); }
     public Task<Stripe.Subscription?> SubscriptionAsync(string subscriptionId, CancellationToken ct = default) => Task.FromResult(Subscriptions.GetValueOrDefault(subscriptionId));
-    public Task<List<Stripe.Subscription>> OngoingAsync(string customerId, CancellationToken ct = default) =>
-        Task.FromResult(Subscriptions.Values.Where(s => s.CustomerId == customerId && Subscription.IsOngoingStatus(s.Status)).ToList());
-    public Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default) { lock (Closed) Closed.Add(customerId); return Task.CompletedTask; }
+    public Task<List<Stripe.Subscription>> OngoingAsync(string customerId, CancellationToken ct = default)
+    {
+        Check(customerId, "ongoing");
+        return Task.FromResult(Subscriptions.Values.Where(s => s.CustomerId == customerId && Subscription.IsOngoingStatus(s.Status)).ToList());
+    }
+
+    /// <summary>Payment pages, as Stripe keeps them. The waits leave time for a second request to slip in, as the network does.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, Stripe.Checkout.Session> Pages { get; } = new();
+    public IEnumerable<Stripe.Checkout.Session> OpenPages(string customer) => Pages.Values.Where(p => p.CustomerId == customer && p.Status == "open");
+    public void AddPage(string customer, string mode) { var id = $"cs_{Guid.NewGuid():N}"; Pages[id] = new() { Id = id, CustomerId = customer, Mode = mode, Status = "open" }; }
+    public async Task CloseOpenCheckoutsAsync(string customerId, CancellationToken ct = default)
+    {
+        Check(customerId, "close");
+        foreach (var p in OpenPages(customerId).Where(p => p.Mode == "subscription").ToList()) p.Status = "expired";
+        await Task.Delay(40, ct);
+    }
+    public async Task<Stripe.Checkout.Session> OpenCheckoutAsync(Stripe.Checkout.SessionCreateOptions o, CancellationToken ct = default)
+    {
+        await Task.Delay(40, ct);
+        var id = $"cs_{Guid.NewGuid():N}";
+        return Pages[id] = new() { Id = id, CustomerId = o.Customer, Mode = o.Mode, Status = "open", ClientSecret = id + "_secret" };
+    }
+    public List<string> Voided { get; } = [];
+    public Task VoidUnpaidAsync(string customerId, CancellationToken ct = default) { Check(customerId, "void"); lock (Voided) Voided.Add(customerId); return Task.CompletedTask; }
 }
 
 public sealed class FixedClock(DateTimeOffset now) : TimeProvider
@@ -2239,6 +2262,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             },
         });
 
+        // The notice only names the subscription: its state is read in Stripe.
+        var live = factory.Billing.AddSubscription("cus_test_1", "sub_test_1");
+        live.Items.Data[0].Price.Id = "price_monthly_test";
+        live.Metadata = new() { ["userId"] = userId.ToString() };
         var res = await c.SendAsync(SignedWebhook(payload));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
 
