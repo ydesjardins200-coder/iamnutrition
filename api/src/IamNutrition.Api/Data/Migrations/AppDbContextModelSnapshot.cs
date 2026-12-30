@@ -1984,6 +1984,14 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Feeling")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("FeelingNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<double>("Kcal")
                         .HasColumnType("double precision");
 
@@ -2063,6 +2071,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AdjustedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Amount")
                         .HasColumnType("integer");

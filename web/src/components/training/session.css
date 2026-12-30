@@ -40,6 +40,8 @@
 .iam-rest [role=timer] {letter-spacing:-.04em}
 .iam-logged {display:flex;align-items:center;justify-content:center;gap:6px;color:var(--pulse);margin:15px 0;font-size:14px}
 .iam-next .iam-kicker {margin-bottom:4px}
+.iam-rest.iam-rest-small {width:150px}
+.iam-rest-small [role=timer] {font-size:36px}
 @media(max-height:740px){
   .iam-current {padding:12px}
   .iam-rest {width:195px}

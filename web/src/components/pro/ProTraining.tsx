@@ -5,9 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { WorkoutPlanEditor } from "@/components/training/WorkoutPlanEditor";
 import { ApiError, proApi, type Client, type LinkStatus } from "@/lib/api";
 import { planSize } from "@/components/pro/ProPlans";
+import { WatchList } from "@/components/pro/WatchList";
 import { longDate, shortDate, todayISO } from "@/lib/day";
 import {
-  doseText, loadText, proPlansApi, proTrainingApi, trainingApi,
+  FEELING_LABEL, doseText, loadText, proPlansApi, proTrainingApi, trainingApi,
   type ClientTraining, type ExerciseMeasure, type ProPlan, type ProgramCard, type ProTrainingPlan, type ProTrainingSummary, type SetDone,
 } from "@/lib/training";
 import type { UnitSystem } from "@/lib/api";
@@ -199,7 +200,7 @@ export function TrainingSessions({ client, onGoPlan }: { client: Client; onGoPla
   const [data, setData] = useState<ClientTraining | null | undefined>(undefined);
   const [msg, setMsg] = useState<{ title: string; text: string } | null>(null);
   const name = client.firstName, unit = client.unitSystem;
-  useEffect(() => {
+  const load = useCallback(() => {
     proTrainingApi(client.id).sessions(todayISO()).then(setData).catch((e) => {
       setData(null);
       const s = e instanceof ApiError ? e.status : 0;
@@ -209,6 +210,7 @@ export function TrainingSessions({ client, onGoPlan }: { client: Client; onGoPla
         : { title: "Impossible de charger ses séances", text: "Réessaie dans un instant." });
     });
   }, [client.id, name]);
+  useEffect(() => { load(); }, [load]);
 
   if (data === undefined) return <Spinner />;
   if (!data) return <Card className="text-center"><p className="font-display text-xl font-bold">{msg?.title}</p><p className="mx-auto mt-2 max-w-md text-spruce/70">{msg?.text}</p></Card>;
@@ -229,7 +231,9 @@ export function TrainingSessions({ client, onGoPlan }: { client: Client; onGoPla
             </li>
           ))}
         </ul>
+        {data.missed && <p className="mt-4 rounded-2xl bg-white/12 px-4 py-3 text-sm font-semibold">{data.missed.done === 0 ? "Aucune séance" : `${data.missed.done} séance${data.missed.done > 1 ? "s" : ""} sur ${data.missed.planned}`} la semaine du {shortDate(data.missed.start)}. Prends de ses nouvelles : sa semaine est peut-être trop chargée.</p>}
       </section>
+      <WatchList client={client} rows={data.watch} onDone={load} />
       {data.exercises.length === 0 ? (
         <Card className="text-center"><p className="font-display text-xl font-bold">Aucune séance notée</p><p className="mx-auto mt-2 max-w-md text-spruce/70">Dès que {name} note un exercice, ses charges et ses progrès paraissent ici.</p>
           <button type="button" onClick={onGoPlan} className="btn-primary mt-4 min-h-11 !px-5">Voir sa semaine</button></Card>
@@ -238,14 +242,15 @@ export function TrainingSessions({ client, onGoPlan }: { client: Client; onGoPla
           <h2 className="font-display text-lg font-bold">Ses exercices</h2>
           <p className="text-sm text-spruce/65">Sa meilleure série : la première fois, puis la dernière.</p>
           <div className="-mx-2 mt-3 overflow-x-auto px-2">
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <thead><tr className="text-spruce/65">{["Exercice", "Au début", "Maintenant", "Écart", "Dernière fois"].map((h) => <th key={h} scope="col" className="border-b border-spruce/10 py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead><tr className="text-spruce/65">{["Exercice", "Au début", "Maintenant", "Écart", "Ressenti", "Dernière fois"].map((h) => <th key={h} scope="col" className="border-b border-spruce/10 py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
               <tbody>{data.exercises.map((e) => (
                 <tr key={e.id} className="border-b border-spruce/[0.07] last:border-0">
                   <th scope="row" className="py-3 pr-3 font-bold">{e.name}</th>
                   <td className="py-3 pr-3 tabular-nums">{setText(e.measure, e.first, unit)}</td>
                   <td className="py-3 pr-3 font-bold tabular-nums">{e.days > 1 ? setText(e.measure, e.latest, unit) : "—"}</td>
                   <td className="py-3 pr-3 tabular-nums">{(e.days > 1 && gain(e.measure, e.first, e.latest, unit)) || "—"}</td>
+                  <td className={`py-3 pr-3 whitespace-nowrap ${e.feeling === "Hard" ? "font-bold text-[#8a5410]" : ""}`}>{e.feeling ? FEELING_LABEL[e.feeling] : "—"}</td>
                   <td className="py-3 whitespace-nowrap">{shortDate(e.lastOn)}</td>
                 </tr>
               ))}</tbody>
@@ -261,7 +266,7 @@ export function TrainingSessions({ client, onGoPlan }: { client: Client; onGoPla
               <li key={d.date} className="py-3">
                 <p className="font-bold first-letter:uppercase">{longDate(d.date)}</p>
                 <ul className="mt-1 space-y-0.5 text-sm text-spruce/80">
-                  {d.exercises.map((e, i) => <li key={i}>{e.name} · {[doseText(e.measure, e.sets, e.amount), e.weightKg ? loadText(e.weightKg, unit) : ""].filter(Boolean).join(" à ") || `${nf0.format(e.minutes)} min`}</li>)}
+                  {d.exercises.map((e, i) => <li key={i}>{e.name} · {[doseText(e.measure, e.sets, e.amount), e.weightKg ? loadText(e.weightKg, unit) : ""].filter(Boolean).join(" à ") || `${nf0.format(e.minutes)} min`}{e.feeling && <> · <span className={e.feeling === "Hard" ? "font-semibold text-[#8a5410]" : "font-semibold"}>{FEELING_LABEL[e.feeling]}</span></>}{e.feelingNote && <span className="block text-spruce/65 [overflow-wrap:anywhere]">« {e.feelingNote} »</span>}</li>)}
                 </ul>
               </li>
             ))}

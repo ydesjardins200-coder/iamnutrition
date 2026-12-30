@@ -1,12 +1,12 @@
 import { json, request, type ApiError } from "./api";
 import { kgToLb, lbToKg } from "./format";
-import type { ExerciseMeasure, WorkoutEntry, WorkoutItem } from "./training";
+import { trainingApi, type ExerciseMeasure, type Feeling, type WorkoutEntry, type WorkoutItem } from "./training";
 
 // Guided session (Premium): the state kept in the browser while training, and the calls that save each exercise.
 
 export interface LoggedSet { amount: number; weightKg: number | null }
 export interface SessionItem { item: WorkoutItem; entryId: string | null; last: { date: string; sets: LoggedSet[] } | null; best: LoggedSet | null }
-export interface GuidedSession { date: string; planId: string | null; planName: string | null; items: SessionItem[] }
+export interface GuidedSession { date: string; planId: string | null; planName: string | null; items: SessionItem[]; feelingFor?: string | null }
 export interface PersonalRecord { kind: "Weight" | "Reps"; amount: number; weightKg: number | null; previousAmount: number; previousWeightKg: number | null }
 
 /** One day with an exercise: every set, and the best of them (heaviest, then longest). */
@@ -31,7 +31,11 @@ export interface SessionState {
   rest: { until: number; seconds: number } | null;
   records: Record<string, PersonalRecord>;
   endedAt: number | null;
+  /** How it felt, by plan row, and the rows whose answer is not on the server yet. */
+  feels?: Record<string, Felt>;
+  unfelt?: string[];
 }
+export interface Felt { feeling: Feeling | null; note: string }
 
 export const start = (date: string, now: number): SessionState => ({ date, startedAt: now, sets: {}, closed: [], pending: [], rest: null, records: {}, endedAt: null });
 
@@ -68,6 +72,13 @@ export function undo(items: SessionItem[], s: SessionState): SessionState {
   const id = current(items, s)?.item.id;
   return id && s.sets[id]?.length ? { ...s, rest: null, sets: { ...s.sets, [id]: s.sets[id].slice(0, -1) } } : s;
 }
+
+/** An answer, or a word more: kept at once, sent once the row itself is. */
+export const setFelt = (s: SessionState, id: string, felt: Felt): SessionState => ({ ...s, feels: { ...s.feels, [id]: felt }, unfelt: [...(s.unfelt ?? []).filter((x) => x !== id), id] });
+/** The next answer to send: its row must be on the server first. */
+export const nextFelt = (s: SessionState): string | undefined => s.unfelt?.find((id) => !s.pending.includes(id));
+/** Sent. Changed meanwhile: it stays to be sent again. */
+export const sentFelt = (s: SessionState, id: string, sent: Felt): SessionState => (s.feels?.[id] === sent ? { ...s, unfelt: s.unfelt?.filter((x) => x !== id) } : s);
 
 /** What the fields start with: the set just done, else the load the pro asked for (shown as the target), else the same set last time. */
 export function suggested(x: SessionItem, done: LoggedSet[]): LoggedSet {
@@ -129,6 +140,10 @@ export async function sendLeftovers(today: string): Promise<boolean> {
   let sent = false;
   for (const id of unsent(s)) {
     try { await sessionApi.done(s.date, id, s.sets[id]); sent = true; } catch (e) { if (!settled(e)) return sent; }
+  }
+  for (const id of s.unfelt ?? []) {
+    const f = s.feels?.[id];
+    try { if (f) { await trainingApi.feel(s.date, id, f.feeling, f.note); sent = true; } } catch (e) { if (!settled(e)) return sent; }
   }
   keepSession(null);
   return sent;

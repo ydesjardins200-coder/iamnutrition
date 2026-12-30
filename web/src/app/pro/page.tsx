@@ -32,7 +32,7 @@ export default function ClientsPage() {
   const quiet = (c: ClientSummary) => c.sharesJournal && (!c.lastLoggedOn || daysSince(c.lastLoggedOn) >= 3);
   // The first review comes a month after the file was opened, not the day it is.
   const reviewDue = (c: ClientSummary) => { const from = c.lastReview ?? c.createdAt; return !from || daysSince(from) >= 30; };
-  const follow = (c: ClientSummary) => quiet(c) || reviewDue(c);
+  const follow = (c: ClientSummary) => quiet(c) || reviewDue(c) || !!c.tooHard;
   const shown = !list ? null : filter === "follow" ? list.filter(follow) : filter === "linked" ? list.filter((c) => c.linked) : list;
   const journal = (c: ClientSummary) => {
     if (!c.sharesJournal) return null;
@@ -75,7 +75,7 @@ export default function ClientsPage() {
           <ul className="divide-y divide-spruce/[0.07]">
             {shown.map((c) => (
               <li key={c.id}>
-                <Link href={`/pro/clients/${c.id}`} className="flex min-h-[72px] items-center gap-4 px-5 py-3 hover:bg-sprout/25">
+                <Link href={`/pro/clients/${c.id}${c.tooHard ? "?onglet=seances" : ""}`} className="flex min-h-[72px] items-center gap-4 px-5 py-3 hover:bg-sprout/25">
                   <span aria-hidden className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sprout font-display font-bold text-[#235c26]">
                     {(c.firstName[0] ?? "") + (c.lastName?.[0] ?? "")}
                     {follow(c) && <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#e9a23b]" />}
@@ -89,6 +89,7 @@ export default function ClientsPage() {
                     <div className="truncate text-sm text-spruce/60">
                       {c.age} ans · {nf1.format(kgToLb(c.weightKg))} lb{journal(c) ? <> · <span className={quiet(c) ? "font-semibold text-[#8a5410]" : ""}>{journal(c)}</span></> : null}
                     </div>
+                    {c.tooHard && <div className="truncate text-sm font-semibold text-[#8a5410]">Trop dur deux fois : {c.tooHard}</div>}
                     {reviewDue(c) && <div className="text-sm font-semibold text-[#8a5410] sm:hidden">Révision à faire</div>}
                   </div>
                   <div className="hidden text-right text-xs text-spruce/55 sm:block">

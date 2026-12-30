@@ -24,11 +24,11 @@ public static class ProTrainingEndpoints
     /// <param name="Done">Days with something noted.</param>
     /// <param name="Planned">Training days of the plan sent, for the weeks since it was sent. Null = nothing was planned that week.</param>
     public sealed record WeekRow(DateOnly Start, int Done, int? Planned);
-    public sealed record DoneExercise(string Name, ExerciseMeasure Measure, int? Sets, int? Amount, double? WeightKg, double Minutes);
+    public sealed record DoneExercise(string Name, ExerciseMeasure Measure, int? Sets, int? Amount, double? WeightKg, double Minutes, ExerciseFeeling? Feeling, string? FeelingNote);
     public sealed record DayRow(DateOnly Date, List<DoneExercise> Exercises);
-    /// <summary>The first and the latest best set of an exercise, over everything the client noted.</summary>
-    public sealed record ExerciseRow(int Id, string Name, ExerciseMeasure Measure, LoggedSet First, LoggedSet Latest, int Days, DateOnly LastOn);
-    public sealed record ClientTraining(List<WeekRow> Weeks, List<DayRow> Days, List<ExerciseRow> Exercises);
+    /// <summary>The first and the latest best set of an exercise, over everything the client noted, and the last time they said how it felt.</summary>
+    public sealed record ExerciseRow(int Id, string Name, ExerciseMeasure Measure, LoggedSet First, LoggedSet Latest, int Days, DateOnly LastOn, ExerciseFeeling? Feeling);
+    public sealed record ClientTraining(List<WeekRow> Weeks, List<DayRow> Days, List<ExerciseRow> Exercises, List<ProFollowUp.WatchRow> Watch, ProFollowUp.MissedWeek? Missed);
 
     /// <summary>What anyone sees of a plan prepared for them, Premium or not: that it is there, by whom, and its size.</summary>
     /// <param name="Days">The training days: 0 = Monday … 6 = Sunday.</param>
@@ -114,12 +114,11 @@ public static class ProTrainingEndpoints
             var first = plan.SentAt is null;
             plan.SentAt ??= clock.GetUtcNow();
             await db.SaveChangesAsync();
-            if (await db.ProClientLinks.AnyAsync(l => l.ClientProfileId == c.Id && l.RevokedAt == null && l.Training))
-                await notifier.NotifyLinkedClientAsync(c.Id, new PushMessage("I AM NUTRITION",
-                    first ? "Ton professionnel t'a préparé un plan d'entraînement." : "Ton professionnel a ajusté ton plan d'entraînement.", "/app/entrainement", "pro"));
+            await ProFollowUp.TellAsync(db, notifier, c.Id, first ? "Ton professionnel t'a préparé un plan d'entraînement." : "Ton professionnel a ajusté ton plan d'entraînement.");
             return Results.Ok(ToPro(plan, c));
         });
 
+        ProFollowUp.MapAdjust(g);
         MapItemRoutes(g, async (http, db) => await ProEndpoints.ClientAsync(db, http) is { } c ? (c.Id, null, c.WeightKg) : null, () => Results.NotFound());
 
         // What the client did (only while they share their sessions). "date" = the pro's today.
@@ -138,21 +137,22 @@ public static class ProTrainingEndpoints
             var log = await db.WorkoutLog.AsNoTracking().Include(e => e.Exercise).Where(e => e.ProfileId == own.Id && e.Date <= today)
                 .OrderByDescending(e => e.Date).ThenByDescending(e => e.CreatedAt).Take(3000).ToListAsync(ct);
             var recent = log.Where(e => e.Date >= from).ToList();
-            var plan = await db.WorkoutPlans.AsNoTracking().Where(w => w.Id == own.FollowedWorkoutPlanId && w.ProfileId == c.Id && w.SentAt != null)
-                .Select(w => new { w.SentAt, Days = w.Items.Select(i => i.DayIndex).Distinct().Count() }).FirstOrDefaultAsync(ct);
+            var plan = await db.WorkoutPlans.AsNoTracking().Include(w => w.Items).ThenInclude(i => i.Exercise)
+                .FirstOrDefaultAsync(w => w.Id == own.FollowedWorkoutPlanId && w.ProfileId == c.Id && w.SentAt != null, ct);
+            var planned = plan?.Items.Select(i => i.DayIndex).Distinct().Count() ?? 0;
             var sent = plan is null ? (DateOnly?)null : DateOnly.FromDateTime(plan.SentAt!.Value.UtcDateTime);
             var weeks = Enumerable.Range(0, Weeks).Select(k => from.AddDays(7 * k)).Select(start => new WeekRow(start,
                 recent.Where(e => e.Date >= start && e.Date < start.AddDays(7)).Select(e => e.Date).Distinct().Count(),
-                sent is { } s && s < start.AddDays(7) ? plan!.Days : null)).ToList();
+                sent is { } s && s < start.AddDays(7) ? planned : null)).ToList();
             var days = recent.GroupBy(e => e.Date).OrderByDescending(d => d.Key).Select(d => new DayRow(d.Key,
-                [.. d.OrderBy(e => e.CreatedAt).Select(e => new DoneExercise(e.Exercise!.Name, e.Exercise.Measure, e.Sets, e.Amount, e.WeightKg, e.Minutes))])).ToList();
+                [.. d.OrderBy(e => e.CreatedAt).Select(e => new DoneExercise(e.Exercise!.Name, e.Exercise.Measure, e.Sets, e.Amount, e.WeightKg, e.Minutes, e.Feeling, e.FeelingNote))])).ToList();
             var exercises = log.Where(e => e.Amount != null).GroupBy(e => e.ExerciseId).Select(x =>
             {
                 var per = GuidedSessionEndpoints.DaysOf(x);
                 var ex = x.First().Exercise!;
-                return new ExerciseRow(ex.Id, ex.Name, ex.Measure, per[0].Best, per[^1].Best, per.Count, per[^1].Date);
+                return new ExerciseRow(ex.Id, ex.Name, ex.Measure, per[0].Best, per[^1].Best, per.Count, per[^1].Date, x.FirstOrDefault(e => e.Feeling != null)?.Feeling);
             }).OrderByDescending(x => x.LastOn).ThenByDescending(x => x.Days).ThenBy(x => x.Name).Take(30).ToList();
-            return Results.Ok(new ClientTraining(weeks, days, exercises));
+            return Results.Ok(new ClientTraining(weeks, days, exercises, plan is null ? [] : ProFollowUp.Watch(plan, log), ProFollowUp.Missed(today, sent, planned, recent.Select(e => e.Date))));
         });
     }
 
