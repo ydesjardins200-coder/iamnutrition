@@ -15,11 +15,11 @@ export function ProShell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const isAdmin = me.roles.includes("admin");
   const allowed = isAdmin || me.roles.includes("pro");
-  const nav = [
+  const nav: { href: string; label: string; short?: string; icon: string; active: boolean }[] = [
     { href: "/pro", label: "Clients", icon: ICONS.pro, active: path === "/pro" || path.startsWith("/pro/clients") },
     { href: "/pro/plans", label: "Mes plans", icon: ICONS.planMeal, active: path.startsWith("/pro/plans") },
     { href: "/pro/references", label: "Références", icon: ICONS.form, active: path.startsWith("/pro/references") },
-    { href: "/pro/code-promo", label: "Mon code promo", icon: ICONS.sparkle, active: path.startsWith("/pro/code-promo") },
+    { href: "/pro/code-promo", label: "Mon code promo", short: "Code promo", icon: ICONS.sparkle, active: path.startsWith("/pro/code-promo") },
   ];
   async function logout() { await api.logout().catch(() => {}); router.replace("/"); router.refresh(); }
 
@@ -58,13 +58,20 @@ export function ProShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-spruce px-4 py-2.5 text-white lg:hidden print:hidden">
           <Link href="/pro" aria-label="Portail pro, accueil" className="flex items-center gap-2"><BrandLogo height={30} light /></Link>
           <div className="flex items-center gap-1">
-            <nav aria-label="Portail pro" className="flex items-center gap-1">
-              {nav.map((n) => <Link key={n.href} href={n.href} aria-label={n.label} className={`grid h-11 w-11 place-items-center rounded-full ${n.active ? "bg-white/15" : "text-white/75"}`}><Ico d={n.icon} /></Link>)}
-            </nav>
             <SpaceSwitch current="pro" tone="dark" compact />
+            <button type="button" onClick={logout} aria-label="Déconnexion" className="-mr-1 grid h-11 w-11 place-items-center rounded-full text-white/75 hover:bg-white/10"><Ico d={ICONS.logout} /></button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-6 sm:px-6 lg:px-10 lg:pt-10 print:max-w-none print:p-0">{children}</main>
+        <main className="mx-auto w-full max-w-[1180px] px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10 print:max-w-none print:p-0">{children}</main>
+        <nav aria-label="Portail pro" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-spruce px-2 pb-[env(safe-area-inset-bottom)] text-white lg:hidden print:hidden">
+          <ul className="mx-auto grid max-w-lg grid-cols-4">
+            {nav.map((n) => (
+              <li key={n.href}>
+                <Link href={n.href} aria-current={n.active ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold ${n.active ? "text-[#cefa8c]" : "text-white/75"}`}><Ico d={n.icon} size={21} />{n.short ?? n.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
     </div>
   );

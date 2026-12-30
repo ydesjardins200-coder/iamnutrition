@@ -11,7 +11,7 @@ import { ClientJournal, LinkCard, SupplementsCard } from "@/components/pro/LinkC
 import { Keep, TrainingSessions, TrainingWeek } from "@/components/pro/ProTraining";
 import { QuestionnaireForm } from "@/components/pro/QuestionnaireForm";
 import { proApi, type Client, type MealPlan, type PlanKind, type PlanSummary, type ProNote, type Questionnaire, type QuestionnaireTemplate, type WeightPoint } from "@/lib/api";
-import { fromISO, shortDate, todayISO } from "@/lib/day";
+import { dayOf, fromISO, shortDate, todayISO } from "@/lib/day";
 import { proPlansApi } from "@/lib/training";
 import { cmToFeetInches, kgToLb, lbToKg } from "@/lib/format";
 import { ACTIVITY_LABEL, GOAL_LABEL } from "@/lib/labels";
@@ -34,8 +34,9 @@ function ClientFile() {
   const asked = params.get("onglet");
   const group = TABS.find((t) => t.views.some(([k]) => k === asked)) ?? TABS[0];
   const tab: Tab = group.views.find(([k]) => k === asked)?.[0] ?? "apercu";
-  const bar = useActiveInView(group.label);
   const [client, setClient] = useState<Client | null>(null);
+  // The tabs are only there once the file is loaded.
+  const bar = useActiveInView(client ? group.label : "");
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
 
@@ -139,7 +140,7 @@ function Overview({ client, onGo }: { client: Client; onGo: (t: Tab) => void }) 
       <LinkCard clientId={client.id} hasEmail={!!client.contactEmail} onGoJournal={() => onGo("journal")} />
       <SupplementsCard clientId={client.id} />
       <Card className="lg:col-span-2">
-        <div className="flex items-center justify-between"><h2 className="font-display text-lg font-bold">Progression du poids</h2><button type="button" onClick={() => onGo("suivi")} className="text-sm font-semibold text-leaf">Ajouter une pesée</button></div>
+        <div className="flex items-center justify-between"><h2 className="font-display text-lg font-bold">Progression du poids</h2><button type="button" onClick={() => onGo("suivi")} className="min-h-11 text-sm font-semibold text-leaf">Ajouter une pesée</button></div>
         {weights ? <WeightChart entries={weights} unit="Imperial" /> : <Spinner />}
       </Card>
     </div>
@@ -163,7 +164,7 @@ function Evaluation({ id }: { id: string }) {
     <Card>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-xl font-bold">{template.title}</h2>
-        {current && <span className="text-sm text-spruce/55">Mis à jour le {shortDate(current.updatedAt.slice(0, 10))}</span>}
+        {current && <span className="text-sm text-spruce/55">Mis à jour le {shortDate(dayOf(current.updatedAt))}</span>}
       </div>
       <QuestionnaireForm template={template} initial={current?.answers} submitLabel="Enregistrer l'évaluation"
         onSave={async (answers) => {
@@ -259,7 +260,7 @@ function FollowUp({ client, onWeight }: { client: Client; onWeight: () => void }
             {reviews.map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => setReviewing(r)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-spruce/10 bg-white px-4 text-left hover:border-leaf/40">
-                  <div className="flex-1"><div className="font-semibold">Révision du {shortDate(r.createdAt.slice(0, 10))}</div><div className="truncate text-sm text-spruce/60">{r.answers.difficulties ?? r.answers.best_day ?? "Voir les réponses"}</div></div>
+                  <div className="flex-1"><div className="font-semibold">Révision du {shortDate(dayOf(r.createdAt))}</div><div className="truncate text-sm text-spruce/60">{r.answers.difficulties ?? r.answers.best_day ?? "Voir les réponses"}</div></div>
                   {r.answers.adherence && <span className="rounded-full bg-sprout px-2.5 py-1 text-sm font-bold text-[#235c26]">{r.answers.adherence} %</span>}
                 </button>
               </li>
@@ -267,7 +268,7 @@ function FollowUp({ client, onWeight }: { client: Client; onWeight: () => void }
           </ul>
         )}
       </Card>
-      <Sheet open={reviewing !== null} onClose={() => setReviewing(null)} title={reviewing && reviewing !== "new" ? `Révision du ${shortDate(reviewing.createdAt.slice(0, 10))}` : "Nouvelle révision"}>
+      <Sheet open={reviewing !== null} onClose={() => setReviewing(null)} title={reviewing && reviewing !== "new" ? `Révision du ${shortDate(dayOf(reviewing.createdAt))}` : "Nouvelle révision"}>
         {review && reviewing && (
           <QuestionnaireForm key={reviewing === "new" ? "new" : reviewing.id} template={review} initial={reviewing === "new" ? undefined : reviewing.answers} submitLabel="Enregistrer la révision"
             onSave={async (answers) => {

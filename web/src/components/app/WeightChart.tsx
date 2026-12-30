@@ -7,7 +7,7 @@ import { kgToLb } from "@/lib/format";
 import { nf1 } from "./ui";
 
 /** Weight line (SVG, no library). Width follows the container so labels stay readable on mobile. */
-export function WeightChart({ entries, unit }: { entries: WeightPoint[]; unit: UnitSystem }) {
+export function WeightChart({ entries, unit, readOnly = false }: { entries: WeightPoint[]; unit: UnitSystem; readOnly?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function WeightChart({ entries, unit }: { entries: WeightPoint[]; unit: U
   }, []);
   const H = W < 480 ? 220 : 260, pad = { l: 40, r: 14, t: 16, b: 28 };
   const pts = useMemo(() => entries.map((e) => ({ t: new Date(e.date + "T12:00:00").getTime(), v: unit === "Metric" ? e.weightKg : kgToLb(e.weightKg), d: e.date })), [entries, unit]);
-  if (pts.length < 2) return <div ref={box}><p className="mt-8 rounded-2xl bg-spruce/[0.04] p-6 text-center text-sm text-spruce/65">{pts.length === 1 ? "Ajoute une deuxième pesée pour voir ta courbe." : "Ajoute ta première pesée pour commencer ta courbe."}</p></div>;
+  if (pts.length < 2) return <div ref={box}><p className="mt-8 rounded-2xl bg-spruce/[0.04] p-6 text-center text-sm text-spruce/65">{readOnly ? (pts.length === 1 ? "Une seule pesée pour l'instant. La courbe commence à la deuxième." : "Aucune pesée pour l'instant.") : pts.length === 1 ? "Ajoute une deuxième pesée pour voir ta courbe." : "Ajoute ta première pesée pour commencer ta courbe."}</p></div>;
   // Time axis: from the first weigh-in of the period to the last (the line uses the whole width).
   const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 864e5);
   const vs = pts.map((p) => p.v), lo = Math.floor(Math.min(...vs) - 1), hi = Math.ceil(Math.max(...vs) + 1);
