@@ -8,10 +8,11 @@ import { Card, ErrorNote, ICONS, Ico, Sheet, Spinner, fmtWeight, nf0, nf1, useAc
 import { WeightChart } from "@/components/app/WeightChart";
 import { ClientForm } from "@/components/pro/ClientForm";
 import { ClientJournal, LinkCard, SupplementsCard } from "@/components/pro/LinkCards";
-import { TrainingSessions, TrainingWeek } from "@/components/pro/ProTraining";
+import { Keep, TrainingSessions, TrainingWeek } from "@/components/pro/ProTraining";
 import { QuestionnaireForm } from "@/components/pro/QuestionnaireForm";
 import { proApi, type Client, type MealPlan, type PlanKind, type PlanSummary, type ProNote, type Questionnaire, type QuestionnaireTemplate, type WeightPoint } from "@/lib/api";
 import { fromISO, shortDate, todayISO } from "@/lib/day";
+import { proPlansApi } from "@/lib/training";
 import { cmToFeetInches, kgToLb, lbToKg } from "@/lib/format";
 import { ACTIVITY_LABEL, GOAL_LABEL } from "@/lib/labels";
 
@@ -204,6 +205,7 @@ function Plans({ id }: { id: string }) {
       </div>
       {!plan ? <Spinner /> : <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} journal={false} printHref={`/pro/clients/${id}/plans/${plan.id}/imprimer`}
         onDeleted={async () => { const l = await P.list(); setPlans(l); setPlan(null); if (l[0]) open(l[0].id); }} />}
+      {plan && plan.days.some((d) => d.totals.kcal > 0) && <Keep key={`k${plan.id}`} keep={() => proPlansApi.keep({ clientId: id, mealPlanId: plan.id })} />}
     </>
   );
 }

@@ -78,7 +78,8 @@ Dominic on 1 December. What separates them: roles, each pro's own client files, 
 - A plan prepared by a pro needs Premium to be followed (`pro-plans`). Seeing that it is ready, by whom and its size is free.
 - The training plan stays the pro's: the client follows it live and cannot change it. It shows once the pro sends it, and goes
   when the link ends. What the client noted stays theirs.
-- Pros write their own plans (nutrition, training or both) and share each with the clients they want.
+- Pros write their own plans (nutrition, training or both) and share each with the clients they want. Each client gets a copy, and only
+  the side they are followed for; changing the plan or one copy never changes the other copies. The team cannot open a pro's plans.
 - Some professional orders forbid commissions (dietitians: article 60 of their code of ethics, 2025). A pro can be set
   « sans ristourne ». To be reviewed by the lawyer.
 

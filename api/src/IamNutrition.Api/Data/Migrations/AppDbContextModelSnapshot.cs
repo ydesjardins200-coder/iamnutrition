@@ -837,6 +837,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("FromProPlanId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -849,6 +852,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<string>("Notes")
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("ProPlanId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ProfileId")
                         .HasColumnType("uuid");
@@ -869,6 +875,10 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FromProPlanId");
+
+                    b.HasIndex("ProPlanId");
 
                     b.HasIndex("ProfileId");
 
@@ -1302,6 +1312,37 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasIndex("ProfileId", "CreatedAt");
 
                     b.ToTable("ProNotes");
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.ProPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("ProUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProUserId");
+
+                    b.ToTable("ProPlans");
                 });
 
             modelBuilder.Entity("IamNutrition.Api.Data.ProPromoCode", b =>
@@ -1976,6 +2017,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("FromProPlanId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1984,6 +2028,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid?>("ProPlanId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ProfileId")
                         .HasColumnType("uuid");
@@ -1995,6 +2042,10 @@ namespace IamNutrition.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FromProPlanId");
+
+                    b.HasIndex("ProPlanId");
 
                     b.HasIndex("ProfileId");
 
@@ -2348,6 +2399,16 @@ namespace IamNutrition.Api.Data.Migrations
 
             modelBuilder.Entity("IamNutrition.Api.Data.MealPlan", b =>
                 {
+                    b.HasOne("IamNutrition.Api.Data.ProPlan", null)
+                        .WithMany()
+                        .HasForeignKey("FromProPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("IamNutrition.Api.Data.ProPlan", null)
+                        .WithMany()
+                        .HasForeignKey("ProPlanId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
@@ -2457,6 +2518,15 @@ namespace IamNutrition.Api.Data.Migrations
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("IamNutrition.Api.Data.ProPlan", b =>
+                {
+                    b.HasOne("IamNutrition.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -2602,6 +2672,16 @@ namespace IamNutrition.Api.Data.Migrations
 
             modelBuilder.Entity("IamNutrition.Api.Data.WorkoutPlan", b =>
                 {
+                    b.HasOne("IamNutrition.Api.Data.ProPlan", null)
+                        .WithMany()
+                        .HasForeignKey("FromProPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("IamNutrition.Api.Data.ProPlan", null)
+                        .WithMany()
+                        .HasForeignKey("ProPlanId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("IamNutrition.Api.Data.Profile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")

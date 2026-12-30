@@ -17,7 +17,7 @@ public static class ProTrainingEndpoints
     /// <summary>How far back the pro sees: four weeks, the current one included.</summary>
     private const int Weeks = 4;
 
-    public sealed record CreateRequest(string? Name, Guid? FromProgramId);
+    public sealed record CreateRequest(string? Name, Guid? FromProgramId, Guid? FromProPlanId);
     public sealed record ProPlanSummary(Guid Id, string Name, int TrainingDays, int Exercises, DateTimeOffset? SentAt, DateTimeOffset UpdatedAt);
     public sealed record ProPlan(DateTimeOffset? SentAt, PlanDto Plan);
 
@@ -66,10 +66,17 @@ public static class ProTrainingEndpoints
                 source = await db.WorkoutPlans.AsNoTracking().Include(w => w.Items).FirstOrDefaultAsync(w => w.Id == programId && db.WorkoutTemplates.Any(t => t.Id == programId && t.IsPublished));
                 if (source is null) return Results.Problem("Programme introuvable.", statusCode: 400);
             }
+            else if (r.FromProPlanId is { } mine)
+            {
+                var pro = http.User.UserId();
+                source = await db.WorkoutPlans.AsNoTracking().Include(w => w.Items).FirstOrDefaultAsync(w => w.ProPlanId == mine && db.ProPlans.Any(p => p.Id == mine && p.ProUserId == pro));
+                if (source is null) return Results.Problem("Plan introuvable.", statusCode: 400);
+                source.Name = await db.ProPlans.Where(p => p.Id == mine).Select(p => p.Name).FirstAsync();
+            }
             var name = string.IsNullOrWhiteSpace(r.Name) ? source?.Name ?? "Plan d'entraînement" : r.Name.Trim();
             if (name.Length > 150) return Results.Problem("Nom trop long.", statusCode: 400);
             var now = clock.GetUtcNow();
-            var plan = new WorkoutPlan { ProfileId = c.Id, Name = name, CreatedAt = now, UpdatedAt = now, Items = source is null ? [] : CopyItems(source) };
+            var plan = new WorkoutPlan { ProfileId = c.Id, Name = name, FromProPlanId = r.FromProgramId is null ? r.FromProPlanId : null, CreatedAt = now, UpdatedAt = now, Items = source is null ? [] : CopyItems(source) };
             db.WorkoutPlans.Add(plan);
             await db.SaveChangesAsync();
             return Results.Created($"{http.Request.Path}/{plan.Id}", ToPro((await LoadPlanAsync(db, plan.Id, c.Id))!, c));

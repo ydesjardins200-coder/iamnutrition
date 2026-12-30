@@ -17,6 +17,7 @@ export function ProShell({ children }: { children: React.ReactNode }) {
   const allowed = isAdmin || me.roles.includes("pro");
   const nav = [
     { href: "/pro", label: "Clients", icon: ICONS.pro, active: path === "/pro" || path.startsWith("/pro/clients") },
+    { href: "/pro/plans", label: "Mes plans", icon: ICONS.planMeal, active: path.startsWith("/pro/plans") },
     { href: "/pro/references", label: "Références", icon: ICONS.form, active: path.startsWith("/pro/references") },
     { href: "/pro/code-promo", label: "Mon code promo", icon: ICONS.sparkle, active: path.startsWith("/pro/code-promo") },
   ];

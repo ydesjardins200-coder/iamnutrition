@@ -96,13 +96,34 @@ export const proTrainingApi = (clientId: string) => {
   return {
     list: () => request<ProTrainingSummary[]>(base),
     get: (id: string) => request<ProTrainingPlan>(`${base}/${id}`),
-    create: (c: { name?: string; fromProgramId?: string }) => request<ProTrainingPlan>(base, { method: "POST", body: json(c) }),
+    create: (c: { name?: string; fromProgramId?: string; fromProPlanId?: string }) => request<ProTrainingPlan>(base, { method: "POST", body: json(c) }),
     update: (id: string, u: { name?: string; notes?: string }) => request<ProTrainingPlan>(`${base}/${id}`, { method: "PUT", body: json(u) }),
     remove: (id: string) => request<void>(`${base}/${id}`, { method: "DELETE" }),
     send: (id: string) => request<ProTrainingPlan>(`${base}/${id}/send`, { method: "POST" }),
     sessions: (date: string) => request<ClientTraining>(`/pro/clients/${clientId}/training?date=${date}`),
     rows: workoutPlanApi(base),
   };
+};
+
+/** "Mes plans": written once by the pro, shared with the clients they want. */
+export interface ProPlan {
+  id: string; name: string; notes: string | null; mealPlanId: string | null; mealDays: number; workoutPlanId: string | null; trainingDays: number; exercises: number;
+  sharedWith: { id: string; name: string }[]; updatedAt: string;
+}
+export interface ShareTarget { id: string; name: string; linked: boolean; nutrition: boolean; training: boolean; hasMeals: boolean; hasTraining: boolean }
+export const proPlansApi = {
+  list: () => request<ProPlan[]>("/pro/plans"),
+  get: (id: string) => request<ProPlan>(`/pro/plans/${id}`),
+  create: (p: { name: string; nutrition: boolean; training: boolean }) => request<ProPlan>("/pro/plans", { method: "POST", body: json(p) }),
+  /** Keep a plan written in a client's file. */
+  keep: (k: { clientId: string; mealPlanId?: string; workoutPlanId?: string }) => request<ProPlan>("/pro/plans/keep", { method: "POST", body: json(k) }),
+  update: (id: string, u: { name?: string; notes?: string }) => request<ProPlan>(`/pro/plans/${id}`, { method: "PUT", body: json(u) }),
+  addSide: (id: string, s: { nutrition: boolean; training: boolean }) => request<ProPlan>(`/pro/plans/${id}/sides`, { method: "POST", body: json(s) }),
+  remove: (id: string) => request<void>(`/pro/plans/${id}`, { method: "DELETE" }),
+  clients: (id: string) => request<ShareTarget[]>(`/pro/plans/${id}/clients`),
+  share: (id: string, clientIds: string[]) => request<{ count: number; full: string[]; plan: ProPlan }>(`/pro/plans/${id}/share`, { method: "POST", body: json({ clientIds }) }),
+  week: (id: string) => request<WorkoutPlan>(`/pro/plan-content/training/${id}`),
+  rows: workoutPlanApi("/pro/plan-content/training"),
 };
 
 /** The client's side: a plan a linked pro sent. Seeing that it is there is free; opening and following it is Premium. */
