@@ -49,6 +49,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
+| B-44 | Moins de minutes GitHub : ne pas retester `main` quand la PR fusionnée a déjà passé les mêmes fichiers, arrêter un test dépassé | Claude | Fait | Demandé par Yan le 29 décembre. 2 990 minutes sur 3 000 en décembre, dont le tiers sur `main`. |
 | B-17 | Recherche d'aliments : classer aussi selon ce que les membres notent le plus | Libre | À faire, quand il y aura des données | Un compte par aliment, sans donnée personnelle. Réglerait « lait », où le lait 2 % arrive après le lait de poule. |
 
 Bloqué, en attente de contenu ou d'une décision (ne pas commencer) :
