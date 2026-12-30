@@ -138,15 +138,16 @@ public static class PlanTemplateEndpoints
 
         g.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db) =>
         {
-            var name = await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null).Select(p => p.Name).FirstOrDefaultAsync();
+            var name = await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null && p.ProPlanId == null).Select(p => p.Name).FirstOrDefaultAsync();
             if (name is null) return Results.NotFound();
-            await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null).ExecuteDeleteAsync();
+            await db.MealPlans.Where(p => p.Id == id && p.ProfileId == null && p.ProPlanId == null).ExecuteDeleteAsync();
             await AdminEndpoints.AuditAsync(db, http, "template.delete", name);
             return Results.NoContent();
         });
 
         // Content (read, slots, copy a day, grocery): same routes as a member's plan, owner = none.
-        MapPlanContent(g, (_, _) => Task.FromResult<PlanOwner?>(new PlanOwner(null, null)), () => Results.NotFound());
+        // A pro's own plan has no profile either: it is not the team's to open.
+        MapPlanContent(g, async (http, db) => ProPlanEndpoints.RouteId(http) is { } id && await db.MealPlanTemplates.AnyAsync(t => t.Id == id) ? new PlanOwner(null, null) : null, () => Results.NotFound());
     }
 
     // ---------- Members: browse and start ----------

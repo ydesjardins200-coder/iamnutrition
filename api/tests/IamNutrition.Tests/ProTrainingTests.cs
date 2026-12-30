@@ -263,4 +263,122 @@ public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(JsonValueKind.Null, Assert.Single(day.GetProperty("entries").EnumerateArray()).GetProperty("planItemId").ValueKind);
         Assert.Null(await Db(db => db.Profiles.Where(p => db.Users.Any(u => u.Id == p.UserId && u.Email == email)).Select(p => p.FollowedWorkoutPlanId).FirstAsync()));
     }
+
+    // ---------- "Mes plans": written once, shared with several clients ----------
+
+    /// <summary>A plan with both sides filled: one food, one exercise.</summary>
+    private async Task<JsonElement> LibraryAsync(HttpClient pro, bool nutrition = true, bool training = true)
+    {
+        var p = await Json(await pro.PostAsJsonAsync("/api/pro/plans", new { name = "Remise en forme", nutrition, training }));
+        if (nutrition)
+        {
+            var food = (await pro.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
+            (await pro.PutAsJsonAsync($"/api/pro/plan-content/meals/{p.GetProperty("mealPlanId").GetString()}/slots", new { dayIndex = 0, meal = "Dinner", isSnack = false, slot = 0, foodId = food.GetProperty("id").GetInt32(), quantity = 100 })).EnsureSuccessStatusCode();
+        }
+        if (training)
+            await Json(await pro.PostAsJsonAsync($"/api/pro/plan-content/training/{p.GetProperty("workoutPlanId").GetString()}/items", new { dayIndex = 0, exerciseId = await ExerciseAsync("Squat gobelet"), weightKg = 20 }));
+        return await pro.GetFromJsonAsync<JsonElement>($"/api/pro/plans/{p.GetProperty("id").GetString()}");
+    }
+
+    private static string IdOf(string file) => file.Split('/')[^1];
+
+    [Fact]
+    public async Task A_plan_is_shared_with_several_clients_who_each_get_the_side_they_are_followed_for()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (sophie, _) = await UserAsync(premium: true);
+        var (karim, _) = await UserAsync(premium: true);
+        string both = await FileAsync(pro), trainingOnly = await FileAsync(pro), notYet = await FileAsync(pro);
+        await LinkAsync(pro, both, sophie, nutrition: true, training: true, journal: false, sessions: false);
+        await LinkAsync(pro, trainingOnly, karim, nutrition: false, training: true, journal: false, sessions: false);
+        var plan = await LibraryAsync(pro);
+        var url = $"/api/pro/plans/{plan.GetProperty("id").GetString()}";
+        (await pro.PutAsJsonAsync(url, new { notes = "On commence doucement." })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await pro.PostAsJsonAsync($"{url}/share", new { clientIds = Array.Empty<Guid>() })));
+
+        var shared = await Json(await pro.PostAsJsonAsync($"{url}/share", new { clientIds = new[] { IdOf(both), IdOf(trainingOnly), IdOf(notYet) } }));
+        Assert.Equal(3, shared.GetProperty("count").GetInt32());
+        Assert.Equal(3, shared.GetProperty("plan").GetProperty("sharedWith").GetArrayLength());
+
+        var week = Assert.Single((await sophie.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Equal(("Remise en forme", "On commence doucement."), (week.GetProperty("name").GetString(), week.GetProperty("notes").GetString()));
+        Assert.Single((await sophie.GetFromJsonAsync<JsonElement>("/api/shared/plans")).EnumerateArray());
+        Assert.Single((await karim.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Empty((await pro.GetFromJsonAsync<JsonElement>($"{trainingOnly}/meal-plans")).EnumerateArray());
+
+        // Sharing again gives nothing twice.
+        Assert.Equal(0, (await Json(await pro.PostAsJsonAsync($"{url}/share", new { clientIds = new[] { IdOf(both), IdOf(trainingOnly) } }))).GetProperty("count").GetInt32());
+        // Karim is followed for nutrition too from now on: he gets the side that was missing.
+        (await pro.PutAsJsonAsync($"{trainingOnly}/link", new { nutrition = true, training = true })).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await Json(await pro.PostAsJsonAsync($"{url}/share", new { clientIds = new[] { IdOf(trainingOnly) } }))).GetProperty("count").GetInt32());
+        Assert.Single((await karim.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Single((await karim.GetFromJsonAsync<JsonElement>("/api/shared/plans")).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Each_copy_lives_its_own_life_and_outlives_the_plan()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        string a = await FileAsync(pro), b = await FileAsync(pro);
+        var plan = await LibraryAsync(pro, nutrition: false);
+        var url = $"/api/pro/plans/{plan.GetProperty("id").GetString()}";
+        (await pro.PostAsJsonAsync($"{url}/share", new { clientIds = new[] { IdOf(a), IdOf(b) } })).EnsureSuccessStatusCode();
+        async Task<JsonElement> Week(string file) => await pro.GetFromJsonAsync<JsonElement>($"{file}/training-plans/{(await pro.GetFromJsonAsync<JsonElement>($"{file}/training-plans"))[0].GetProperty("id").GetString()}");
+        static JsonElement Row(JsonElement w) => w.GetProperty("plan").GetProperty("days")[0].GetProperty("items")[0];
+        var mine = await Week(a);
+        await Json(await pro.PutAsJsonAsync($"{a}/training-plans/{mine.GetProperty("plan").GetProperty("id").GetString()}/items/{Row(mine).GetProperty("id").GetString()}", new { weightKg = 5 }));
+        Assert.Equal(5, Row(await Week(a)).GetProperty("weightKg").GetDouble());
+        Assert.Equal(20, Row(await Week(b)).GetProperty("weightKg").GetDouble());
+        Assert.Equal(20, (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/plan-content/training/{plan.GetProperty("workoutPlanId").GetString()}")).GetProperty("days")[0].GetProperty("items")[0].GetProperty("weightKg").GetDouble());
+
+        (await pro.DeleteAsync(url)).EnsureSuccessStatusCode();
+        Assert.Equal(20, Row(await Week(b)).GetProperty("weightKg").GetDouble());
+        Assert.Equal(HttpStatusCode.NotFound, Status(await pro.GetAsync($"/api/pro/plan-content/training/{plan.GetProperty("workoutPlanId").GetString()}")));
+    }
+
+    [Fact]
+    public async Task A_week_written_for_a_client_is_kept_as_a_plan_without_the_word_written_for_them_and_starts_a_draft_for_another()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        string a = await FileAsync(pro), b = await FileAsync(pro);
+        var week = await PlanAsync(pro, a);
+        (await pro.PutAsJsonAsync($"{a}/training-plans/{week}", new { notes = "Attention à ton épaule." })).EnsureSuccessStatusCode();
+        var kept = await Json(await pro.PostAsJsonAsync("/api/pro/plans/keep", new { clientId = IdOf(a), workoutPlanId = week }));
+        Assert.Equal("Reprise", kept.GetProperty("name").GetString());
+        Assert.Equal(1, kept.GetProperty("exercises").GetInt32());
+        Assert.Equal(JsonValueKind.Null, kept.GetProperty("notes").ValueKind);
+        Assert.DoesNotContain("épaule", (await pro.GetFromJsonAsync<JsonElement>($"/api/pro/plan-content/training/{kept.GetProperty("workoutPlanId").GetString()}")).GetRawText());
+
+        var draft = await Json(await pro.PostAsJsonAsync($"{b}/training-plans", new { fromProPlanId = kept.GetProperty("id").GetString() }));
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("sentAt").ValueKind);
+        Assert.Equal("Reprise", draft.GetProperty("plan").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task A_pros_plans_and_clients_are_theirs_alone_even_for_the_team()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (other, _) = await UserAsync(pro: true);
+        var theirs = await FileAsync(other);
+        var plan = await LibraryAsync(pro);
+        string id = plan.GetProperty("id").GetString()!, meals = plan.GetProperty("mealPlanId").GetString()!, week = plan.GetProperty("workoutPlanId").GetString()!;
+        Assert.Empty((await other.GetFromJsonAsync<JsonElement>("/api/pro/plans")).EnumerateArray());
+        foreach (var r in new[] { $"/api/pro/plans/{id}", $"/api/pro/plans/{id}/clients", $"/api/pro/plan-content/meals/{meals}", $"/api/pro/plan-content/training/{week}" })
+            Assert.Equal(HttpStatusCode.NotFound, Status(await other.GetAsync(r)));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await other.DeleteAsync($"/api/pro/plans/{id}")));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await other.PostAsJsonAsync($"/api/pro/plans/{id}/share", new { clientIds = new[] { IdOf(theirs) } })));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await other.PostAsJsonAsync($"/api/pro/plan-content/training/{week}/copy-day", new { fromDay = 0, toDays = new[] { 1 } })));
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await other.PostAsJsonAsync($"{theirs}/training-plans", new { fromProPlanId = id })));
+        // Another pro's client is not reached.
+        Assert.Equal(0, (await Json(await pro.PostAsJsonAsync($"/api/pro/plans/{id}/share", new { clientIds = new[] { IdOf(theirs) } }))).GetProperty("count").GetInt32());
+        Assert.Empty((await other.GetFromJsonAsync<JsonElement>($"{theirs}/training-plans")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, Status(await pro.PostAsJsonAsync("/api/pro/plans/keep", new { clientId = IdOf(theirs), workoutPlanId = Guid.NewGuid() })));
+
+        // The editors of the team's templates and programs do not open it.
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, Status(await admin.GetAsync($"/api/admin/plan-templates/{meals}")));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await admin.DeleteAsync($"/api/admin/plan-templates/{meals}")));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await admin.PostAsJsonAsync($"/api/admin/training/programs/{week}/items", new { dayIndex = 0, exerciseId = await ExerciseAsync("Squat gobelet") })));
+    }
 }

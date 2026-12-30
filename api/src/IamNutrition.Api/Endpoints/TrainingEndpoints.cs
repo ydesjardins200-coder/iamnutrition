@@ -708,6 +708,7 @@ public static class TrainingEndpoints
             return Results.NoContent();
         });
 
-        MapItemRoutes(g, (_, _) => Task.FromResult<(Guid?, Guid?, double?)?>((null, null, null)));
+        // Only programs: a pro's own plan has no profile either, and is not the team's to change.
+        MapItemRoutes(g, async (http, db) => ProPlanEndpoints.RouteId(http) is { } id && await db.WorkoutTemplates.AnyAsync(t => t.Id == id) ? (null, null, null) : null, () => Results.NotFound());
     }
 }
