@@ -2,9 +2,9 @@ import { json, request } from "./api";
 
 /** owedCents is negative when a refund came after the payout: taken off the next one. refundedCents: commission taken back. */
 export interface ReferralTotals { subscriptionCents: number; shopCents: number; owedCents: number; paidCents: number; refundedCents: number }
-export interface ProPromo { code: string; link: string; isActive: boolean; members: number; earned: ReferralTotals; subscriptionRatePct: number; shopRatePct: number }
-export interface MyReferral { code: string | null; proName: string | null; since: string | null }
-export interface AdminReferralRow { proUserId: string; proName: string; email: string | null; code: string; isActive: boolean; members: number; earned: ReferralTotals }
+export interface ProPromo { code: string; link: string; isActive: boolean; members: number; earned: ReferralTotals; subscriptionRatePct: number; shopRatePct: number; noCommission?: boolean }
+export interface MyReferral { code: string | null; proName: string | null; since: string | null; earns?: boolean }
+export interface AdminReferralRow { proUserId: string; proName: string; email: string | null; code: string | null; isActive: boolean; members: number; earned: ReferralTotals; noCommission: boolean }
 export interface AdminReferrals { subscriptionRatePct: number; shopRatePct: number; pros: AdminReferralRow[] }
 
 /** Pros' promo codes: the pro's code and what it brought, the member's code, the admin's rates and payouts. */
@@ -18,6 +18,8 @@ export const referralApi = {
   admin: () => request<AdminReferrals>("/admin/referrals"),
   setRates: (subscriptionRatePct: number, shopRatePct: number) => request<void>("/admin/referrals/rates", { method: "PUT", body: json({ subscriptionRatePct, shopRatePct }) }),
   setActive: (proUserId: string, isActive: boolean) => request<void>(`/admin/referrals/${proUserId}/active`, { method: "PUT", body: json({ isActive }) }),
+  /** "Sans ristourne": nothing more is credited to this pro. */
+  setNoCommission: (proUserId: string, noCommission: boolean) => request<void>(`/admin/referrals/${proUserId}/commission`, { method: "PUT", body: json({ noCommission }) }),
   markPaid: (proUserId: string) => request<{ paidCents: number }>(`/admin/referrals/${proUserId}/paid`, { method: "POST" }),
 };
 

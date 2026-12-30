@@ -69,7 +69,7 @@ function PromoCard() {
     <Card>
       <CardTitle icon={ICONS.sparkle} title="Code promo" sub={mine.code ? undefined : "Ton professionnel t'a donné un code? Entre-le ici. Il ne lui donne aucun accès à tes données."} />
       {mine.code ? (
-        <p className="mt-3 text-sm text-spruce/80">Compte inscrit avec le code <strong>{mine.code}</strong>{mine.proName ? <> de {mine.proName}</> : null}. Ce code ne donne aucun accès à tes données.</p>
+        <p className="mt-3 text-sm text-spruce/80">Ton compte est rattaché au code <strong>{mine.code}</strong>{mine.proName ? <> de {mine.proName}</> : null}. Ce code ne donne aucun accès à tes données.{mine.earns ? " Ce professionnel peut recevoir une ristourne sur ce que tu paies." : ""}</p>
       ) : (
         <form onSubmit={apply} className="mt-3 flex flex-wrap gap-2">
           <label htmlFor="mon-code-promo" className="sr-only">Code promo</label>

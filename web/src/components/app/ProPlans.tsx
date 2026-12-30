@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { linkApi, type SharedPlanSummary } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
+import { referralApi } from "@/lib/referrals";
 import { sharedTrainingApi, type SharedTraining } from "@/lib/training";
 import { ICONS, Ico } from "./ui";
 
@@ -57,6 +58,9 @@ export function ProPlanCard({ dismissible = false }: { dismissible?: boolean }) 
 
 /** A plan that is ready but not open to this member: what it is, the pro's word, and what Premium adds. */
 export function LockedProPlan({ name, proName, size, notes, back, what }: { name: string; proName: string; size: string; notes?: string | null; back: string; what: string }) {
+  // Said again where the member is about to pay (only when a pro really can earn something).
+  const [earns, setEarns] = useState<string | null>(null);
+  useEffect(() => { referralApi.mine().then((r) => setEarns(r.earns ? r.proName : null)).catch(() => {}); }, []);
   return (
     <section aria-label="Plan de ton professionnel" className="app-rise mx-auto max-w-xl overflow-hidden rounded-[28px] bg-white ring-1 ring-spruce/[0.06]">
       <div className="bg-[#1d4f7a] p-5 text-white sm:p-6">
@@ -69,7 +73,7 @@ export function LockedProPlan({ name, proName, size, notes, back, what }: { name
         <h2 className="font-display text-xl font-bold">Suis-le avec Premium</h2>
         <p className="mt-1 text-spruce/75">{what}</p>
         <Link href={upgradeHref("plan-pro", back)} className="btn-primary mt-4 min-h-12 w-full justify-center"><Ico d={ICONS.lock} size={18} />Voir les forfaits</Link>
-        <p className="mt-3 text-sm text-spruce/65">Ton journal, tes cibles et tes propres plans d&apos;entraînement restent gratuits.</p>
+        <p className="mt-3 text-sm text-spruce/65">Ton journal, tes cibles et tes propres plans d&apos;entraînement restent gratuits.{earns ? ` ${earns} peut recevoir une ristourne sur ton abonnement.` : ""}</p>
       </div>
     </section>
   );

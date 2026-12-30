@@ -80,8 +80,11 @@ Dominic on 1 December. What separates them: roles, each pro's own client files, 
   when the link ends. What the client noted stays theirs.
 - Pros write their own plans (nutrition, training or both) and share each with the clients they want. Each client gets a copy, and only
   the side they are followed for; changing the plan or one copy never changes the other copies. The team cannot open a pro's plans.
+- Accepting a pro's invitation refers the member to that pro, like the pro's code. Set once: a member already referred keeps their
+  pro, and ending the link changes nothing. The member is told, before accepting, that the pro may earn a commission.
 - Some professional orders forbid commissions (dietitians: article 60 of their code of ethics, 2025). A pro can be set
-  « sans ristourne ». To be reviewed by the lawyer.
+  « sans ristourne » in Admin › Ristournes: nothing new is credited, and invitations refer nobody to them. It is the starting
+  setting for « nutritionniste » when the access is granted. To be reviewed by the lawyer.
 
 ## Professionals, promo codes, commissions
 

@@ -25,6 +25,7 @@
 :root[data-theme="dark"] .bg-\[\#fbeae6\] { background-color: hsl(11 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#fbeceb\] { background-color: hsl(4 32% 14%); }
 :root[data-theme="dark"] .bg-\[\#fcefd6\] { background-color: hsl(39 32% 16%); }
+:root[data-theme="dark"] .bg-\[\#fcefd6\]\/70 { background-color: color-mix(in oklab, hsl(39 32% 16%) 70%, transparent); }
 :root[data-theme="dark"] .bg-\[\#fdf1dc\] { background-color: hsl(38 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#fdf3e3\] { background-color: hsl(37 32% 15%); }
 :root[data-theme="dark"] .bg-\[\#fdf6e8\] { background-color: hsl(40 32% 14%); }

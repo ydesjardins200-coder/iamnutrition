@@ -169,3 +169,31 @@ test("Mes plans : monté une fois, partagé avec deux clients, chacun reçoit sa
   await expectNoOverflow(pro);
   await pro.context().close();
 });
+
+test("ristourne : annoncée avant d'accepter, et jamais pour un pro réglé « sans ristourne »", async ({ page, browser }) => {
+  const pro = await proPage(browser);
+  const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  expect((await adminCtx.request.post("/api/auth/login?useCookies=true", { data: ADMIN })).ok()).toBeTruthy();
+  const before = await (await adminCtx.request.get("/api/admin/referrals")).json();
+  const rates = (a: number, b: number) => adminCtx.request.put("/api/admin/referrals/rates", { data: { subscriptionRatePct: a, shopRatePct: b } });
+  expect((await rates(20, 10)).ok()).toBeTruthy();
+  try {
+    const invite = async (id: string) => { const u = new URL((await (await pro.request.post(`/api/pro/clients/${id}/invitation`, { data: { nutrition: true, training: true } })).json()).link); return u.pathname + u.search; };
+    await member(page.request, "ristourne", { firstName: "Sophie" });
+    await page.goto(await invite(await file(pro)));
+    await expect(page.getByText(/peut recevoir une ristourne/)).toBeVisible();
+    await expectNoOverflow(page);
+
+    const { code } = await (await pro.request.get("/api/pro/promo")).json();
+    const admin = await adminCtx.newPage();
+    await admin.goto("/admin/ristournes");
+    const row = admin.getByRole("listitem").filter({ hasText: code });
+    await row.getByRole("button", { name: /sans ristourne/ }).click();
+    await expect(row.getByText("Sans ristourne", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /t'invite à lier ton compte/ })).toBeVisible();
+    await expect(page.getByText(/peut recevoir une ristourne/)).toHaveCount(0);
+    await pro.goto("/pro/code-promo");
+    await expect(pro.getByText(/Aucune ristourne n'est calculée pour toi/)).toBeVisible();
+  } finally { await rates(before.subscriptionRatePct, before.shopRatePct); await adminCtx.close(); await pro.context().close(); }
+});

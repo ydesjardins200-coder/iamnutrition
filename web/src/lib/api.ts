@@ -196,7 +196,8 @@ export interface CareScope { nutrition: boolean; training: boolean }
 export interface LinkStatus extends CareScope { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null; sharesJournal: boolean; sharesSessions: boolean }
 export interface InvitationCreated { link: string; expiresAt: string; emailed: boolean }
 export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: NutritionTargets | null; consumed: NutrientTotals; meals: MealDay[]; habits: Habits; weights: WeightPoint[]; streak: number }
-export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string }
+/** commission: accepting would let this pro earn a commission on what the member pays. */
+export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string; commission?: boolean }
 export interface MyPro extends CareScope { linkId: string; proName: string; since: string; sharesJournal: boolean; sharesSessions: boolean }
 export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean }
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }

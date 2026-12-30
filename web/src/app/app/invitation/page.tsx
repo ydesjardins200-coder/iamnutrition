@@ -72,6 +72,7 @@ function Invitation() {
         {journal && sessions ? `${info.proName} verra tes séances, ton journal et tes pesées.` : sessions ? `${info.proName} verra tes séances, pas ton journal.` : journal ? `${info.proName} verra ton journal et tes pesées${info.training ? ", pas tes séances" : ""}.` : "Tu reçois ses plans, sans rien partager."}
       </p>
       <p className="mt-1 text-sm text-spruce/70">En cochant, tu consens à ce partage pour ton suivi. Tu changes d&apos;idée quand tu veux (Compte &gt; Professionnels liés) : l&apos;accès s&apos;arrête tout de suite. <Link href="/confidentialite" className="underline">Politique de confidentialité</Link></p>
+      {info.commission && <p className="mt-4 rounded-2xl bg-[#fcefd6]/70 px-4 py-3 text-sm">{info.proName} peut recevoir une ristourne si tu t&apos;abonnes à Premium ou si tu achètes à la boutique. Ça ne change pas ton prix.</p>}
       {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
       <div className="mt-6 flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => act("accept")} className="btn-primary min-h-12 !px-6 disabled:opacity-50">Accepter et lier mon compte</button>
