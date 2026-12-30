@@ -218,7 +218,7 @@ export function ClientJournal({ clientId, onInvite }: { clientId: string; onInvi
             </ul>
           </Card>
         </div>
-        <Card className="lg:col-span-2"><h3 className="font-display text-lg font-bold">Pesées (6 mois)</h3><WeightChart entries={data.weights} unit={data.unitSystem} /></Card>
+        <Card className="lg:col-span-2"><h3 className="font-display text-lg font-bold">Pesées (6 mois)</h3><WeightChart readOnly entries={data.weights} unit={data.unitSystem} /></Card>
       </div>
     </>
   );

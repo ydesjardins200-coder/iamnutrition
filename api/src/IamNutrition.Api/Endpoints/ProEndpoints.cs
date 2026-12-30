@@ -22,7 +22,7 @@ public static class ProEndpoints
     /// <param name="Linked">The client linked their app account (consent given, not revoked).</param>
     /// <param name="LastLoggedOn">Last day with food in the linked member's journal, if they share it.</param>
     public sealed record ClientSummary(Guid Id, string FirstName, string? LastName, int Age, Goal Goal, double WeightKg, DateTimeOffset UpdatedAt, DateTimeOffset? LastReview,
-        bool Linked = false, DateOnly? LastLoggedOn = null, bool SharesJournal = false, string? TooHard = null);
+        bool Linked = false, DateOnly? LastLoggedOn = null, bool SharesJournal = false, DateTimeOffset? CreatedAt = null, string? TooHard = null);
     public sealed record ClientDto(
         Guid Id, string FirstName, string? LastName, string? ContactEmail, DateOnly BirthDate, int Age, Sex Sex,
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal, List<NutritionEndpoints.ExerciseDto> Exercises,
@@ -110,7 +110,7 @@ public static class ProEndpoints
                 return member is not null && lastLog.TryGetValue(member.Id, out var d) ? d : null;
             }
             return Results.Ok(list.Select(x => new ClientSummary(x.p.Id, x.p.FirstName, x.p.LastName, x.p.AgeOn(today), x.p.Goal, x.p.WeightKg, x.p.UpdatedAt, x.LastReview,
-                links.Any(l => l.ClientProfileId == x.p.Id), Last(x.p.Id), links.Any(l => l.ClientProfileId == x.p.Id && l.SharesJournal), hard.GetValueOrDefault(x.p.Id))));
+                links.Any(l => l.ClientProfileId == x.p.Id), Last(x.p.Id), links.Any(l => l.ClientProfileId == x.p.Id && l.SharesJournal), x.p.CreatedAt, hard.GetValueOrDefault(x.p.Id))));
         });
 
         g.MapPost("/clients", async (ClientRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
@@ -121,7 +121,7 @@ public static class ProEndpoints
             var p = new Profile { ProUserId = pro, CreatedAt = clock.GetUtcNow() };
             Apply(p, r, clock);
             db.Profiles.Add(p);
-            db.WeightLog.Add(new WeightLogEntry { ProfileId = p.Id, Date = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), WeightKg = Math.Round(r.WeightKg, 2) });
+            db.WeightLog.Add(new WeightLogEntry { ProfileId = p.Id, Date = RecapEndpoints.TodayInQuebec(clock), WeightKg = Math.Round(r.WeightKg, 2) });
             await db.SaveChangesAsync();
             return Results.Created($"/api/pro/clients/{p.Id}", ToDto(p, engine, clock));
         });
@@ -136,7 +136,7 @@ public static class ProEndpoints
             if (p is null) return Results.NotFound();
             var weightChanged = Math.Abs(p.WeightKg - r.WeightKg) > 0.001;
             Apply(p, r, clock);
-            if (weightChanged) await UpsertWeightAsync(db, p.Id, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), r.WeightKg);
+            if (weightChanged) await UpsertWeightAsync(db, p.Id, RecapEndpoints.TodayInQuebec(clock), r.WeightKg);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(p, engine, clock));
         });

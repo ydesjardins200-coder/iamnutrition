@@ -266,5 +266,30 @@ test("ressenti : la cliente dit que c'était trop dur, son pro l'ajuste, et rien
   await expect(watch.getByRole("heading", { name: /trop dur/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(/1 × 8 à 20 lb · On baisse un peu/)).toBeVisible();
+});
+
+test("portail pro sur téléphone : le menu dit où aller, l'onglet ouvert se voit, et un nouveau client n'est pas à relancer", async ({ browser }) => {
+  const pro = await proPage(browser);
+  await pro.setViewportSize({ width: 390, height: 844 });
+  const id = await file(pro);
+  await pro.goto("/pro");
+  await expect(pro.getByRole("button", { name: /À relancer/ })).toContainText("0");
+  await expect(pro.getByText("Révision à faire")).toHaveCount(0);
+  const menu = pro.getByRole("navigation", { name: "Portail pro" });
+  for (const label of ["Clients", "Mes plans", "Références", "Code promo"]) await expect(menu.getByRole("link", { name: label })).toBeInViewport();
+  await menu.getByRole("link", { name: "Mes plans" }).click();
+  await expect(pro.getByRole("heading", { name: "Mes plans" })).toBeVisible();
+  await expectNoOverflow(pro);
+
+  // Opened straight on the last tab.
+  await pro.goto(`/pro/clients/${id}?onglet=notes`);
+  await expect(pro.getByRole("navigation", { name: "Dossier" }).getByRole("button", { name: "Notes" })).toBeInViewport({ ratio: 0.9 });
+  // Two months later without a review: now it is time.
+  sql(`update "Profiles" set "CreatedAt" = now() - interval '60 days' where "Id" = '${id}'`);
+  await pro.goto("/pro");
+  await expect(pro.getByText("Révision à faire")).toBeVisible();
+
+  await pro.getByRole("button", { name: "Déconnexion" }).click();
+  await expect(pro).toHaveURL(/localhost:3000\/$/);
   await pro.context().close();
 });

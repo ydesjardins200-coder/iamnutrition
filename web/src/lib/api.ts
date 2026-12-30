@@ -182,7 +182,7 @@ export interface PlanProgram {
 }
 
 /** linked: the client linked their app account; lastLoggedOn: last day with food in their journal. */
-export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null; linked?: boolean; lastLoggedOn?: string | null; sharesJournal?: boolean; tooHard?: string | null }
+export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null; linked?: boolean; lastLoggedOn?: string | null; sharesJournal?: boolean; createdAt?: string | null; tooHard?: string | null }
 export interface Client extends Profile { id: string; contactEmail: string | null; age: number; unitSystem: UnitSystem; targets: NutritionTargets | null; createdAt: string; updatedAt: string }
 export type ClientInput = Omit<Profile, "unitSystem"> & { contactEmail?: string | null; unitSystem?: UnitSystem };
 export interface ProNote { id: string; text: string; createdAt: string }

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { PhotoField } from "@/components/admin/PhotoField";
+import { Movement, sitePhoto } from "@/components/training/TrainingVisual";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner } from "@/components/app/ui";
@@ -114,7 +116,7 @@ function Exercises() {
             <tbody>
               {list.map(({ exercise: e, isActive, usedBy }) => (
                 <tr key={e.id} className="border-t border-spruce/[0.06]">
-                  <td className="px-4 py-2.5"><span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${KIND_TONE[e.kind]}`}>{KIND_LABEL[e.kind]}</span><span className={isActive ? "font-semibold" : "text-spruce/45 line-through"}>{e.name}</span></td>
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-3"><Movement exercise={e} /><span><span className={`block ${isActive ? "font-semibold" : "text-spruce/45 line-through"}`}>{e.name}</span><span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${KIND_TONE[e.kind]}`}>{KIND_LABEL[e.kind]}</span></span></span></td>
                   <td className="px-4 py-2.5">{MUSCLE_LABEL[e.muscle]}</td>
                   <td className="px-4 py-2.5">{EQUIPMENT_LABEL[e.equipment]}</td>
                   <td className="px-4 py-2.5">{e.met.toLocaleString("fr-CA")}</td>
@@ -144,6 +146,7 @@ function ExerciseForm({ initial, onSave }: { initial: ExerciseEdit; onSave: (v: 
   const [met, setMet] = useState(String(initial.met));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const set = <K extends keyof ExerciseEdit>(k: K, value: ExerciseEdit[K]) => setV((x) => ({ ...x, [k]: value }));
   const select = <K extends "kind" | "muscle" | "equipment" | "level" | "measure">(k: K, label: string, options: readonly ExerciseEdit[K][], labels: Record<string, string>) => (
     <label className="field"><span>{label}</span>
@@ -153,9 +156,14 @@ function ExerciseForm({ initial, onSave }: { initial: ExerciseEdit; onSave: (v: 
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true); setError(null);
-      try { await onSave({ ...v, met: Number(met.replace(",", ".")) }); } catch (x) { setError(x instanceof ApiError ? x.message : "Erreur"); setBusy(false); }
+      // The site finds its picture by the name of the exercise: renamed, it keeps the one it had.
+      const kept = v.name.trim() !== initial.name.trim() && !v.imageUrl ? sitePhoto(v.name) ? null : sitePhoto(initial.name) : v.imageUrl;
+      try { await onSave({ ...v, imageUrl: kept, met: Number(met.replace(",", ".")) }); } catch (x) { setError(x instanceof ApiError ? x.message : "Erreur"); setBusy(false); }
     }}>
       <label className="field"><span>Nom</span><input data-autofocus required maxLength={120} value={v.name} onChange={(e) => set("name", e.target.value)} className="input" /></label>
+      <PhotoField url={v.imageUrl} onChange={(url) => set("imageUrl", url)} onBusy={setSending} hint="Affichée en carré : garde tout le mouvement au centre. Une photo de toi ou de ton équipe, avec l'accord de la personne.">
+        <Movement exercise={{ name: v.imageUrl || sitePhoto(v.name) ? v.name : initial.name, kind: v.kind, imageUrl: v.imageUrl }} size="detail" />
+      </PhotoField>
       <div className="grid grid-cols-2 gap-3">
         {select("kind", "Type", KINDS, KIND_LABEL)}
         {select("muscle", "Groupe musculaire", MUSCLES, MUSCLE_LABEL)}
@@ -167,7 +175,7 @@ function ExerciseForm({ initial, onSave }: { initial: ExerciseEdit; onSave: (v: 
       <label className="field"><span>Consignes (une étape par ligne)</span><textarea rows={5} maxLength={3000} value={v.instructions ?? ""} onChange={(e) => set("instructions", e.target.value)} className="input" /></label>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="h-5 w-5 accent-[#2f7232]" />Visible pour les membres</label>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button type="submit" disabled={busy} className="btn-primary min-h-12 w-full">Enregistrer</button>
+      <button type="submit" disabled={busy || sending} className="btn-primary min-h-12 w-full">Enregistrer</button>
     </form>
   );
 }

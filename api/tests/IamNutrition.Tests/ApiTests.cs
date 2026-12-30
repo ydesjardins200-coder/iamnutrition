@@ -327,7 +327,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var email = $"t{Guid.NewGuid():N}@test.local";
         var c = await SignedInAsync(email);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = RecapEndpoints.FirstDay(DateTimeOffset.UtcNow);
         var d = (DateOnly x) => x.ToString("yyyy-MM-dd");
 
         Assert.Equal(HttpStatusCode.Conflict, (await c.GetAsync("/api/dashboard")).StatusCode);

@@ -535,4 +535,32 @@ public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.NotNull(item.AdjustedAt);
         Assert.Equal((3, 10, 20.0, "Talons au sol."), (item.Sets, item.Amount, item.WeightKg, item.Note));
     }
+
+    [Fact]
+    public async Task An_evening_in_Quebec_is_still_today()
+    {
+        // 9 p.m. in Quebec: already the next day in UTC.
+        var utc = DateTime.UtcNow.Date.AddHours(2);
+        var evening = new DateTimeOffset(utc, TimeSpan.Zero);
+        var expected = Iso(DateOnly.FromDateTime(utc).AddDays(-1));
+        using var late = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<TimeProvider>(new FixedClock(evening))));
+        var (pro, proEmail) = await UserAsync(pro: true);
+        var (_, email) = await UserAsync();
+        async Task<HttpClient> InAsync(string who)
+        {
+            var c = late.CreateClient();
+            (await c.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = who, password = "Password123" })).EnsureSuccessStatusCode();
+            return c;
+        }
+        var file = await FileAsync(await InAsync(proEmail));
+        var weighed = (await pro.GetFromJsonAsync<JsonElement>($"{file}/weights")).EnumerateArray().Single();
+        Assert.Equal(expected, weighed.GetProperty("date").GetString());
+
+        // The member's own profile, changed that same evening.
+        (await (await InAsync(email)).PutAsJsonAsync("/api/profile", new { firstName = "Sophie", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 68.5, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        Assert.True(await Db(db => db.WeightLog.AnyAsync(w => w.WeightKg == 68.5 && w.Date == DateOnly.Parse(expected) && db.Profiles.Any(p => p.Id == w.ProfileId && db.Users.Any(u => u.Id == p.UserId && u.Email == email)))));
+
+        // The list says since when the file exists: a new client is not one to call back.
+        Assert.Equal(JsonValueKind.String, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray().Single().GetProperty("createdAt").ValueKind);
+    }
 }

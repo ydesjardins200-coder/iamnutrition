@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, ErrorNote, PageHead, Spinner } from "@/components/app/ui";
 import { useMe } from "@/components/MeProvider";
 import { proApi, type AccessRequest } from "@/lib/api";
-import { shortDate } from "@/lib/day";
+import { dayOf, shortDate } from "@/lib/day";
 
 const TYPES: Record<string, string> = { nutritionniste: "Nutritionniste ou diététiste", kinesiologue: "Kinésiologue", entraineur: "Entraîneur", naturopathe: "Naturopathe", autre: "Autre" };
 
@@ -29,7 +29,7 @@ export default function RequestsPage() {
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{r.name}</div>
-                  <div className="truncate text-sm text-spruce/60">{r.email} · {TYPES[r.practiceType] ?? r.practiceType} · {shortDate(r.createdAt.slice(0, 10))}</div>
+                  <div className="truncate text-sm text-spruce/60">{r.email} · {TYPES[r.practiceType] ?? r.practiceType} · {shortDate(dayOf(r.createdAt))}</div>
                 </div>
                 {r.grantedAt ? <span className="rounded-full bg-sprout px-3 py-1 text-sm font-semibold text-[#235c26]">Accès accordé</span>
                   : r.hasAccount && !r.emailConfirmed ? <span className="text-sm text-spruce/55">Courriel pas encore confirmé</span>

@@ -87,7 +87,7 @@ public static class NutritionEndpoints
             // The profile weight is also today's weigh-in (progress chart starts at the first profile).
             if (weightChanged)
             {
-                var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+                var today = RecapEndpoints.TodayInQuebec(clock);
                 var w = isNew ? null : await db.WeightLog.FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == today);
                 if (w is null) db.WeightLog.Add(new WeightLogEntry { ProfileId = p.Id, Date = today, WeightKg = Math.Round(dto.WeightKg, 2) });
                 else w.WeightKg = Math.Round(dto.WeightKg, 2);
