@@ -50,7 +50,7 @@ internal static class StudioEndpoints
             if (r.Action == "changes" && r.Reason is not ("content" or "dose" or "photo" or "author")) return Results.BadRequest();
             if (r.Action == "approved" && !r.Checked) return Results.BadRequest();
             await AdminEndpoints.AuditAsync(db, http, "studio." + r.Action, card.Version,
-                r.Action == "approved" ? "Content and author qualifications checked manually" : r.Action == "changes" ? r.Reason : null);
+                r.Action == "approved" ? "contenu et qualifications de l'auteur vérifiés" : r.Action == "changes" ? r.Reason : null);
             return Results.NoContent();
         });
 
@@ -71,7 +71,7 @@ internal static class StudioEndpoints
                 SortOrder = await db.WorkoutTemplates.CountAsync()
             });
             // AuditAsync saves the entire graph and its audit row in one SaveChanges.
-            await AdminEndpoints.AuditAsync(db, http, "studio.copy", plan.Id.ToString(), id.ToString());
+            await AdminEndpoints.AuditAsync(db, http, "studio.copy", plan.Name, Source(source.Name));
             return Results.Ok(new { plan.Id });
         });
 
@@ -95,9 +95,25 @@ internal static class StudioEndpoints
                 ImageUrl = t.ImageUrl, IsPublished = false, CreatedByUserId = http.User.UserId(),
                 SortOrder = await db.MealPlanTemplates.CountAsync()
             });
-            await AdminEndpoints.AuditAsync(db, http, "studio.copy", plan.Id.ToString(), id.ToString());
+            await AdminEndpoints.AuditAsync(db, http, "studio.copy", plan.Name, Source(source.Name));
             return Results.Ok(new { plan.Id });
-        }).RequireAuthorization(Policies.Admin);
+        });
+    }
+
+    private static string Source(string name) => $"copie de « {name} »";
+
+    /// <summary>
+    /// For the action log: a review is kept against one version ("sport/{id}/{ticks}"), which says nothing to a reader. Gives the plan's name.
+    /// </summary>
+    internal static async Task<Dictionary<string, string>> NamesAsync(AppDbContext db, IEnumerable<string> targets, CancellationToken ct)
+    {
+        var ids = targets.Distinct().Select(t => (Target: t, Parts: t.Split('/')))
+            .Where(x => x.Parts.Length == 3 && Guid.TryParse(x.Parts[1], out _)).ToDictionary(x => x.Target, x => Guid.Parse(x.Parts[1]));
+        if (ids.Count == 0) return [];
+        var wanted = ids.Values.Distinct().ToList();
+        var names = await db.WorkoutTemplates.Where(t => wanted.Contains(t.Id)).Select(t => new { t.Id, t.Plan!.Name })
+            .Concat(db.MealPlanTemplates.Where(t => wanted.Contains(t.Id)).Select(t => new { t.Id, t.Plan!.Name })).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        return ids.ToDictionary(x => x.Key, x => names.GetValueOrDefault(x.Value) ?? "un modèle supprimé");
     }
 
     private static string State(string? action) => action switch
@@ -112,11 +128,11 @@ internal static class StudioEndpoints
             .Select(t => new Card(t.Id, "sport", t.Plan!.Name, t.Goal.ToString(), t.Summary, t.AuthorName, t.ImageUrl,
                 t.Plan!.Items.Select(i => i.DayIndex).Distinct().Count(), 1, t.Plan!.Items.Count,
                 t.CreatedByUserId == user, t.IsPublished, t.Plan!.UpdatedAt)).ToListAsync();
-        if (http.User.IsInRole(Roles.Admin))
-            cards.AddRange(await db.MealPlanTemplates.AsNoTracking().Where(t => id == null || t.Id == id)
-                .Select(t => new Card(t.Id, "food", t.Plan!.Name, t.Goal.ToString(), t.Summary, null, t.ImageUrl,
-                    t.Plan!.Items.Select(i => i.DayIndex).Distinct().Count(), t.Plan!.Kind == MealPlanKind.Weekly ? 7 : 1,
-                    t.Plan!.Items.Count, t.CreatedByUserId == user, t.IsPublished, t.Plan!.UpdatedAt)).ToListAsync());
+        // The content role writes meal templates too (PlanTemplateEndpoints): the same people see both here.
+        cards.AddRange(await db.MealPlanTemplates.AsNoTracking().Where(t => id == null || t.Id == id)
+            .Select(t => new Card(t.Id, "food", t.Plan!.Name, t.Goal.ToString(), t.Summary, null, t.ImageUrl,
+                t.Plan!.Items.Select(i => i.DayIndex).Distinct().Count(), t.Plan!.Kind == MealPlanKind.Weekly ? 7 : 1,
+                t.Plan!.Items.Count, t.CreatedByUserId == user, t.IsPublished, t.Plan!.UpdatedAt)).ToListAsync());
         return cards;
     }
 }

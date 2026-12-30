@@ -38,7 +38,16 @@ const ACTION: Record<string, string> = {
   "food.delete": "a supprimé l'aliment",
   "recipe.edit": "a modifié la recette",
   "coach.edit": "a réécrit le conseil du coach",
+  "training-program.create": "a créé le programme",
+  "training-program.edit": "a modifié le programme",
+  "training-program.delete": "a supprimé le programme",
+  "studio.copy": "a créé en brouillon",
+  "studio.review": "a soumis à la révision",
+  "studio.changes": "a demandé des corrections à",
+  "studio.approved": "a approuvé",
 };
+/** Why a correction was asked for (Admin › Studio). */
+const REASON: Record<string, string> = { content: "contenu à compléter", dose: "quantités à revoir", photo: "visuels à revoir", author: "attribution ou qualifications à vérifier" };
 const ROLE: Record<string, string> = { admin: "Admin", content: "Contenu", pro: "Pro" };
 
 /** Who did what, and when (Law 25: no health data here). */
@@ -62,7 +71,7 @@ export default function AuditPage() {
                   <time className="shrink-0 text-[13px] tabular-nums text-spruce/50" dateTime={a.at}>{new Date(a.at).toLocaleTimeString("fr-CA", { hour: "2-digit", minute: "2-digit" })}</time>
                   <p className="min-w-0 text-[15px]">
                     <b>{a.actorEmail}</b> {ACTION[a.action] ?? a.action}{a.details && a.action.startsWith("role.") ? ` ${ROLE[a.details] ?? a.details}` : ""} {a.action.startsWith("role.") ? "à" : ""} <b>{a.target}</b>
-                    {a.details && !a.action.startsWith("role.") && <span className="text-spruce/60"> ({a.details})</span>}
+                    {a.details && !a.action.startsWith("role.") && <span className="text-spruce/60"> ({a.action === "studio.changes" ? REASON[a.details] ?? a.details : a.details})</span>}
                   </p>
                 </div>
               </li>

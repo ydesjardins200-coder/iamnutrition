@@ -57,6 +57,12 @@ test("studio : copie indépendante, révision et changement de version", async (
     expect((await api.put(base+"/"+copy,{data:{summary:"Séance modifiée"}})).ok()).toBeTruthy();
     const rows=await (await api.get("/api/admin/studio")).json();
     expect(rows.find((r:{id:string})=>r.id===copy).state).toBe("draft");
+    // The action log is for people: words and the plan's name, no internal code.
+    await page.goto("/admin/journal");
+    const line=page.getByRole("listitem").filter({hasText:name+" bis"});
+    await expect(line.filter({hasText:"a approuvé"})).toHaveCount(1);
+    await expect(line.filter({hasText:"a demandé des corrections à"})).toContainText("visuels à revoir");
+    await expect(page.getByText(/studio\./)).toHaveCount(0);
   } finally {
     if(copy && copy!==id)await api.delete(base+"/"+copy);
     await api.delete(base+"/"+id);

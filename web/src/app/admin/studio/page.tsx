@@ -30,8 +30,8 @@ const panel = "rounded-[24px] bg-white shadow-sm ring-1 ring-spruce/[0.06]";
 
 // Netlify previews can precede the API rollout. Keep existing catalogs readable
 // without inventing ownership, review status or new write capabilities.
-async function existingCatalog(admin:boolean):Promise<Item[]> {
-  const [sport,food]=await Promise.all([trainingAdminApi.programs(),admin?templateAdminApi.list():Promise.resolve([])]);
+async function existingCatalog():Promise<Item[]> {
+  const [sport,food]=await Promise.all([trainingAdminApi.programs(),templateAdminApi.list()]);
   const training:Item[]=sport.map(x=>({
     id:x.id,name:x.name,summary:x.summary,kind:"sport",goal:x.goal,author:x.authorName,image:x.imageUrl,
     state:x.isPublished?"published":"draft",mine:false,version:"old-sport-"+x.id,days:0,required:0,count:x.exercises,updatedAt:x.updatedAt
@@ -52,9 +52,9 @@ function Cover({ item:x }: { item:Item }) {
   </span>;
 }
 
-function NewDraft({ admin, close }: { admin:boolean; close:()=>void }) {
+function NewDraft({ close }: { close:()=>void }) {
   const router=useRouter();
-  const [kind,type]=useState<Kind>(admin?"food":"sport");
+  const [kind,type]=useState<Kind>("food");
   const [name,setName]=useState("");
   const [weekly,setWeekly]=useState(true);
   const [food,setFood]=useState<keyof typeof TEMPLATE_GOAL_LABEL>("Maintain");
@@ -74,7 +74,7 @@ function NewDraft({ admin, close }: { admin:boolean; close:()=>void }) {
       }catch{fail(true);wait(false);}
     }}>
       <fieldset disabled={busy} className="space-y-4">
-        {admin && <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">{(["food","sport"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>type(k)} className={kind===k?primary:btn}>{category(k)}</button>)}</div>}
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">{(["food","sport"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>type(k)} className={kind===k?primary:btn}>{category(k)}</button>)}</div>
         <label className="field"><span>Titre du brouillon</span><input className="input" data-autofocus required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/></label>
         <label className="field"><span>Objectif</span><select className="input" value={kind==="food"?food:sport} onChange={e=>kind==="food"?setFood(e.target.value as typeof food):setSport(e.target.value as TrainingGoal)}>
           {Object.entries(kind==="food"?TEMPLATE_GOAL_LABEL:GOAL_LABEL).map(([key,label])=><option key={key} value={key}>{label}</option>)}
@@ -168,7 +168,7 @@ export default function Studio() {
       if(!live)return;
       if(e instanceof ApiError && e.status===404){
         try{
-          const rows=await existingCatalog(admin);
+          const rows=await existingCatalog();
           if(live){set(rows);limit(true);choose("all");}
           return;
         }catch{ /* show the retry state */ }
@@ -176,7 +176,7 @@ export default function Studio() {
       if(live)fail(true);
     });
     return ()=>{live=false;};
-  },[rev,admin]);
+  },[rev]);
   function refresh(){
     inspect(undefined);copy(undefined);fail(false);set(undefined);bump(n=>n+1);
   }
@@ -201,9 +201,9 @@ export default function Studio() {
         <h2 className="font-display text-2xl font-bold">Bibliothèque</h2>
         <div className="flex w-full flex-wrap gap-2 md:w-auto">
           <input type="search" aria-label="Rechercher dans le studio" className="input min-w-0 flex-1 md:min-w-60" placeholder="Titre, résumé, auteur…" value={q} onChange={e=>search(e.target.value)} />
-          {admin && <select aria-label="Discipline" className="input !w-auto max-w-full" value={kind} onChange={e=>type(e.target.value as typeof kind)}>
+          <select aria-label="Discipline" className="input !w-auto max-w-full" value={kind} onChange={e=>type(e.target.value as typeof kind)}>
             <option value="all">Tout le studio</option><option value="food">Nutrition</option><option value="sport">Entraînement</option>
-          </select>}
+          </select>
         </div>
       </div>
       {limited && <p role="status" className="rounded-2xl bg-white p-4 text-sm">La bibliothèque et les aperçus sont accessibles. Les copies, les révisions et le filtre personnel attendent la mise à jour du serveur. <button type="button" className="font-bold underline" onClick={refresh}>Actualiser</button></p>}
@@ -232,7 +232,7 @@ export default function Studio() {
           </li>)}
         </ul>}
     </section>
-    {creating && <NewDraft admin={admin} close={dismissNew}/>}
+    {creating && <NewDraft close={dismissNew}/>}
     {review && <Inspect limited={limited} item={review} admin={admin} close={dismissReview} refresh={refresh}/>}
     {source && <Sheet open title="Dupliquer en brouillon" onClose={dismissCopy}>
       <form className="space-y-4" onSubmit={async e=>{
