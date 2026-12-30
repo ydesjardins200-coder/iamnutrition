@@ -62,6 +62,7 @@ public static class TrainingEndpoints
         var admin = app.MapGroup("/api/admin/training").WithTags("Admin").RequireAuthorization(Policies.Content);
         MapAdminExercises(admin);
         MapAdminPrograms(admin);
+        app.MapStudio();
     }
 
     // ---------- Calories ----------

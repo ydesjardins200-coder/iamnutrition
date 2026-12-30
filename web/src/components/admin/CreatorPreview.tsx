@@ -9,7 +9,7 @@ import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
 import { unitOf } from "@/lib/format";
 import { DAY_LONG, GOAL_LABEL, LEVEL_LABEL, PLACE_LABEL, doseText, type WorkoutPlan, type ProgramMetaInput } from "@/lib/training";
 
-type Draft =
+export type Draft =
   | { type: "food"; plan: MealPlan; name: string; goal: TemplateGoal; summary: string; description: string; split: number[] }
   | { type: "sport"; plan: WorkoutPlan; form: ProgramMetaInput };
 
@@ -26,7 +26,7 @@ export function CreatorPreview({ draft }: { draft: Draft }) {
   </>;
 }
 
-function Preview({ draft }: { draft: Draft }) {
+export function Preview({ draft }: { draft: Draft }) {
   const sport = draft.type === "sport" ? draft : null;
   const food = draft.type === "food" ? draft : null;
   const form = sport?.form;

@@ -27,6 +27,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const allowed = isAdmin || me.roles.includes("content");
   const nav = [
     ...(isAdmin ? [{ href: "/admin", label: "Tableau de bord", icon: DASH, active: path === "/admin" }] : []),
+    { href: "/admin/studio", label: "Studio créateurs", icon: ICONS.sparkle, active: path === "/admin/studio" },
     { href: "/admin/plans", label: "Plans types", icon: ICONS.planMeal, active: path.startsWith("/admin/plans") },
     { href: "/admin/recettes", label: "Recettes", icon: ICONS.journal, active: path.startsWith("/admin/recettes") },
     { href: "/admin/entrainement", label: "Entraînement", icon: ICONS.dumbbell, active: path.startsWith("/admin/entrainement") },

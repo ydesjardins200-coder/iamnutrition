@@ -276,7 +276,8 @@ public static class AdminEndpoints
             var n = Math.Clamp(take ?? 100, 1, 500);
             var list = await db.AdminAudit.AsNoTracking().OrderByDescending(x => x.At).Take(n)
                 .Select(x => new AuditDto(x.At, x.ActorEmail, x.Action, x.Target, x.Details)).ToListAsync(ct);
-            return Results.Ok(list);
+            var names = await StudioEndpoints.NamesAsync(db, list.Where(x => x.Action.StartsWith("studio.")).Select(x => x.Target), ct);
+            return Results.Ok(list.Select(x => x with { Target = names.GetValueOrDefault(x.Target) ?? x.Target }));
         });
     }
 
