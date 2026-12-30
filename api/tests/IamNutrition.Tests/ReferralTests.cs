@@ -46,10 +46,11 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
         return await factory.NewClient().SendAsync(req);
     }
 
-    private static object InvoicePaid(string id, string customer, long subtotal, bool shop = false) => new
+    private static object InvoicePaid(string id, string customer, long subtotal, bool shop = false, string? subscription = null) => new
     {
         id = $"evt_{Guid.NewGuid():N}", @object = "event", api_version = "2025-01-01", created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), type = "invoice.paid", livemode = false, pending_webhooks = 1,
-        data = new { @object = new { id, @object = "invoice", customer, subtotal, total = subtotal, amount_paid = Math.Max(0, subtotal), status = "paid", billing_reason = shop ? "manual" : "subscription_cycle", metadata = shop ? new Dictionary<string, string> { ["kind"] = "shop" } : new Dictionary<string, string>() } },
+        data = new { @object = new { id, @object = "invoice", customer, subtotal, total = subtotal, amount_paid = Math.Max(0, subtotal), status = "paid", billing_reason = shop ? "manual" : "subscription_cycle", metadata = shop ? new Dictionary<string, string> { ["kind"] = "shop" } : new Dictionary<string, string>(),
+            parent = subscription is null ? null : new { type = "subscription_details", subscription_details = new { subscription } } } },
     };
 
     private static object ShopSession(string id, string customer, long subtotal) => new
@@ -261,5 +262,146 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
 
         // Back to no commission for the other tests.
         (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Accepts, sharing nothing. Returns whether a commission was announced before.</summary>
+    private static async Task<bool> AcceptAsync(HttpClient pro, HttpClient member)
+    {
+        var file = await (await pro.PostAsJsonAsync("/api/pro/clients", new { firstName = "Léa", birthDate = "1992-02-02", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain" })).Content.ReadFromJsonAsync<JsonElement>();
+        var inv = await (await pro.PostAsJsonAsync($"/api/pro/clients/{file.GetProperty("id").GetString()}/invitation", new { nutrition = true, training = true })).Content.ReadFromJsonAsync<JsonElement>();
+        var code = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(inv.GetProperty("link").GetString()!).Query)["code"].ToString();
+        var info = await member.GetFromJsonAsync<JsonElement>($"/api/invitations/{code}");
+        (await member.PostAsJsonAsync($"/api/invitations/{code}/accept", new { shareJournal = false, shareSessions = false })).EnsureSuccessStatusCode();
+        return info.GetProperty("commission").ValueKind == JsonValueKind.Object;
+    }
+
+    [Fact]
+    public async Task An_accepted_invitation_refers_the_member_unless_another_pro_did_or_the_pro_may_not_earn()
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 20, shopRatePct = 10 })).EnsureSuccessStatusCode();
+        try
+        {
+            var (pro, proId, _) = await AccountAsync("Alex Entraîneur");
+            var (order, orderId, _) = await AccountAsync("Nadia Nutrition");
+            async Task<long> Owed(HttpClient p) => (await p.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned").GetProperty("owedCents").GetInt64();
+            async Task<int> Members(HttpClient p) => (await p.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("members").GetInt32();
+            async Task<string?> ReferredBy(HttpClient m) => (await m.GetFromJsonAsync<JsonElement>("/api/account/promo")).GetProperty("proName").GetString();
+
+            // The admin sees a pro who has no code yet, and settles them before their first client.
+            var row = (await admin.GetFromJsonAsync<JsonElement>("/api/admin/referrals")).GetProperty("pros").EnumerateArray().Single(r => r.GetProperty("proUserId").GetGuid() == orderId);
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("code").ValueKind);
+            (await admin.PutAsJsonAsync($"/api/admin/referrals/{orderId}/commission", new { noCommission = true })).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.Forbidden, (await pro.PutAsJsonAsync($"/api/admin/referrals/{proId}/commission", new { noCommission = false })).StatusCode);
+
+            // Accepted without sharing anything: referred, and told so beforehand. The pro never opened their code page.
+            var (member, _, customer) = await AccountAsync();
+            Assert.True(await AcceptAsync(pro, member));
+            Assert.Equal("Alex Entraîneur", await ReferredBy(member));
+            (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, 7999))).EnsureSuccessStatusCode();
+            Assert.Equal(1600, await Owed(pro));
+
+            // Invited by a second pro: the first one keeps the member, and no commission is announced.
+            var (second, _, _) = await AccountAsync("Béa Deuxième");
+            Assert.False(await AcceptAsync(second, member));
+            Assert.Equal("Alex Entraîneur", await ReferredBy(member));
+            Assert.Equal(0, await Members(second));
+
+            // "Sans ristourne": nobody is referred, nothing is announced, and even a code earns nothing.
+            var (patient, _, patientCustomer) = await AccountAsync();
+            Assert.False(await AcceptAsync(order, patient));
+            Assert.Null(await ReferredBy(patient));
+            var code = (await order.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("code").GetString();
+            (await patient.PostAsJsonAsync("/api/account/promo", new { code })).EnsureSuccessStatusCode();
+            (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", patientCustomer, 7999))).EnsureSuccessStatusCode();
+            Assert.Equal(0, await Owed(order));
+
+            // Settled later, for a pro who already earned: what is owed stays, nothing is added, and a credit still takes back.
+            (await admin.PutAsJsonAsync($"/api/admin/referrals/{proId}/commission", new { noCommission = true })).EnsureSuccessStatusCode();
+            (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, 7999))).EnsureSuccessStatusCode();
+            Assert.Equal(1600, await Owed(pro));
+            (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, -4000))).EnsureSuccessStatusCode();
+            Assert.Equal(800, await Owed(pro));
+            Assert.True((await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("noCommission").GetBoolean());
+
+            // A stopped code takes no new member, by invitation either.
+            (await admin.PutAsJsonAsync($"/api/admin/referrals/{proId}/commission", new { noCommission = false })).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync($"/api/admin/referrals/{proId}/active", new { isActive = false })).EnsureSuccessStatusCode();
+            var (late, _, _) = await AccountAsync();
+            await AcceptAsync(pro, late);
+            Assert.Null(await ReferredBy(late));
+        }
+        finally { (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode(); }
+    }
+
+    [Theory]
+    [InlineData("nutritionniste", true)]
+    [InlineData("entraineur", false)]
+    public async Task A_nutritionist_starts_without_commission(string practice, bool none)
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        var (_, id, _) = await AccountAsync();
+        Guid request = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.ProAccessRequests.Add(new ProAccessRequest { Id = request, Name = "Camille Essai", Email = (await db.Users.FirstAsync(u => u.Id == id)).Email!, PracticeType = practice });
+            await db.SaveChangesAsync();
+        }
+        (await admin.PostAsync($"/api/admin/pro-access-requests/{request}/grant", null)).EnsureSuccessStatusCode();
+        using var after = factory.Services.CreateScope();
+        Assert.Equal(none, (await after.ServiceProvider.GetRequiredService<AppDbContext>().Users.AsNoTracking().FirstAsync(u => u.Id == id)).NoCommission);
+    }
+
+    [Theory]
+    [InlineData(true, "active")]
+    [InlineData(false, "active")]
+    [InlineData(true, "past_due")]
+    public async Task A_subscription_the_member_already_had_earns_the_pro_nothing(bool byInvitation, string status)
+    {
+        var admin = factory.NewClient();
+        (await admin.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email = "admin@test.local", password = "AdminPass123" })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 20, shopRatePct = 10 })).EnsureSuccessStatusCode();
+        try
+        {
+            var (pro, _, _) = await AccountAsync("Alex Entraîneur");
+            var (member, memberId, customer) = await AccountAsync();
+            var (had, taken) = ($"sub_{Guid.NewGuid():N}", $"sub_{Guid.NewGuid():N}");
+            async Task SetAsync(string id, string state)
+            {
+                using var scope = factory.Services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<AppDbContext>().Subscriptions.Where(s => s.UserId == memberId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(s => s.StripeSubscriptionId, id).SetProperty(s => s.Status, state));
+            }
+            async Task PaidAsync(long cents, string? subscription, bool shop = false) => (await WebhookAsync(InvoicePaid($"in_{Guid.NewGuid():N}", customer, cents, shop, subscription))).EnsureSuccessStatusCode();
+            async Task<long> Owed() => (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("earned").GetProperty("owedCents").GetInt64();
+            async Task<JsonElement> Earns() => (await member.GetFromJsonAsync<JsonElement>("/api/account/promo")).GetProperty("earns");
+
+            await SetAsync(had, status);
+            if (byInvitation) Assert.True(await AcceptAsync(pro, member)); // announced, for the shop
+            else (await member.PostAsJsonAsync("/api/account/promo", new { code = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/promo")).GetProperty("code").GetString() })).EnsureSuccessStatusCode();
+            Assert.Equal((false, true), ((await Earns()).GetProperty("subscription").GetBoolean(), (await Earns()).GetProperty("shop").GetBoolean()));
+
+            // Renewals, with or without the subscription on the notice, and a credit: nothing. The shop counts.
+            await PaidAsync(7999, had);
+            await PaidAsync(7999, null);
+            await PaidAsync(-4000, had);
+            Assert.Equal(0, await Owed());
+            await PaidAsync(5000, null, shop: true);
+            Assert.Equal(500, await Owed());
+
+            // It ended, and the member takes a new one: that one counts, even when its payment arrives before Stripe's notice about it.
+            await SetAsync(had, "canceled");
+            Assert.True((await Earns()).GetProperty("subscription").GetBoolean());
+            await PaidAsync(999, taken);
+            Assert.Equal(700, await Owed());
+            await SetAsync(taken, "active");
+            Assert.True((await Earns()).GetProperty("subscription").GetBoolean());
+            await PaidAsync(999, null);
+            Assert.Equal(900, await Owed());
+        }
+        finally { (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode(); }
     }
 }

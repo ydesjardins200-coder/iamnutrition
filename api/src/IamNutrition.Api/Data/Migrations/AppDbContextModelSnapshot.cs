@@ -193,6 +193,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("NoCommission")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -1647,6 +1650,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ExistingSubscriptionId")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("ProUserId")
                         .HasColumnType("uuid");
 
@@ -1978,6 +1984,14 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Feeling")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("FeelingNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<double>("Kcal")
                         .HasColumnType("double precision");
 
@@ -2057,6 +2071,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AdjustedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Amount")
                         .HasColumnType("integer");

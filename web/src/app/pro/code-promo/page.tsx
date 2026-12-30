@@ -29,7 +29,7 @@ export default function ProPromoPage() {
 
   return (
     <>
-      <PageHead title="Mon code promo" sub="Donne ton code ou ton lien à tes clients. Quand ils s'inscrivent avec, tu reçois une ristourne sur ce qu'ils paient." />
+      <PageHead title="Mon code promo" sub={p?.noCommission ? "Donne ton code ou ton lien à tes clients. Ton compte est réglé « sans ristourne »." : "Donne ton code ou ton lien à tes clients. Quand ils s'inscrivent avec, ou acceptent ton invitation, tu reçois une ristourne sur ce qu'ils paient. Un abonnement Premium déjà en cours ne compte pas."} />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
       {!p ? (!error && <Spinner />) : (
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -70,7 +70,8 @@ export default function ProPromoPage() {
               <Stat label="Déjà versée" value={formatMoney(p.earned.paidCents)} />
             </dl>
             <p className="mt-4 text-[13px] text-spruce/60">
-              {p.subscriptionRatePct > 0 || p.shopRatePct > 0
+              {p.noCommission ? <>Aucune ristourne n&apos;est calculée pour toi, par exemple parce que ton ordre professionnel l&apos;interdit. Écris-nous si ce n&apos;est pas ton cas.</>
+                : p.subscriptionRatePct > 0 || p.shopRatePct > 0
                 ? <>Taux en vigueur : {pct(p.subscriptionRatePct)} sur les abonnements, {pct(p.shopRatePct)} sur la boutique, avant taxes et livraison. Si un membre est remboursé, la ristourne de ce paiement est retirée en proportion.</>
                 : <>Les taux de ristourne seront annoncés bientôt. Les inscriptions avec ton code comptent déjà.</>}
             </p>

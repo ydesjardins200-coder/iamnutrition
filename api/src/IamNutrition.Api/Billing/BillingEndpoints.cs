@@ -234,7 +234,7 @@ public static class BillingEndpoints
                 // An invoice made by hand in Stripe is neither: no commission on it.
                 if (order || Commerce.IsSubscription(inv))
                 {
-                    await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId, order ? ReferralKind.Shop : ReferralKind.Subscription, inv.Id, inv.Subtotal, evt.Created);
+                    await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId, order ? ReferralKind.Shop : ReferralKind.Subscription, inv.Id, inv.Subtotal, evt.Created, inv.Parent?.SubscriptionDetails?.SubscriptionId);
                     await TakeBackAsync(inv.Id);
                 }
                 if (order) await NotifyShopAsync(inv.Id);

@@ -80,8 +80,18 @@ Dominic on 1 December. What separates them: roles, each pro's own client files, 
   when the link ends. What the client noted stays theirs.
 - Pros write their own plans (nutrition, training or both) and share each with the clients they want. Each client gets a copy, and only
   the side they are followed for; changing the plan or one copy never changes the other copies. The team cannot open a pro's plans.
+- How an exercise felt (easy, right, too hard, and a word) is asked only for a pro's plan, while the client shares their sessions
+  with that pro. The pro sees « À regarder »: too hard or easy twice in a row, the same best set over 4 sessions and 2 weeks, or
+  a week with at least 2 days missed. The app proposes a change (a step of 5 lb or 2.5 kg, about a tenth less when too hard);
+  nothing changes until the pro chooses. The thresholds are ours, to be confirmed by Dominic (`ProFollowUp.cs`, `followUp.ts`).
+- Accepting a pro's invitation refers the member to that pro, like the pro's code. Set once: a member already referred keeps their
+  pro, and ending the link changes nothing. The member is told, before accepting, that the pro may earn a commission.
+- A pro earns nothing on a Premium subscription the member already had when they were referred, by invitation or by code (Yan,
+  29 December 2026). That subscription never counts, renewals and plan changes included; shop orders do, and so does a new
+  subscription taken later, once that one has ended.
 - Some professional orders forbid commissions (dietitians: article 60 of their code of ethics, 2025). A pro can be set
-  « sans ristourne ». To be reviewed by the lawyer.
+  « sans ristourne » in Admin › Ristournes: nothing new is credited, and invitations refer nobody to them. It is the starting
+  setting for « nutritionniste » when the access is granted. To be reviewed by the lawyer.
 
 ## Professionals, promo codes, commissions
 

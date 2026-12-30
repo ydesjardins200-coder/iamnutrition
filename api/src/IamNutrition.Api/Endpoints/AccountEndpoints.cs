@@ -143,7 +143,7 @@ public static class AccountEndpoints
                 journal = await db.FoodLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
                     .Select(x => new { x.Date, meal = x.Meal.ToString(), food = x.Food!.Name, x.Quantity, unit = x.Food.Unit.ToString() }).ToListAsync(),
                 trainingJournal = await db.WorkoutLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt)
-                    .Select(x => new { x.Date, exercise = x.Exercise!.Name, x.Sets, x.Amount, x.WeightKg, x.SetLog, x.Minutes, x.Kcal }).ToListAsync(),
+                    .Select(x => new { x.Date, exercise = x.Exercise!.Name, x.Sets, x.Amount, x.WeightKg, x.SetLog, x.Minutes, x.Kcal, feeling = x.Feeling.ToString(), x.FeelingNote }).ToListAsync(),
                 trainingPlans = await db.WorkoutPlans.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.CreatedAt)
                     .Select(x => new { x.Name, x.Notes, items = x.Items.OrderBy(i => i.DayIndex).ThenBy(i => i.Position).Select(i => new { i.DayIndex, exercise = i.Exercise!.Name, i.Sets, i.Amount, i.RestSeconds, i.Note }) }).ToListAsync(),
                 weights = await db.WeightLog.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)

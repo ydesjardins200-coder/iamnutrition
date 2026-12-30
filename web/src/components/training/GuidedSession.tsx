@@ -10,9 +10,10 @@ import { api, can } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
 import { shortDate, todayISO } from "@/lib/day";
 import {
-  clock, restOf, closeRow, current, keepSession, loadToKg, recordText, savedSession, sendLeftovers, sessionApi, setDone, setsText, settled, showLoad, start, suggested, undo, unitOf,
+  clock, restOf, closeRow, current, keepSession, loadToKg, nextFelt, recordText, savedSession, sendLeftovers, sentFelt, sessionApi, setDone, setFelt, setsText, settled, showLoad, start, suggested, undo, unitOf,
   type GuidedSession as Session, type LoggedSet, type SessionItem, type SessionState,
 } from "@/lib/session";
+import { FeelingPicker } from "./Feeling";
 import "./session.css";
 import { MUSCLE_LABEL, EQUIPMENT_LABEL, doseText, type TrainingDay, trainingApi } from "@/lib/training";
 
@@ -91,6 +92,16 @@ export function GuidedSession() {
     } finally { sending.current = false; }
   }, [state, pending, change]);
   useEffect(() => { if (pending && !offline) send(); }, [pending, offline, send]);
+  // How it felt: after a short pause, so that a word being written is one call and not one per letter.
+  const feltId = state ? nextFelt(state) : undefined, felt = feltId ? state?.feels?.[feltId] : undefined, day = state?.date;
+  useEffect(() => {
+    if (!feltId || !felt || !day || offline) return;
+    const t = setTimeout(() => {
+      trainingApi.feel(day, feltId, felt.feeling, felt.note).then(() => change((s) => sentFelt(s, feltId, felt)))
+        .catch((e) => { if (settled(e)) change((s) => sentFelt(s, feltId, felt)); else setOffline(true); });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [feltId, felt, day, offline, change]);
   useEffect(() => {
     if (!offline) return;
     const again = () => setOffline(false);
@@ -132,10 +143,10 @@ export function GuidedSession() {
     if (error) return <div className="m-auto w-full max-w-md"><ErrorNote>{error}</ErrorNote><button type="button" onClick={load} className="btn-primary mt-4 min-h-12 w-full justify-center">Réessayer</button></div>;
     if (!data) return <div className="m-auto"><Spinner /></div>;
     if (!data.items.length) return <Note title="Rien de prévu aujourd'hui" text={data.planId ? "C'est un jour de repos dans ton plan." : "Suis un plan ou un programme, et sa séance du jour se fera ici."} href={data.planId ? "/app/entrainement" : "/app/entrainement?vue=plans"} label={data.planId ? "Voir ma journée" : "Choisir un plan"} />;
-    if (state && (state.endedAt || !x)) return <Summary data={data} s={state} metric={metric} waiting={state.pending.length} onRetry={() => setOffline(false)} />;
+    if (state && (state.endedAt || !x)) return <Summary data={data} s={state} metric={metric} waiting={state.pending.length} change={change} onRetry={() => setOffline(false)} />;
     if (!state && left === 0) return <Note title="Séance terminée. Bravo!" text="Tout est déjà noté pour aujourd'hui." href="/app/entrainement" label="Voir ma journée" />;
     if (!state) return <Intro data={data} metric={metric} onStart={() => { wake(); const s = start(date, Date.now()); keepSession(s); setState(s); }} />;
-    if (state.rest) return <Rest key={state.rest.until} s={state} x={x!} metric={metric} ring={ring} change={change} items={data.items} />;
+    if (state.rest) return <Rest key={state.rest.until} s={state} x={x!} metric={metric} ring={ring} change={change} items={data.items} pro={data.feelingFor} />;
     return <SetScreen key={`${x!.item.id}-${state.sets[x!.item.id]?.length ?? 0}`} x={x!} s={state} metric={metric} ring={ring} items={data.items} change={(f) => { wake(); change(f); }} />;
   };
 
@@ -313,11 +324,13 @@ function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: S
   );
 }
 
-function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: SessionItem; metric: boolean; ring: () => void; change: Change; items: SessionItem[] }) {
+function Rest({ s, x, metric, ring, change, items, pro }: { s: SessionState; x: SessionItem; metric: boolean; ring: () => void; change: Change; items: SessionItem[]; pro?: string | null }) {
   const rest = s.rest!;
   const ready = useSettled();
   const over = () => change((st) => ({ ...st, rest: null }));
-  const seconds = useCountdown(rest.until, (late) => { if (!late) ring(); over(); });
+  // In the middle of a word for the pro, the end of the rest rings but leaves the screen there.
+  const writing = useRef(false);
+  const seconds = useCountdown(rest.until, (late) => { if (!late) ring(); if (!writing.current) over(); });
   const done = s.sets[x.item.id]?.length ?? 0;
   // The row just finished: its record, if the server found one.
   const before = done === 0 ? s.closed.at(-1) : undefined;
@@ -326,16 +339,18 @@ function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: Sessi
   const next = suggested(x, s.sets[x.item.id] ?? []);
   const previous = done ? x : items.find(i => i.item.id === before);
   const logged = previous && s.sets[previous.item.id]?.at(-1);
+  const asks = !!pro && !!before && !!s.sets[before]?.length;
   const r = 108, c = 2 * Math.PI * r;
   return (
     <>
       <p className="text-center text-sm font-semibold uppercase tracking-[0.12em] text-[#a6dc8c]">Repos</p>
-      <div className="iam-rest relative mx-auto my-auto grid h-64 w-64 place-items-center py-4">
+      <div className={`iam-rest relative mx-auto my-auto grid h-64 w-64 place-items-center py-4 ${asks ? "iam-rest-small" : ""}`}>
         <svg aria-hidden viewBox="0 0 240 240" className="absolute inset-0 -rotate-90"><circle cx="120" cy="120" r={r} fill="none" stroke="#fff" strokeOpacity=".12" strokeWidth="12" /><circle cx="120" cy="120" r={r} fill="none" stroke="#d2fc8f" strokeWidth="12" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, seconds / rest.seconds))} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" /></svg>
         <p role="timer" aria-label="Temps de repos restant" className="font-display text-6xl font-bold tabular-nums">{clock(seconds)}</p>
       </div>
       {previous && logged && <p className="iam-logged"><Ico d={ICONS.check} size={17}/> Série faite · {effort(logged, previous.item, metric)}</p>}
       {broke && <p role="status" className="mb-3 flex items-center gap-3 rounded-3xl bg-[#e9a23b] p-4 text-[var(--on-gold)]"><Ico d={TROPHY} size={26} className="shrink-0" /><span><strong className="block font-display text-lg leading-tight">Nouveau record!</strong>{broke.item.exercise.name} : {recordText(record, broke.item.exercise.measure, metric)}</span></p>}
+      {asks && <div className="mb-4"><FeelingPicker night pro={pro} value={s.feels?.[before]?.feeling ?? null} note={s.feels?.[before]?.note ?? ""} onWriting={(on) => { writing.current = on; }} onChange={(feeling, note) => change((st) => setFelt(st, before, { feeling, note }))} /></div>}
       <div className="iam-next rounded-3xl bg-white/[0.06] p-4">
         <p className="iam-kicker">Ensuite</p>
         <p className="font-display text-xl font-bold">{x.item.exercise.name}</p>
@@ -350,7 +365,7 @@ function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: Sessi
   );
 }
 
-function Summary({ data, s, metric, waiting, onRetry }: { data: Session; s: SessionState; metric: boolean; waiting: number; onRetry: () => void }) {
+function Summary({ data, s, metric, waiting, change, onRetry }: { data: Session; s: SessionState; metric: boolean; waiting: number; change: Change; onRetry: () => void }) {
   const [day, setDay] = useState<TrainingDay | null>(null);
   useEffect(() => { if (waiting === 0) { trainingApi.day(s.date).then(setDay).catch(() => {}); } }, [waiting, s.date]);
   const rows = data.items.filter((i) => s.sets[i.item.id]?.length);
@@ -358,7 +373,8 @@ function Summary({ data, s, metric, waiting, onRetry }: { data: Session; s: Sess
   const records = rows.filter((i) => s.records[i.item.id]);
   const minutes = Math.max(1, Math.round(((s.endedAt ?? Date.now()) - s.startedAt) / 60_000));
   // Every row saved: nothing left to keep in the browser.
-  useEffect(() => { if (waiting === 0) keepSession(null); }, [waiting]);
+  const unfelt = s.unfelt?.length ?? 0, pro = data.feelingFor;
+  useEffect(() => { if (waiting === 0 && unfelt === 0) keepSession(null); }, [waiting, unfelt]);
   return (
     <>
       <p className="mt-2 text-center text-sm font-semibold uppercase tracking-[0.12em] text-[#a6dc8c]">{rows.length ? "Séance terminée" : "Séance passée"}</p>
@@ -379,6 +395,14 @@ function Summary({ data, s, metric, waiting, onRetry }: { data: Session; s: Sess
       <ul className="mt-4 divide-y divide-white/10">
         {rows.map((i) => <li key={i.item.id} className="flex items-baseline justify-between gap-3 py-2.5"><span className="font-semibold">{i.item.exercise.name}</span><span className="text-right tabular-nums text-white/80">{setsText(s.sets[i.item.id], i.item.exercise.measure, metric)}</span></li>)}
       </ul>
+      {pro && rows.length > 0 && (
+        <section aria-labelledby="ressenti" className="mt-5">
+          <h3 id="ressenti" className="font-display text-xl font-bold">Dis à {pro} comment c&apos;était</h3>
+          <div className="mt-3 space-y-5">
+            {rows.map(({ item }) => <FeelingPicker key={item.id} night legend={item.exercise.name} pro={pro} value={s.feels?.[item.id]?.feeling ?? null} note={s.feels?.[item.id]?.note ?? ""} onChange={(feeling, note) => change((st) => setFelt(st, item.id, { feeling, note }))} />)}
+          </div>
+        </section>
+      )}
       <div className="mt-auto pt-6">
         {waiting > 0 && <div role="status" className="mb-3 rounded-3xl bg-white/10 p-4 text-center text-sm"><p>{plural(waiting, "exercice")} à enregistrer. C&apos;est gardé sur ce téléphone.</p><button type="button" onClick={onRetry} className="mt-1 min-h-11 font-bold underline">Réessayer maintenant</button></div>}
         <Link href="/app/entrainement" className={PRIMARY}>Voir ma journée</Link>

@@ -170,6 +170,104 @@ test("Mes plans : monté une fois, partagé avec deux clients, chacun reçoit sa
   await pro.context().close();
 });
 
+test("ristourne : annoncée avant d'accepter, et jamais pour un pro réglé « sans ristourne »", async ({ page, browser }) => {
+  const pro = await proPage(browser);
+  const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  expect((await adminCtx.request.post("/api/auth/login?useCookies=true", { data: ADMIN })).ok()).toBeTruthy();
+  const before = await (await adminCtx.request.get("/api/admin/referrals")).json();
+  const rates = (a: number, b: number) => adminCtx.request.put("/api/admin/referrals/rates", { data: { subscriptionRatePct: a, shopRatePct: b } });
+  expect((await rates(20, 10)).ok()).toBeTruthy();
+  try {
+    const invite = async (id: string) => { const u = new URL((await (await pro.request.post(`/api/pro/clients/${id}/invitation`, { data: { nutrition: true, training: true } })).json()).link); return u.pathname + u.search; };
+    await member(page.request, "ristourne", { firstName: "Sophie" });
+    await page.goto(await invite(await file(pro)));
+    await expect(page.getByText(/peut recevoir une ristourne/)).toBeVisible();
+    await expectNoOverflow(page);
+
+    const { code } = await (await pro.request.get("/api/pro/promo")).json();
+    const admin = await adminCtx.newPage();
+    await admin.goto("/admin/ristournes");
+    const row = admin.getByRole("listitem").filter({ hasText: code });
+    await row.getByRole("button", { name: /sans ristourne/ }).click();
+    await expect(row.getByText("Sans ristourne", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /t'invite à lier ton compte/ })).toBeVisible();
+    await expect(page.getByText(/peut recevoir une ristourne/)).toHaveCount(0);
+    await pro.goto("/pro/code-promo");
+    await expect(pro.getByText(/Aucune ristourne n'est calculée pour toi/)).toBeVisible();
+  } finally { await rates(before.subscriptionRatePct, before.shopRatePct); await adminCtx.close(); await pro.context().close(); }
+});
+
+test("ressenti : la cliente dit que c'était trop dur, son pro l'ajuste, et rien ne change sans lui", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const pro = await proPage(browser);
+  const id = await file(pro);
+  const base = `/api/pro/clients/${id}`;
+  const post = async (url: string, data: object = {}) => { const r = await pro.request.post(url, { data }); expect(r.ok()).toBeTruthy(); return r.status() === 204 ? null : r.json(); };
+  const local = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Toronto" })), dayIndex = (local.getDay() + 6) % 7;
+  const ex = async (name: string) => (await (await pro.request.get(`/api/training/exercises?q=${encodeURIComponent(name)}`)).json())[0].id as number;
+  const plan = (await post(`${base}/training-plans`, { name: "Haut du corps" })).plan.id as string;
+  const [press, plank] = [await ex("Développé couché aux haltères"), await ex("Planche")];
+  await post(`${base}/training-plans/${plan}/items`, { dayIndex, exerciseId: press, sets: 1, amount: 8, weightKg: 11.3, note: "Coudes serrés." });
+  await post(`${base}/training-plans/${plan}/items`, { dayIndex, exerciseId: plank, sets: 1, amount: 5 });
+  await post(`${base}/training-plans/${plan}/send`);
+  const code = new URL((await post(`${base}/invitation`, { nutrition: false, training: true })).link).searchParams.get("code");
+  const email = await member(page.request, "ressenti", { firstName: "Sophie", unitSystem: "Imperial" });
+  makePremium(email);
+  expect((await page.request.post(`/api/invitations/${code}/accept`, { data: { shareJournal: false, shareSessions: true } })).ok()).toBeTruthy();
+  expect((await page.request.post(`/api/shared/training/${plan}/follow`)).ok()).toBeTruthy();
+
+  // The load the pro asked for is in the field. At the end of the exercise, during the rest: how was it?
+  await page.goto("/app/entrainement/seance");
+  await page.getByRole("button", { name: "Commencer" }).click();
+  await expect(page.getByLabel("Charge", { exact: true }).getByRole("textbox")).toHaveValue("25");
+  await page.getByRole("button", { name: "Série faite" }).click();
+  const ask = page.getByRole("group", { name: "C'était comment?" });
+  await ask.getByRole("button", { name: "Trop dur" }).click();
+  await ask.getByLabel(/Un mot pour/).fill("Je bloque à la 6e.");
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Je suis prêt" }).click();
+  await page.getByRole("button", { name: "Démarrer" }).click();
+  await expect(page.getByRole("heading", { name: "Bravo!" })).toBeVisible({ timeout: 12_000 });
+  // The answer is there again at the end, next to the exercise that had no rest after it.
+  await expect(page.getByRole("group", { name: /Développé couché/ }).getByRole("button", { name: "Trop dur" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Planche" }).getByRole("button", { name: "Correct" }).click();
+  await expect.poll(() => sql(`select string_agg(l."Feeling", ',' order by l."CreatedAt") from "WorkoutLog" l join "Profiles" p on p."Id" = l."ProfileId" join "AspNetUsers" u on u."Id" = p."UserId" where u."Email" = '${email}'`)).toBe("Hard,Right");
+  await expectNoOverflow(page);
+
+  // By hand too: from the day, she changes the word.
+  await page.getByRole("link", { name: "Voir ma journée" }).click();
+  await page.getByRole("button", { name: /Dire comment c'était : Développé couché/ }).click();
+  await page.getByRole("dialog").getByLabel(/Un mot pour/).fill("Je bloque à la 6e, l'épaule droite travaille fort.");
+  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText(/Trop dur : « Je bloque à la 6e, l'épaule/)).toBeVisible();
+
+  // Once: nothing to look at. The same two days earlier: it is in the list, then in the file.
+  await pro.goto("/pro");
+  await expect(pro.getByRole("link", { name: /Sophie Martin/ })).toBeVisible();
+  await expect(pro.getByText(/Trop dur deux fois/)).toHaveCount(0);
+  sql(`update "WorkoutPlans" set "SentAt" = now() - interval '20 days' where "Id" = '${plan}'`);
+  sql(`insert into "WorkoutLog" ("Id","ProfileId","Date","ExerciseId","Sets","Amount","WeightKg","Minutes","Kcal","PlanItemId","CreatedAt","Feeling") select gen_random_uuid(), "ProfileId", "Date" - 2, "ExerciseId", "Sets", "Amount", "WeightKg", "Minutes", "Kcal", "PlanItemId", "CreatedAt" - interval '2 days', 'Hard' from "WorkoutLog" where "Feeling" = 'Hard' and "PlanItemId" in (select "Id" from "WorkoutPlanItems" where "WorkoutPlanId" = '${plan}')`);
+  await pro.reload();
+  await expect(pro.getByText("Trop dur deux fois : Développé couché aux haltères")).toBeVisible();
+  await pro.getByRole("link", { name: /Sophie Martin/ }).click();
+  const watch = pro.getByRole("region", { name: "À regarder" });
+  await expect(watch.getByRole("heading", { name: "Développé couché aux haltères : trop dur, deux fois de suite" })).toBeVisible();
+  await expect(watch.getByText(/l'épaule droite travaille fort/)).toBeVisible();
+  // Nothing is chosen in advance.
+  const change = watch.getByRole("button", { name: "Changer et prévenir Sophie" });
+  await expect(change).toBeDisabled();
+  await watch.getByRole("button", { name: /Baisser à 20 lb/ }).click();
+  await expect(watch.getByLabel(/Un mot pour Sophie/)).toHaveValue("Coudes serrés.");
+  await watch.getByLabel(/Un mot pour Sophie/).fill("On baisse un peu, on remonte bientôt.");
+  await expectNoOverflow(pro);
+  await change.click();
+  await expect(watch.getByRole("status")).toHaveText("C'est changé. Sophie le verra à sa prochaine séance.");
+  await expect(watch.getByRole("heading", { name: /trop dur/ })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/1 × 8 à 20 lb · On baisse un peu/)).toBeVisible();
+});
+
 test("portail pro sur téléphone : le menu dit où aller, l'onglet ouvert se voit, et un nouveau client n'est pas à relancer", async ({ browser }) => {
   const pro = await proPage(browser);
   await pro.setViewportSize({ width: 390, height: 844 });

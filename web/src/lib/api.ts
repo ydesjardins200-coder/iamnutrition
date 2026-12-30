@@ -182,7 +182,7 @@ export interface PlanProgram {
 }
 
 /** linked: the client linked their app account; lastLoggedOn: last day with food in their journal. */
-export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null; linked?: boolean; lastLoggedOn?: string | null; sharesJournal?: boolean; createdAt?: string | null }
+export interface ClientSummary { id: string; firstName: string; lastName: string | null; age: number; goal: Goal; weightKg: number; updatedAt: string; lastReview: string | null; linked?: boolean; lastLoggedOn?: string | null; sharesJournal?: boolean; createdAt?: string | null; tooHard?: string | null }
 export interface Client extends Profile { id: string; contactEmail: string | null; age: number; unitSystem: UnitSystem; targets: NutritionTargets | null; createdAt: string; updatedAt: string }
 export type ClientInput = Omit<Profile, "unitSystem"> & { contactEmail?: string | null; unitSystem?: UnitSystem };
 export interface ProNote { id: string; text: string; createdAt: string }
@@ -196,7 +196,8 @@ export interface CareScope { nutrition: boolean; training: boolean }
 export interface LinkStatus extends CareScope { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null; sharesJournal: boolean; sharesSessions: boolean }
 export interface InvitationCreated { link: string; expiresAt: string; emailed: boolean }
 export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: NutritionTargets | null; consumed: NutrientTotals; meals: MealDay[]; habits: Habits; weights: WeightPoint[]; streak: number }
-export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string }
+/** commission: what this pro could earn on if the member accepts. Null: nothing. */
+export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string; commission?: { subscription: boolean; shop: boolean } | null }
 export interface MyPro extends CareScope { linkId: string; proName: string; since: string; sharesJournal: boolean; sharesSessions: boolean }
 export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean }
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
