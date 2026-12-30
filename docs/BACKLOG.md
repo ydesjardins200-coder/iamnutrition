@@ -27,7 +27,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-37 | Journal · recherche, portions, assiette composée et repas favoris | ChatGPT | Fait | Un repas favori suit les aliments personnels corrigés depuis; un aliment disparu se retire sans bloquer le reste (Claude). |
 | B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
 | B-40 | Tour complet de l'app sur téléphone, gratuit et Premium, clair et sombre, puis corrections | Claude | Fait | 51 pages et 15 fenêtres. Corrigé : textes invisibles en sombre, « Premium offert », nom du menu, onglet caché, ordre des aliments dans les plans. |
-| B-38 | Séance guidée, suivi des séries et repos | ChatGPT | En revue | PR #174, interface membre uniquement |
+| B-38 | Séance guidée, suivi des séries et repos | ChatGPT | Fait | #174. La charge demandée par un pro remplit le champ (Claude). |
 | B-39 | Entraînement : progression par exercice (record, gain, courbe, dernières séances) | Claude | Fait | Premium par défaut, réglable dans Admin › Forfaits. Dans la bibliothèque et en notant un exercice. À partir des séances déjà notées. |
 | B-34 | Page publique Professionnels, aperçu du dossier interactif | ChatGPT | Fait | #164. Démo et accès au formulaire, sans changement du portail. |
 | B-35 | Nutrition et entraînement en consultation | ChatGPT | Fait | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
