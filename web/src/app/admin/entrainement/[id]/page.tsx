@@ -1,5 +1,7 @@
 "use client";
 
+import { CreatorPreview } from "@/components/admin/CreatorPreview";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -49,6 +51,7 @@ export default function AdminProgramPage() {
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${meta.isPublished ? "bg-sprout text-[#235c26]" : "bg-spruce/[0.07] text-spruce/70"}`}>{meta.isPublished ? "Publié" : "Brouillon"}</span>
               <button type="button" onClick={() => save({ isPublished: !meta.isPublished })} className="btn-ghost min-h-10 !px-4 text-sm">{meta.isPublished ? "Retirer" : "Publier"}</button>
             </div>
+            <CreatorPreview draft={{type:"sport",plan,form}} />
             <PhotoField url={form.imageUrl || null} onChange={(url) => set("imageUrl", url ?? "")} hint="Couverture du programme, affichée en large. Enregistre pour la mettre en ligne.">
               <PlanCover plan={{ name: form.name ?? "", imageUrl: form.imageUrl, goal: form.goal }} />
             </PhotoField>
