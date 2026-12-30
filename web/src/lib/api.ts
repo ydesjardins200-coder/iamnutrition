@@ -149,7 +149,7 @@ export interface Dashboard {
 }
 
 export type PlanKind = "Weekly" | "SingleDay";
-export interface PlanSummary { id: string; name: string; kind: PlanKind; filledSlots: number; updatedAt: string }
+export interface PlanSummary { followed?: boolean; programEnd?: string | null; finished?: boolean; stopped?: boolean; id: string; name: string; kind: PlanKind; filledSlots: number; updatedAt: string }
 export interface PlanSlot { slot: number; group: FoodGroup; food: Food | null; quantity: number | null; nutrients: NutrientTotals | null }
 export interface PlanMeal { meal: MealType; slots: PlanSlot[]; snacks: PlanSlot[]; totals: NutrientTotals }
 export interface PlanDay { dayIndex: number; meals: PlanMeal[]; totals: NutrientTotals }

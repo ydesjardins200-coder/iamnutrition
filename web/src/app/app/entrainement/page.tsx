@@ -1,7 +1,8 @@
 "use client";
 
 import { ProgramGallery } from "@/components/training/ProgramGallery";
-import { Movement, PlanCover } from "@/components/training/TrainingVisual";
+import { newPlanName, PersonalPlans } from "@/components/plans/PersonalPlans";
+import { Movement } from "@/components/training/TrainingVisual";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -298,7 +299,7 @@ function MyPlans() {
 
   async function create() {
     setBusy(true);
-    try { const p = await trainingApi.createPlan(); router.push(`/app/entrainement/plans/${p.id}`); }
+    try { const p = await trainingApi.createPlan(newPlanName("Entraînement", plans ?? [])); router.push(`/app/entrainement/plans/${p.id}`); }
     catch (e) { setError(e instanceof ApiError ? e.message : "Impossible de créer le plan."); setBusy(false); }
   }
 
@@ -319,21 +320,13 @@ function MyPlans() {
         </EmptyState>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {plans.map((p) => (
-              <li key={p.id}>
-                <Link href={`/app/entrainement/plans/${p.id}`} className="app-press flex h-full flex-col rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.06] hover:ring-[#1d4f7a]/40">
-                  <PlanCover plan={p} inset />
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="font-display text-lg font-bold leading-tight">{p.name}</span>
-                    {p.followed && <span className="shrink-0 rounded-full bg-[#e3f0fa] px-2.5 py-0.5 text-[12px] font-bold text-[#1d4f7a]">Suivi</span>}
-                  </span>
-                  <span className="mt-1 text-sm text-spruce/65">{p.trainingDays} jour{p.trainingDays > 1 ? "s" : ""} d&apos;entraînement · {p.exercises} exercice{p.exercises > 1 ? "s" : ""}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <button type="button" disabled={busy} onClick={create} className="btn-ghost min-h-11 self-start"><Ico d={ICONS.plus} size={18} />Nouveau plan</button>
+          <PersonalPlans sport rows={plans.map(p => ({
+            ...p, active: p.followed, count: p.exercises,
+            detail: p.trainingDays + (p.trainingDays > 1 ? " jours" : " jour") + " · " + p.exercises + (p.exercises > 1 ? " exercices" : " exercice"),
+          }))} onChange={(id, name) => setPlans(old => old && (name
+            ? old.map(p => p.id === id ? { ...p, name, updatedAt: new Date().toISOString() } : p)
+            : old.filter(p => p.id !== id)))} />
+          {plans.length < 10 && <button type="button" disabled={busy} onClick={create} className="btn-ghost min-h-11 self-start"><Ico d={ICONS.plus} size={18} />Nouveau plan</button>}
         </>
       )}
     </div>

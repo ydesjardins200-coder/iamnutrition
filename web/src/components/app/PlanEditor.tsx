@@ -278,9 +278,11 @@ function NotesCard({ plan, onDeleted, p }: { plan: MealPlan; onDeleted: () => vo
   const [notes, setNotes] = useState(plan.notes ?? "");
   const [name, setName] = useState(plan.name);
   const [saved, setSaved] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const x = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(x); }, [armed]);
-  const save = async (x: { name?: string; notes?: string }) => { await p.update(plan.id, x).catch(() => {}); setSaved(true); setTimeout(() => setSaved(false), 1500); };
+  const save = async (x: { name?: string; notes?: string }) => { setSaved(false); setFailure(""); try { await p.update(plan.id, x); } catch { setFailure("Impossible d’enregistrer les modifications."); return; } setSaved(true); setTimeout(() => setSaved(false), 1500); };
   return (
     <Card>
       <label className="block text-sm font-bold">Nom du plan
@@ -293,9 +295,16 @@ function NotesCard({ plan, onDeleted, p }: { plan: MealPlan; onDeleted: () => vo
       </label>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-xs text-spruce/50" role="status">{saved ? "Enregistré" : ""}</span>
-        <button type="button" onClick={async () => { if (!armed) { setArmed(true); return; } await p.remove(plan.id).catch(() => {}); onDeleted(); }}
+        <button type="button" disabled={deleting} onClick={async () => {
+          if (!armed) { setArmed(true); return; }
+          setDeleting(true);
+          setFailure("");
+          try { await p.remove(plan.id); onDeleted(); }
+          catch { setDeleting(false); setArmed(false); setFailure("Suppression impossible. Réessaie."); }
+        }}
           className={`min-h-10 rounded-full px-3 text-sm font-semibold ${armed ? "bg-[#a3321f] text-white" : "text-[#a3321f]"}`}>{armed ? "Confirmer la suppression" : "Supprimer ce plan"}</button>
       </div>
+      {failure && <p role="alert" className="mt-2 text-sm font-bold">{failure}</p>}
     </Card>
   );
 }
