@@ -5,8 +5,45 @@ on:
   push:
     branches: [main]
 
+# GitHub minutes are counted (private repository). A newer push to a PR stops the run of the older one; main is never stopped.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
+  # On main only: were these exact files already tested in the PR that was just merged? Then the three jobs are skipped.
+  # A PR that was behind main gives other files once merged: they are tested. Any doubt or error: they are tested.
+  already-tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      yes: ${{ steps.compare.outputs.yes }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: repos/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          head=$(gh api "$R/commits/$SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$SHA\")][0].head.sha // empty")
+          [ -n "$head" ] || { echo "No pull request found: test."; exit 0; }
+          merged=$(gh api "$R/git/commits/$SHA" --jq .tree.sha)
+          tested=$(gh api "$R/git/commits/$head" --jq .tree.sha)
+          green=$(gh api "$R/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success") | .name] | unique | map(select(. == "api" or . == "web" or . == "e2e")) | length')
+          echo "merged=$merged tested=$tested green=$green/3"
+          if [ "$merged" = "$tested" ] && [ "$green" = "3" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+
   api:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.yes != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -33,6 +70,8 @@ jobs:
           STRIPE_SANDBOX_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
 
   web:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.yes != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,6 +92,8 @@ jobs:
 
   # End-to-end: the built site (next start) against the real API and Postgres, in a phone-sized Chromium.
   e2e:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.yes != 'true' }}
     # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 does not support yet ("npx playwright install --with-deps" fails).
     runs-on: ubuntu-24.04
     services:
