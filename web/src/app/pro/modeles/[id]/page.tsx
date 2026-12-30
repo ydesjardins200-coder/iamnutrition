@@ -1,5 +1,7 @@
 "use client";
 
+import { CreatorPreview } from "@/components/admin/CreatorPreview";
+
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -43,7 +45,7 @@ export default function TemplateEditorPage() {
         <span className={`rounded-full px-3 py-1 text-sm font-semibold ${meta.isPublished ? "bg-sprout text-[#235c26]" : "bg-spruce/[0.07] text-spruce/70"}`}>{meta.isPublished ? "Publié" : "Brouillon"}</span>
       </div>
 
-      <MetaForm meta={meta} onSaved={(m) => { setMeta(m); setPlan((p) => (p ? { ...p, name: m.name } : p)); }}
+      <MetaForm plan={plan} meta={meta} onSaved={(m) => { setMeta(m); setPlan((p) => (p ? { ...p, name: m.name } : p)); }}
         onDeleted={() => router.replace(base)} />
 
       <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Contenu</h2>
@@ -82,7 +84,7 @@ function DaySplit({ day, meta }: { day: PlanDay; meta: AdminTemplate }) {
   );
 }
 
-function MetaForm({ meta, onSaved, onDeleted }: { meta: AdminTemplate; onSaved: (m: AdminTemplate) => void; onDeleted: () => void }) {
+function MetaForm({ plan, meta, onSaved, onDeleted }: { plan: MealPlan; meta: AdminTemplate; onSaved: (m: AdminTemplate) => void; onDeleted: () => void }) {
   const [name, setName] = useState(meta.name);
   const [goal, setGoal] = useState<TemplateGoal>(meta.goal);
   const [summary, setSummary] = useState(meta.summary);
@@ -114,6 +116,7 @@ function MetaForm({ meta, onSaved, onDeleted }: { meta: AdminTemplate; onSaved: 
 
   return (
     <Card>
+      <div className="mb-4 max-w-sm"><CreatorPreview draft={{type:"food",plan,name,goal,summary,description,split:[Number(p)||0,Number(c)||0,Number(f)||0]}} /></div>
       <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <label className="block text-sm font-bold">Nom

@@ -528,3 +528,26 @@ test("photo d'un exercice : remplacée par l'équipe, gardée quand on le renomm
     await ctx.close();
   }
 });
+
+test("aperçu membre : le texte en cours se voit avant d'enregistrer, et rien n'est publié ni écrit", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await loginAdmin(ctx.request);
+  const admin = await ctx.newPage();
+  const writes: string[] = [];
+  admin.on("request", (r) => { if (r.url().includes("/api/") && r.method() !== "GET") writes.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+  for (const [list, field] of [["/admin/entrainement", "Nom"], ["/admin/plans", "Nom"]]) {
+    await admin.goto(list);
+    await admin.locator(`main a[href^='${list}/']`).first().click();
+    await admin.getByRole("textbox", { name: field, exact: true }).fill("Nom pas encore enregistré");
+    await admin.getByRole("button", { name: "Aperçu membre" }).click();
+    const sheet = admin.getByRole("dialog", { name: "Aperçu membre" });
+    await expect(sheet.getByRole("heading", { name: "Nom pas encore enregistré" })).toBeVisible();
+    await sheet.getByRole("group", { name: "Journées" }).getByRole("button", { name: "Mercredi" }).click();
+    await expect(sheet.getByRole("heading", { name: /^Mercredi · / })).toBeVisible();
+    await expectNoOverflow(admin);
+    await admin.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+  await ctx.close();
+});
