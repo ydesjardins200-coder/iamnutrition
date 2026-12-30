@@ -31,7 +31,7 @@ public static class LinkEndpoints
     public sealed record ClientAppData(
         DateOnly Date, UnitSystem UnitSystem, NutritionTargets? Targets, NutrientTotals Consumed, List<TrackingEndpoints.MealDto> Meals,
         TrackingEndpoints.HabitsDto Habits, List<TrackingEndpoints.WeightPoint> Weights, int Streak);
-    public sealed record InvitationInfo(string ProName, string FileName, DateTimeOffset ExpiresAt, bool Nutrition, bool Training, bool Commission);
+    public sealed record InvitationInfo(string ProName, string FileName, DateTimeOffset ExpiresAt, bool Nutrition, bool Training, ReferralEndpoints.Earning? Commission);
     /// <summary>What the client shares. Consent alone is the page from before the two choices: it meant the journal.</summary>
     public sealed record AcceptRequest(bool? Consent, bool? ShareJournal, bool? ShareSessions);
     public sealed record ShareRequest(bool Journal, bool Sessions);
@@ -164,7 +164,7 @@ public static class LinkEndpoints
             var inv = await OpenInvitationAsync(db, code, clock);
             if (inv is null) return Results.NotFound();
             var file = await db.Profiles.AsNoTracking().FirstAsync(p => p.Id == inv.ClientProfileId);
-            return Results.Ok(new InvitationInfo(await ProNameAsync(db, users, inv.ProUserId), $"{file.FirstName} {file.LastName?[..1]}".Trim() + (file.LastName is null ? "" : "."), inv.ExpiresAt, inv.Nutrition, inv.Training, await CountsAsync(db, http.User.UserId(), inv.ProUserId)));
+            return Results.Ok(new InvitationInfo(await ProNameAsync(db, users, inv.ProUserId), $"{file.FirstName} {file.LastName?[..1]}".Trim() + (file.LastName is null ? "" : "."), inv.ExpiresAt, inv.Nutrition, inv.Training, await ReferralEndpoints.EarningAsync(db, http.User.UserId(), inv.ProUserId)));
         }).WithTags("Links");
 
         me.MapPost("/invitations/{code}/accept", async (string code, AcceptRequest r, HttpContext http, AppDbContext db, TimeProvider clock, ILoggerFactory lf) =>
@@ -305,10 +305,6 @@ public static class LinkEndpoints
         return await db.MealPlans.AsNoTracking().Include(m => m.Items).ThenInclude(i => i.Food)
             .FirstOrDefaultAsync(m => m.Id == planId && m.ProfileId != null && files.Contains(m.ProfileId.Value));
     }
-
-    /// <summary>Would accepting let this pro earn a commission? Not if another pro already referred the member.</summary>
-    private static async Task<bool> CountsAsync(AppDbContext db, Guid userId, Guid proUserId) =>
-        await ReferralEndpoints.EarnsAsync(db, proUserId) && !await db.Referrals.AnyAsync(r => r.UserId == userId && r.ProUserId != proUserId);
 
     private static IResult NoScope() => Results.Problem("Choisis nutrition, exercice ou les deux.", statusCode: 400);
 

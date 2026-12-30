@@ -29,7 +29,7 @@ export default function ProPromoPage() {
 
   return (
     <>
-      <PageHead title="Mon code promo" sub={p?.noCommission ? "Donne ton code ou ton lien à tes clients. Ton compte est réglé « sans ristourne »." : "Donne ton code ou ton lien à tes clients. Quand ils s'inscrivent avec, ou acceptent ton invitation, tu reçois une ristourne sur ce qu'ils paient."} />
+      <PageHead title="Mon code promo" sub={p?.noCommission ? "Donne ton code ou ton lien à tes clients. Ton compte est réglé « sans ristourne »." : "Donne ton code ou ton lien à tes clients. Quand ils s'inscrivent avec, ou acceptent ton invitation, tu reçois une ristourne sur ce qu'ils paient. Un abonnement Premium déjà en cours ne compte pas."} />
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
       {!p ? (!error && <Spinner />) : (
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">

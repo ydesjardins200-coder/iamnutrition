@@ -22,7 +22,9 @@ public static class ReferralEndpoints
     public sealed record ProPromo(string Code, string Link, bool IsActive, int Members, Totals Earned, decimal SubscriptionRatePct, decimal ShopRatePct, bool NoCommission);
     public sealed record CodeRequest(string? Code);
     public sealed record CodeInfo(string ProName);
-    public sealed record MyReferral(string? Code, string? ProName, DateTimeOffset? Since, bool Earns = false);
+    public sealed record MyReferral(string? Code, string? ProName, DateTimeOffset? Since, Earning? Earns = null);
+    /// <summary>What a pro can earn on with this member: their subscription, their shop orders. Said to the member.</summary>
+    public sealed record Earning(bool Subscription, bool Shop);
     public sealed record AdminRow(Guid ProUserId, string ProName, string? Email, string? Code, bool IsActive, int Members, Totals Earned, bool NoCommission);
     public sealed record AdminView(decimal SubscriptionRatePct, decimal ShopRatePct, List<AdminRow> Pros);
     public sealed record RatesRequest(decimal SubscriptionRatePct, decimal ShopRatePct);
@@ -75,7 +77,7 @@ public static class ReferralEndpoints
         {
             var id = http.User.UserId();
             var r = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == id);
-            return Results.Ok(r is null ? new MyReferral(null, null, null) : new MyReferral(r.Code, await LinkEndpoints.ProNameAsync(db, users, r.ProUserId), r.CreatedAt, await EarnsAsync(db, r.ProUserId)));
+            return Results.Ok(r is null ? new MyReferral(null, null, null) : new MyReferral(r.Code, await LinkEndpoints.ProNameAsync(db, users, r.ProUserId), r.CreatedAt, await EarningAsync(db, id, r.ProUserId)));
         });
 
         // Set once: the first pro's code a member enters is the one that counts.
@@ -90,7 +92,7 @@ public static class ReferralEndpoints
                 return existing.ProUserId == c.ProUserId
                     ? Results.Ok(new MyReferral(existing.Code, await LinkEndpoints.ProNameAsync(db, users, existing.ProUserId), existing.CreatedAt))
                     : Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409);
-            var row = new Referral { UserId = id, ProUserId = c.ProUserId, Code = c.Code, CreatedAt = clock.GetUtcNow() };
+            var row = new Referral { UserId = id, ProUserId = c.ProUserId, Code = c.Code, ExistingSubscriptionId = await OngoingAsync(db, id), CreatedAt = clock.GetUtcNow() };
             db.Referrals.Add(row);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409); } // two requests at once
@@ -181,17 +183,27 @@ public static class ReferralEndpoints
         if (await db.Referrals.AnyAsync(r => r.UserId == userId) || await db.Users.AnyAsync(u => u.Id == proUserId && u.NoCommission)) return;
         var code = await CodeOfAsync(db, proUserId);
         if (!code.IsActive) return;
-        var row = new Referral { UserId = userId, ProUserId = proUserId, Code = code.Code, CreatedAt = clock.GetUtcNow() };
+        var row = new Referral { UserId = userId, ProUserId = proUserId, Code = code.Code, ExistingSubscriptionId = await OngoingAsync(db, userId), CreatedAt = clock.GetUtcNow() };
         db.Referrals.Add(row);
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException) { db.Entry(row).State = EntityState.Detached; } // a code entered at the same moment: it counts
     }
 
-    /// <summary>Can this pro be credited at all right now? Then the member is told so.</summary>
-    internal static async Task<bool> EarnsAsync(AppDbContext db, Guid proUserId)
+    /// <summary>The subscription this member has right now, if any (also paused, or with a payment that did not go through).</summary>
+    private static async Task<string?> OngoingAsync(AppDbContext db, Guid userId) =>
+        await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId) is { IsOngoing: true } sub ? sub.StripeSubscriptionId : null;
+
+    /// <summary>What this pro can earn on with this member, already referred or about to accept an invitation. Null: nothing.</summary>
+    internal static async Task<Earning?> EarningAsync(AppDbContext db, Guid userId, Guid proUserId)
     {
+        if (await db.Users.AnyAsync(u => u.Id == proUserId && u.NoCommission)) return null;
+        var referral = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId);
+        if (referral is null ? await db.ProPromoCodes.AnyAsync(c => c.ProUserId == proUserId && !c.IsActive) : referral.ProUserId != proUserId) return null;
         var s = await SettingsAsync(db, default);
-        return (s.SubscriptionRatePct > 0 || s.ShopRatePct > 0) && !await db.Users.AnyAsync(u => u.Id == proUserId && u.NoCommission);
+        var ongoing = await OngoingAsync(db, userId);
+        var had = ongoing is not null && (referral is null || referral.ExistingSubscriptionId == ongoing);
+        var e = new Earning(s.SubscriptionRatePct > 0 && !had, s.ShopRatePct > 0);
+        return e.Subscription || e.Shop ? e : null;
     }
 
     // ---------------- Commission, called by the Stripe webhook ----------------
@@ -201,14 +213,17 @@ public static class ReferralEndpoints
     /// referral, the rate is 0, or the payment was already counted.
     /// A negative amount is an invoice that gives a credit (moving to a shorter plan before the end of the period). That
     /// credit then pays the next invoices, which count in full: without a negative line, the same money would count twice.
+    /// The subscription the member already had when they were referred earns nothing (Yan, 29 December 2026).
     /// </summary>
-    public static async Task RecordAsync(AppDbContext db, string? customerId, ReferralKind kind, string sourceId, long baseCents, DateTimeOffset at)
+    public static async Task RecordAsync(AppDbContext db, string? customerId, ReferralKind kind, string sourceId, long baseCents, DateTimeOffset at, string? subscriptionId = null)
     {
         if (string.IsNullOrEmpty(customerId) || baseCents == 0) return;
-        var userId = await db.Subscriptions.AsNoTracking().Where(s => s.StripeCustomerId == customerId).Select(s => (Guid?)s.UserId).FirstOrDefaultAsync();
-        if (userId is null) return;
+        var account = await db.Subscriptions.AsNoTracking().Where(s => s.StripeCustomerId == customerId).Select(s => new { s.UserId, s.StripeSubscriptionId }).FirstOrDefaultAsync();
+        if (account is null) return;
+        var userId = account.UserId;
         var referral = await db.Referrals.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId);
         if (referral is null) return;
+        if (kind == ReferralKind.Subscription && referral.ExistingSubscriptionId is { } had && had == (subscriptionId ?? account.StripeSubscriptionId)) return;
         // "Sans ristourne": no new commission. A credit still takes back what was given before.
         if (baseCents > 0 && await db.Users.AnyAsync(u => u.Id == referral.ProUserId && u.NoCommission)) return;
         var s = await SettingsAsync(db, default);

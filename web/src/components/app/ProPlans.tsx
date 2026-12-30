@@ -60,7 +60,7 @@ export function ProPlanCard({ dismissible = false }: { dismissible?: boolean }) 
 export function LockedProPlan({ name, proName, size, notes, back, what }: { name: string; proName: string; size: string; notes?: string | null; back: string; what: string }) {
   // Said again where the member is about to pay (only when a pro really can earn something).
   const [earns, setEarns] = useState<string | null>(null);
-  useEffect(() => { referralApi.mine().then((r) => setEarns(r.earns ? r.proName : null)).catch(() => {}); }, []);
+  useEffect(() => { referralApi.mine().then((r) => setEarns(r.earns?.subscription ? r.proName : null)).catch(() => {}); }, []);
   return (
     <section aria-label="Plan de ton professionnel" className="app-rise mx-auto max-w-xl overflow-hidden rounded-[28px] bg-white ring-1 ring-spruce/[0.06]">
       <div className="bg-[#1d4f7a] p-5 text-white sm:p-6">

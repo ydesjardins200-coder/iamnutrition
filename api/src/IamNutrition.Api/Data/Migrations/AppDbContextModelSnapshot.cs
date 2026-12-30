@@ -1650,6 +1650,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ExistingSubscriptionId")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("ProUserId")
                         .HasColumnType("uuid");
 

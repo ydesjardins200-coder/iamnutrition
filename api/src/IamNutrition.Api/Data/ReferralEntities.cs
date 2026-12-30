@@ -22,6 +22,8 @@ public sealed class Referral
     public Guid ProUserId { get; set; }
     /// <summary>The code as entered (kept if the pro changes code later).</summary>
     public string Code { get; set; } = "";
+    /// <summary>The Stripe subscription the member already had when they were referred: the pro did not bring it, it earns them nothing.</summary>
+    public string? ExistingSubscriptionId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

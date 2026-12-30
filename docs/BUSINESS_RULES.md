@@ -82,6 +82,9 @@ Dominic on 1 December. What separates them: roles, each pro's own client files, 
   the side they are followed for; changing the plan or one copy never changes the other copies. The team cannot open a pro's plans.
 - Accepting a pro's invitation refers the member to that pro, like the pro's code. Set once: a member already referred keeps their
   pro, and ending the link changes nothing. The member is told, before accepting, that the pro may earn a commission.
+- A pro earns nothing on a Premium subscription the member already had when they were referred, by invitation or by code (Yan,
+  29 December 2026). That subscription never counts, renewals and plan changes included; shop orders do, and so does a new
+  subscription taken later, once that one has ended.
 - Some professional orders forbid commissions (dietitians: article 60 of their code of ethics, 2025). A pro can be set
   « sans ristourne » in Admin › Ristournes: nothing new is credited, and invitations refer nobody to them. It is the starting
   setting for « nutritionniste » when the access is granted. To be reviewed by the lawyer.

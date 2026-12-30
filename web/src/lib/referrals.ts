@@ -3,7 +3,9 @@ import { json, request } from "./api";
 /** owedCents is negative when a refund came after the payout: taken off the next one. refundedCents: commission taken back. */
 export interface ReferralTotals { subscriptionCents: number; shopCents: number; owedCents: number; paidCents: number; refundedCents: number }
 export interface ProPromo { code: string; link: string; isActive: boolean; members: number; earned: ReferralTotals; subscriptionRatePct: number; shopRatePct: number; noCommission?: boolean }
-export interface MyReferral { code: string | null; proName: string | null; since: string | null; earns?: boolean }
+/** What the pro can earn on with this member. Null: nothing (not even said). */
+export interface Earning { subscription: boolean; shop: boolean }
+export interface MyReferral { code: string | null; proName: string | null; since: string | null; earns?: Earning | null }
 export interface AdminReferralRow { proUserId: string; proName: string; email: string | null; code: string | null; isActive: boolean; members: number; earned: ReferralTotals; noCommission: boolean }
 export interface AdminReferrals { subscriptionRatePct: number; shopRatePct: number; pros: AdminReferralRow[] }
 
