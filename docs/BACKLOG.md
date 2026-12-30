@@ -1,6 +1,6 @@
 # À faire : I AM NUTRITION
 
-Mis à jour le 29 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
+Mis à jour le 30 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
 tenue à jour par Claude dans le projet Claude de Yan (`specs/todo.md`).
 
 Audit Premium et conversion (29 décembre) : `docs/handoff/PREMIUM-CONVERSION-AUDIT.md`.
@@ -33,8 +33,8 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-35 | Nutrition et entraînement en consultation | ChatGPT | Fait | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
 | B-36 | Aujourd’hui · résumé du membre | ChatGPT | Fait | Nutrition, accès aux exercices et état indisponible. |
 | B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
-| B-41 | Portail pro : volet Exercice (prescrire, suivre, ajuster) | Claude | En cours | Maquette : https://claude.ai/artifact/VeqL3rsoaZsvstyYuzmwX5 (accord de Yan, 29 décembre). Étapes : 1) fait : API; 2) fait : écrans du pro (Exercice : sa semaine, ses séances) et du client (invitation, plan, partage dans Compte), plans d'un pro réservés à Premium; 3) fait : « Mes plans », partagés avec plusieurs clients; 4) fait : ristourne par l'invitation et réglage « sans ristourne »; 5) ressenti et ajustements. |
-| B-43 | Progrès, calendrier, courbe de poids, records et badges | ChatGPT | En revue | PR #183 |
+| B-41 | Portail pro : volet Exercice (prescrire, suivre, ajuster) | Claude | Fait | Maquette : https://claude.ai/artifact/VeqL3rsoaZsvstyYuzmwX5 (accord de Yan, 29 décembre). Étapes : 1) fait : API; 2) fait : écrans du pro (Exercice : sa semaine, ses séances) et du client (invitation, plan, partage dans Compte), plans d'un pro réservés à Premium; 3) fait : « Mes plans », partagés avec plusieurs clients; 4) fait : ristourne par l'invitation et réglage « sans ristourne »; 5) fait : ressenti (facile, correct, trop dur, un mot au pro), « À regarder » et ajustements que le pro choisit. |
+| B-43 | Progrès : 7 derniers jours, calendrier du mois, courbe de poids à explorer, records et prochain badge | ChatGPT | Fait | #183. Compte les jours avec une saisie, pas l'atteinte des objectifs. |
 | B-42 | Visuels des exercices et couvertures de plans | ChatGPT | Fait | #181. 47 mouvements et 6 couvertures. Images générées, à valider par Dom (section 3). |
 | B-15 | Version Pro sur un 2e backend | – | Abandonné | Yan, 29 décembre : on garde un seul backend et une seule base, pour les membres et les pros. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
@@ -139,6 +139,7 @@ Autres questions ouvertes :
 - [ ] Rythme personnalisé : le calculateur du site permet de choisir un rythme (perte ou prise plus ou moins rapide), mais le profil du membre garde toujours le rythme recommandé, donc la cible peut changer après l'inscription. Le profil doit-il garder le rythme choisi? (Constat de ChatGPT, PR #136; règle à valider par Dom.)
 - [ ] Case « enceinte, allaitement ou condition médicale » à la première étape du profil : la personne a un compte mais ne peut pas aller plus loin. Voulu pour des raisons légales; lui laisser le journal sans cibles, ou la diriger vers un pro de la plateforme?
 - [ ] Les trois programmes d'entraînement d'exemple affichent « Programme exemple, à valider par Dom avant le lancement » aux membres. À retirer quand Dom les aura corrigés (réponse 5). Le programme gratuit « Départ · 2 semaines » serait alors la bonne offre du jour 1.
+- [ ] Suivi des séances par un pro : les seuils de « À regarder » (2 fois de suite, 4 séances sans progrès sur 2 semaines, 2 jours manqués) et les pas proposés (5 lb ou 2,5 kg, environ 10 % de moins si c'est trop dur) sont de Claude. Dom est-il d'accord?
 - [ ] Images des exercices : générées par IA. Dom doit vérifier que chaque posture est la bonne avant le lancement (Entraînement › Exercices). Toutes se voient dans Admin › Entraînement › Exercices, où il peut les remplacer lui-même.
 - [ ] Aliments proposés à un premier ajout (« Pour commencer », huit par repas) : choisis par Claude dans la liste des aliments de tous les jours de Dom. À faire valider par Dom (`FoodSearchRanking.Starters`).
 - [ ] Guide sur les protéines : Dom peut-il dire en une phrase pourquoi la méthode vise 1,2 à 1,8 g par kilo, alors que l'apport recommandé par Santé Canada est de 0,8? La page montre les deux chiffres, sans raison donnée.

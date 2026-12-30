@@ -69,6 +69,8 @@ public sealed class WorkoutPlanItem
     /// <summary>The load to aim for, if one is prescribed.</summary>
     public double? WeightKg { get; set; }
     public string? Note { get; set; }
+    /// <summary>When the pro last looked at this exercise from the follow-up, changed or not: what was noted before no longer calls for a look.</summary>
+    public DateTimeOffset? AdjustedAt { get; set; }
 }
 
 /// <summary>A ready-made program published by the team or a trainer. Its content is a <see cref="WorkoutPlan"/> without owner, same Id.</summary>
@@ -110,8 +112,14 @@ public sealed class WorkoutLogEntry
     public double Kcal { get; set; }
     /// <summary>The plan row this entry checks off ("Fait" on the planned session). Null = added freely.</summary>
     public Guid? PlanItemId { get; set; }
+    /// <summary>How it felt, and a word about it: asked only for the plan of a pro the member shares their sessions with.</summary>
+    public ExerciseFeeling? Feeling { get; set; }
+    public string? FeelingNote { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>One set done: reps, seconds or minutes (the exercise's measure), and the load if there was one.</summary>
 public sealed record LoggedSet(int Amount, double? WeightKg);
+
+/// <summary>"Facile", "correct", "trop dur".</summary>
+public enum ExerciseFeeling { Easy, Right, Hard }

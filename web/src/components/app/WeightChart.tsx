@@ -41,12 +41,12 @@ export function WeightChart({ entries, unit, readOnly = false }: { entries: Weig
       <div className="mb-3 flex flex-wrap items-center justify-between gap-1 rounded-2xl bg-spruce px-4 py-3 text-white">
         <span className="text-sm">Pesée sélectionnée</span><strong>{label}</strong>
       </div>
-      <svg onPointerDown={inspect} onPointerMove={e=>{if(e.buttons===1) inspect(e);}} style={{touchAction:"pan-y", cursor:"crosshair"}} width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full" role="img" aria-label={`Courbe de poids : de ${nf1.format(first.v)} à ${nf1.format(last.v)} ${unit === "Metric" ? "kg" : "lb"}`}>
+      <svg onPointerDown={inspect} onPointerMove={e=>{if(e.buttons===1) inspect(e);}} style={{touchAction:"pan-y", cursor:"crosshair"}} width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full text-spruce" role="img" aria-label={`Courbe de poids : de ${nf1.format(first.v)} à ${nf1.format(last.v)} ${unit === "Metric" ? "kg" : "lb"}`}>
         <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3e8e41" stopOpacity=".22" /><stop offset="1" stopColor="#3e8e41" stopOpacity="0" /></linearGradient></defs>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#12372a" strokeOpacity=".08" />
-            <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#12372a" fillOpacity=".55">{nf1.format(v)}</text>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="currentColor" strokeOpacity=".08" />
+            <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="currentColor" fillOpacity=".65">{nf1.format(v)}</text>
           </g>
         ))}
         <path d={`${d} L${x(last.t)},${H - pad.b} L${x(first.t)},${H - pad.b}Z`} fill="url(#wg)" />
@@ -54,8 +54,8 @@ export function WeightChart({ entries, unit, readOnly = false }: { entries: Weig
         {pts.map((p) => <circle key={p.d} cx={x(p.t)} cy={y(p.v)} r="4" fill="#fff" stroke="#3e8e41" strokeWidth="2" />)}
         <line x1={x(active.t)} x2={x(active.t)} y1={pad.t} y2={H-pad.b} stroke="#39834d" strokeDasharray="4 4" />
         <circle cx={x(active.t)} cy={y(active.v)} r="7" fill="#cefa92" stroke="#12372a" strokeWidth="3" />
-        <text x={pad.l} y={H - 8} fontSize="12" fill="#12372a" fillOpacity=".55">{shortDate(first.d)}</text>
-        <text x={W - pad.r} y={H - 8} textAnchor="end" fontSize="12" fill="#12372a" fillOpacity=".55">{shortDate(last.d)}</text>
+        <text x={pad.l} y={H - 8} fontSize="12" fill="currentColor" fillOpacity=".65">{shortDate(first.d)}</text>
+        <text x={W - pad.r} y={H - 8} textAnchor="end" fontSize="12" fill="currentColor" fillOpacity=".65">{shortDate(last.d)}</text>
       </svg>
       <input className="block h-11 w-full accent-[#246642]" type="range" aria-label="Explorer les pesées" aria-valuetext={label}
         min={0} max={pts.length-1} value={pts.indexOf(active)} onChange={e=>select(pts[Number(e.target.value)].d)}/>

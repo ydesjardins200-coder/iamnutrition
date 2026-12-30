@@ -91,7 +91,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Si tu utilises l&apos;app avec un professionnel (par exemple un kinésiologue), ce professionnel voit les renseignements de ton dossier.
-          Il voit ton journal et tes pesées, ou tes séances d&apos;entraînement, seulement si tu l&apos;acceptes. Ce sont deux choix séparés, que tu changes en tout temps dans Compte.
+          Il voit ton journal et tes pesées, ou tes séances d&apos;entraînement (exercices, charges et ce que tu en dis), seulement si tu l&apos;acceptes. Ce sont deux choix séparés, que tu changes en tout temps dans Compte.
           Nous ne partageons rien d&apos;autre sans ton consentement, sauf si la loi l&apos;exige.
         </p>
 

@@ -397,6 +397,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         b.Entity<WorkoutLogEntry>(e =>
         {
             e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.Property(x => x.Feeling).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.FeelingNote).HasMaxLength(200);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.SetLog).HasColumnType("jsonb").HasConversion(

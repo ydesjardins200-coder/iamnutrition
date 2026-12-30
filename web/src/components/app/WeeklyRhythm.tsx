@@ -43,7 +43,7 @@ function DayDetail({ date, logs }: { date: string; logs: Logs }) {
     return () => { live = false; };
   }, [date, logs]);
   return <div className="mt-3 rounded-[18px] bg-white/10 p-4 text-sm" aria-live="polite">
-    <h3 className="mb-2 font-bold capitalize">{longDate(date)}</h3>
+    <h3 className="mb-2 font-bold first-letter:uppercase">{longDate(date)}</h3>
     {logs.map((log,i) => <p key={i} className="mt-1 flex items-baseline gap-2">
       <span aria-hidden className="size-2 shrink-0 rounded-full" style={{background:colors[i]}} />
       <span><span className="sr-only">{i ? "Exercice" : "Nutrition"} · </span>

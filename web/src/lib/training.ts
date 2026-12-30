@@ -26,12 +26,20 @@ export interface WorkoutPlanSummary { id: string; name: string; trainingDays: nu
 export interface WorkoutEntry {
   id: string; exercise: ExerciseInfo; sets: number | null; amount: number | null; weightKg: number | null;
   minutes: number; kcal: number; planItemId: string | null;
+  feeling?: Feeling | null; feelingNote?: string | null;
 }
+/** How an exercise felt: asked for the plan of a pro the member shares their sessions with. */
+export type Feeling = "Easy" | "Right" | "Hard";
+export const FEELINGS: Feeling[] = ["Easy", "Right", "Hard"];
+export const FEELING_LABEL: Record<Feeling, string> = { Easy: "Facile", Right: "Correct", Hard: "Trop dur" };
+export const MAX_WORDS = 200;
 export interface TrainingDay {
   date: string; planId: string | null; planName: string | null; planned: { item: WorkoutItem; entryId: string | null }[];
   entries: WorkoutEntry[]; minutes: number; kcal: number; weightKg: number;
   /** The pro who prepared the plan followed, when it is not the member's own. */
   proName?: string | null;
+  /** The pro who will read how each exercise felt. Null: do not ask. */
+  feelingFor?: string | null;
 }
 export interface ProgramCard {
   id: string; name: string; goal: TrainingGoal; level: TrainingLevel; place: TrainingPlace; summary: string; weeks: number;
@@ -66,6 +74,8 @@ export const trainingApi = {
   addEntry: (e: EntryInput) => request<WorkoutEntry>("/training/entries", { method: "POST", body: json(e) }),
   updateEntry: (id: string, u: { sets?: number; amount?: number; weightKg?: number; minutes?: number }) =>
     request<WorkoutEntry>(`/training/entries/${id}`, { method: "PUT", body: json(u) }),
+  /** For an exercise of the plan already noted that day. Null takes it back. */
+  feel: (date: string, planItemId: string, feeling: Feeling | null, note: string) => request<void>("/training/feeling", { method: "PUT", body: json({ date, planItemId, feeling, note }) }),
   removeEntry: (id: string) => request<void>(`/training/entries/${id}`, { method: "DELETE" }),
 
   plans: () => request<WorkoutPlanSummary[]>("/training/plans"),
@@ -88,9 +98,19 @@ export interface ProTrainingPlan { sentAt: string | null; plan: WorkoutPlan }
 export interface SetDone { amount: number; weightKg: number | null }
 export interface ClientTraining {
   weeks: { start: string; done: number; planned: number | null }[];
-  days: { date: string; exercises: { name: string; measure: ExerciseMeasure; sets: number | null; amount: number | null; weightKg: number | null; minutes: number }[] }[];
-  exercises: { id: number; name: string; measure: ExerciseMeasure; first: SetDone; latest: SetDone; days: number; lastOn: string }[];
+  days: { date: string; exercises: { name: string; measure: ExerciseMeasure; sets: number | null; amount: number | null; weightKg: number | null; minutes: number; feeling: Feeling | null; feelingNote: string | null }[] }[];
+  exercises: { id: number; name: string; measure: ExerciseMeasure; first: SetDone; latest: SetDone; days: number; lastOn: string; feeling: Feeling | null }[];
+  watch: WatchRow[];
+  /** Last week, when at least two training days were missed, or all of them. */
+  missed: { start: string; done: number; planned: number } | null;
 }
+/** An exercise that deserves a look, and the rows of the plan a change would apply to. */
+export interface WatchRow {
+  kind: "Hard" | "Easy" | "Stalled"; planId: string; exerciseId: number; name: string; measure: ExerciseMeasure; itemIds: string[]; days: number[];
+  sets: number; amount: number; weightKg: number | null; note: string | null; said: string | null;
+}
+/** Only the exercise: seen, nothing to change. */
+export interface AdjustInput { exerciseId: number; itemIds?: string[]; sets?: number; amount?: number; weightKg?: number; replaceWithId?: number; note?: string }
 export const proTrainingApi = (clientId: string) => {
   const base = `/pro/clients/${clientId}/training-plans`;
   return {
@@ -101,6 +121,7 @@ export const proTrainingApi = (clientId: string) => {
     remove: (id: string) => request<void>(`${base}/${id}`, { method: "DELETE" }),
     send: (id: string) => request<ProTrainingPlan>(`${base}/${id}/send`, { method: "POST" }),
     sessions: (date: string) => request<ClientTraining>(`/pro/clients/${clientId}/training?date=${date}`),
+    adjust: (planId: string, a: AdjustInput) => request<void>(`${base}/${planId}/adjust`, { method: "POST", body: json(a) }),
     rows: workoutPlanApi(base),
   };
 };
@@ -193,7 +214,7 @@ export const GOALS = Object.keys(GOAL_LABEL) as TrainingGoal[];
 export const PLACES = Object.keys(PLACE_LABEL) as TrainingPlace[];
 
 /** "35 lb" or "16 kg". */
-export const loadText = (kg: number, unit: UnitSystem) => `${Math.round(unit === "Metric" ? kg : kgToLb(kg))} ${unit === "Metric" ? "kg" : "lb"}`;
+export const loadText = (kg: number, unit: UnitSystem) => (unit === "Metric" ? `${(Math.round(kg * 2) / 2).toLocaleString("fr-CA")} kg` : `${Math.round(kgToLb(kg))} lb`);
 /** A load typed in pounds or kilos, in kilos to the nearest 100 g. */
 export const loadKg = (n: number, unit: UnitSystem) => Math.round((unit === "Metric" ? n : lbToKg(n)) * 10) / 10;
 

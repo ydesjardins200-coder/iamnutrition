@@ -152,7 +152,7 @@ function Records() {
     <section className="rounded-[26px] bg-spruce p-5 text-white" style={{backgroundImage:"linear-gradient(90deg,#092f27 18%,#092f27cf 55%,#092f271a),url(/training/plan-1.webp)",backgroundSize:"cover",backgroundPosition:"center 25%"}}>
       <h2 className="font-display text-2xl font-bold">Mes records</h2>
       <p className="mb-5 mt-1 max-w-[70%] text-sm text-white/90">Retrouve ta meilleure série et compare tes séances pour un même mouvement.</p>
-      {allowed ? <button type="button" onClick={()=>setOpen(true)} className="min-h-12 rounded-full bg-[#cefa92] px-4 text-sm font-bold text-[#092f27]">{exercise ? "Changer d’exercice" : "Choisir un exercice"}</button> :
+      {allowed ? <button type="button" onClick={()=>setOpen(true)} style={{ color: "#092f27" }} className="min-h-12 rounded-full bg-[#cefa92] px-4 text-sm font-bold">{exercise ? "Changer d’exercice" : "Choisir un exercice"}</button> :
         <Link className="inline-flex min-h-12 items-center rounded-full bg-white px-4 font-bold text-spruce" href={upgradeHref("progression","/app/progres")}>Voir Premium</Link>}
     </section>
     {allowed && exercise && <>
