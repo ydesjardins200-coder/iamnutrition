@@ -76,10 +76,12 @@ function Photo({ url, local, position = "center" }: { url?: string | null; local
     onError={() => { if (custom) setFailed(custom); }} className="object-cover" style={{ objectPosition: custom ? "center" : position }} />;
 }
 
-export function Movement({ exercise, size = "small" }: { exercise: ExerciseInfo; size?: "small" | "card" | "detail" }) {
-  const id = photos.get(exercise.name.trim());
+/** The site's own picture of an exercise, found by its name. Null: only a picture of its category. */
+export const sitePhoto = (name: string) => { const id = photos.get(name.trim()); return id === undefined ? null : `/training/move-${id}.webp`; };
+
+export function Movement({ exercise, size = "small" }: { exercise: Pick<ExerciseInfo, "name" | "kind" | "imageUrl">; size?: "small" | "card" | "detail" }) {
   const fallback = exercise.kind === "Mobility" ? 4 : exercise.kind === "Cardio" ? 2 : 5;
-  const local = id === undefined ? `/training/plan-${fallback}.webp` : `/training/move-${id}.webp`;
+  const local = sitePhoto(exercise.name) ?? `/training/plan-${fallback}.webp`;
   const shape = size === "detail" ? "mx-auto mb-4 aspect-square w-full max-w-[340px] rounded-3xl"
     : size === "card" ? "aspect-square w-full" : "size-12 shrink-0 rounded-2xl";
   return <span className={`relative block overflow-hidden bg-spruce ${shape}`}><Photo url={exercise.imageUrl} local={local} /></span>;
