@@ -96,6 +96,10 @@ test("volet Exercice : inviter, prescrire, suivre, et la cliente choisit ce qu'e
   await expect(pro.getByRole("row", { name: /Squat gobelet/ })).toContainText("35 lb × 10");
   await pro.goto(`/pro/clients/${id}?onglet=journal`);
   await expect(pro.getByText("Ton client ne partage pas son journal.")).toBeVisible();
+  // Nor does the list take it for a client who stopped noting.
+  await pro.goto("/pro");
+  await expect(pro.getByRole("link", { name: /Sophie Martin/ })).toBeVisible();
+  await expect(pro.getByText(/Journal : /)).toHaveCount(0);
   await pro.context().close();
 });
 

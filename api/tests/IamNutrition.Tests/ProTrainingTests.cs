@@ -98,7 +98,10 @@ public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFact
         // A day noted while the journal is not shared does not even show in the pro's list.
         var food = (await client.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
         (await client.PostAsJsonAsync("/api/journal", new { date = Iso(Today), meal = "Lunch", foodId = food.GetProperty("id").GetInt32(), quantity = 1 })).EnsureSuccessStatusCode();
-        Assert.Equal(JsonValueKind.Null, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients"))[0].GetProperty("lastLoggedOn").ValueKind);
+        var row = (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients"))[0];
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("lastLoggedOn").ValueKind);
+        Assert.True(row.GetProperty("linked").GetBoolean());
+        Assert.False(row.GetProperty("sharesJournal").GetBoolean());
 
         var id = (await client.GetFromJsonAsync<JsonElement>("/api/account/pros"))[0].GetProperty("linkId").GetString();
         (await client.PutAsJsonAsync($"/api/account/pros/{id}", new { journal = false, sessions = true })).EnsureSuccessStatusCode();
