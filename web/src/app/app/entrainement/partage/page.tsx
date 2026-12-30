@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanCover } from "@/components/training/TrainingVisual";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -46,11 +48,12 @@ function Shared() {
   const back = <Link href="/app/entrainement" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#1d4f7a]"><Ico d={ICONS.chevL} size={16} />Entraînement</Link>;
   if (!list) return <Spinner />;
   if (!cur) return <>{back}<PageHead title="Plan de ton professionnel" sub={error ?? "Aucun plan pour l'instant. Quand ton professionnel t'en envoie un, il apparaît ici."} /></>;
-  if (cur.locked) return <>{back}<LockedProPlan name={cur.name} proName={cur.proName} size={trainingSize(cur)} notes={cur.notes} back={TRAINING_HREF(cur.id)}
+  if (cur.locked) return <>{back}<PlanCover plan={cur} /><LockedProPlan name={cur.name} proName={cur.proName} size={trainingSize(cur)} notes={cur.notes} back={TRAINING_HREF(cur.id)}
     what={`Tes séances du jour, la séance guidée, et les ajustements de ${cur.proName} dès qu'ils sont faits.`} /></>;
   return (
     <>
       {back}
+      <PlanCover plan={cur} />
       <PageHead title={cur.name} sub={<>Préparé par <b className="text-spruce">{cur.proName}</b></>}
         action={list.length > 1 ? (
           <select aria-label="Choisir un plan" value={cur.id} onChange={(e) => setPicked(e.target.value)} className="h-11 max-w-full rounded-xl border border-spruce/15 bg-white px-3 font-semibold">

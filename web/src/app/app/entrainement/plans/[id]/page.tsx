@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanCover } from "@/components/training/TrainingVisual";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -48,6 +50,7 @@ export default function TrainingPlanPage() {
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
       {!plan ? (!error && <Spinner />) : (
         <>
+          <PlanCover plan={plan} />
           <h1 className="sr-only">{plan.name}</h1>
           <label className="block">
             <span className="sr-only">Nom du plan</span>

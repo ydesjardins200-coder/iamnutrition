@@ -32,7 +32,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-35 | Nutrition et entraînement en consultation | ChatGPT | Fait | Bilan sur l’écran du membre et découverte des séances Premium. Accès distant aux séances à définir avec un consentement distinct. |
 | B-36 | Aujourd’hui · résumé du membre | ChatGPT | Fait | Nutrition, accès aux exercices et état indisponible. |
 | B-33 | Prix d'essai de la boutique : les mettre et les retirer d'un clic, en mode test de Stripe seulement | Claude | Fait | Demandé par Yan le 29 décembre pour essayer les calculs. Admin › Boutique. |
-| B-42 | Visuels des exercices et couvertures de plans | ChatGPT | En cours | Interface membre |
+| B-42 | Visuels des exercices et couvertures de plans | ChatGPT | En revue | PR #181, 47 mouvements et 6 couvertures |
 | B-41 | Portail pro : volet Exercice (prescrire, suivre, ajuster) | Claude | En cours | Maquette : https://claude.ai/artifact/VeqL3rsoaZsvstyYuzmwX5 (accord de Yan, 29 décembre). Étapes : 1) fait : API; 2) fait : écrans du pro (Exercice : sa semaine, ses séances) et du client (invitation, plan, partage dans Compte), plans d'un pro réservés à Premium; 3) « Mes plans » à partager; 4) ristourne par l'invitation et réglage « sans ristourne » (relecture de ChatGPT); 5) ressenti et ajustements. |
 | B-15 | Version Pro sur un 2e backend | – | Abandonné | Yan, 29 décembre : on garde un seul backend et une seule base, pour les membres et les pros. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
