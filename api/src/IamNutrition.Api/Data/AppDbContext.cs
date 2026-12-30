@@ -57,6 +57,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProPromoCode> ProPromoCodes => Set<ProPromoCode>();
     public DbSet<Referral> Referrals => Set<Referral>();
     public DbSet<ReferralEarning> ReferralEarnings => Set<ReferralEarning>();
+    public DbSet<ProPlan> ProPlans => Set<ProPlan>();
     public DbSet<ReferralSettings> ReferralSettings => Set<ReferralSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -243,6 +244,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
             e.HasIndex(x => x.ProfileId);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ProPlan>().WithMany().HasForeignKey(x => x.ProPlanId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ProPlan>().WithMany().HasForeignKey(x => x.FromProPlanId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.MealPlanId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -358,7 +361,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.Notes).HasMaxLength(4000);
             e.HasIndex(x => x.ProfileId);
             e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ProPlan>().WithMany().HasForeignKey(x => x.ProPlanId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ProPlan>().WithMany().HasForeignKey(x => x.FromProPlanId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.WorkoutPlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProPlan>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Notes).HasMaxLength(4000);
+            e.HasIndex(x => x.ProUserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ProUserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<WorkoutPlanItem>(e =>
