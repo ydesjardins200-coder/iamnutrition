@@ -58,6 +58,10 @@ describe("séance guidée", () => {
     expect(suggested(x, [ten(18)])).toEqual(ten(18));
     expect(suggested(x, [ten(null)]).weightKg).toBe(20);
     expect(suggested(row("b", 3), [])).toEqual(ten(null));
+    // A load set by the pro comes before last time's, and gives way to what was just lifted.
+    const asked = { ...x, item: { ...x.item, weightKg: 25 } };
+    expect(suggested(asked, [])).toEqual(ten(25));
+    expect(suggested(asked, [ten(22.5)])).toEqual(ten(22.5));
   });
 
   it("writes sets the way people say them", () => {
