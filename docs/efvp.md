@@ -11,7 +11,7 @@
 | Profil | prénom, nom (facultatif), date de naissance, sexe, taille, poids, niveau d'activité, objectif, exercices | **Élevée (santé)** | Calcul des besoins nutritionnels |
 | Suivi | journal alimentaire, pesées, eau et habitudes, plans de repas, plans types suivis | **Élevée (santé)** | Service principal |
 | Dossiers des pros | fiches clients, notes, questionnaires d'évaluation | **Élevée (santé)** | Portail professionnel |
-| Liens pro ↔ client | consentement (date), retrait | Moyenne | Partage consenti |
+| Liens pro ↔ client | ce que le pro suit (nutrition, exercice), deux consentements séparés et datés (journal, pesées et habitudes; séances d'entraînement), retrait | Moyenne | Partage consenti |
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |
 | Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée** |
 | Notifications | adresse d'abonnement du navigateur, préférences | Faible | Rappels |
@@ -40,7 +40,7 @@
 - **Accès** : session par cookie httpOnly, SameSite=Lax, Secure; verrouillage après 8 échecs; limite de débit sur la connexion, l'inscription et les formulaires publics.
 - **Cloisonnement** : chaque route vérifie que la donnée appartient à la personne connectée (revue indépendante sans faille trouvée, octobre 2026). Un pro ne voit que ses dossiers; l'accès au journal d'un client lié est coupé dès le retrait du consentement.
 - **Rôles** : accordés seulement à un courriel confirmé; nom du pro affiché aux clients fixé par l'admin (jamais un champ public).
-- **Consentements** : profil (santé), lien pro, photo de repas, notifications; chacun retirable.
+- **Consentements** : profil (santé), partage du journal avec un pro, partage des séances avec un pro, photo de repas, notifications; chacun retirable séparément. Accepter l'invitation d'un pro ne partage rien à soi seul.
 - **Navigateur** : politique de sécurité du contenu, interdiction d'intégration dans un cadre, caméra et micro limités au site, HSTS. Mode hors-ligne (novembre 2026) : le navigateur garde sur l'appareil le résumé du compte, la dernière journée consultée (aliments notés, cibles), les aliments déjà vus et les ajouts en attente d'envoi; effacés à la déconnexion ou au changement de compte; le poids, les habitudes, les plans et les dossiers des pros n'y sont jamais. Risque résiduel : appareil partagé ou perdu sans verrouillage (mention dans la politique de confidentialité).
 - **Journaux** : aucune donnée personnelle (règle du projet).
 - **Droits des personnes** : export complet (JSON) et suppression du compte depuis l'app.

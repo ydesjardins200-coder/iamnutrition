@@ -1,0 +1,263 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using IamNutrition.Api.Data;
+using IamNutrition.Api.Endpoints;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IamNutrition.Tests;
+
+/// <summary>Pro portal, training side (B-41): scope of an invitation, two separate consents, the plan sent and followed, the sessions shared.</summary>
+public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));
+    private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
+    private static async Task<JsonElement> Json(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return await r.Content.ReadFromJsonAsync<JsonElement>(); }
+    private static HttpStatusCode Status(HttpResponseMessage r) => r.StatusCode;
+
+    private async Task<T> Db<T>(Func<AppDbContext, Task<T>> f)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await f(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private async Task<(HttpClient C, string Email)> UserAsync(bool premium = false, bool pro = false)
+    {
+        var email = $"pt{Guid.NewGuid():N}@test.local";
+        var c = factory.NewClient();
+        (await c.PostAsJsonAsync("/api/auth/register", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.EmailConfirmed, true)
+                .SetProperty(u => u.ProDisplayName, pro ? "Marie Roy" : null).SetProperty(u => u.OfferedPremiumUntil, premium ? DateTimeOffset.UtcNow.AddDays(30) : null));
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            if (pro) await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, IamNutrition.Api.Auth.Roles.Pro);
+        }
+        (await c.PostAsJsonAsync("/api/auth/login?useCookies=true", new { email, password = "Password123" })).EnsureSuccessStatusCode();
+        if (!pro) (await c.PutAsJsonAsync("/api/profile", new { firstName = "Sophie", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 70, activityLevel = "Active", goal = "Maintain", exercises = Array.Empty<object>() })).EnsureSuccessStatusCode();
+        return (c, email);
+    }
+
+    private static async Task<string> FileAsync(HttpClient pro) =>
+        "/api/pro/clients/" + (await Json(await pro.PostAsJsonAsync("/api/pro/clients", new { firstName = "Sophie", lastName = "M", birthDate = "1990-01-01", sex = "F", heightCm = 165, weightKg = 70, activityLevel = "Active", goal = "Maintain" }))).GetProperty("id").GetString();
+
+    private static async Task<string> InviteAsync(HttpClient pro, string file, bool nutrition, bool training)
+    {
+        var inv = await Json(await pro.PostAsJsonAsync($"{file}/invitation", new { nutrition, training }));
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(inv.GetProperty("link").GetString()!).Query)["code"].ToString();
+    }
+
+    private static async Task LinkAsync(HttpClient pro, string file, HttpClient client, bool nutrition, bool training, bool journal, bool sessions) =>
+        Assert.Equal(HttpStatusCode.NoContent, Status(await client.PostAsJsonAsync($"/api/invitations/{await InviteAsync(pro, file, nutrition, training)}/accept", new { shareJournal = journal, shareSessions = sessions })));
+
+    private Task<int> ExerciseAsync(string name) => Db(db => db.Exercises.Where(e => e.Name == name).Select(e => e.Id).FirstAsync());
+
+    /// <summary>A plan with one exercise on today's weekday: 3 × 10 at 20 kg.</summary>
+    private async Task<Guid> PlanAsync(HttpClient pro, string file)
+    {
+        var id = (await Json(await pro.PostAsJsonAsync($"{file}/training-plans", new { name = "Reprise" }))).GetProperty("plan").GetProperty("id").GetGuid();
+        await Json(await pro.PostAsJsonAsync($"{file}/training-plans/{id}/items", new { dayIndex = TrainingEndpoints.DayIndexOf(Today), exerciseId = await ExerciseAsync("Squat gobelet"), sets = 3, amount = 10, weightKg = 20, note = "Talons au sol." }));
+        return id;
+    }
+
+    [Fact]
+    public async Task An_invitation_says_what_the_client_is_followed_for()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync();
+        var file = await FileAsync(pro);
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await pro.PostAsJsonAsync($"{file}/invitation", new { nutrition = false, training = false })));
+        var code = await InviteAsync(pro, file, nutrition: false, training: true);
+        var info = await client.GetFromJsonAsync<JsonElement>($"/api/invitations/{code}");
+        Assert.False(info.GetProperty("nutrition").GetBoolean());
+        Assert.True(info.GetProperty("training").GetBoolean());
+        Assert.True((await pro.GetFromJsonAsync<JsonElement>($"{file}/link")).GetProperty("training").GetBoolean());
+
+        // Asked for training only: a journal consent sent anyway is not kept.
+        (await client.PostAsJsonAsync($"/api/invitations/{code}/accept", new { shareJournal = true, shareSessions = true })).EnsureSuccessStatusCode();
+        var link = await pro.GetFromJsonAsync<JsonElement>($"{file}/link");
+        Assert.Equal("linked", link.GetProperty("status").GetString());
+        Assert.False(link.GetProperty("sharesJournal").GetBoolean());
+        Assert.True(link.GetProperty("sharesSessions").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/app")));
+    }
+
+    [Fact]
+    public async Task Accepting_without_sharing_opens_nothing_and_each_consent_is_changed_on_its_own()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync();
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: true, training: true, journal: false, sessions: false);
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/app")));
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/training")));
+
+        // A day noted while the journal is not shared does not even show in the pro's list.
+        var food = (await client.GetFromJsonAsync<JsonElement>("/api/foods?q=poulet&group=Protein&take=1"))[0];
+        (await client.PostAsJsonAsync("/api/journal", new { date = Iso(Today), meal = "Lunch", foodId = food.GetProperty("id").GetInt32(), quantity = 1 })).EnsureSuccessStatusCode();
+        Assert.Equal(JsonValueKind.Null, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients"))[0].GetProperty("lastLoggedOn").ValueKind);
+
+        var id = (await client.GetFromJsonAsync<JsonElement>("/api/account/pros"))[0].GetProperty("linkId").GetString();
+        (await client.PutAsJsonAsync($"/api/account/pros/{id}", new { journal = false, sessions = true })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, Status(await pro.GetAsync($"{file}/training")));
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/app")));
+        (await client.PutAsJsonAsync($"/api/account/pros/{id}", new { journal = true, sessions = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/training")));
+        Assert.Equal(HttpStatusCode.OK, Status(await pro.GetAsync($"{file}/app")));
+
+        // Someone else cannot change it.
+        Assert.Equal(HttpStatusCode.NotFound, Status(await (await UserAsync()).C.PutAsJsonAsync($"/api/account/pros/{id}", new { journal = true, sessions = true })));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await pro.PutAsJsonAsync($"/api/account/pros/{id}", new { journal = true, sessions = true })));
+    }
+
+    [Fact]
+    public async Task A_pro_who_adds_training_later_sees_no_session_until_the_client_agrees()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync();
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: true, training: false, journal: true, sessions: true);
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await pro.PutAsJsonAsync($"{file}/link", new { nutrition = false, training = false })));
+        (await pro.PutAsJsonAsync($"{file}/link", new { nutrition = true, training = true })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/training")));
+
+        // Dropping nutrition closes the journal, and coming back does not open it again.
+        (await pro.PutAsJsonAsync($"{file}/link", new { nutrition = false, training = true })).EnsureSuccessStatusCode();
+        (await pro.PutAsJsonAsync($"{file}/link", new { nutrition = true, training = true })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await pro.GetAsync($"{file}/app")));
+    }
+
+    [Fact]
+    public async Task The_client_sees_a_plan_once_sent_and_follows_it_live()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: false, training: true, journal: false, sessions: true);
+        var empty = (await Json(await pro.PostAsJsonAsync($"{file}/training-plans", new { }))).GetProperty("plan").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await pro.PostAsync($"{file}/training-plans/{empty}/send", null)));
+        var plan = await PlanAsync(pro, file);
+
+        // Still being written: the client sees nothing.
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, Status(await client.PostAsync($"/api/shared/training/{plan}/follow", null)));
+
+        await Json(await pro.PostAsync($"{file}/training-plans/{plan}/send", null));
+        var shared = Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Equal("Marie Roy", shared.GetProperty("proName").GetString());
+        Assert.False(shared.GetProperty("locked").GetBoolean());
+        (await client.PostAsync($"/api/shared/training/{plan}/follow", null)).EnsureSuccessStatusCode();
+
+        var day = await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}");
+        Assert.Equal("Marie Roy", day.GetProperty("proName").GetString());
+        var item = day.GetProperty("planned")[0].GetProperty("item");
+        Assert.Equal(20, item.GetProperty("weightKg").GetDouble());
+
+        // The pro changes the load: the client has it at once.
+        (await pro.PutAsJsonAsync($"{file}/training-plans/{plan}/items/{item.GetProperty("id").GetString()}", new { weightKg = 15 })).EnsureSuccessStatusCode();
+        Assert.Equal(15, (await client.GetFromJsonAsync<JsonElement>($"/api/training/session/{Iso(Today)}")).GetProperty("items")[0].GetProperty("item").GetProperty("weightKg").GetDouble());
+
+        // The plan is the pro's: the client cannot change it, and noting it by hand takes the load prescribed.
+        Assert.Equal(HttpStatusCode.NotFound, Status(await client.DeleteAsync($"/api/training/plans/{plan}")));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await client.PutAsJsonAsync($"/api/training/plans/{plan}/items/{item.GetProperty("id").GetString()}", new { sets = 1 })));
+        var done = await Json(await client.PostAsync($"/api/training/day/{Iso(Today)}/done", null));
+        Assert.Equal(15, done.GetProperty("entries")[0].GetProperty("weightKg").GetDouble());
+
+        // The pro sees it: this week, one day done, one planned.
+        var seen = await pro.GetFromJsonAsync<JsonElement>($"{file}/training?date={Iso(Today)}");
+        var week = seen.GetProperty("weeks").EnumerateArray().Last();
+        Assert.Equal((1, 1), (week.GetProperty("done").GetInt32(), week.GetProperty("planned").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, seen.GetProperty("weeks")[0].GetProperty("planned").ValueKind);
+        Assert.Equal("Squat gobelet", seen.GetProperty("exercises")[0].GetProperty("name").GetString());
+
+        // The link ends: the plan is gone, what was noted stays the client's, and a plan of their own is followed right away.
+        var id = (await client.GetFromJsonAsync<JsonElement>("/api/account/pros"))[0].GetProperty("linkId").GetString();
+        (await client.DeleteAsync($"/api/account/pros/{id}")).EnsureSuccessStatusCode();
+        day = await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}");
+        Assert.Empty(day.GetProperty("planned").EnumerateArray());
+        Assert.Single(day.GetProperty("entries").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, Status(await pro.GetAsync($"{file}/training")));
+        Assert.True((await Json(await client.PostAsJsonAsync("/api/training/plans", new { name = "À moi" }))).GetProperty("followed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Without_premium_the_client_sees_that_a_plan_is_ready_but_does_not_follow_it()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, email) = await UserAsync();
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: false, training: true, journal: false, sessions: false);
+        var plan = await PlanAsync(pro, file);
+        (await pro.PostAsync($"{file}/training-plans/{plan}/send", null)).EnsureSuccessStatusCode();
+        var shared = Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.True(shared.GetProperty("locked").GetBoolean());
+        Assert.Equal(1, shared.GetProperty("exercises").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await client.GetAsync($"/api/shared/training/{plan}")));
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await client.PostAsync($"/api/shared/training/{plan}/follow", null)));
+
+        // Followed with Premium, then Premium ends: the pro's plan steps back, and its rows cannot be noted.
+        async Task Premium(DateTimeOffset? until) => await Db(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.OfferedPremiumUntil, until)));
+        await Premium(DateTimeOffset.UtcNow.AddDays(1));
+        (await client.PostAsync($"/api/shared/training/{plan}/follow", null)).EnsureSuccessStatusCode();
+        var row = (await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}")).GetProperty("planned")[0].GetProperty("item").GetProperty("id").GetGuid();
+        await Premium(null);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}")).GetProperty("planned").EnumerateArray());
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await client.PostAsJsonAsync("/api/training/entries", new { date = Iso(Today), exerciseId = 1, planItemId = row })));
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await client.PostAsync($"/api/training/day/{Iso(Today)}/done", null)));
+    }
+
+    [Fact]
+    public async Task A_pro_only_reaches_their_own_files_and_a_member_only_what_was_sent_to_them()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (other, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        var plan = await PlanAsync(pro, file);
+        (await pro.PostAsync($"{file}/training-plans/{plan}/send", null)).EnsureSuccessStatusCode();
+        foreach (var r in new[] { $"{file}/training-plans", $"{file}/training-plans/{plan}", $"{file}/training" }) Assert.Equal(HttpStatusCode.NotFound, Status(await other.GetAsync(r)));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await other.PostAsJsonAsync($"{file}/training-plans/{plan}/items", new { dayIndex = 0, exerciseId = 1 })));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await other.DeleteAsync($"{file}/training-plans/{plan}")));
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await client.GetAsync($"{file}/training-plans")));
+
+        // Not linked, then linked for nutrition only: no training plan either way.
+        Assert.Equal(HttpStatusCode.NotFound, Status(await client.GetAsync($"/api/shared/training/{plan}")));
+        await LinkAsync(pro, file, client, nutrition: true, training: false, journal: true, sessions: false);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement>("/api/shared/training")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, Status(await client.PostAsync($"/api/shared/training/{plan}/follow", null)));
+    }
+
+    [Fact]
+    public async Task A_plan_starts_from_a_program_and_deleting_it_keeps_what_the_client_noted()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, email) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: false, training: true, journal: false, sessions: true);
+        var squat = await ExerciseAsync("Squat gobelet");
+        var programId = Guid.NewGuid();
+        await Db(db =>
+        {
+            db.WorkoutTemplates.Add(new WorkoutTemplate { Id = programId, IsPublished = true, Summary = "Trois séances",
+                Plan = new WorkoutPlan { Id = programId, Name = "Programme d'essai", Items = [new() { DayIndex = 2, ExerciseId = squat, Sets = 4, Amount = 8 }] } });
+            return db.SaveChangesAsync();
+        });
+        var program = (await pro.GetFromJsonAsync<JsonElement>("/api/training/programs")).EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == programId);
+        var copy = await Json(await pro.PostAsJsonAsync($"{file}/training-plans", new { fromProgramId = program.GetProperty("id").GetString() }));
+        Assert.Equal(program.GetProperty("name").GetString(), copy.GetProperty("plan").GetProperty("name").GetString());
+        Assert.Contains(copy.GetProperty("plan").GetProperty("days").EnumerateArray(), d => d.GetProperty("items").GetArrayLength() > 0);
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await pro.PostAsJsonAsync($"{file}/training-plans", new { fromProgramId = Guid.NewGuid() })));
+
+        var plan = await PlanAsync(pro, file);
+        (await pro.PostAsync($"{file}/training-plans/{plan}/send", null)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/shared/training/{plan}/follow", null)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/training/day/{Iso(Today)}/done", null)).EnsureSuccessStatusCode();
+        (await pro.DeleteAsync($"{file}/training-plans/{plan}")).EnsureSuccessStatusCode();
+        var day = await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}");
+        Assert.Equal(JsonValueKind.Null, Assert.Single(day.GetProperty("entries").EnumerateArray()).GetProperty("planItemId").ValueKind);
+        Assert.Null(await Db(db => db.Profiles.Where(p => db.Users.Any(u => u.Id == p.UserId && u.Email == email)).Select(p => p.FollowedWorkoutPlanId).FirstAsync()));
+    }
+}

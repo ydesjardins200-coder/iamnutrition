@@ -43,6 +43,8 @@ public sealed class WorkoutPlan
     public string Name { get; set; } = "";
     public string? Notes { get; set; }
     public List<WorkoutPlanItem> Items { get; set; } = [];
+    /// <summary>In a pro's client file: when the pro sent it. Null = still being written, the client does not see it.</summary>
+    public DateTimeOffset? SentAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
@@ -60,6 +62,8 @@ public sealed class WorkoutPlanItem
     /// <summary>Per set, in the exercise's measure (reps, seconds or minutes).</summary>
     public int Amount { get; set; } = 10;
     public int? RestSeconds { get; set; }
+    /// <summary>The load to aim for, if one is prescribed.</summary>
+    public double? WeightKg { get; set; }
     public string? Note { get; set; }
 }
 

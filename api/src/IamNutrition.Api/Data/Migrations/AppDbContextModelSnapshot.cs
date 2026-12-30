@@ -1203,11 +1203,23 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("ConsentAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("JournalConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Nutrition")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("ProUserId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SessionsConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Training")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
@@ -1244,6 +1256,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("Nutrition")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("ProUserId")
                         .HasColumnType("uuid");
 
@@ -1251,6 +1266,9 @@ namespace IamNutrition.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Training")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -1970,6 +1988,9 @@ namespace IamNutrition.Api.Data.Migrations
                     b.Property<Guid?>("ProfileId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2007,6 +2028,9 @@ namespace IamNutrition.Api.Data.Migrations
 
                     b.Property<int>("Sets")
                         .HasColumnType("integer");
+
+                    b.Property<double?>("WeightKg")
+                        .HasColumnType("double precision");
 
                     b.Property<Guid>("WorkoutPlanId")
                         .HasColumnType("uuid");

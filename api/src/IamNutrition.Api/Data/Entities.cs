@@ -477,6 +477,9 @@ public sealed class ProInvitation
     public Guid ProUserId { get; set; }
     /// <summary>SHA-256 of the token (the token itself is only in the link).</summary>
     public string TokenHash { get; set; } = "";
+    /// <summary>What the pro follows this client for (B-41): nutrition, training, or both.</summary>
+    public bool Nutrition { get; set; } = true;
+    public bool Training { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? AcceptedAt { get; set; }
@@ -484,8 +487,9 @@ public sealed class ProInvitation
 }
 
 /// <summary>
-/// Client's consent (Law 25): the pro sees the client's journal, weigh-ins and habits; the client sees
-/// the plans and recommendations of the pro's file. Withdrawable at any time by either side.
+/// The client's account linked to the pro's file. The client sees the plans (of the scope) and recommendations of the file.
+/// What the pro sees is two separate consents (Law 25), each dated and withdrawable on its own: the journal (with the
+/// weigh-ins and habits) and the training sessions. Null = not shared. The whole link can be ended at any time by either side.
 /// </summary>
 public sealed class ProClientLink
 {
@@ -493,7 +497,12 @@ public sealed class ProClientLink
     public Guid ClientProfileId { get; set; }
     public Guid ProUserId { get; set; }
     public Guid UserId { get; set; }
+    /// <summary>The day the client accepted the invitation. It opens nothing by itself.</summary>
     public DateTimeOffset ConsentAt { get; set; }
+    public bool Nutrition { get; set; } = true;
+    public bool Training { get; set; }
+    public DateTimeOffset? JournalConsentAt { get; set; }
+    public DateTimeOffset? SessionsConsentAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
 }
 

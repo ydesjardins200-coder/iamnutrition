@@ -17,15 +17,16 @@ public static class TrainingEndpoints
 
     public sealed record ExerciseDto(int Id, string Name, ExerciseKind Kind, MuscleGroup Muscle, Equipment Equipment, TrainingLevel Level,
         ExerciseMeasure Measure, double Met, string? Instructions, string? ImageUrl);
-    public sealed record ItemDto(Guid Id, int DayIndex, int Position, ExerciseDto Exercise, int Sets, int Amount, int? RestSeconds, string? Note, double Minutes, double? Kcal);
+    public sealed record ItemDto(Guid Id, int DayIndex, int Position, ExerciseDto Exercise, int Sets, int Amount, int? RestSeconds, string? Note, double Minutes, double? Kcal, double? WeightKg = null);
     public sealed record PlanDayDto(int DayIndex, List<ItemDto> Items, double Minutes, double? Kcal);
     public sealed record PlanDto(Guid Id, string Name, string? Notes, bool Followed, List<PlanDayDto> Days, DateTimeOffset UpdatedAt);
     public sealed record PlanSummary(Guid Id, string Name, int TrainingDays, int Exercises, bool Followed, DateTimeOffset UpdatedAt);
 
     public sealed record EntryDto(Guid Id, ExerciseDto Exercise, int? Sets, int? Amount, double? WeightKg, double Minutes, double Kcal, Guid? PlanItemId);
     public sealed record PlannedDto(ItemDto Item, Guid? EntryId);
+    /// <param name="ProName">The pro who prepared the plan followed, when it is not the member's own.</param>
     public sealed record TrainingDay(DateOnly Date, Guid? PlanId, string? PlanName, List<PlannedDto> Planned, List<EntryDto> Entries,
-        double Minutes, double Kcal, double WeightKg);
+        double Minutes, double Kcal, double WeightKg, string? ProName = null);
 
     public sealed record ProgramCard(Guid Id, string Name, TrainingGoal Goal, TrainingLevel Level, TrainingPlace Place, string Summary,
         int Weeks, int SessionsPerWeek, string AuthorName, bool IsFree, bool Locked, string? ImageUrl);
@@ -33,8 +34,8 @@ public static class TrainingEndpoints
 
     public sealed record CreatePlanRequest(string? Name);
     public sealed record UpdatePlanRequest(string? Name, string? Notes);
-    public sealed record AddItemRequest(int DayIndex, int ExerciseId, int? Sets, int? Amount, int? RestSeconds, string? Note);
-    public sealed record UpdateItemRequest(int? Sets, int? Amount, int? RestSeconds, string? Note, int? DayIndex, int? Position);
+    public sealed record AddItemRequest(int DayIndex, int ExerciseId, int? Sets, int? Amount, int? RestSeconds, string? Note, double? WeightKg = null);
+    public sealed record UpdateItemRequest(int? Sets, int? Amount, int? RestSeconds, string? Note, int? DayIndex, int? Position, double? WeightKg = null);
     public sealed record CopyDayRequest(int FromDay, List<int> ToDays);
     public sealed record AddEntryRequest(DateOnly Date, int ExerciseId, int? Sets, int? Amount, double? WeightKg, double? Minutes, Guid? PlanItemId);
     public sealed record UpdateEntryRequest(int? Sets, int? Amount, double? WeightKg, double? Minutes);
@@ -105,6 +106,19 @@ public static class TrainingEndpoints
             await db.Exercises.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && e.IsActive) is { } e ? Results.Ok(ToDto(e)) : Results.NotFound());
     }
 
+    // ---------- The plan followed ----------
+
+    /// <summary>
+    /// The plans the member can follow: their own and, when allowed, those a linked pro sent them (B-41). The pro's plan is read live:
+    /// what the pro changes shows right away, and it is gone as soon as the link ends.
+    /// </summary>
+    internal static IQueryable<WorkoutPlan> Followable(AppDbContext db, Profile p, bool proPlans) =>
+        db.WorkoutPlans.Where(w => w.ProfileId == p.Id
+            || (proPlans && w.SentAt != null && db.ProClientLinks.Any(l => l.UserId == p.UserId && l.RevokedAt == null && l.Training && l.ClientProfileId == w.ProfileId)));
+
+    internal static Task<bool> ProPlansAsync(HttpContext http) =>
+        http.RequestServices.GetRequiredService<FeatureStore>().CanAsync(http.User, Features.ProPlans, http.RequestServices.GetRequiredService<TimeProvider>());
+
     // ---------- Journal ----------
 
     private static readonly DateOnly MinDate = new(2020, 1, 1);
@@ -123,7 +137,7 @@ public static class TrainingEndpoints
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return NoProfile();
             if (BadDate(date, clock)) return InvalidDate();
-            return Results.Ok(await DayAsync(db, p, date));
+            return Results.Ok(await DayAsync(db, p, date, await ProPlansAsync(http)));
         });
 
         g.MapGet("/days", async (DateOnly from, DateOnly to, HttpContext http, AppDbContext db) =>
@@ -144,8 +158,8 @@ public static class TrainingEndpoints
             WorkoutPlanItem? item = null;
             if (r.PlanItemId is { } itemId)
             {
-                item = await db.WorkoutPlanItems.AsNoTracking()
-                    .FirstOrDefaultAsync(i => i.Id == itemId && db.WorkoutPlans.Any(w => w.Id == i.WorkoutPlanId && w.ProfileId == p.Id));
+                var plans = Followable(db, p, await ProPlansAsync(http));
+                item = await db.WorkoutPlanItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == itemId && plans.Any(w => w.Id == i.WorkoutPlanId));
                 if (item is null) return Results.Problem("Ligne du plan introuvable.", statusCode: 400);
                 if (await db.WorkoutLog.AnyAsync(e => e.ProfileId == p.Id && e.Date == r.Date && e.PlanItemId == itemId))
                     return Results.Problem("Déjà noté pour cette journée.", statusCode: 409);
@@ -155,7 +169,7 @@ public static class TrainingEndpoints
             var ex = await db.Exercises.FirstOrDefaultAsync(e => e.Id == exId && (e.IsActive || item != null));
             if (ex is null) return Results.Problem("Exercice introuvable.", statusCode: 400);
             var entry = new WorkoutLogEntry { ProfileId = p.Id, Date = r.Date, ExerciseId = ex.Id, Exercise = ex, PlanItemId = item?.Id, CreatedAt = clock.GetUtcNow() };
-            var error = Apply(entry, ex, r.Sets ?? item?.Sets, r.Amount ?? item?.Amount, r.WeightKg, r.Minutes, item?.RestSeconds, await WeightOnAsync(db, p, r.Date));
+            var error = Apply(entry, ex, r.Sets ?? item?.Sets, r.Amount ?? item?.Amount, r.WeightKg ?? item?.WeightKg, r.Minutes, item?.RestSeconds, await WeightOnAsync(db, p, r.Date));
             if (error is not null) return Results.Problem(error, statusCode: 400);
             db.WorkoutLog.Add(entry);
             await db.SaveChangesAsync();
@@ -191,6 +205,8 @@ public static class TrainingEndpoints
             if (p is null) return NoProfile();
             if (BadDate(date, clock)) return InvalidDate();
             if (p.FollowedWorkoutPlanId is not { } planId) return Results.Problem("Aucun plan suivi.", statusCode: 400);
+            var proPlans = await ProPlansAsync(http);
+            if (!await Followable(db, p, proPlans).AnyAsync(w => w.Id == planId)) return Results.Problem("Aucun plan suivi.", statusCode: 400);
             var day = DayIndexOf(date);
             var items = await db.WorkoutPlanItems.Include(i => i.Exercise).Where(i => i.WorkoutPlanId == planId && i.DayIndex == day).ToListAsync();
             var done = (await db.WorkoutLog.Where(e => e.ProfileId == p.Id && e.Date == date && e.PlanItemId != null).Select(e => e.PlanItemId).ToListAsync()).ToHashSet();
@@ -198,11 +214,11 @@ public static class TrainingEndpoints
             foreach (var i in items.Where(i => !done.Contains(i.Id)))
             {
                 var entry = new WorkoutLogEntry { ProfileId = p.Id, Date = date, ExerciseId = i.ExerciseId, Exercise = i.Exercise, PlanItemId = i.Id, CreatedAt = clock.GetUtcNow() };
-                Apply(entry, i.Exercise!, i.Sets, i.Amount, null, null, i.RestSeconds, weight);
+                Apply(entry, i.Exercise!, i.Sets, i.Amount, i.WeightKg, null, i.RestSeconds, weight);
                 db.WorkoutLog.Add(entry);
             }
             await db.SaveChangesAsync();
-            return Results.Ok(await DayAsync(db, p, date));
+            return Results.Ok(await DayAsync(db, p, date, proPlans));
         });
     }
 
@@ -222,7 +238,7 @@ public static class TrainingEndpoints
         return null;
     }
 
-    internal static async Task<TrainingDay> DayAsync(AppDbContext db, Profile p, DateOnly date)
+    internal static async Task<TrainingDay> DayAsync(AppDbContext db, Profile p, DateOnly date, bool proPlans)
     {
         var weight = await WeightOnAsync(db, p, date);
         var entries = await db.WorkoutLog.AsNoTracking().Include(e => e.Exercise).Where(e => e.ProfileId == p.Id && e.Date == date)
@@ -230,8 +246,10 @@ public static class TrainingEndpoints
         var planned = new List<PlannedDto>();
         string? planName = null;
         Guid? planId = null;
-        if (p.FollowedWorkoutPlanId is { } fid && await db.WorkoutPlans.AsNoTracking().FirstOrDefaultAsync(w => w.Id == fid && w.ProfileId == p.Id) is { } plan)
+        string? proName = null;
+        if (p.FollowedWorkoutPlanId is { } fid && await Followable(db, p, proPlans).AsNoTracking().FirstOrDefaultAsync(w => w.Id == fid) is { } plan)
         {
+            if (plan.ProfileId != p.Id) proName = await LinkEndpoints.ProNameOfFileAsync(db, plan.ProfileId!.Value);
             planName = plan.Name;
             planId = plan.Id;
             var day = DayIndexOf(date);
@@ -240,7 +258,7 @@ public static class TrainingEndpoints
             planned = items.Select(i => new PlannedDto(ToItem(i, weight), entries.FirstOrDefault(e => e.PlanItemId == i.Id)?.Id)).ToList();
         }
         return new TrainingDay(date, planId, planName, planned, entries.Select(ToEntry).ToList(),
-            Math.Round(entries.Sum(e => e.Minutes), 1), entries.Sum(e => e.Kcal), weight);
+            Math.Round(entries.Sum(e => e.Minutes), 1), entries.Sum(e => e.Kcal), weight, proName);
     }
 
     // ---------- Plans (own) ----------
@@ -249,7 +267,7 @@ public static class TrainingEndpoints
     {
         var minutes = MinutesFor(i.Exercise!.Measure, i.Sets, i.Amount, i.RestSeconds);
         return new(i.Id, i.DayIndex, i.Position, ToDto(i.Exercise), i.Sets, i.Amount, i.RestSeconds, i.Note, minutes,
-            weightKg is { } w ? KcalFor(i.Exercise.Met, w, minutes) : null);
+            weightKg is { } w ? KcalFor(i.Exercise.Met, w, minutes) : null, i.WeightKg);
     }
 
     internal static PlanDto ToPlan(WorkoutPlan plan, bool followed, double? weightKg)
@@ -263,7 +281,7 @@ public static class TrainingEndpoints
         return new(plan.Id, plan.Name, plan.Notes, followed, days, plan.UpdatedAt);
     }
 
-    private static Task<WorkoutPlan?> LoadPlanAsync(AppDbContext db, Guid id, Guid? profileId) =>
+    internal static Task<WorkoutPlan?> LoadPlanAsync(AppDbContext db, Guid id, Guid? profileId) =>
         db.WorkoutPlans.Include(w => w.Items).ThenInclude(i => i.Exercise).FirstOrDefaultAsync(w => w.Id == id && w.ProfileId == profileId);
 
     private static void MapPlans(RouteGroupBuilder g)
@@ -287,8 +305,9 @@ public static class TrainingEndpoints
             if (name.Length > 150) return Results.Problem("Nom trop long.", statusCode: 400);
             var plan = new WorkoutPlan { ProfileId = p.Id, Name = name, CreatedAt = clock.GetUtcNow(), UpdatedAt = clock.GetUtcNow() };
             db.WorkoutPlans.Add(plan);
-            // The first plan is followed right away: its sessions show in the journal.
-            if (p.FollowedWorkoutPlanId is null) p.FollowedWorkoutPlanId = plan.Id;
+            // Without a plan to follow (or when the pro's is gone), a new one is followed right away: its sessions show in the journal.
+            var followed = p.FollowedWorkoutPlanId;
+            if (followed is null || !await Followable(db, p, await ProPlansAsync(http)).AnyAsync(w => w.Id == followed)) p.FollowedWorkoutPlanId = plan.Id;
             await db.SaveChangesAsync();
             return Results.Created($"/api/training/plans/{plan.Id}", ToPlan(plan, p.FollowedWorkoutPlanId == plan.Id, p.WeightKg));
         });
@@ -352,7 +371,11 @@ public static class TrainingEndpoints
         MapItemRoutes(g, async (http, db) => await TrackingEndpoints.ProfileAsync(db, http) is { } p ? (p.Id, p.FollowedWorkoutPlanId, p.WeightKg) : null);
     }
 
-    private static string? Rename(WorkoutPlan plan, string? name, string? notes)
+    /// <summary>The rows of a plan, for a copy of it. The exercises are not loaded.</summary>
+    internal static List<WorkoutPlanItem> CopyItems(WorkoutPlan plan) =>
+        [.. plan.Items.Select(i => new WorkoutPlanItem { DayIndex = i.DayIndex, Position = i.Position, ExerciseId = i.ExerciseId, Sets = i.Sets, Amount = i.Amount, RestSeconds = i.RestSeconds, WeightKg = i.WeightKg, Note = i.Note })];
+
+    internal static string? Rename(WorkoutPlan plan, string? name, string? notes)
     {
         if (name is { } n)
         {
@@ -368,14 +391,15 @@ public static class TrainingEndpoints
     }
 
     /// <summary>
-    /// Rows of a plan, shared by the member's plans and the admin's programs.
-    /// owner: (profile id or null for a program, followed plan id, weight used for the kcal estimate); null = no profile.
+    /// Rows of a plan, shared by the member's plans, the admin's programs and the plans of a pro's client.
+    /// owner: (profile id or null for a program, followed plan id, weight used for the kcal estimate); null = no profile, answered with "missing".
     /// </summary>
-    private static void MapItemRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<(Guid? ProfileId, Guid? Followed, double? Weight)?>> owner)
+    internal static void MapItemRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<(Guid? ProfileId, Guid? Followed, double? Weight)?>> owner, Func<IResult>? missing = null)
     {
+        missing ??= NoProfile;
         g.MapPost("/{id:guid}/items", async (Guid id, AddItemRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            if (await owner(http, db) is not { } o) return NoProfile();
+            if (await owner(http, db) is not { } o) return missing();
             var plan = await LoadPlanAsync(db, id, o.ProfileId);
             if (plan is null) return Results.NotFound();
             if (r.DayIndex is < 0 or > 6) return Results.Problem("Jour invalide.", statusCode: 400);
@@ -390,6 +414,7 @@ public static class TrainingEndpoints
                 Amount = r.Amount ?? ex.Measure switch { ExerciseMeasure.Minutes => 20, ExerciseMeasure.Seconds => 30, _ => 10 },
                 RestSeconds = r.RestSeconds ?? (ex.Measure == ExerciseMeasure.Minutes ? null : 60),
                 Note = r.Note,
+                WeightKg = r.WeightKg is > 0 ? r.WeightKg : null,
             };
             var error = Validate(item);
             if (error is not null) return Results.Problem(error, statusCode: 400);
@@ -401,7 +426,7 @@ public static class TrainingEndpoints
 
         g.MapPut("/{id:guid}/items/{itemId:guid}", async (Guid id, Guid itemId, UpdateItemRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            if (await owner(http, db) is not { } o) return NoProfile();
+            if (await owner(http, db) is not { } o) return missing();
             var plan = await LoadPlanAsync(db, id, o.ProfileId);
             var item = plan?.Items.FirstOrDefault(i => i.Id == itemId);
             if (plan is null || item is null) return Results.NotFound();
@@ -427,6 +452,7 @@ public static class TrainingEndpoints
             if (r.Sets is { } s) item.Sets = s;
             if (r.Amount is { } a) item.Amount = a;
             if (r.RestSeconds is { } rest) item.RestSeconds = rest == 0 && item.Exercise!.Measure == ExerciseMeasure.Minutes ? null : rest;
+            if (r.WeightKg is { } load) item.WeightKg = load == 0 ? null : load;
             if (r.Note is { } note) item.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
             var error = Validate(item);
             if (error is not null) return Results.Problem(error, statusCode: 400);
@@ -437,7 +463,7 @@ public static class TrainingEndpoints
 
         g.MapDelete("/{id:guid}/items/{itemId:guid}", async (Guid id, Guid itemId, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            if (await owner(http, db) is not { } o) return NoProfile();
+            if (await owner(http, db) is not { } o) return missing();
             var plan = await LoadPlanAsync(db, id, o.ProfileId);
             var item = plan?.Items.FirstOrDefault(i => i.Id == itemId);
             if (plan is null || item is null) return Results.NotFound();
@@ -452,7 +478,7 @@ public static class TrainingEndpoints
         // Copy a day's exercises onto other days (replacing what they had).
         g.MapPost("/{id:guid}/copy-day", async (Guid id, CopyDayRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
-            if (await owner(http, db) is not { } o) return NoProfile();
+            if (await owner(http, db) is not { } o) return missing();
             var plan = await LoadPlanAsync(db, id, o.ProfileId);
             if (plan is null) return Results.NotFound();
             if (r.FromDay is < 0 or > 6 || r.ToDays.Count == 0 || r.ToDays.Any(d => d is < 0 or > 6 || d == r.FromDay))
@@ -468,7 +494,7 @@ public static class TrainingEndpoints
                 }
                 foreach (var s in source)
                 {
-                    var copy = new WorkoutPlanItem { WorkoutPlanId = plan.Id, DayIndex = d, Position = s.Position, ExerciseId = s.ExerciseId, Exercise = s.Exercise, Sets = s.Sets, Amount = s.Amount, RestSeconds = s.RestSeconds, Note = s.Note };
+                    var copy = new WorkoutPlanItem { WorkoutPlanId = plan.Id, DayIndex = d, Position = s.Position, ExerciseId = s.ExerciseId, Exercise = s.Exercise, Sets = s.Sets, Amount = s.Amount, RestSeconds = s.RestSeconds, WeightKg = s.WeightKg, Note = s.Note };
                     db.WorkoutPlanItems.Add(copy); // EF adds it to plan.Items (fixup)
                 }
             }
@@ -484,6 +510,7 @@ public static class TrainingEndpoints
         var max = i.Exercise!.Measure switch { ExerciseMeasure.Minutes => 300, ExerciseMeasure.Seconds => 600, _ => 200 };
         if (i.Amount < 1 || i.Amount > max) return "Valeur par série invalide.";
         if (i.RestSeconds is < 0 or > 600) return "Repos : entre 0 et 600 secondes.";
+        if (i.WeightKg is < 0 or > 500) return "Charge invalide.";
         if (i.Note is { Length: > 200 }) return "Note trop longue.";
         return null;
     }
@@ -531,9 +558,7 @@ public static class TrainingEndpoints
                 return Results.Problem("Ce programme fait partie de Premium.", statusCode: 403);
             if (await db.WorkoutPlans.CountAsync(w => w.ProfileId == p.Id) >= MaxPlans) return Results.Problem($"Maximum de {MaxPlans} plans.", statusCode: 400);
             var now = clock.GetUtcNow();
-            var copy = new WorkoutPlan { ProfileId = p.Id, Name = t.Plan!.Name, Notes = t.Summary, CreatedAt = now, UpdatedAt = now };
-            foreach (var i in t.Plan.Items)
-                copy.Items.Add(new WorkoutPlanItem { DayIndex = i.DayIndex, Position = i.Position, ExerciseId = i.ExerciseId, Sets = i.Sets, Amount = i.Amount, RestSeconds = i.RestSeconds, Note = i.Note });
+            var copy = new WorkoutPlan { ProfileId = p.Id, Name = t.Plan!.Name, Notes = t.Summary, CreatedAt = now, UpdatedAt = now, Items = CopyItems(t.Plan) };
             db.WorkoutPlans.Add(copy);
             p.FollowedWorkoutPlanId = copy.Id;
             await db.SaveChangesAsync();

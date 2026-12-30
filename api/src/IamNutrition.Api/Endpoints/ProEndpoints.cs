@@ -20,7 +20,7 @@ public static class ProEndpoints
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal,
         List<NutritionEndpoints.ExerciseDto>? Exercises, UnitSystem? UnitSystem);
     /// <param name="Linked">The client linked their app account (consent given, not revoked).</param>
-    /// <param name="LastLoggedOn">Last day with food in the linked member's journal.</param>
+    /// <param name="LastLoggedOn">Last day with food in the linked member's journal, if they share it.</param>
     public sealed record ClientSummary(Guid Id, string FirstName, string? LastName, int Age, Goal Goal, double WeightKg, DateTimeOffset UpdatedAt, DateTimeOffset? LastReview,
         bool Linked = false, DateOnly? LastLoggedOn = null);
     public sealed record ClientDto(
@@ -96,15 +96,15 @@ public static class ProEndpoints
             // Linked members: their own profile and the last day they logged food.
             var ids = list.Select(x => x.p.Id).ToList();
             var links = await db.ProClientLinks.AsNoTracking().Where(l => ids.Contains(l.ClientProfileId) && l.ProUserId == pro && l.RevokedAt == null)
-                .Select(l => new { l.ClientProfileId, l.UserId }).ToListAsync();
-            var users = links.Select(l => l.UserId).ToList();
+                .Select(l => new { l.ClientProfileId, l.UserId, SharesJournal = l.JournalConsentAt != null }).ToListAsync();
+            var users = links.Where(l => l.SharesJournal).Select(l => l.UserId).ToList();
             var members = await db.Profiles.AsNoTracking().Where(p => p.UserId != null && users.Contains(p.UserId.Value)).Select(p => new { p.Id, UserId = p.UserId!.Value }).ToListAsync();
             var memberIds = members.Select(m => m.Id).ToList();
             var lastLog = await db.FoodLog.AsNoTracking().Where(e => memberIds.Contains(e.ProfileId)).GroupBy(e => e.ProfileId)
                 .Select(g => new { ProfileId = g.Key, Last = g.Max(e => e.Date) }).ToDictionaryAsync(x => x.ProfileId, x => x.Last);
             DateOnly? Last(Guid clientId)
             {
-                var link = links.FirstOrDefault(l => l.ClientProfileId == clientId);
+                var link = links.FirstOrDefault(l => l.ClientProfileId == clientId && l.SharesJournal);
                 var member = link is null ? null : members.FirstOrDefault(m => m.UserId == link.UserId);
                 return member is not null && lastLog.TryGetValue(member.Id, out var d) ? d : null;
             }
