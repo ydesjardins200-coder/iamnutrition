@@ -47,6 +47,9 @@ test("plan type : publié par l'admin, démarré par le membre, suivi dans Progr
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page.getByText("Ajusté pour toi")).toBeVisible();
   await expectNoOverflow(page);
+  await expect(page.getByText("1 journée dès aujourd'hui")).toBeVisible();
+  await page.getByRole("link", { name: "Voir les repas" }).click();
+  await expect(page.locator("#detail-plan")).toBeInViewport();
   await page.getByRole("button", { name: /Commencer ce plan/ }).click();
   await expect(page).toHaveURL(/\/app\/plans$/);
   // The plan you follow is on top of Plans.
@@ -182,7 +185,12 @@ test("entraînement : programme publié par l'admin, gratuit pour tous, Premium 
   await page.goto("/app/entrainement?vue=programmes");
   await page.getByRole("link", { name: new RegExp(`Départ e2e ${stamp}`) }).click();
   await expect(page).toHaveURL(/\/app\/entrainement\/programmes\//);
-  await expect(page.getByText(/semaines? · Par Coach e2e/)).toBeVisible();
+  await expect(page.getByText("Coach e2e", { exact: true })).toBeVisible();
+  await expect(page.locator("aside dt").filter({ hasText: /^semaines?$/ })).toBeVisible();
+  await expect(page.getByText("Première séance", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voir les séances" }).click();
+  await expect(page.locator("#detail-plan")).toBeInViewport();
+  await expectNoOverflow(page);
   await page.getByRole("button", { name: /Commencer ce programme/ }).click();
   await expect(page).toHaveURL(/\/app\/entrainement\/plans\//);
   await expect(page.getByRole("button", { name: "Suivi dans ma journée" })).toBeVisible();
