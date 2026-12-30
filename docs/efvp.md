@@ -13,7 +13,7 @@
 | Dossiers des pros | fiches clients, notes, questionnaires d'évaluation | **Élevée (santé)** | Portail professionnel |
 | Liens pro ↔ client | ce que le pro suit (nutrition, exercice), deux consentements séparés et datés (journal, pesées et habitudes; séances d'entraînement, avec le ressenti par exercice et le mot du membre), retrait | Moyenne | Partage consenti |
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |
-| Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée** |
+| Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée chez nous** |
 | Notifications | adresse d'abonnement du navigateur, préférences | Faible | Rappels |
 | Invitations à Premium | moment proposé (ex. « après trois jours de repas »), jours où la carte a été vue, suivie ou fermée; choix de ne plus en voir | Faible | Ne pas insister auprès du membre, compter les résultats. L'admin voit des totaux seulement. Rien ne va à une plateforme publicitaire. Effacé avec le compte |
 | Témoignages (Admin › Témoignages) | nom affiché, précision, texte, date de l'accord | Moyenne | Page d'accueil du site, avec l'accord écrit de la personne (gardé par l'équipe). Accord retiré : le témoignage est supprimé, pas caché. Le nom n'entre pas dans le journal des actions |
@@ -29,7 +29,7 @@
 | GitHub | Code, CI, copie de sauvegarde nocturne | États-Unis | Copie **chiffrée** de la base (14 jours) | AES-256, phrase secrète hors GitHub |
 | Stripe | Paiements | États-Unis / Irlande | Courriel, abonnement | Pas de carte chez nous; PCI chez Stripe |
 | Resend | Courriels transactionnels | États-Unis | Courriel, contenu du message (sans données de santé) | Textes sans données de santé |
-| Anthropic (si activé) | Analyse de la photo du repas | États-Unis | La photo, une fois, après consentement explicite | Consentement retirable; photo non conservée chez nous |
+| Anthropic (si activé) | Analyse de la photo du repas et de l'étiquette, « Dis-le en une phrase », idées de recettes | États-Unis | La photo, une fois, après consentement explicite; la phrase écrite; la liste d'aliments. Ni nom, ni courriel, ni poids | Consentement aux photos retirable; rien de conservé chez nous; effacé chez Anthropic dans les 30 jours (politique lue le 30 décembre 2026), sans entraînement de modèles |
 | Open Food Facts | Recherche par code-barres | France | Le numéro du code-barres seulement | Aucune donnée personnelle |
 | Apple, Google, Mozilla, Microsoft | Livraison des notifications | Variable | Texte neutre de la notification | Jamais de données de santé dans le texte |
 

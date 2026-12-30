@@ -68,6 +68,7 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
   test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
   await page.goto("/app/journal?repas=Dinner&ajouter=1");
   await page.getByRole("button", { name: "Photo du repas" }).click();
+  await expect(page.getByText("efface de ses systèmes dans les 30 jours")).toBeVisible();
   await page.getByRole("checkbox", { name: /J'accepte que mes photos/ }).check();
   await page.getByRole("button", { name: "Continuer" }).click();
   await page.locator("input[accept='image/jpeg,image/png,image/webp']").setInputFiles({
@@ -89,6 +90,7 @@ test("en une phrase : texte, révision, ajout (fournisseur Fake)", async ({ page
   const cfg = await (await page.request.get("/api/journal/text/status")).json();
   test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
   await page.goto("/app/journal?repas=Lunch&ajouter=1&mode=phrase");
+  await expect(page.getByText(/Ta phrase est envoyée à notre fournisseur d'analyse \(Anthropic/)).toBeVisible();
   await page.getByLabel("Décris ton repas").fill("150 g riz brun et 2 oeufs");
   await page.getByRole("button", { name: "Trouver mes aliments" }).click();
   await expect(page.getByText("Tu as dit").first()).toBeVisible();

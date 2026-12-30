@@ -8,7 +8,7 @@ export const SITE = {
   email: "[COURRIEL DE CONTACT]",
   privacyOfficer: "[NOM DU RESPONSABLE DE LA PROTECTION DES RENSEIGNEMENTS PERSONNELS]",
   address: "[ADRESSE POSTALE]",
-  lastLegalUpdate: "21 octobre 2026",
+  lastLegalUpdate: "30 décembre 2026",
 };
 
 export const isPlaceholder = (v: string) => v.startsWith("[");
