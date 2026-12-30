@@ -69,10 +69,10 @@ export function undo(items: SessionItem[], s: SessionState): SessionState {
   return id && s.sets[id]?.length ? { ...s, rest: null, sets: { ...s.sets, [id]: s.sets[id].slice(0, -1) } } : s;
 }
 
-/** What the fields start with: the set just done, else the same set last time, else the plan. */
+/** What the fields start with: the set just done, else the load the pro asked for (shown as the target), else the same set last time. */
 export function suggested(x: SessionItem, done: LoggedSet[]): LoggedSet {
   const last = x.last?.sets[Math.min(done.length, x.last.sets.length - 1)];
-  return { amount: x.item.amount, weightKg: done.at(-1)?.weightKg ?? last?.weightKg ?? null };
+  return { amount: x.item.amount, weightKg: done.at(-1)?.weightKg ?? x.item.weightKg ?? last?.weightKg ?? null };
 }
 
 export const unitOf = (m: ExerciseMeasure) => (m === "Seconds" ? "s" : m === "Minutes" ? "min" : "rép.");

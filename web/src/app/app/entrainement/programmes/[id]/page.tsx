@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanCover } from "@/components/training/TrainingVisual";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -35,6 +37,7 @@ export default function ProgramPage() {
       {error && <div className="mb-3"><ErrorNote>{error}</ErrorNote></div>}
       {!p ? (!error && <Spinner />) : (
         <>
+          <PlanCover plan={p.card} />
           <div className="app-rise flex flex-wrap gap-1.5 text-[12.5px] font-bold">
             <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-spruce/10">{GOAL_LABEL[p.card.goal]}</span>
             <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-spruce/10">{LEVEL_LABEL[p.card.level]}</span>
