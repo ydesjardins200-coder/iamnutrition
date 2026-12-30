@@ -133,6 +133,7 @@ export function MealText({ meal, onCancel, onAddMany }: {
           className="app-press relative mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#a6dc8c] text-[15px] font-bold text-spruce transition-opacity disabled:opacity-45">
           <Ico d={ICONS.sparkle} size={18} />Trouver mes aliments
         </button>
+        <p className="relative mt-3 text-[13px] leading-snug text-white/75">Ta phrase est envoyée à notre fournisseur d&apos;analyse (Anthropic, aux États-Unis). Écris seulement ce que tu as mangé.</p>
       </div>
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
       {!text && (
