@@ -169,3 +169,29 @@ test("Mes plans : monté une fois, partagé avec deux clients, chacun reçoit sa
   await expectNoOverflow(pro);
   await pro.context().close();
 });
+
+test("portail pro sur téléphone : le menu dit où aller, l'onglet ouvert se voit, et un nouveau client n'est pas à relancer", async ({ browser }) => {
+  const pro = await proPage(browser);
+  await pro.setViewportSize({ width: 390, height: 844 });
+  const id = await file(pro);
+  await pro.goto("/pro");
+  await expect(pro.getByRole("button", { name: /À relancer/ })).toContainText("0");
+  await expect(pro.getByText("Révision à faire")).toHaveCount(0);
+  const menu = pro.getByRole("navigation", { name: "Portail pro" });
+  for (const label of ["Clients", "Mes plans", "Références", "Code promo"]) await expect(menu.getByRole("link", { name: label })).toBeInViewport();
+  await menu.getByRole("link", { name: "Mes plans" }).click();
+  await expect(pro.getByRole("heading", { name: "Mes plans" })).toBeVisible();
+  await expectNoOverflow(pro);
+
+  // Opened straight on the last tab.
+  await pro.goto(`/pro/clients/${id}?onglet=notes`);
+  await expect(pro.getByRole("navigation", { name: "Dossier" }).getByRole("button", { name: "Notes" })).toBeInViewport({ ratio: 0.9 });
+  // Two months later without a review: now it is time.
+  sql(`update "Profiles" set "CreatedAt" = now() - interval '60 days' where "Id" = '${id}'`);
+  await pro.goto("/pro");
+  await expect(pro.getByText("Révision à faire")).toBeVisible();
+
+  await pro.getByRole("button", { name: "Déconnexion" }).click();
+  await expect(pro).toHaveURL(/localhost:3000\/$/);
+  await pro.context().close();
+});
