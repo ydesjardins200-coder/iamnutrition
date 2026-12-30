@@ -47,7 +47,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | Fait | Rétention (#161) et attrition des abonnés, au total et par forfait (#162). Pas de filtre par source ni campagne : rien ne les enregistre encore, à prévoir avec GTM ou un code dans l'adresse. |
 | B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
-| B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | En cours | Catalogue membre uniquement. |
+| B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |

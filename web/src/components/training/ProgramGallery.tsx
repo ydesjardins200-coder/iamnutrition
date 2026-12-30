@@ -101,7 +101,8 @@ function ProgramTile({ p, lead = false }: { p: ProgramCard; lead?: boolean }) {
         {p.summary && <p className="mt-2 line-clamp-2 text-sm opacity-80">{p.summary}</p>}
         <div className={lead ? "mt-5" : "mt-auto pt-5"}>
           <div className="flex items-center gap-2 border-t border-current/15 pt-4">
-            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[#d2fc8f] text-xs font-bold text-[#12372a]">{initials}</span>
+            {/* Inline colour: the dark theme turns the class text-[#12372a] into a light text, invisible on lime. */}
+            <span aria-hidden style={{ color: "#12372a" }} className="grid size-9 shrink-0 place-items-center rounded-full bg-[#d2fc8f] text-xs font-bold">{initials}</span>
             <span className="flex-1 text-sm font-semibold">{name}</span>
             <span className="sr-only">Voir le programme</span><ArrowUpRight size={22} aria-hidden />
           </div>
