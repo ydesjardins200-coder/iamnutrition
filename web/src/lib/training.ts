@@ -1,5 +1,6 @@
 // Volet Entraînement: types, labels and API client (built like the nutrition side).
-import { json, request } from "./api";
+import { json, request, type UnitSystem } from "./api";
+import { kgToLb, lbToKg } from "./format";
 
 export type ExerciseKind = "Strength" | "Cardio" | "Mobility";
 export type MuscleGroup = "FullBody" | "Legs" | "Glutes" | "Chest" | "Back" | "Shoulders" | "Arms" | "Core" | "Cardio" | "Mobility";
@@ -16,6 +17,8 @@ export interface ExerciseInfo {
 export interface WorkoutItem {
   id: string; dayIndex: number; position: number; exercise: ExerciseInfo; sets: number; amount: number;
   restSeconds: number | null; note: string | null; minutes: number; kcal: number | null;
+  /** The load to aim for, when a pro prescribed one. */
+  weightKg?: number | null;
 }
 export interface WorkoutDay { dayIndex: number; items: WorkoutItem[]; minutes: number; kcal: number | null }
 export interface WorkoutPlan { id: string; name: string; notes: string | null; followed: boolean; days: WorkoutDay[]; updatedAt: string }
@@ -27,6 +30,8 @@ export interface WorkoutEntry {
 export interface TrainingDay {
   date: string; planId: string | null; planName: string | null; planned: { item: WorkoutItem; entryId: string | null }[];
   entries: WorkoutEntry[]; minutes: number; kcal: number; weightKg: number;
+  /** The pro who prepared the plan followed, when it is not the member's own. */
+  proName?: string | null;
 }
 export interface ProgramCard {
   id: string; name: string; goal: TrainingGoal; level: TrainingLevel; place: TrainingPlace; summary: string; weeks: number;
@@ -35,7 +40,7 @@ export interface ProgramCard {
 export interface ProgramDetail { card: ProgramCard; description: string | null; plan: WorkoutPlan }
 
 export interface ItemInput { dayIndex: number; exerciseId: number; sets?: number; amount?: number; restSeconds?: number; note?: string }
-export interface ItemUpdate { sets?: number; amount?: number; restSeconds?: number; note?: string; dayIndex?: number; position?: number }
+export interface ItemUpdate { sets?: number; amount?: number; restSeconds?: number; note?: string; dayIndex?: number; position?: number; weightKg?: number }
 export interface EntryInput { date: string; exerciseId: number; sets?: number; amount?: number; weightKg?: number; minutes?: number; planItemId?: string }
 
 /** Rows of a plan: the member's plans ("/training/plans") or a program in the admin ("/admin/training/programs"). */
@@ -75,6 +80,39 @@ export const trainingApi = {
   programs: () => request<ProgramCard[]>("/training/programs"),
   program: (id: string) => request<ProgramDetail>(`/training/programs/${id}`),
   startProgram: (id: string) => request<{ planId: string }>(`/training/programs/${id}/start`, { method: "POST" }),
+};
+
+/** The training side of a pro (B-41): a plan in a client's file, and the sessions the client shares. */
+export interface ProTrainingSummary { id: string; name: string; trainingDays: number; exercises: number; sentAt: string | null; updatedAt: string }
+export interface ProTrainingPlan { sentAt: string | null; plan: WorkoutPlan }
+export interface SetDone { amount: number; weightKg: number | null }
+export interface ClientTraining {
+  weeks: { start: string; done: number; planned: number | null }[];
+  days: { date: string; exercises: { name: string; measure: ExerciseMeasure; sets: number | null; amount: number | null; weightKg: number | null; minutes: number }[] }[];
+  exercises: { id: number; name: string; measure: ExerciseMeasure; first: SetDone; latest: SetDone; days: number; lastOn: string }[];
+}
+export const proTrainingApi = (clientId: string) => {
+  const base = `/pro/clients/${clientId}/training-plans`;
+  return {
+    list: () => request<ProTrainingSummary[]>(base),
+    get: (id: string) => request<ProTrainingPlan>(`${base}/${id}`),
+    create: (c: { name?: string; fromProgramId?: string }) => request<ProTrainingPlan>(base, { method: "POST", body: json(c) }),
+    update: (id: string, u: { name?: string; notes?: string }) => request<ProTrainingPlan>(`${base}/${id}`, { method: "PUT", body: json(u) }),
+    remove: (id: string) => request<void>(`${base}/${id}`, { method: "DELETE" }),
+    send: (id: string) => request<ProTrainingPlan>(`${base}/${id}/send`, { method: "POST" }),
+    sessions: (date: string) => request<ClientTraining>(`/pro/clients/${clientId}/training?date=${date}`),
+    rows: workoutPlanApi(base),
+  };
+};
+
+/** The client's side: a plan a linked pro sent. Seeing that it is there is free; opening and following it is Premium. */
+export interface SharedTraining {
+  id: string; name: string; proName: string; days: number[]; exercises: number; notes: string | null; followed: boolean; locked: boolean; updatedAt: string;
+}
+export const sharedTrainingApi = {
+  list: () => request<SharedTraining[]>("/shared/training"),
+  get: (id: string) => request<WorkoutPlan>(`/shared/training/${id}`),
+  follow: (id: string) => request<void>(`/shared/training/${id}/follow`, { method: "POST" }),
 };
 
 export interface AdminExercise { exercise: ExerciseInfo; isActive: boolean; usedBy: number; editedAt: string | null }
@@ -132,6 +170,11 @@ export const LEVELS = Object.keys(LEVEL_LABEL) as TrainingLevel[];
 export const MEASURES = Object.keys(MEASURE_LABEL) as ExerciseMeasure[];
 export const GOALS = Object.keys(GOAL_LABEL) as TrainingGoal[];
 export const PLACES = Object.keys(PLACE_LABEL) as TrainingPlace[];
+
+/** "35 lb" or "16 kg". */
+export const loadText = (kg: number, unit: UnitSystem) => `${Math.round(unit === "Metric" ? kg : kgToLb(kg))} ${unit === "Metric" ? "kg" : "lb"}`;
+/** A load typed in pounds or kilos, in kilos to the nearest 100 g. */
+export const loadKg = (n: number, unit: UnitSystem) => Math.round((unit === "Metric" ? n : lbToKg(n)) * 10) / 10;
 
 /** "3 × 12", "3 × 30 s", "30 min". */
 export function doseText(measure: ExerciseMeasure, sets: number | null, amount: number | null) {

@@ -4,24 +4,36 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { PlanEditor } from "@/components/app/PlanEditor";
-import { Card, ErrorNote, ICONS, Ico, Sheet, Spinner, fmtWeight, nf0, nf1 } from "@/components/app/ui";
+import { Card, ErrorNote, ICONS, Ico, Sheet, Spinner, fmtWeight, nf0, nf1, useActiveInView } from "@/components/app/ui";
 import { WeightChart } from "@/components/app/WeightChart";
 import { ClientForm } from "@/components/pro/ClientForm";
 import { ClientJournal, LinkCard, SupplementsCard } from "@/components/pro/LinkCards";
+import { TrainingSessions, TrainingWeek } from "@/components/pro/ProTraining";
 import { QuestionnaireForm } from "@/components/pro/QuestionnaireForm";
 import { proApi, type Client, type MealPlan, type PlanKind, type PlanSummary, type ProNote, type Questionnaire, type QuestionnaireTemplate, type WeightPoint } from "@/lib/api";
 import { fromISO, shortDate, todayISO } from "@/lib/day";
 import { cmToFeetInches, kgToLb, lbToKg } from "@/lib/format";
 import { ACTIVITY_LABEL, GOAL_LABEL } from "@/lib/labels";
 
-const TABS = [["apercu", "Aperçu"], ["evaluation", "Évaluation"], ["plans", "Plans de repas"], ["suivi", "Suivi"], ["journal", "Journal (app)"], ["notes", "Notes"]] as const;
-type Tab = (typeof TABS)[number][0];
+/** Every view of the file, and the tab it is under. Nutrition and Exercice have two views each: what the pro prepares, what the client does. */
+type Tab = "apercu" | "evaluation" | "plans" | "journal" | "exercice" | "seances" | "suivi" | "notes";
+const TABS: { label: string; views: [Tab, string][] }[] = [
+  { label: "Aperçu", views: [["apercu", "Aperçu"]] },
+  { label: "Évaluation", views: [["evaluation", "Évaluation"]] },
+  { label: "Nutrition", views: [["plans", "Plans de repas"], ["journal", "Son journal"]] },
+  { label: "Exercice", views: [["exercice", "Sa semaine"], ["seances", "Ses séances"]] },
+  { label: "Suivi", views: [["suivi", "Suivi"]] },
+  { label: "Notes", views: [["notes", "Notes"]] },
+];
 
 function ClientFile() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const params = useSearchParams();
-  const tab = (TABS.find(([k]) => k === params.get("onglet"))?.[0] ?? "apercu") as Tab;
+  const asked = params.get("onglet");
+  const group = TABS.find((t) => t.views.some(([k]) => k === asked)) ?? TABS[0];
+  const tab: Tab = group.views.find(([k]) => k === asked)?.[0] ?? "apercu";
+  const bar = useActiveInView(group.label);
   const [client, setClient] = useState<Client | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -47,20 +59,30 @@ function ClientFile() {
         <button type="button" onClick={() => setEditing(true)} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-5">Modifier le dossier</button>
       </div>
 
-      <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        <div role="tablist" aria-label="Sections du dossier" className="flex min-w-max gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
-          {TABS.map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)}
-              className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${tab === k ? "bg-spruce text-white" : "text-spruce/65 hover:text-spruce"}`}>{l}</button>
+      <nav ref={bar} aria-label="Dossier" className="relative -mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <div className="flex min-w-max gap-1 rounded-2xl bg-white/80 p-1 shadow-[0_10px_24px_-20px_rgba(18,55,42,.6)]">
+          {TABS.map((t) => (
+            <button key={t.label} type="button" aria-current={t === group ? "page" : undefined} onClick={() => go(t.views[0][0])}
+              className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${t === group ? (t.label === "Exercice" ? "bg-[#1d4f7a] text-white" : "bg-spruce text-white") : "text-spruce/65 hover:text-spruce"}`}>{t.label}</button>
           ))}
         </div>
-      </div>
+      </nav>
+      {group.views.length > 1 && (
+        <div role="group" aria-label={group.label} className="mb-5 flex gap-1.5">
+          {group.views.map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => go(k)}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${tab === k ? (group.label === "Exercice" ? "bg-[#e3f0fa] text-[#1d4f7a]" : "bg-sprout text-[#235c26]") : "text-spruce/65 hover:text-spruce"}`}>{l}</button>
+          ))}
+        </div>
+      )}
 
       {tab === "apercu" && <Overview client={client} onGo={go} />}
       {tab === "evaluation" && <Evaluation id={id} />}
       {tab === "plans" && <Plans id={id} />}
       {tab === "suivi" && <FollowUp client={client} onWeight={load} />}
       {tab === "journal" && <ClientJournal clientId={id} onInvite={() => go("apercu")} />}
+      {tab === "exercice" && <TrainingWeek client={client} />}
+      {tab === "seances" && <TrainingSessions client={client} onGoPlan={() => go("exercice")} />}
       {tab === "notes" && <Notes id={id} />}
 
       <Sheet open={editing} onClose={() => setEditing(false)} title="Modifier le dossier">
@@ -77,7 +99,7 @@ function Overview({ client, onGo }: { client: Client; onGo: (t: Tab) => void }) 
   const [weights, setWeights] = useState<WeightPoint[] | null>(null);
   useEffect(() => { proApi.weights(client.id).then(setWeights).catch(() => setWeights([])); }, [client.id, client.weightKg]);
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+    <div className="grid gap-4 lg:grid-cols-2">
       <section className="rounded-[24px] bg-[radial-gradient(circle_at_85%_10%,#2f6e48,#12372a_60%)] p-5 text-white sm:p-6">
         <h2 className="font-display text-lg font-bold">Besoins quotidiens</h2>
         {t ? (
@@ -109,7 +131,7 @@ function Overview({ client, onGo }: { client: Client; onGo: (t: Tab) => void }) 
           <dt className="text-spruce/60">Entraînements</dt><dd className="text-right">{client.exercises.length ? `${client.exercises.reduce((a, e) => a + e.minutesPerDay, 0)} min/jour` : "Aucun"}</dd>
         </dl>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => onGo("evaluation")} className="btn-ghost min-h-11 justify-center border-spruce/15 bg-white">Évaluation</button>
+          <button type="button" onClick={() => onGo("exercice")} className="btn-primary min-h-11 justify-center !bg-[#1d4f7a] hover:!bg-spruce">Entraînement</button>
           <button type="button" onClick={() => onGo("plans")} className="btn-primary min-h-11 justify-center">Plan de repas</button>
         </div>
       </Card>

@@ -28,12 +28,13 @@ export default function ClientsPage() {
 
   const today = todayISO();
   const daysSince = (iso: string) => Math.round((fromISO(today).getTime() - fromISO(iso.slice(0, 10)).getTime()) / 86_400_000);
-  const quiet = (c: ClientSummary) => c.linked && (!c.lastLoggedOn || daysSince(c.lastLoggedOn) >= 3);
+  // Silence only means something for a journal the client shares.
+  const quiet = (c: ClientSummary) => c.sharesJournal && (!c.lastLoggedOn || daysSince(c.lastLoggedOn) >= 3);
   const reviewDue = (c: ClientSummary) => !c.lastReview || daysSince(c.lastReview) >= 30;
   const follow = (c: ClientSummary) => quiet(c) || reviewDue(c);
   const shown = !list ? null : filter === "follow" ? list.filter(follow) : filter === "linked" ? list.filter((c) => c.linked) : list;
   const journal = (c: ClientSummary) => {
-    if (!c.linked) return null;
+    if (!c.sharesJournal) return null;
     if (!c.lastLoggedOn) return "Journal : rien encore";
     const d = daysSince(c.lastLoggedOn);
     return d <= 0 ? "Journal : aujourd'hui" : d === 1 ? "Journal : hier" : `Journal : il y a ${d} j`;
@@ -66,7 +67,7 @@ export default function ClientsPage() {
         <Card className="text-center">
           <p className="font-display text-xl font-bold">{q ? "Aucun client trouvé" : filter === "follow" ? "Personne à relancer" : filter === "linked" ? "Aucun client lié à l'app" : "Aucun dossier pour l'instant"}</p>
           {!q && filter === "all" && <p className="mt-2 text-spruce/70">Crée ton premier dossier client : ses cibles sont calculées tout de suite.</p>}
-          {filter === "linked" && <p className="mt-2 text-spruce/70">Dans un dossier, « Inviter le client » lui permet de lier son compte : tu verras son journal.</p>}
+          {filter === "linked" && <p className="mt-2 text-spruce/70">Dans un dossier, « Inviter le client » lui permet de lier son compte : il reçoit tes plans et choisit ce qu&apos;il partage.</p>}
         </Card>
       ) : (
         <Card className="!p-0">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { proApi, type ClientAppData, type ClientSupplement, type LinkStatus } from "@/lib/api";
+import { ApiError, proApi, type CareScope, type ClientAppData, type ClientSupplement, type LinkStatus } from "@/lib/api";
 import { useShopCatalog } from "@/lib/shop";
 import { addDays, dayLabel, todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
@@ -10,6 +10,29 @@ import { WeightChart } from "../app/WeightChart";
 
 const dt = (iso: string) => new Date(iso).toLocaleDateString("fr-CA", { dateStyle: "long" });
 
+export const SCOPES: { scope: CareScope; label: string; sub: string }[] = [
+  { scope: { nutrition: true, training: false }, label: "Nutrition", sub: "Repas et pesées" },
+  { scope: { nutrition: false, training: true }, label: "Exercice", sub: "Séances et charges" },
+  { scope: { nutrition: true, training: true }, label: "Les deux", sub: "Suivi complet" },
+];
+const same = (a: CareScope, b: CareScope) => a.nutrition === b.nutrition && a.training === b.training;
+
+function ScopePicker({ value, onPick, disabled }: { value: CareScope; onPick: (s: CareScope) => void; disabled?: boolean }) {
+  return (
+    <div role="group" aria-label="Tu le suis pour quoi?" className="grid grid-cols-3 gap-2">
+      {SCOPES.map((o) => {
+        const on = same(o.scope, value);
+        return (
+          <button key={o.label} type="button" aria-pressed={on} disabled={disabled} onClick={() => !on && onPick(o.scope)}
+            className={`min-h-[68px] min-w-0 rounded-2xl border-2 px-2.5 py-2 text-left transition-colors sm:px-3 ${on ? "border-spruce bg-sprout-2" : "border-spruce/10 bg-white hover:border-spruce/30"}`}>
+            <span className="block text-sm font-bold sm:text-base">{o.label}</span><span className="block text-[12px] leading-tight text-spruce/65">{o.sub}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Link between the file and the client's account: invite, status, revoke. */
 export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string; hasEmail: boolean; onGoJournal: () => void }) {
   const [s, setS] = useState<LinkStatus | null>(null);
@@ -17,12 +40,20 @@ export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
-  const load = useCallback(() => proApi.link(clientId).then(setS).catch(() => setS({ status: "none", since: null, expiresAt: null })), [clientId]);
+  /** Chosen here for the next invitation; until then, what the server knows. */
+  const [pick, setPick] = useState<CareScope | null>(null);
+  const load = useCallback(() => proApi.link(clientId).then(setS).catch(() => setS({ status: "none", since: null, expiresAt: null, nutrition: true, training: true, sharesJournal: false, sharesSessions: false })), [clientId]);
   useEffect(() => { load(); }, [load]);
 
+  const scope: CareScope = pick ?? (s && s.status !== "none" ? { nutrition: s.nutrition, training: s.training } : { nutrition: true, training: true });
+  async function rescope(next: CareScope) {
+    setError(null);
+    try { await proApi.setScope(clientId, next); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Le changement n'a pas fonctionné."); }
+  }
   async function invite() {
     setError(null);
-    try { const r = await proApi.invite(clientId); setLink({ url: r.link, emailed: r.emailed }); load(); }
+    try { const r = await proApi.invite(clientId, scope); setPick(null); setLink({ url: r.link, emailed: r.emailed }); load(); }
     catch (e) { setError(e instanceof Error ? e.message : "L'invitation n'a pas fonctionné."); }
   }
   async function copy() { if (!link) return; try { await navigator.clipboard.writeText(link.url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard unavailable */ } }
@@ -38,9 +69,15 @@ export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string
       </div>
       {s.status === "linked" ? (
         <>
-          <p className="mt-2 text-sm text-spruce/70">Lié depuis le {dt(s.since!)}. Ton client voit tes plans et tes recommandations; tu vois son journal, ses pesées et ses habitudes.</p>
+          <p className="mt-2 text-sm text-spruce/70">Lié depuis le {dt(s.since!)}. Ton client voit tes plans et tes recommandations.</p>
+          <div className="mt-3"><ScopePicker value={scope} onPick={rescope} /></div>
+          <ul className="mt-3 space-y-1 text-sm">
+            {s.nutrition && <Shares on={s.sharesJournal} yes="Partage son journal, ses pesées et ses habitudes" no="Ne partage pas son journal" />}
+            {s.training && <Shares on={s.sharesSessions} yes="Partage ses séances" no="Ne partage pas ses séances" />}
+          </ul>
+          {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={onGoJournal} className="btn-primary min-h-11 !px-5">Voir son journal</button>
+            {s.sharesJournal && <button type="button" onClick={onGoJournal} className="btn-primary min-h-11 !px-5">Voir son journal</button>}
             <button type="button" onClick={async () => { if (!armed) { setArmed(true); return; } await proApi.unlink(clientId).catch(() => {}); setArmed(false); load(); }}
               className={`min-h-11 rounded-full px-5 text-sm font-semibold ${armed ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>{armed ? "Confirmer" : "Retirer le lien"}</button>
           </div>
@@ -48,8 +85,10 @@ export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string
       ) : (
         <>
           <p className="mt-2 text-sm text-spruce/70">
-            {s.status === "pending" ? `Invitation envoyée le ${dt(s.since!)}, valide jusqu'au ${dt(s.expiresAt!)}.` : "Invite ton client à lier son compte I AM NUTRITION : il verra tes plans dans l'app et tu suivras son journal, avec son consentement."}
+            {s.status === "pending" ? `Invitation envoyée le ${dt(s.since!)}, valide jusqu'au ${dt(s.expiresAt!)}.` : "Choisis ce que tu suis avec ton client. Il verra tes plans dans son app, et décidera ce qu'il partage avec toi."}
           </p>
+          <div className="mt-3"><ScopePicker value={scope} onPick={(v) => { setPick(v); setLink(null); }} /></div>
+          {s.status === "pending" && pick && !same(pick, s) && <p className="mt-2 text-sm font-semibold text-[#7a4c0c]">Fais une nouvelle invitation pour appliquer ce choix : l&apos;ancien lien ne marchera plus.</p>}
           {link && (
             <div className="mt-3 rounded-2xl bg-spruce/[0.04] p-3 text-sm">
               <p>{link.emailed ? "Invitation envoyée par courriel. Tu peux aussi partager ce lien :" : "Partage ce lien avec ton client (courriel, texto) :"}</p>
@@ -69,6 +108,11 @@ export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string
       )}
     </Card>
   );
+}
+
+/** What the client agreed to share, or not: their choice, changed from their own account. */
+function Shares({ on, yes, no }: { on: boolean; yes: string; no: string }) {
+  return <li className={`flex items-start gap-2 ${on ? "font-semibold" : "text-spruce/65"}`}><Ico d={on ? ICONS.check : ICONS.lock} size={16} className={`mt-0.5 shrink-0 ${on ? "text-leaf-dark" : ""}`} />{on ? yes : no}</li>;
 }
 
 /** Supplements recommended in the file (shop products). Visible in the client's app once linked. */
@@ -104,8 +148,8 @@ export function SupplementsCard({ clientId }: { clientId: string }) {
             </ul>
           )}
           {available.length > 0 && (
-            <form onSubmit={add} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1.3fr_auto]">
-              <select aria-label="Produit" value={product} onChange={(e) => setProduct(e.target.value)} className="h-11 rounded-xl border border-spruce/15 bg-white px-3">
+            <form onSubmit={add} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+              <select aria-label="Produit" value={product} onChange={(e) => setProduct(e.target.value)} className="col-span-2 h-11 rounded-xl border border-spruce/15 bg-white px-3">
                 <option value="">Choisir un produit</option>
                 {available.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.brand}</option>)}
               </select>
@@ -127,7 +171,8 @@ export function ClientJournal({ clientId, onInvite }: { clientId: string; onInvi
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     setData(undefined); setMsg(null);
-    proApi.appData(clientId, date).then(setData).catch((e) => { setData(null); setMsg(e instanceof Error && /profil/.test(e.message) ? e.message : null); });
+    // 404 = not linked; otherwise the API says why (journal not shared, profile not filled in).
+    proApi.appData(clientId, date).then(setData).catch((e) => { setData(null); setMsg(e instanceof ApiError && (e.status === 403 || e.status === 409) ? e.message : null); });
   }, [clientId, date]);
 
   if (data === undefined) return <Spinner />;

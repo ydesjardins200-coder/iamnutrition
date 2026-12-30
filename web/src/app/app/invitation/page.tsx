@@ -14,7 +14,9 @@ function Invitation() {
   const { me } = useMe();
   const code = params.get("code") ?? "";
   const [info, setInfo] = useState<InvitationInfo | null | undefined>(undefined);
-  const [consent, setConsent] = useState(false);
+  /** Two separate choices, never ticked in advance (Law 25). Sharing nothing is allowed: the plans still arrive. */
+  const [journal, setJournal] = useState(false);
+  const [sessions, setSessions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<"accepted" | "declined" | null>(null);
@@ -35,11 +37,11 @@ function Invitation() {
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sprout text-leaf"><Ico d={ICONS.check} size={26} /></span>
       <h1 className="mt-4 font-display text-2xl font-bold">{done === "accepted" ? "Ton compte est lié" : "Invitation refusée"}</h1>
       <p className="mt-2 text-spruce/70">{done === "accepted"
-        ? `Les plans et recommandations de ${info.proName} apparaissent dans l'app. Tu peux retirer ton consentement en tout temps dans Compte.`
+        ? `Les plans et recommandations de ${info.proName} apparaissent dans l'app. Ce que tu partages se change en tout temps dans Compte.`
         : "Rien n'a été partagé."}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {done === "accepted" && !me.hasProfile && <Link href="/app/profil" className="btn-primary min-h-11 !px-6">Compléter mon profil</Link>}
-        <Link href={done === "accepted" ? "/app/plans" : "/app"} className="btn-ghost min-h-11 border-spruce/15 bg-white !px-6">{done === "accepted" ? "Voir mes plans" : "Mon espace"}</Link>
+        <Link href="/app" className="btn-ghost min-h-11 border-spruce/15 bg-white !px-6">Mon espace</Link>
       </div>
     </Card>
   );
@@ -47,7 +49,7 @@ function Invitation() {
   async function act(kind: "accept" | "decline") {
     setBusy(true); setError(null);
     try {
-      if (kind === "accept") await linkApi.accept(code); else await linkApi.decline(code);
+      if (kind === "accept") await linkApi.accept(code, { shareJournal: journal, shareSessions: sessions }); else await linkApi.decline(code);
       setDone(kind === "accept" ? "accepted" : "declined");
       router.replace("/app/invitation?code=" + encodeURIComponent(code), { scroll: false });
     } catch (e) { setError(e instanceof Error ? e.message : "L'opération n'a pas fonctionné."); setBusy(false); }
@@ -57,32 +59,35 @@ function Invitation() {
     <Card className="mx-auto max-w-2xl">
       <p className="text-sm font-semibold uppercase tracking-[0.12em] text-leaf">Invitation</p>
       <h1 className="mt-2 font-display text-[1.9rem] font-extrabold leading-tight">{info.proName} t&apos;invite à lier ton compte</h1>
-      <p className="mt-2 text-spruce/70">Dossier : <b className="text-spruce">{info.fileName}</b>. Vérifie que c&apos;est bien toi avant d&apos;accepter.</p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-sprout/50 p-4">
-          <h2 className="font-bold">Tu verras dans l&apos;app</h2>
-          <ul className="mt-2 space-y-1.5 text-sm text-spruce/80">
-            <li>Les plans de repas préparés pour toi</li><li>Les suppléments recommandés</li><li>Les notes de ton plan</li>
-          </ul>
+      <p className="mt-2 text-spruce/70">Dossier : <b className="text-spruce">{info.fileName}</b><br />Vérifie que c&apos;est bien toi avant d&apos;accepter.</p>
+      <p className="mt-4 rounded-2xl bg-sprout/50 px-4 py-3"><b>Tu reçois dans l&apos;app :</b> {info.nutrition && info.training ? "tes plans de repas, tes entraînements" : info.training ? "tes entraînements" : "tes plans de repas"} et ses recommandations.</p>
+      <fieldset className="mt-5">
+        <legend className="font-display text-xl font-bold">Choisis ce que tu partages</legend>
+        <div className="mt-3 grid gap-2.5">
+          {info.training && <Choice on={sessions} set={setSessions} title="Mes séances" text="Tes exercices faits, tes charges et tes progrès" />}
+          {info.nutrition && <Choice on={journal} set={setJournal} title="Mon journal et mes pesées" text="Tes repas notés, ton eau, tes habitudes et ton poids" />}
         </div>
-        <div className="rounded-2xl bg-[#fcefd6]/70 p-4">
-          <h2 className="font-bold">{info.proName} verra</h2>
-          <ul className="mt-2 space-y-1.5 text-sm text-spruce/80">
-            <li>Ton journal alimentaire</li><li>Tes pesées</li><li>Ton eau et tes habitudes</li>
-          </ul>
-        </div>
-      </div>
-      <label className="mt-5 flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#3e8e41]" />
-        <span>Je consens à partager mon journal, mes pesées et mes habitudes avec {info.proName} pour le suivi de mon alimentation. Je peux retirer ce consentement en tout temps (Compte &gt; Professionnels liés). <Link href="/confidentialite" className="underline">Politique de confidentialité</Link></span>
-      </label>
+      </fieldset>
+      <p role="status" className="mt-4 font-semibold">
+        {journal && sessions ? `${info.proName} verra tes séances, ton journal et tes pesées.` : sessions ? `${info.proName} verra tes séances, pas ton journal.` : journal ? `${info.proName} verra ton journal et tes pesées${info.training ? ", pas tes séances" : ""}.` : "Tu reçois ses plans, sans rien partager."}
+      </p>
+      <p className="mt-1 text-sm text-spruce/70">En cochant, tu consens à ce partage pour ton suivi. Tu changes d&apos;idée quand tu veux (Compte &gt; Professionnels liés) : l&apos;accès s&apos;arrête tout de suite. <Link href="/confidentialite" className="underline">Politique de confidentialité</Link></p>
       {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
       <div className="mt-6 flex flex-wrap gap-2">
-        <button type="button" disabled={!consent || busy} onClick={() => act("accept")} className="btn-primary min-h-12 !px-6 disabled:opacity-50">Accepter et lier mon compte</button>
+        <button type="button" disabled={busy} onClick={() => act("accept")} className="btn-primary min-h-12 !px-6 disabled:opacity-50">Accepter et lier mon compte</button>
         <button type="button" disabled={busy} onClick={() => act("decline")} className="min-h-12 rounded-full px-6 font-semibold text-spruce/70 hover:bg-spruce/5">Refuser</button>
       </div>
       <p className="mt-4 text-xs text-spruce/50">Invitation valide jusqu&apos;au {new Date(info.expiresAt).toLocaleDateString("fr-CA", { dateStyle: "long" })}.</p>
     </Card>
+  );
+}
+
+function Choice({ on, set, title, text }: { on: boolean; set: (v: boolean) => void; title: string; text: string }) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border-2 bg-white p-4 transition-colors ${on ? "border-leaf" : "border-spruce/10"}`}>
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#3e8e41]" />
+      <span><b className="block">{title}</b><span className="text-sm text-spruce/70">{text}</span></span>
+    </label>
   );
 }
 

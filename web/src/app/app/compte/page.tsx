@@ -211,22 +211,45 @@ function PhotoConsentCard() {
 function ProsCard() {
   const [pros, setPros] = useState<MyPro[] | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  async function share(p: MyPro, journal: boolean, sessions: boolean) {
+    const show = (x: MyPro) => setPros((l) => (l ?? []).map((y) => (y.linkId === x.linkId ? x : y)));
+    show({ ...p, sharesJournal: journal, sharesSessions: sessions }); setError(false);
+    try { await linkApi.share(p.linkId, { journal, sessions }); } catch { show(p); setError(true); }
+  }
   useEffect(() => { linkApi.pros().then(setPros).catch(() => setPros([])); }, []);
   if (!pros || pros.length === 0) return null;
   return (
     <Card>
       <CardTitle icon={ICONS.shield} title="Professionnels liés" />
-      <p className="mt-3 text-sm text-spruce/70">Ils voient ton journal, tes pesées et tes habitudes. Tu peux retirer ton consentement en tout temps : l&apos;accès est coupé tout de suite.</p>
+      <p className="mt-3 text-sm text-spruce/70">Tu choisis ce que chacun voit. Un changement s&apos;applique tout de suite.</p>
       <ul className="mt-3 divide-y divide-spruce/[0.07]">
         {pros.map((p) => (
           <li key={p.linkId} className="flex flex-wrap items-center gap-3 py-3">
             <div className="flex-1"><div className="font-semibold">{p.proName}</div><div className="text-xs text-spruce/55">Depuis le {new Date(p.since).toLocaleDateString("fr-CA", { dateStyle: "long" })}</div></div>
+            <div className="order-last w-full space-y-1">
+              {p.training && <ShareSwitch label="Mes séances" on={p.sharesSessions} onChange={(v) => share(p, p.sharesJournal, v)} />}
+              {p.nutrition && <ShareSwitch label="Mon journal, mes pesées et mes habitudes" on={p.sharesJournal} onChange={(v) => share(p, v, p.sharesSessions)} />}
+            </div>
             <button type="button" onClick={async () => { if (armed !== p.linkId) { setArmed(p.linkId); return; } await linkApi.revoke(p.linkId).catch(() => {}); setPros((l) => (l ?? []).filter((x) => x.linkId !== p.linkId)); }}
-              className={`min-h-10 rounded-full px-4 text-sm font-semibold ${armed === p.linkId ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>{armed === p.linkId ? "Confirmer le retrait" : "Retirer mon consentement"}</button>
+              className={`min-h-10 rounded-full px-4 text-sm font-semibold ${armed === p.linkId ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>{armed === p.linkId ? "Confirmer : délier" : "Délier mon compte"}</button>
           </li>
         ))}
       </ul>
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-[#8a2a20]">Le changement n&apos;a pas été enregistré. Réessaie.</p>}
     </Card>
+  );
+}
+
+function ShareSwitch({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-4">
+      <span className="text-sm">{label}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={`Partager : ${label}`} onClick={() => onChange(!on)}
+        className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-leaf-dark" : "bg-spruce/20"}`}>
+        <span aria-hidden className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[left] ${on ? "left-7" : "left-1"}`} />
+      </button>
+    </div>
   );
 }
 

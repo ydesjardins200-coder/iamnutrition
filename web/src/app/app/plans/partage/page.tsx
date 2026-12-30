@@ -4,11 +4,12 @@ import { ConsultationWeek } from "@/components/app/ConsultationWeek";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { LockedProPlan, mealSize } from "@/components/app/ProPlans";
 import { PlanEditor } from "@/components/app/PlanEditor";
 import { ICONS, Ico, PageHead, Spinner } from "@/components/app/ui";
 import { linkApi, sharedPlanApi, type MealPlan, type SharedPlanSummary } from "@/lib/api";
 
-/** Plans shared by a linked professional (read only, no Premium needed). */
+/** Plans shared by a linked professional, read only. Seeing that one is ready is free; opening it is Premium (Yan, 29 December 2026). */
 function Shared() {
   const [list, setList] = useState<SharedPlanSummary[] | null>(null);
   useEffect(() => { linkApi.sharedPlans().then(setList).catch(() => setList([])); }, []);
@@ -25,8 +26,11 @@ function SharedPlans({ list }: { list: SharedPlanSummary[] }) {
   const [id, setId] = useState(list[0].id);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const grocery = useSearchParams().get("vue") === "epicerie";
-  useEffect(() => { setPlan(null); sharedPlanApi.get(id).then(setPlan).catch(() => {}); }, [id]);
   const current = list.find((x) => x.id === id)!;
+  const locked = !!current.locked;
+  useEffect(() => { setPlan(null); if (!locked) sharedPlanApi.get(id).then(setPlan).catch(() => {}); }, [id, locked]);
+  if (locked) return <LockedProPlan name={current.name} proName={current.proName} size={mealSize(current)} notes={current.notes} back="/app/plans/partage"
+    what="Tes repas du plan ajoutés à ton journal en une touche, et ta liste d'épicerie toute faite." />;
   return (
     <>
       <PageHead title="Plans de repas" sub={<>Préparé par <b className="text-spruce">{current.proName}</b></>}

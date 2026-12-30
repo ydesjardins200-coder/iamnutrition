@@ -1929,6 +1929,13 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(JsonValueKind.Null, (await c.GetFromJsonAsync<JsonElement>($"/api/foods/{plain}")).GetProperty("sodiumMg").ValueKind);
     }
 
+    private async Task OfferPremiumAsync(string email)
+    {
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.Where(u => u.Email == email)
+            .ExecuteUpdateAsync(x => x.SetProperty(u => u.OfferedPremiumUntil, DateTimeOffset.UtcNow.AddDays(30)));
+    }
+
     private async Task<HttpClient> ProAsync()
     {
         var email = $"prol{Guid.NewGuid():N}@test.local";
@@ -1985,6 +1992,12 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(food.GetProperty("kcal").GetDouble(), data.GetProperty("consumed").GetProperty("kcal").GetDouble(), 3);
         var shared = await client.GetFromJsonAsync<JsonElement>("/api/shared/plans");
         Assert.Equal(pid, shared[0].GetProperty("id").GetString());
+        // Free: it is ready, by whom and its size. Opening it is Premium (Yan, 29 December 2026).
+        Assert.True(shared[0].GetProperty("locked").GetBoolean());
+        Assert.Equal(1, shared[0].GetProperty("filledDays").GetInt32());
+        foreach (var r in new[] { $"/api/shared/plans/{pid}", $"/api/shared/plans/{pid}/grocery" }) Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(r)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/shared/plans/{pid}/to-journal", new { dayIndex = 0, date = today })).StatusCode);
+        await OfferPremiumAsync(clientEmail);
         var sharedPlan = await client.GetFromJsonAsync<JsonElement>($"/api/shared/plans/{pid}");
         Assert.True(sharedPlan.GetProperty("targets").GetProperty("targetKcal").GetDouble() > 1000);
         Assert.Equal(1, (await (await client.PostAsJsonAsync($"/api/shared/plans/{pid}/to-journal", new { dayIndex = 0, date = today })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("added").GetInt32());
@@ -1997,7 +2010,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(today, row.GetProperty("lastLoggedOn").GetString());
 
         // A stranger cannot read the shared plan.
-        Assert.Equal(HttpStatusCode.NotFound, (await (await SignedInAsync()).GetAsync($"/api/shared/plans/{pid}")).StatusCode);
+        var strangerEmail = $"st{Guid.NewGuid():N}@test.local";
+        var stranger = await SignedInAsync(strangerEmail);
+        await OfferPremiumAsync(strangerEmail);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/api/shared/plans/{pid}")).StatusCode);
 
         // Withdrawal of consent by the client: access cut on both sides.
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/account/pros/{pros[0].GetProperty("linkId").GetString()}")).StatusCode);

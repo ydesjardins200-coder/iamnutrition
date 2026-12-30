@@ -22,7 +22,7 @@ public static class ProEndpoints
     /// <param name="Linked">The client linked their app account (consent given, not revoked).</param>
     /// <param name="LastLoggedOn">Last day with food in the linked member's journal, if they share it.</param>
     public sealed record ClientSummary(Guid Id, string FirstName, string? LastName, int Age, Goal Goal, double WeightKg, DateTimeOffset UpdatedAt, DateTimeOffset? LastReview,
-        bool Linked = false, DateOnly? LastLoggedOn = null);
+        bool Linked = false, DateOnly? LastLoggedOn = null, bool SharesJournal = false);
     public sealed record ClientDto(
         Guid Id, string FirstName, string? LastName, string? ContactEmail, DateOnly BirthDate, int Age, Sex Sex,
         double HeightCm, double WeightKg, ActivityLevel ActivityLevel, Goal Goal, List<NutritionEndpoints.ExerciseDto> Exercises,
@@ -109,7 +109,7 @@ public static class ProEndpoints
                 return member is not null && lastLog.TryGetValue(member.Id, out var d) ? d : null;
             }
             return Results.Ok(list.Select(x => new ClientSummary(x.p.Id, x.p.FirstName, x.p.LastName, x.p.AgeOn(today), x.p.Goal, x.p.WeightKg, x.p.UpdatedAt, x.LastReview,
-                links.Any(l => l.ClientProfileId == x.p.Id), Last(x.p.Id))));
+                links.Any(l => l.ClientProfileId == x.p.Id), Last(x.p.Id), links.Any(l => l.ClientProfileId == x.p.Id && l.SharesJournal))));
         });
 
         g.MapPost("/clients", async (ClientRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
