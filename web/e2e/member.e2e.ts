@@ -696,3 +696,48 @@ test("bibliothèque d'exercices : une image par mouvement, et une image de secou
   await page.getByRole("button", { name: /^Squat gobelet/ }).click();
   await expect(page.getByRole("dialog").locator("img")).toBeVisible();
 });
+
+test("progrès : 7 derniers jours, mois, courbe à explorer et records, lisibles aussi en sombre", async ({ page }) => {
+  const email = await member(page.request, "rythme", { unitSystem: "Imperial" });
+  const day = (n: number) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const [egg] = await (await page.request.get("/api/foods?q=oeuf&take=1")).json();
+  const [squat] = await (await page.request.get("/api/training/exercises?q=squat%20gobelet")).json();
+  for (const n of [0, 1]) await page.request.post("/api/journal", { data: { date: day(n), meal: "Breakfast", foodId: egg.id, quantity: 2 } });
+  await page.request.post("/api/training/entries", { data: { date: day(0), exerciseId: squat.id, sets: 3, amount: 10, weightKg: 20 } });
+  await page.request.put(`/api/weight/${day(20)}`, { data: { weightKg: 72 } });
+  await page.emulateMedia({ colorScheme: "dark" });
+
+  await page.goto("/app/progres");
+  const week = page.getByRole("region", { name: "Tes 7 derniers jours" });
+  await week.getByRole("button", { name: /nutrition avec saisie, exercice avec saisie/ }).click();
+  await expect(week.getByText(/1 repas · /)).toBeVisible();
+  await expect(week.getByText(/1 exercice · /)).toBeVisible();
+  await expect(week.getByRole("button", { name: /nutrition avec saisie, exercice sans saisie/ })).toHaveCount(1);
+  await expectNoOverflow(page);
+
+  await page.getByRole("tab", { name: "Mon mois" }).click();
+  const month = page.getByRole("region", { name: "Bilan mensuel" });
+  await expect(month.getByRole("button", { name: "Mois suivant" })).toBeDisabled();
+  await month.getByRole("button", { name: "Mois précédent" }).click();
+  await expect(month.getByRole("button", { name: "Mois suivant" })).toBeEnabled();
+  await expectNoOverflow(page);
+
+  await page.getByRole("tab", { name: "Mon poids" }).click();
+  const slider = page.getByRole("slider", { name: "Explorer les pesées" });
+  await slider.focus();
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /158,7 lb/);
+
+  // Free: an invitation. Premium: an exercise to choose, with a button that can be read on lime in the dark theme.
+  await page.getByRole("tab", { name: "Mes records" }).click();
+  await expect(page.getByRole("link", { name: "Voir Premium" })).toBeVisible();
+  makePremium(email);
+  await page.reload();
+  await page.getByRole("tab", { name: "Mes records" }).click();
+  const choose = page.getByRole("button", { name: "Choisir un exercice" });
+  await expect(choose).toHaveCSS("color", "rgb(9, 47, 39)");
+  await choose.click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Squat gobelet/ }).first().click();
+  await expect(page.getByRole("region", { name: "Ma progression" })).toBeVisible();
+  await expectNoOverflow(page);
+});
