@@ -1,5 +1,11 @@
 "use client";
 
+import { ExercisePicker } from "@/components/training/ExercisePicker";
+import { ExerciseProgress } from "@/components/training/ExerciseProgress";
+import { Movement } from "@/components/training/TrainingVisual";
+import { MUSCLE_LABEL, type ExerciseInfo } from "@/lib/training";
+import { upgradeHref } from "@/lib/carry";
+import { MonthRhythm, WeeklyRhythm } from "@/components/app/WeeklyRhythm";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -25,7 +31,7 @@ function Progress() {
   const [unit, setUnit] = useState<UnitSystem>("Imperial");
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<"semaine" | "poids">("semaine");
+  const [tab, setTab] = useState<"semaine" | "poids" | "mois" | "records">("semaine");
   useEffect(() => { if (location.hash === "#poids") setTab("poids"); }, []);
 
   const load = useCallback((n: number) => api.weight(n).then(setH).catch(() => setError("Impossible de charger ton suivi.")), []);
@@ -40,14 +46,15 @@ function Progress() {
       <PageHead title="Progrès" action={<button type="button" onClick={() => setAdding(true)} className="btn-primary min-h-11 !px-5"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {can(me, "plan-templates") && <ProgramCard key={h?.latest ?? "none"} unit={unit} />}
-      <div role="tablist" aria-label="Vue" className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-spruce/[0.06] bg-white/80 p-1 backdrop-blur sm:inline-grid sm:w-[360px]">
-        {([["semaine", "Ma semaine"], ["poids", "Mon poids"]] as const).map(([k, l]) => (
+      <div role="tablist" aria-label="Vue" className="mb-4 grid grid-cols-2 gap-1 rounded-[24px] border border-spruce/[0.06] bg-white/80 p-1 backdrop-blur sm:grid-cols-4">
+        {([["semaine", "Ma semaine"], ["mois", "Mon mois"], ["poids", "Mon poids"], ["records", "Mes records"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`app-press min-h-11 rounded-full px-4 text-[15px] font-bold transition-colors ${tab === k ? "bg-spruce text-white" : "text-spruce/65 hover:text-spruce"}`}>{l}</button>
         ))}
       </div>
       {tab === "semaine" ? (
         <>
+          <WeeklyRhythm />
           <Link href="/app/semaine" className="app-rise app-press mb-4 flex items-center gap-3 rounded-[24px] bg-[#5e3f68] px-5 py-4 text-white">
             <span className="flex shrink-0 gap-1" aria-hidden><span className="h-9 w-2 rounded-full bg-[#b6e59e]" /><span className="h-9 w-2 rounded-full bg-[#f2b75a]" /><span className="h-9 w-2 rounded-full bg-white/40" /></span>
             <span className="min-w-0 flex-1"><span className="block font-display text-lg font-bold leading-tight">Ta semaine en story</span><span className="block text-sm text-[#e7cdef]">Ton résumé en 5 écrans, à partager.</span></span>
@@ -56,7 +63,7 @@ function Progress() {
           <BadgesPreview />
           <WeekRecapCard unit={unit} />
         </>
-      ) : !h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
+      ) : tab === "mois" ? <MonthRhythm /> : tab === "records" ? <Records /> : !h ? <Spinner /> : h.entries.length === 0 && h.latest === null ? (
         <EmptyState icon={ICONS.scale} title="Ta première pesée"
           actions={<button type="button" onClick={() => setAdding(true)} className="app-press btn-primary min-h-12 !px-6"><Ico d={ICONS.plus} size={18} />Ajouter une pesée</button>}>
           Pèse-toi le matin, à jeun, toujours dans les mêmes conditions. Ta courbe et ta tendance apparaîtront ici dès la deuxième pesée.
@@ -72,7 +79,7 @@ function Progress() {
               </div>
               <div role="tablist" aria-label="Période" className="grid grid-cols-3 gap-1 rounded-2xl bg-spruce/[0.05] p-1">
                 {RANGES.map(([n, l]) => (
-                  <button key={n} type="button" role="tab" aria-selected={days === n} onClick={() => { setDays(n); setH(null); }}
+                  <button key={n} type="button" role="tab" aria-selected={days === n} onClick={() => { if (n !== days) { setDays(n); setH(null); } }}
                     className={`min-h-10 rounded-xl px-3 text-sm font-semibold ${days === n ? "bg-white text-spruce shadow" : "text-spruce/60"}`}>{l}</button>
                 ))}
               </div>
@@ -113,20 +120,48 @@ function Progress() {
 function BadgesPreview() {
   const [list, setList] = useState<Badge[] | null>(null);
   useEffect(() => { api.badges().then(setList).catch(() => {}); }, []);
-  if (!list) return null;
+  if (!list?.length) return null;
   const earned = list.filter((b) => b.earned);
+  const next = list.filter(b=>!b.earned && b.goal>0).sort((a,b)=>b.progress/b.goal-a.progress/a.goal)[0];
   return (
-    <Link href="/app/badges" className="app-rise app-press mb-4 flex items-center gap-4 rounded-[24px] border border-spruce/[0.05] bg-white px-5 py-4 shadow-[0_24px_48px_-32px_rgba(18,55,42,.32)]">
+    <Link href="/app/badges" className="app-rise app-press mb-4 flex flex-wrap items-center gap-3 rounded-[24px] border border-spruce/[0.05] bg-white px-5 py-4 shadow-[0_24px_48px_-32px_rgba(18,55,42,.32)]">
       <span className="flex -space-x-3">
-        {(earned.length ? earned.slice(-5) : list.slice(0, 3)).map((b) => <BadgeMedal key={b.code} b={b} size={44} />)}
+        {(earned.length ? earned.slice(-3) : list.slice(0, 3)).map((b) => <BadgeMedal key={b.code} b={b} size={44} />)}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-lg font-bold leading-tight">Mes badges</span>
         <span className="block text-sm text-spruce/60">{earned.length} sur {list.length} débloqués</span>
       </span>
       <Ico d={ICONS.chevR} size={18} className="shrink-0 text-spruce/50" />
+      {next ? <span className="w-full border-t border-spruce/10 pt-3">
+        <span className="text-xs font-bold uppercase tracking-wider text-spruce/65">Prochain badge</span>
+        <span className="mt-1 flex justify-between gap-2 text-sm font-semibold">{next.name}<span className="shrink-0">{next.progress} sur {next.goal}</span></span>
+        <span className="my-2 block h-2 overflow-hidden rounded-full bg-spruce/10"><span className="block h-full rounded-full bg-leaf-dark" style={{width:Math.min(100,100*next.progress/next.goal)+"%"}} /></span>
+        <span className="text-sm text-spruce/70">{next.description}</span>
+      </span> : earned.length === list.length && <span className="w-full font-bold">Tous tes badges sont débloqués!</span>}
     </Link>
   );
+}
+
+function Records() {
+  const { me } = useMe();
+  const [open, setOpen] = useState(false);
+  const [exercise, pick] = useState<ExerciseInfo>();
+  const allowed = can(me,"exercise-progress");
+  return <div className="mx-auto max-w-2xl space-y-4">
+    <section className="rounded-[26px] bg-spruce p-5 text-white" style={{backgroundImage:"linear-gradient(90deg,#092f27 18%,#092f27cf 55%,#092f271a),url(/training/plan-1.webp)",backgroundSize:"cover",backgroundPosition:"center 25%"}}>
+      <h2 className="font-display text-2xl font-bold">Mes records</h2>
+      <p className="mb-5 mt-1 max-w-[70%] text-sm text-white/90">Retrouve ta meilleure série et compare tes séances pour un même mouvement.</p>
+      {allowed ? <button type="button" onClick={()=>setOpen(true)} className="min-h-12 rounded-full bg-[#cefa92] px-4 text-sm font-bold text-[#092f27]">{exercise ? "Changer d’exercice" : "Choisir un exercice"}</button> :
+        <Link className="inline-flex min-h-12 items-center rounded-full bg-white px-4 font-bold text-spruce" href={upgradeHref("progression","/app/progres")}>Voir Premium</Link>}
+    </section>
+    {allowed && exercise && <>
+      <div className="flex items-center gap-3"><Movement exercise={exercise}/><div><h3 className="font-display text-lg font-bold">{exercise.name}</h3><p className="text-sm text-spruce/70">{MUSCLE_LABEL[exercise.muscle]}</p></div></div>
+      <ExerciseProgress key={exercise.id} exercise={exercise}/>
+    </>}
+    {allowed && <ExercisePicker title="Choisir un exercice" open={open} onClose={()=>setOpen(false)} onPick={e=>{pick(e);setOpen(false);}}/>}
+    <BadgesPreview />
+  </div>;
 }
 
 function WeighInForm({ unit, last, onSaved }: { unit: UnitSystem; last: number | null; onSaved: () => void }) {
