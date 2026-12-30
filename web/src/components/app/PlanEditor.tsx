@@ -15,7 +15,7 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan", groceryTab = true }: {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan", groceryTab = true, floatingTotals = true }: {
   plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean;
   /** Replaces the name/notes card (e.g. template editor), receives the day shown. */
   aside?: (day: PlanDay) => React.ReactNode;
@@ -23,6 +23,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
   initialTab?: "plan" | "grocery";
   /** Show the "Épicerie" tab (hidden for a plan type shown to a non-Premium member). */
   groceryTab?: boolean;
+  floatingTotals?: boolean;
 }) {
   const [tab, setTab] = useState<"plan" | "grocery">(groceryTab ? initialTab : "plan");
   const [day, setDay] = useState(0);
@@ -118,7 +119,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
         </>
       )}
 
-      {tab === "plan" && (
+      {floatingTotals && tab === "plan" && (
         <>
           <div className="h-20 lg:hidden" aria-hidden />
           <div className="fixed inset-x-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md lg:hidden" aria-live="polite">
