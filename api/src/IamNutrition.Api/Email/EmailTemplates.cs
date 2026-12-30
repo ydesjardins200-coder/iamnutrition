@@ -33,10 +33,10 @@ public static class EmailTemplates
         ("Ouvrir le portail pro", $"{webUrl}/pro"),
         "Tu reçois ce courriel parce qu'un accès professionnel a été activé pour ton compte.");
 
-    public static EmailMessage ProInvitation(string to, string proName, string link) => Build(to, $"{proName} t'invite à lier ton compte I AM NUTRITION", "pro-invitation",
+    public static EmailMessage ProInvitation(string to, string proName, string link, bool nutrition = true, bool training = false) => Build(to, $"{proName} t'invite à lier ton compte I AM NUTRITION", "pro-invitation",
         "Ton professionnel t'invite",
         [$"{proName} t'accompagne avec I AM NUTRITION et t'invite à lier ton compte à ton dossier.",
-         "Une fois lié, tu verras dans l'app les plans de repas et les recommandations préparés pour toi. En échange, ton professionnel verra ton journal alimentaire, tes pesées et tes habitudes.",
+         $"Une fois lié, tu verras dans l'app {(nutrition && training ? "tes plans de repas, tes entraînements" : training ? "tes entraînements" : "tes plans de repas")} et les recommandations préparés pour toi. Tu choisis ce que ton professionnel voit de ton suivi.",
          "Rien n'est partagé sans ton accord : tu acceptes sur la page de l'invitation, et tu peux retirer ton consentement en tout temps. Le lien est valide 14 jours."],
         ("Voir l'invitation", link),
         "Tu reçois ce courriel parce qu'un professionnel a indiqué cette adresse dans ton dossier. Si tu ne le connais pas, ignore ce courriel.");

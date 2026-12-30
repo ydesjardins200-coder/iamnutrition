@@ -23,6 +23,7 @@ public static class Features
     public const string GuidedSession = "guided-session";
     public const string ExerciseProgress = "exercise-progress";
     public const string Micronutrients = "micronutrients";
+    public const string ProPlans = "pro-plans";
 
     public static readonly FeatureDef[] All =
     [
@@ -34,6 +35,7 @@ public static class Features
         new(TrainingPlans, "Mes plans d'entraînement", "Créer et suivre son propre plan d'entraînement de la semaine.", false, _ => null),
         new(GuidedSession, "Séance guidée", "Faire la séance du jour une série à la fois : minuterie de repos, dernière fois, records. Noter ses séances reste gratuit.", true, _ => null),
         new(ExerciseProgress, "Progression par exercice", "Record, gain depuis la première fois et courbe pour chaque exercice. Les séances notées restent visibles jour par jour, gratuitement.", true, _ => null),
+        new(ProPlans, "Plan préparé par un professionnel", "Suivre le plan d'un pro lié au compte. Voir qu'un plan est prêt reste gratuit.", true, _ => null),
         new(Micronutrients, "Vitamines et minéraux", "Bilan de la semaine : vitamines et minéraux comparés aux apports recommandés, avec les aliments à ajouter.", true, _ => null),
         new(TrainingPrograms, "Programmes d'entraînement", "Commencer un programme publié par l'équipe ou un entraîneur (les programmes marqués gratuits restent ouverts à tous).", true, _ => null),
     ];
@@ -83,6 +85,10 @@ public sealed class FeatureStore(AppDbContext db, IMemoryCache cache, IOptions<M
     public async Task<int> LimitAsync(string code, int fallback) => (await AllAsync()).GetValueOrDefault(code)?.DailyLimit ?? fallback;
 
     public void Invalidate() => cache.Remove(Key);
+
+    /// <summary>May this member use the feature now? Free, or Premium.</summary>
+    public async Task<bool> CanAsync(System.Security.Claims.ClaimsPrincipal user, string code, TimeProvider clock) =>
+        (await AllAsync()).GetValueOrDefault(code) is { Premium: false } || await PremiumHandler.IsPremiumAsync(user, db, clock);
 }
 
 /// <summary>Access to a feature: everyone signed in when it is Free, Premium members otherwise.</summary>

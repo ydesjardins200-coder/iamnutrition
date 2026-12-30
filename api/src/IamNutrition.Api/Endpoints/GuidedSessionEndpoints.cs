@@ -43,7 +43,7 @@ public static class GuidedSessionEndpoints
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
             if (TrainingEndpoints.BadDate(date, clock)) return Results.Problem("Date invalide.", statusCode: 400);
-            var day = await TrainingEndpoints.DayAsync(db, p, date);
+            var day = await TrainingEndpoints.DayAsync(db, p, date, await TrainingEndpoints.ProPlansAsync(http));
             var items = new List<SessionItem>();
             foreach (var x in day.Planned)
             {
@@ -64,7 +64,8 @@ public static class GuidedSessionEndpoints
             if (sets.Count is < 1 or > 20) return Results.Problem("Séries : entre 1 et 20.", statusCode: 400);
             if (sets.Any(s => s.Amount is < 1 or > 600)) return Results.Problem("Valeur par série invalide.", statusCode: 400);
             if (sets.Any(s => s.WeightKg is > 500)) return Results.Problem("Charge invalide.", statusCode: 400);
-            var item = await db.WorkoutPlanItems.Include(i => i.Exercise).FirstOrDefaultAsync(i => i.Id == r.PlanItemId && db.WorkoutPlans.Any(w => w.Id == i.WorkoutPlanId && w.ProfileId == p.Id), ct);
+            var plans = TrainingEndpoints.Followable(db, p, await TrainingEndpoints.ProPlansAsync(http));
+            var item = await db.WorkoutPlanItems.Include(i => i.Exercise).FirstOrDefaultAsync(i => i.Id == r.PlanItemId && plans.Any(w => w.Id == i.WorkoutPlanId), ct);
             if (item is null) return Results.Problem("Ligne du plan introuvable.", statusCode: 400);
             if (await db.WorkoutLog.AnyAsync(e => e.ProfileId == p.Id && e.Date == r.Date && e.PlanItemId == item.Id, ct)) return Results.Problem("Déjà noté pour cette journée.", statusCode: 409);
 

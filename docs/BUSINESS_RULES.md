@@ -46,6 +46,7 @@ Set in Admin › Forfaits, per feature, with a daily limit where it applies. Def
 | Programmes d'entraînement (`training-programs`) | Premium; a program marked free stays open to all | none |
 | Mes plans d'entraînement (`training-plans`) | Free | none |
 | Séance guidée (`guided-session`) | Premium (Yan, 29 December 2026); noting a session by hand stays free | none |
+| Plan préparé par un professionnel (`pro-plans`) | Premium (Yan, 29 December 2026) | none |
 | Progression par exercice (`exercise-progress`) | Premium (new, set by Claude: to be confirmed by Yan); sessions noted stay visible day by day, free | none |
 
 Everything else is open to all: journal, barcode scan, targets, habits, weight, progress, badges, weekly story,
@@ -68,6 +69,18 @@ the subscription page, which names the feature and returns there after payment.
 
 One API and one database serve members and pros (Yan, 29 December 2026). This replaces the two backends discussed with
 Dominic on 1 December. What separates them: roles, each pro's own client files, and the client's consent.
+
+## A pro and their client (Yan, 29 December 2026)
+
+- For each client, the pro chooses in the invitation: nutrition, training, or both. It can change later.
+- The client accepts, then chooses what to share: the journal (with weigh-ins and habits) and the training sessions are two
+  separate consents, never ticked in advance, each changed at any time. Sharing nothing is allowed: the plans still arrive.
+- A plan prepared by a pro needs Premium to be followed (`pro-plans`). Seeing that it is ready, by whom and its size is free.
+- The training plan stays the pro's: the client follows it live and cannot change it. It shows once the pro sends it, and goes
+  when the link ends. What the client noted stays theirs.
+- Pros write their own plans (nutrition, training or both) and share each with the clients they want.
+- Some professional orders forbid commissions (dietitians: article 60 of their code of ethics, 2025). A pro can be set
+  « sans ristourne ». To be reviewed by the lawyer.
 
 ## Professionals, promo codes, commissions
 

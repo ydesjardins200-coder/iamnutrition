@@ -14,22 +14,28 @@ namespace IamNutrition.Api.Endpoints;
 
 /// <summary>
 /// Link between a pro's client file and the client's own account, with explicit consent (Law 25).
-/// - Pro: invite, see the link status, revoke, read the client's journal/weigh-ins/habits, recommend supplements.
-/// - Client: see the invitation, accept (consent) or decline, list and revoke links,
-///   read the pro's plans (+ copy a day into the journal) and recommendations.
+/// - Pro: invite (for nutrition, training or both), see the link status, revoke, read what the client shares (journal, weigh-ins and
+///   habits; training sessions: see ProTrainingEndpoints), recommend supplements.
+/// - Client: see the invitation, accept or decline, choose what is shared (two separate consents) and change it at any time,
+///   list and revoke links, read the pro's plans (+ copy a day into the journal) and recommendations.
 /// </summary>
 public static class LinkEndpoints
 {
     private static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(14);
 
     public sealed record InvitationCreated(string Link, DateTimeOffset ExpiresAt, bool Emailed);
-    public sealed record LinkStatus(string Status, DateTimeOffset? Since, DateTimeOffset? ExpiresAt);
+    /// <summary>What the pro follows the client for. At least one.</summary>
+    public sealed record ScopeRequest(bool Nutrition, bool Training);
+    public sealed record LinkStatus(string Status, DateTimeOffset? Since, DateTimeOffset? ExpiresAt,
+        bool Nutrition = true, bool Training = false, bool SharesJournal = false, bool SharesSessions = false);
     public sealed record ClientAppData(
         DateOnly Date, UnitSystem UnitSystem, NutritionTargets? Targets, NutrientTotals Consumed, List<TrackingEndpoints.MealDto> Meals,
         TrackingEndpoints.HabitsDto Habits, List<TrackingEndpoints.WeightPoint> Weights, int Streak);
-    public sealed record InvitationInfo(string ProName, string FileName, DateTimeOffset ExpiresAt);
-    public sealed record AcceptRequest(bool Consent);
-    public sealed record MyPro(Guid LinkId, string ProName, DateTimeOffset Since);
+    public sealed record InvitationInfo(string ProName, string FileName, DateTimeOffset ExpiresAt, bool Nutrition, bool Training);
+    /// <summary>What the client shares. Consent alone is the page from before the two choices: it meant the journal.</summary>
+    public sealed record AcceptRequest(bool? Consent, bool? ShareJournal, bool? ShareSessions);
+    public sealed record ShareRequest(bool Journal, bool Sessions);
+    public sealed record MyPro(Guid LinkId, string ProName, DateTimeOffset Since, bool Nutrition, bool Training, bool SharesJournal, bool SharesSessions);
     public sealed record SharedPlanSummary(Guid Id, string Name, MealPlanKind Kind, string ProName, DateTimeOffset UpdatedAt);
     public sealed record SupplementRequest(string ProductId, string? Note);
     public sealed record SupplementDto(Guid Id, string ProductId, string ProductName, string? Note, DateTimeOffset CreatedAt);
@@ -40,21 +46,23 @@ public static class LinkEndpoints
         // ---------------- Pro side ----------------
         var pro = app.MapGroup("/api/pro/clients/{clientId:guid}").WithTags("Pro").RequireAuthorization(Policies.Pro);
 
-        pro.MapPost("/invitation", async (HttpContext http, AppDbContext db, UserManager<AppUser> users, IEmailService mailer, IConfiguration config, TimeProvider clock) =>
+        pro.MapPost("/invitation", async (ScopeRequest? r, HttpContext http, AppDbContext db, UserManager<AppUser> users, IEmailService mailer, IConfiguration config, TimeProvider clock) =>
         {
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
+            r ??= new(true, false);
+            if (!r.Nutrition && !r.Training) return NoScope();
             if (await db.ProClientLinks.AnyAsync(l => l.ClientProfileId == c.Id && l.RevokedAt == null))
                 return Results.Problem("Ce dossier est déjà lié au compte du client.", statusCode: 409);
             var now = clock.GetUtcNow();
             await db.ProInvitations.Where(i => i.ClientProfileId == c.Id && i.AcceptedAt == null && i.ClosedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.ClosedAt, now));
             var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(24));
-            var inv = new ProInvitation { ClientProfileId = c.Id, ProUserId = c.ProUserId!.Value, TokenHash = Hash(token), CreatedAt = now, ExpiresAt = now + InvitationLifetime };
+            var inv = new ProInvitation { ClientProfileId = c.Id, ProUserId = c.ProUserId!.Value, TokenHash = Hash(token), Nutrition = r.Nutrition, Training = r.Training, CreatedAt = now, ExpiresAt = now + InvitationLifetime };
             db.ProInvitations.Add(inv);
             await db.SaveChangesAsync();
             var link = $"{IdentityEmailSender.WebUrl(config)}/app/invitation?code={token}";
-            var emailed = c.ContactEmail is { } to && await mailer.SendAsync(EmailTemplates.ProInvitation(to, await ProNameAsync(db, users, inv.ProUserId), link));
+            var emailed = c.ContactEmail is { } to && await mailer.SendAsync(EmailTemplates.ProInvitation(to, await ProNameAsync(db, users, inv.ProUserId), link, inv.Nutrition, inv.Training));
             return Results.Ok(new InvitationCreated(link, inv.ExpiresAt, emailed));
         });
 
@@ -63,11 +71,27 @@ public static class LinkEndpoints
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
             var link = await db.ProClientLinks.AsNoTracking().FirstOrDefaultAsync(l => l.ClientProfileId == c.Id && l.RevokedAt == null);
-            if (link is not null) return Results.Ok(new LinkStatus("linked", link.ConsentAt, null));
+            if (link is not null) return Results.Ok(new LinkStatus("linked", link.ConsentAt, null, link.Nutrition, link.Training, link.JournalConsentAt is not null, link.SessionsConsentAt is not null));
             var now = clock.GetUtcNow();
             var inv = await db.ProInvitations.AsNoTracking().Where(i => i.ClientProfileId == c.Id && i.AcceptedAt == null && i.ClosedAt == null && i.ExpiresAt > now)
                 .OrderByDescending(i => i.CreatedAt).FirstOrDefaultAsync();
-            return Results.Ok(inv is null ? new LinkStatus("none", null, null) : new LinkStatus("pending", inv.CreatedAt, inv.ExpiresAt));
+            return Results.Ok(inv is null ? new LinkStatus("none", null, null) : new LinkStatus("pending", inv.CreatedAt, inv.ExpiresAt, inv.Nutrition, inv.Training));
+        });
+
+        // Follow a linked client for something more, or something less. It opens none of the client's data: a new side is shared only when
+        // the client says so, and a side dropped is closed at once.
+        pro.MapPut("/link", async (ScopeRequest r, HttpContext http, AppDbContext db) =>
+        {
+            var c = await ProEndpoints.ClientAsync(db, http);
+            if (c is null) return Results.NotFound();
+            if (!r.Nutrition && !r.Training) return NoScope();
+            var link = await db.ProClientLinks.FirstOrDefaultAsync(l => l.ClientProfileId == c.Id && l.RevokedAt == null);
+            if (link is null) return Results.NotFound();
+            (link.Nutrition, link.Training) = (r.Nutrition, r.Training);
+            if (!r.Nutrition) link.JournalConsentAt = null;
+            if (!r.Training) link.SessionsConsentAt = null;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
         });
 
         pro.MapDelete("/link", async (HttpContext http, AppDbContext db, TimeProvider clock) =>
@@ -80,13 +104,14 @@ public static class LinkEndpoints
             return Results.NoContent();
         });
 
-        // The client's own tracking (only with an active link).
+        // The client's own tracking (only while the client shares it).
         pro.MapGet("/app", async (DateOnly? date, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
         {
             var c = await ProEndpoints.ClientAsync(db, http);
             if (c is null) return Results.NotFound();
             var link = await db.ProClientLinks.AsNoTracking().FirstOrDefaultAsync(l => l.ClientProfileId == c.Id && l.RevokedAt == null);
             if (link is null) return Results.NotFound();
+            if (link.JournalConsentAt is null) return Results.Problem("Ton client ne partage pas son journal.", statusCode: 403);
             var own = await db.Profiles.AsNoTracking().Include(p => p.Exercises).FirstOrDefaultAsync(p => p.UserId == link.UserId);
             if (own is null) return Results.Problem("Le client n'a pas encore rempli son profil dans l'app.", statusCode: 409);
             var d = date ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
@@ -138,12 +163,13 @@ public static class LinkEndpoints
             var inv = await OpenInvitationAsync(db, code, clock);
             if (inv is null) return Results.NotFound();
             var file = await db.Profiles.AsNoTracking().FirstAsync(p => p.Id == inv.ClientProfileId);
-            return Results.Ok(new InvitationInfo(await ProNameAsync(db, users, inv.ProUserId), $"{file.FirstName} {file.LastName?[..1]}".Trim() + (file.LastName is null ? "" : "."), inv.ExpiresAt));
+            return Results.Ok(new InvitationInfo(await ProNameAsync(db, users, inv.ProUserId), $"{file.FirstName} {file.LastName?[..1]}".Trim() + (file.LastName is null ? "" : "."), inv.ExpiresAt, inv.Nutrition, inv.Training));
         }).WithTags("Links");
 
         me.MapPost("/invitations/{code}/accept", async (string code, AcceptRequest r, HttpContext http, AppDbContext db, TimeProvider clock, ILoggerFactory lf) =>
         {
-            if (!r.Consent) return Results.Problem("Ton consentement est requis pour lier ton compte.", statusCode: 400);
+            // Accepting links the account: the client receives the plans. Sharing is a choice, side by side, and can be nothing at all.
+            if (r.Consent != true && r.ShareJournal is null && r.ShareSessions is null) return Results.Problem("Ton consentement est requis pour lier ton compte.", statusCode: 400);
             var inv = await OpenInvitationAsync(db, code, clock, tracking: true);
             if (inv is null) return Results.NotFound();
             var userId = http.User.UserId();
@@ -152,7 +178,12 @@ public static class LinkEndpoints
             // One active link per file; one active link per (pro, account).
             await db.ProClientLinks.Where(l => l.RevokedAt == null && (l.ClientProfileId == inv.ClientProfileId || (l.ProUserId == inv.ProUserId && l.UserId == userId)))
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now));
-            db.ProClientLinks.Add(new ProClientLink { ClientProfileId = inv.ClientProfileId, ProUserId = inv.ProUserId, UserId = userId, ConsentAt = now });
+            db.ProClientLinks.Add(new ProClientLink
+            {
+                ClientProfileId = inv.ClientProfileId, ProUserId = inv.ProUserId, UserId = userId, ConsentAt = now, Nutrition = inv.Nutrition, Training = inv.Training,
+                JournalConsentAt = inv.Nutrition && (r.ShareJournal ?? r.Consent == true) ? now : null,
+                SessionsConsentAt = inv.Training && r.ShareSessions == true ? now : null,
+            });
             inv.AcceptedAt = now;
             await db.SaveChangesAsync();
             lf.CreateLogger("Links").LogInformation("Lien pro-client accepté");
@@ -173,8 +204,20 @@ public static class LinkEndpoints
             var uid = http.User.UserId();
             var links = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null).OrderBy(l => l.ConsentAt).ToListAsync();
             var list = new List<MyPro>();
-            foreach (var l in links) list.Add(new MyPro(l.Id, await ProNameAsync(db, users, l.ProUserId), l.ConsentAt));
+            foreach (var l in links) list.Add(new MyPro(l.Id, await ProNameAsync(db, users, l.ProUserId), l.ConsentAt, l.Nutrition, l.Training, l.JournalConsentAt is not null, l.SessionsConsentAt is not null));
             return Results.Ok(list);
+        }).WithTags("Links");
+
+        // The two consents, changed one by one: immediate. A date is kept while its consent holds.
+        me.MapPut("/account/pros/{linkId:guid}", async (Guid linkId, ShareRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        {
+            var uid = http.User.UserId();
+            var l = await db.ProClientLinks.FirstOrDefaultAsync(x => x.Id == linkId && x.UserId == uid && x.RevokedAt == null);
+            if (l is null) return Results.NotFound();
+            l.JournalConsentAt = l.Nutrition && r.Journal ? l.JournalConsentAt ?? clock.GetUtcNow() : null;
+            l.SessionsConsentAt = l.Training && r.Sessions ? l.SessionsConsentAt ?? clock.GetUtcNow() : null;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
         }).WithTags("Links");
 
         // Withdrawal of consent: immediate, the pro loses access to the account's data.
@@ -189,7 +232,7 @@ public static class LinkEndpoints
         me.MapGet("/shared/plans", async (HttpContext http, AppDbContext db, UserManager<AppUser> users) =>
         {
             var uid = http.User.UserId();
-            var links = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null).ToListAsync();
+            var links = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null && l.Nutrition).ToListAsync();
             var result = new List<SharedPlanSummary>();
             foreach (var l in links)
             {
@@ -254,10 +297,17 @@ public static class LinkEndpoints
     private static async Task<MealPlan?> SharedPlanAsync(AppDbContext db, HttpContext http, Guid planId)
     {
         var uid = http.User.UserId();
-        var files = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null).Select(l => l.ClientProfileId).ToListAsync();
+        var files = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null && l.Nutrition).Select(l => l.ClientProfileId).ToListAsync();
         return await db.MealPlans.AsNoTracking().Include(m => m.Items).ThenInclude(i => i.Food)
             .FirstOrDefaultAsync(m => m.Id == planId && m.ProfileId != null && files.Contains(m.ProfileId.Value));
     }
+
+    private static IResult NoScope() => Results.Problem("Choisis nutrition, exercice ou les deux.", statusCode: 400);
+
+    /// <summary>The name of the pro a client file belongs to.</summary>
+    internal static async Task<string> ProNameOfFileAsync(AppDbContext db, Guid fileId) =>
+        await db.Profiles.Where(f => f.Id == fileId).SelectMany(f => db.Users.Where(u => u.Id == f.ProUserId).Select(u => u.ProDisplayName)).FirstOrDefaultAsync()
+            is { } n && !string.IsNullOrWhiteSpace(n) ? n : "Ton professionnel";
 
     /// <summary>Pro's display name, set by the admin when granting access (never their email, never public input).</summary>
     internal static async Task<string> ProNameAsync(AppDbContext db, UserManager<AppUser> users, Guid proUserId)

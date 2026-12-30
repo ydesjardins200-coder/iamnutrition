@@ -151,7 +151,7 @@ public static class AccountEndpoints
                 habits = await db.HabitLogs.AsNoTracking().Where(x => x.ProfileId == pid).OrderBy(x => x.Date)
                     .Select(x => new { x.Date, x.WaterCups, x.HabitsMask }).ToListAsync(),
                 linkedProfessionals = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == user.Id)
-                    .Select(l => new { l.ConsentAt, l.RevokedAt }).ToListAsync(),
+                    .Select(l => new { l.ConsentAt, l.Nutrition, l.Training, l.JournalConsentAt, l.SessionsConsentAt, l.RevokedAt }).ToListAsync(),
                 subscription = await db.Subscriptions.AsNoTracking().Where(s => s.UserId == user.Id)
                     .Select(s => new { s.Status, s.CurrentPeriodEnd, s.CancelAtPeriodEnd }).FirstOrDefaultAsync(),
             };
