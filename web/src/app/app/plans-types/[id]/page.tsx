@@ -77,7 +77,7 @@ export default function TemplateDetailPage() {
           <PlanByline />
           <p className="mt-3 max-w-2xl text-[15px] text-spruce/75">{card.summary}{data.description && data.description !== card.summary ? ` ${data.description}` : ""}</p>
 
-          <h2 className="mt-5 font-display text-xl font-bold">{durations.length > 1 ? "Combien de temps veux-tu le suivre ?" : "Durée du plan"}</h2>
+          <h2 className="mt-5 font-display text-xl font-bold">{durations.length > 1 ? "Combien de temps veux-tu le suivre?" : "Durée du plan"}</h2>
           <div role="radiogroup" aria-label="Durée" className={`mt-2 grid w-full max-w-md gap-1 rounded-full border border-spruce/10 bg-white p-1 ${durations.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
             {durations.map((d) => (
               <button key={d} type="button" role="radio" disabled={busy} aria-checked={duration === d} onClick={() => setDuration(d)}
