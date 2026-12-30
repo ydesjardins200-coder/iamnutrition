@@ -50,6 +50,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
+| B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-49 | Fiches membre des programmes et plans types, attribution et démarrage | ChatGPT | Fait | #190. Rythme, première séance, matériel et durée avant de commencer. |
