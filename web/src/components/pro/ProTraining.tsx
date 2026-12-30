@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { WorkoutPlanEditor } from "@/components/training/WorkoutPlanEditor";
 import { ApiError, proApi, type Client, type LinkStatus } from "@/lib/api";
+import { planSize } from "@/components/pro/ProPlans";
 import { longDate, shortDate, todayISO } from "@/lib/day";
 import {
-  doseText, loadText, proTrainingApi, trainingApi,
-  type ClientTraining, type ExerciseMeasure, type ProgramCard, type ProTrainingPlan, type ProTrainingSummary, type SetDone,
+  doseText, loadText, proPlansApi, proTrainingApi, trainingApi,
+  type ClientTraining, type ExerciseMeasure, type ProPlan, type ProgramCard, type ProTrainingPlan, type ProTrainingSummary, type SetDone,
 } from "@/lib/training";
 import type { UnitSystem } from "@/lib/api";
 import { Card, ErrorNote, ICONS, Ico, Sheet, Spinner, nf0 } from "../app/ui";
@@ -85,7 +87,8 @@ export function TrainingWeek({ client }: { client: Client }) {
               <div className="mt-5">
                 <WorkoutPlanEditor key={cur.plan.id} plan={cur.plan} setPlan={(plan) => { setCur({ ...cur, plan }); setSaid(null); }} rows={T.rows} loads={client.unitSystem} />
               </div>
-              <button type="button" onClick={remove} className={`mt-6 min-h-11 rounded-full px-5 text-sm font-semibold ${armed ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>
+              {cur.plan.days.some((d) => d.items.length > 0) && <Keep key={`k${cur.plan.id}`} keep={() => proPlansApi.keep({ clientId: client.id, workoutPlanId: cur.plan.id })} />}
+              <button type="button" onClick={remove} className={`mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ${armed ? "bg-[#a3321f] text-white" : "text-[#a3321f] ring-1 ring-[#e7b4ac]"}`}>
                 {armed ? "Confirmer : supprimer ce plan" : "Supprimer ce plan"}
               </button>
             </Card>
@@ -118,7 +121,7 @@ function Scope({ link, client, onChange }: { link: LinkStatus; client: Client; o
 }
 
 /** A text saved when it is left. */
-function Editable({ label, value, max, placeholder, big = false, onSave }: { label: string; value: string; max: number; placeholder?: string; big?: boolean; onSave: (v: string) => void }) {
+export function Editable({ label, value, max, placeholder, big = false, onSave }: { label: string; value: string; max: number; placeholder?: string; big?: boolean; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
   const commit = () => { if (big && !v.trim()) setV(value); else if (v.trim() !== value.trim()) onSave(v); };
   return (
@@ -130,13 +133,38 @@ function Editable({ label, value, max, placeholder, big = false, onSave }: { lab
   );
 }
 
-/** A blank week, or a copy of a published program to adjust. */
-function Start({ onPick }: { onPick: (c: { fromProgramId?: string }) => void }) {
+/** Put a plan written for this client among "Mes plans", to share it with others. */
+export function Keep({ keep }: { keep: () => Promise<ProPlan> }) {
+  const [state, setState] = useState<"idle" | "busy" | { id: string } | { error: string }>("idle");
+  if (typeof state === "object" && "id" in state) return <p role="status" className="mt-6 text-sm font-semibold">Gardé dans Mes plans. <Link href={`/pro/plans/${state.id}`} className="text-leaf underline">Le partager</Link></p>;
+  return (
+    <div className="mt-6">
+      <button type="button" disabled={state === "busy"} onClick={async () => { setState("busy"); try { setState({ id: (await keep()).id }); } catch (e) { setState({ error: why(e, "Impossible de garder ce plan.") }); } }}
+        className="btn-ghost min-h-11 border-spruce/15 bg-white !px-5"><Ico d={ICONS.copy} size={18} />Garder dans Mes plans</button>
+      {typeof state === "object" && "error" in state && <p role="alert" className="mt-2 text-sm font-semibold text-[#8a2a20]">{state.error}</p>}
+    </div>
+  );
+}
+
+/** A blank week, a copy of one of the pro's own plans, or of a published program. */
+function Start({ onPick }: { onPick: (c: { fromProgramId?: string; fromProPlanId?: string }) => void }) {
+  const [mine, setMine] = useState<ProPlan[]>([]);
+  useEffect(() => { proPlansApi.list().then((l) => setMine(l.filter((p) => p.exercises > 0))).catch(() => {}); }, []);
   const [programs, setPrograms] = useState<ProgramCard[] | null>(null);
   useEffect(() => { trainingApi.programs().then(setPrograms).catch(() => setPrograms([])); }, []);
   return (
     <div className="grid gap-2">
       <button type="button" onClick={() => onPick({})} className="min-h-16 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-spruce/10 hover:ring-[#1d4f7a]/40"><b className="block">Semaine vide</b><span className="text-sm text-spruce/65">Tu choisis chaque exercice.</span></button>
+      {mine.length > 0 && (
+        <>
+          <h3 className="mt-3 font-display text-lg font-bold">Partir d&apos;un de mes plans</h3>
+          {mine.map((p) => (
+            <button key={p.id} type="button" onClick={() => onPick({ fromProPlanId: p.id })} className="min-h-16 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-spruce/10 hover:ring-[#1d4f7a]/40">
+              <b className="block">{p.name}</b><span className="text-sm text-spruce/65">{planSize({ ...p, mealDays: 0 })}. Tu l&apos;ajustes ensuite.</span>
+            </button>
+          ))}
+        </>
+      )}
       {!programs ? <Spinner /> : programs.length > 0 && (
         <>
           <h3 className="mt-3 font-display text-lg font-bold">Partir d&apos;un programme I AM</h3>

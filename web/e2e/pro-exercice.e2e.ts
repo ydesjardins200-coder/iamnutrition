@@ -119,3 +119,53 @@ test("dossier du client sur téléphone : le volet Exercice tient dans l'écran,
   }
   await pro.context().close();
 });
+
+test("Mes plans : monté une fois, partagé avec deux clients, chacun reçoit sa partie", async ({ browser }) => {
+  const pro = await proPage(browser);
+  const both = await file(pro);
+  const onlyTraining = (await (await pro.request.post("/api/pro/clients", { data: { firstName: "Karim", lastName: "Benali", birthDate: "1990-04-04", sex: "M", heightCm: 178, weightKg: 82, activityLevel: "Active", goal: "Gain" } })).json()).id;
+  expect((await pro.request.post(`/api/pro/clients/${onlyTraining}/invitation`, { data: { nutrition: false, training: true } })).ok()).toBeTruthy();
+
+  await pro.goto("/pro/plans");
+  await pro.getByRole("button", { name: "Créer mon premier plan" }).click();
+  await pro.getByLabel("Nom du plan").fill("Remise en forme");
+  await pro.getByRole("button", { name: "Créer et remplir" }).click();
+  await expect(pro.getByRole("heading", { name: "Remise en forme", exact: true })).toBeAttached();
+  await pro.getByRole("button", { name: "Ajouter un exercice" }).click();
+  await pro.getByRole("dialog").getByRole("searchbox").fill("squat gobelet");
+  await pro.getByRole("dialog").getByRole("button", { name: /Squat gobelet/ }).first().click();
+  await expect(pro.getByText(/3 × 10/)).toBeVisible();
+  // One food on the nutrition side.
+  const plan = (await (await pro.request.get("/api/pro/plans")).json())[0];
+  const food = (await (await pro.request.get("/api/foods?q=&group=Protein&take=1")).json())[0];
+  expect((await pro.request.put(`/api/pro/plan-content/meals/${plan.mealPlanId}/slots`, { data: { dayIndex: 0, meal: "Dinner", isSnack: false, slot: 0, foodId: food.id, quantity: food.portion } })).ok()).toBeTruthy();
+  await pro.reload();
+  await pro.getByRole("group", { name: "Volets du plan" }).getByRole("button", { name: "Nutrition" }).click();
+  await expect(pro.getByRole("heading", { name: "Macros du jour" })).toBeVisible();
+
+  await pro.getByRole("button", { name: "Partager", exact: true }).click();
+  const sheet = pro.getByRole("dialog");
+  await expect(sheet.getByText("Recevra la partie exercice (quand son compte sera lié)")).toBeVisible();
+  await sheet.getByRole("checkbox", { name: /Sophie Martin/ }).check();
+  await sheet.getByRole("checkbox", { name: /Karim Benali/ }).check();
+  await sheet.getByRole("button", { name: "Partager avec 2 clients" }).click();
+  await expect(sheet.getByRole("status")).toContainText("Partagé avec 2 clients");
+  await expect(sheet.getByRole("checkbox", { name: /Karim Benali/ })).toBeDisabled();
+
+  // In the files: both sides for Sophie, training alone for Karim. Kept as they are when the plan goes.
+  const plans = async (id: string, k: string) => (await (await pro.request.get(`/api/pro/clients/${id}/${k}`)).json()).length;
+  expect([await plans(both, "meal-plans"), await plans(both, "training-plans"), await plans(onlyTraining, "meal-plans"), await plans(onlyTraining, "training-plans")]).toEqual([1, 1, 0, 1]);
+
+  // A week written for one client is kept for the others.
+  await pro.goto(`/pro/clients/${onlyTraining}?onglet=exercice`);
+  await pro.getByRole("button", { name: "Garder dans Mes plans" }).click();
+  await expect(pro.getByText("Gardé dans Mes plans.")).toBeVisible();
+  await pro.setViewportSize({ width: 390, height: 844 });
+  await pro.goto("/pro/plans");
+  await expect(pro.getByRole("heading", { name: "Remise en forme" })).toHaveCount(2);
+  await expectNoOverflow(pro);
+  await pro.goto(`/pro/plans/${plan.id}`);
+  await expect(pro.getByLabel("Nom du plan")).toBeVisible();
+  await expectNoOverflow(pro);
+  await pro.context().close();
+});

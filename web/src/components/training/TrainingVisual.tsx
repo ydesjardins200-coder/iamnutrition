@@ -43,7 +43,7 @@ const photos = new Map<string, number>([
   ["Jogging modéré", 34],
   ["Course (10-12 km/h)", 35],
   ["Vélo modéré", 36],
-  ["Vélo intense", 37],
+  ["Vélo intense", 36], // move-37 shows a cyclist on a road without a helmet
   ["Elliptique", 38],
   ["Rameur", 39],
   ["Corde à sauter", 40],
@@ -64,7 +64,8 @@ function cover(name: string, goal?: ProgramCard["goal"]) {
   if (/muscle|halteres|haut du corps/.test(key)) return 5;
   if (/maison|depart|debutant/.test(key)) return 0;
   if (goal) return { Strength: 1, Muscle: 5, Cardio: 2, Mobility: 4, Start: 0, WeightLoss: 0 }[goal];
-  return Array.from(key).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 6, 0);
+  // Nothing says what it is: a picture that suits any plan, never a bike or a run it may not have.
+  return [0, 5][Array.from(key).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 0) % 2];
 }
 
 function Photo({ url, local, position = "center" }: { url?: string | null; local: string; position?: string }) {

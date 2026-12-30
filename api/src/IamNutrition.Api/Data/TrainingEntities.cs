@@ -40,6 +40,10 @@ public sealed class WorkoutPlan
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? ProfileId { get; set; }
+    /// <summary>The content of a pro's own plan (<see cref="ProPlan"/>): no profile then.</summary>
+    public Guid? ProPlanId { get; set; }
+    /// <summary>In a client's file: the pro's plan it was copied from.</summary>
+    public Guid? FromProPlanId { get; set; }
     public string Name { get; set; } = "";
     public string? Notes { get; set; }
     public List<WorkoutPlanItem> Items { get; set; } = [];
