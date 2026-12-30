@@ -38,6 +38,11 @@ export default function AdminReferralsPage() {
     try { await referralApi.setActive(r.proUserId, !r.isActive); await load(); } catch { setError("Impossible de modifier ce code."); }
   }
 
+  async function commission(r: AdminReferralRow) {
+    setError(null);
+    try { await referralApi.setNoCommission(r.proUserId, !r.noCommission); setToast(r.noCommission ? "Ristourne permise" : "Réglé sans ristourne"); await load(); } catch { setError("Impossible de changer ce réglage."); }
+  }
+
   const owed = data?.pros.reduce((s, r) => s + Math.max(0, r.earned.owedCents), 0) ?? 0;
   return (
     <>
@@ -60,13 +65,13 @@ export default function AdminReferralsPage() {
               <p className="text-sm text-spruce/65">À verser en tout : <strong className="text-spruce">{formatMoney(owed)}</strong></p>
             </div>
             {data.pros.length === 0 ? (
-              <div className="px-5 pb-5"><EmptyState icon={ICONS.pro} title="Aucun code pour l'instant">Un code est créé quand un professionnel ouvre « Mon code promo » dans son portail.</EmptyState></div>
+              <div className="px-5 pb-5"><EmptyState icon={ICONS.pro} title="Aucun professionnel pour l'instant">Les professionnels paraissent ici dès que leur accès est activé.</EmptyState></div>
             ) : (
               <ul className="divide-y divide-spruce/[0.07]">
                 {data.pros.map((r) => (
                   <li key={r.proUserId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                     <div className="min-w-0 flex-1 basis-56">
-                      <p className="font-semibold">{r.proName} <span className={`ml-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold ${r.isActive ? "bg-sprout text-[#17683a]" : "bg-spruce/10 text-spruce/60"}`}>{r.code}{r.isActive ? "" : " · arrêté"}</span></p>
+                      <p className="font-semibold">{r.proName} {r.noCommission && <span className="ml-1 rounded-full bg-[#fcefd6] px-2 py-0.5 text-[11.5px] font-bold text-[#7a4c0c]">Sans ristourne</span>}{r.code && <span className={`ml-1 rounded-full px-2 py-0.5 text-[11.5px] font-bold ${r.isActive ? "bg-sprout text-[#17683a]" : "bg-spruce/10 text-spruce/60"}`}>{r.code}{r.isActive ? "" : " · arrêté"}</span>}</p>
                       <p className="truncate text-[13px] text-spruce/60">{r.email ?? ""}</p>
                       <p className="mt-1 text-[13px] text-spruce/70">
                         {r.members} membre{r.members > 1 ? "s" : ""} · abonnements {formatMoney(r.earned.subscriptionCents)} · boutique {formatMoney(r.earned.shopCents)} · déjà versé {formatMoney(r.earned.paidCents)}{r.earned.refundedCents > 0 ? ` · retiré après remboursement ${formatMoney(r.earned.refundedCents)}` : ""}
@@ -83,13 +88,15 @@ export default function AdminReferralsPage() {
                           {armed === r.proUserId ? `Confirmer ${formatMoney(r.earned.owedCents)}` : "Marquer comme versé"}
                         </button>
                       )}
-                      <button type="button" onClick={() => toggle(r)} aria-label={r.isActive ? `Arrêter le code de ${r.proName}` : `Réactiver le code de ${r.proName}`} className="btn-ghost min-h-11 !px-4 text-sm">{r.isActive ? "Arrêter le code" : "Réactiver"}</button>
+                      <button type="button" onClick={() => commission(r)} aria-label={r.noCommission ? `Permettre la ristourne à ${r.proName}` : `Régler ${r.proName} sans ristourne`} className="btn-ghost min-h-11 !px-4 text-sm">{r.noCommission ? "Permettre la ristourne" : "Mettre sans ristourne"}</button>
+                      {r.code && <button type="button" onClick={() => toggle(r)} aria-label={r.isActive ? `Arrêter le code de ${r.proName}` : `Réactiver le code de ${r.proName}`} className="btn-ghost min-h-11 !px-4 text-sm">{r.isActive ? "Arrêter le code" : "Réactiver"}</button>}
                     </div>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
+          <p className="text-[13px] text-spruce/60">« Sans ristourne » : rien de nouveau n&apos;est crédité, par exemple pour une nutritionniste membre de l&apos;Ordre, à qui le code de déontologie l&apos;interdit. C&apos;est le réglage de départ de ce métier. Une invitation acceptée rattache le client au pro, comme son code.</p>
           <p className="text-[13px] text-spruce/60">« Marquer comme versé » note seulement que tu as payé le professionnel : le virement se fait hors de l&apos;app. Quand un membre est remboursé, la ristourne de ce paiement est retirée toute seule, en proportion. Si elle était déjà versée, elle est déduite du prochain versement.</p>
         </div>
       )}

@@ -260,8 +260,10 @@ public static class ProEndpoints
             if (!user.EmailConfirmed) return Results.Problem("Le courriel de ce compte n'est pas encore confirmé. La personne doit cliquer le lien reçu à l'inscription (ou le renvoyer depuis Compte).", statusCode: 409);
             if (!await users.IsInRoleAsync(user, Roles.Pro)) await users.AddToRoleAsync(user, Roles.Pro);
             user.ProDisplayName = req.Name;
-            await users.UpdateAsync(user);
             var first = req.GrantedAt is null;
+            // The dietitians' code of ethics (article 60) forbids commissions: off to begin with, the team can change it (Admin › Ristournes).
+            if (first && req.PracticeType == "nutritionniste") user.NoCommission = true;
+            await users.UpdateAsync(user);
             req.GrantedAt ??= clock.GetUtcNow();
             await db.SaveChangesAsync();
             if (first) await mailer.SendAsync(EmailTemplates.ProAccessGranted(req.Email, req.Name, IdentityEmailSender.WebUrl(config)));
