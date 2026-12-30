@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgramGallery } from "@/components/training/ProgramGallery";
 import { Movement, PlanCover } from "@/components/training/TrainingVisual";
 
 import Link from "next/link";
@@ -20,7 +21,7 @@ import { kgToLb } from "@/lib/format";
 import { upgradeHref } from "@/lib/carry";
 import { savedSession, sendLeftovers } from "@/lib/session";
 import {
-  EQUIPMENT_LABEL, FEELING_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, loadText, trainingApi,
+  EQUIPMENT_LABEL, FEELING_LABEL, KINDS, KIND_LABEL, MUSCLE_LABEL, doseText, loadText, trainingApi,
   type ExerciseInfo, type ExerciseKind, type Feeling, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
 } from "@/lib/training";
 
@@ -341,11 +342,6 @@ function MyPlans() {
 
 // ---------- Programmes ----------
 
-const GOAL_TONE: Record<string, string> = {
-  Start: "from-[#dff1ea] to-[#f4fbf8]", Strength: "from-[#e3f0fa] to-[#f5f9fd]", Muscle: "from-[#efe6f1] to-[#fbf7fc]",
-  Cardio: "from-[#fcefd6] to-[#fffaf1]", WeightLoss: "from-[#fbe7e1] to-[#fef7f4]", Mobility: "from-[#eaf4e1] to-[#f7fbf3]",
-};
-
 function Programs() {
   const [list, setList] = useState<ProgramCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -353,27 +349,7 @@ function Programs() {
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!list) return <Spinner />;
   if (list.length === 0) return <EmptyState icon={ICONS.sparkle} title="Programmes à venir">L&apos;équipe prépare les premiers programmes.</EmptyState>;
-  return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {list.map((p) => (
-        <li key={p.id}>
-          <Link href={`/app/entrainement/programmes/${p.id}`} className={`app-press flex h-full flex-col rounded-[24px] bg-gradient-to-br p-5 ring-1 ring-spruce/[0.05] ${GOAL_TONE[p.goal] ?? ""}`}>
-                  <PlanCover plan={p} inset />
-            <span className="flex flex-wrap gap-1.5 text-[12px] font-bold">
-              <span className="rounded-full bg-white/80 px-2.5 py-0.5">{GOAL_LABEL[p.goal]}</span>
-              <span className="rounded-full bg-white/80 px-2.5 py-0.5">{LEVEL_LABEL[p.level]}</span>
-              <span className="rounded-full bg-white/80 px-2.5 py-0.5">{PLACE_LABEL[p.place]}</span>
-              {p.isFree ? <span className="rounded-full bg-leaf-dark px-2.5 py-0.5 text-white">Gratuit</span>
-                : p.locked ? <span className="rounded-full bg-citrus px-2.5 py-0.5 text-[#3a2204]">Premium</span> : null}
-            </span>
-            <span className="mt-3 font-display text-xl font-bold leading-tight">{p.name}</span>
-            <span className="mt-1 text-sm text-spruce/70">{p.summary}</span>
-            <span className="mt-3 text-[13px] font-semibold text-spruce/60">{p.sessionsPerWeek} séance{p.sessionsPerWeek > 1 ? "s" : ""} par semaine · {p.weeks} semaine{p.weeks > 1 ? "s" : ""} · Par {p.authorName}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  return <ProgramGallery list={list} />;
 }
 
 // ---------- Exercices ----------
