@@ -38,7 +38,8 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-42 | Visuels des exercices et couvertures de plans | ChatGPT | Fait | #181. 47 mouvements et 6 couvertures. Images générées, à valider par Dom (section 3). |
 | B-15 | Version Pro sur un 2e backend | – | Abandonné | Yan, 29 décembre : on garde un seul backend et une seule base, pour les membres et les pros. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
-| B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
+| B-53 | App iPhone et Android, en plus du site | À décider | Attend Yan et Dom (section 3) | Piste retenue par Yan le 30 décembre, rien à coder avant leur accord. Une seule app (Expo) sur l'API actuelle : Aujourd'hui, journal et scan, séance guidée et Progrès en natif, les autres pages telles quelles; Apple Santé et Health Connect, où les montres envoient déjà leurs séances; Premium vendu par Apple et Google (15 à 30 %), boutique par Stripe. |
+| B-29 | Strava, Garmin et autres montres | Claude | En attente de B-53 | Conditions de Strava relues le 30 décembre : données effacées après 7 jours, jamais combinées à d'autres données du membre, visibles par lui seul. Donc pas Strava. Garmin a rouvert ses demandes en octobre (compagnie et politique de confidentialité exigées). Google Santé (Fitbit) : 100 membres sans vérification. Oura : 10. Les pages Exercice et Questions annoncent encore « en commençant par Strava » : à corriger. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Fait | Premium. Fonctionne avec les plans des membres et les programmes; ceux de Dom en profiteront tels quels. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Claude | Fait | Carte sur Aujourd'hui, du jour 1 au premier bilan : une seule suggestion à la fois, jamais une étape déjà faite, aucune vente de Premium (B-26 s'en occupe). Le membre peut la masquer. |
 | B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
@@ -136,6 +137,7 @@ Réponses de Dom du 3 décembre 2026 :
 Autres questions ouvertes :
 - [ ] Taux de ristourne des pros : sur les abonnements, sur la boutique, ou les deux? (les deux sont prêts, chacun avec son taux)
 - [ ] Liste exacte des fonctions par forfait (Gratuit / Premium / Pro) et prix des ajouts (Plans 5 $, Recettes 10 $ à confirmer).
+- [ ] App iPhone et Android en plus du site (B-53) : oui ou non, quand, et quelle compagnie la publie?
 - [ ] Sens de « entrer données partielles ».
 - [ ] Tarif des publicités commanditées et facturation des annonceurs.
 - [ ] Retirer complètement « Que cuisiner ? » ainsi que l'API et les données du frigo?
