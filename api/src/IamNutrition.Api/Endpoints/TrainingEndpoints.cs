@@ -605,6 +605,10 @@ public static class TrainingEndpoints
         });
     }
 
+    /// <summary>A photo uploaded in the admin, or one of the site's (/training/…). The browser would refuse one from elsewhere. What is there already stays accepted.</summary>
+    private static bool BadPhoto(string? url, string? current) =>
+        !string.IsNullOrWhiteSpace(url) && url.Trim() != current && (url.Length > 300 || !(url.Trim().StartsWith(ImageEndpoints.Prefix) || url.Trim().StartsWith("/training/")));
+
     private static async Task<string?> ApplyExerciseAsync(AppDbContext db, Exercise e, ExerciseEdit r)
     {
         var name = r.Name?.Trim() ?? "";
@@ -613,7 +617,7 @@ public static class TrainingEndpoints
             return "Valeur invalide.";
         if (r.Met is < 1 or > 25) return "MET : entre 1 et 25.";
         if (r.Instructions is { Length: > 3000 }) return "Consignes trop longues.";
-        if (r.ImageUrl is { Length: > 300 }) return "Adresse de la photo trop longue.";
+        if (BadPhoto(r.ImageUrl, e.ImageUrl)) return "Photo : téléverse-la.";
         var key = TextNormalizer.Normalize(name);
         if (await db.Exercises.AnyAsync(x => x.NormalizedName == key && x.Id != e.Id)) return "Un exercice porte déjà ce nom.";
         e.Name = name;
@@ -681,7 +685,7 @@ public static class TrainingEndpoints
             if (r.Place is { } place) { if (!Enum.IsDefined(place)) return Results.Problem("Lieu invalide.", statusCode: 400); t.Place = place; }
             if (r.Weeks is { } w) { if (w is < 1 or > 52) return Results.Problem("Durée : entre 1 et 52 semaines.", statusCode: 400); t.Weeks = w; }
             if (r.AuthorName is { } a) { if (string.IsNullOrWhiteSpace(a) || a.Trim().Length > 100) return Results.Problem("Auteur invalide.", statusCode: 400); t.AuthorName = a.Trim(); }
-            if (r.ImageUrl is { } img) { if (img.Length > 300) return Results.Problem("Adresse de la photo trop longue.", statusCode: 400); t.ImageUrl = string.IsNullOrWhiteSpace(img) ? null : img.Trim(); }
+            if (r.ImageUrl is { } img) { if (BadPhoto(img, t.ImageUrl)) return Results.Problem("Photo : téléverse-la.", statusCode: 400); t.ImageUrl = string.IsNullOrWhiteSpace(img) ? null : img.Trim(); }
             if (r.SortOrder is { } o) t.SortOrder = o;
             if (r.IsFree is { } free) t.IsFree = free;
             if (r.IsPublished is { } pub)

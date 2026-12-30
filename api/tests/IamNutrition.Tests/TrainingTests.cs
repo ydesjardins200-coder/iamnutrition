@@ -206,6 +206,11 @@ public sealed class TrainingTests(ApiFactory factory) : IClassFixture<ApiFactory
         var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("exercise").GetProperty("id").GetInt32();
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/training/exercises", edit)).StatusCode); // same name
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/training/exercises/{id}", edit with { met = 40.0 })).StatusCode);
+        // A photo uploaded here, or one of the site's; never an address elsewhere.
+        foreach (var bad in new[] { "https://ailleurs.example/photo.jpg", "//ailleurs.example/photo.jpg", "/api/admin/members" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/admin/training/exercises/{id}", edit with { imageUrl = bad })).StatusCode);
+        foreach (var good in new[] { "/training/move-2.webp", $"/api/images/{Guid.NewGuid():N}" })
+            Assert.Equal(good, (await (await admin.PutAsJsonAsync($"/api/admin/training/exercises/{id}", edit with { imageUrl = good })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("exercise").GetProperty("imageUrl").GetString());
 
         var member = await SignedInAsync(profile: false);
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync($"/api/training/exercises/{id}")).StatusCode);
