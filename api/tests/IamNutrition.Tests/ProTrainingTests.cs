@@ -381,4 +381,158 @@ public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(HttpStatusCode.NotFound, Status(await admin.DeleteAsync($"/api/admin/plan-templates/{meals}")));
         Assert.Equal(HttpStatusCode.NotFound, Status(await admin.PostAsJsonAsync($"/api/admin/training/programs/{week}/items", new { dayIndex = 0, exerciseId = await ExerciseAsync("Squat gobelet") })));
     }
+
+    // ---------- How it felt, and what the pro does about it ----------
+
+    private static WorkoutPlan Plan(params (int Exercise, int Day, double? Kg)[] rows) => new()
+    {
+        SentAt = Noon(Today.AddDays(-60)),
+        Items = [.. rows.Select(r => new WorkoutPlanItem { ExerciseId = r.Exercise, Exercise = new Exercise { Id = r.Exercise, Name = $"E{r.Exercise}", Measure = r.Exercise == 9 ? ExerciseMeasure.Minutes : ExerciseMeasure.Reps }, DayIndex = r.Day, WeightKg = r.Kg })],
+    };
+    private static DateTimeOffset Noon(DateOnly d) => new(d.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+    private static WorkoutLogEntry Did(int exercise, int daysAgo, ExerciseFeeling? feeling = null, double? kg = 20, int amount = 10, string? note = null, Guid? row = null) =>
+        new() { ExerciseId = exercise, Date = Today.AddDays(-daysAgo), CreatedAt = Noon(Today.AddDays(-daysAgo)), Sets = 3, Amount = amount, WeightKg = kg, Feeling = feeling, FeelingNote = note, PlanItemId = row };
+
+    [Fact]
+    public void An_exercise_deserves_a_look_when_it_was_too_hard_or_easy_twice_in_a_row()
+    {
+        const ExerciseFeeling H = ExerciseFeeling.Hard, E = ExerciseFeeling.Easy, R = ExerciseFeeling.Right;
+        List<ProFollowUp.WatchKind> Kinds(WorkoutPlan plan, params WorkoutLogEntry[] log) => [.. ProFollowUp.Watch(plan, log).Select(w => w.Kind)];
+        Assert.Equal([ProFollowUp.WatchKind.Hard], Kinds(Plan((1, 0, 20)), Did(1, 3, H), Did(1, 1, H)));
+        Assert.Equal([ProFollowUp.WatchKind.Easy], Kinds(Plan((1, 0, 20)), Did(1, 3, E), Did(1, 1, E)));
+        // Not said that day: the last two times it was said still count. Said otherwise since, once only, or twice in one day: no.
+        Assert.Single(Kinds(Plan((1, 0, 20)), Did(1, 5, H), Did(1, 3, H), Did(1, 1)));
+        Assert.Empty(Kinds(Plan((1, 0, 20)), Did(1, 5, H), Did(1, 3, H), Did(1, 1, R)));
+        Assert.Empty(Kinds(Plan((1, 0, 20)), Did(1, 1, H)));
+        Assert.Empty(Kinds(Plan((1, 0, 20)), Did(1, 1, H), Did(1, 1, H)));
+        // No longer in the plan, before the plan was sent, or before the pro last looked: no.
+        Assert.Empty(Kinds(Plan((2, 0, 20)), Did(1, 3, H), Did(1, 1, H)));
+        Assert.Empty(Kinds(Plan((1, 0, 20)), Did(1, 63, H), Did(1, 61, H)));
+        var seen = Plan((1, 0, 20), (1, 3, 20));
+        seen.Items[1].AdjustedAt = Noon(Today.AddDays(-2));
+        Assert.Empty(Kinds(seen, Did(1, 3, H), Did(1, 1, H)));
+
+        // Too hard first, with the client's latest words, and only the rows prescribed the same way.
+        var plan = Plan((1, 0, 20), (1, 2, 20), (1, 4, 30), (2, 0, null));
+        var rows = ProFollowUp.Watch(plan, [Did(2, 3, E, null), Did(2, 1, E, 12), Did(1, 3, H, note: "Je bloque à la 6e."), Did(1, 1, H, 18, row: plan.Items[1].Id)]);
+        Assert.Equal([ProFollowUp.WatchKind.Hard, ProFollowUp.WatchKind.Easy], rows.Select(r => r.Kind));
+        Assert.Equal([0, 2], rows[0].Days);
+        Assert.Equal((20, "Je bloque à la 6e."), (rows[0].WeightKg, rows[0].Said));
+        Assert.Equal(12, rows[1].WeightKg); // no load prescribed: the last one used
+    }
+
+    [Fact]
+    public void An_exercise_that_stalls_is_shown_but_not_a_walk_nor_one_that_grows()
+    {
+        List<ProFollowUp.WatchRow> Of(int exercise, params WorkoutLogEntry[] log) => ProFollowUp.Watch(Plan((exercise, 0, 20)), log);
+        Assert.Equal(ProFollowUp.WatchKind.Stalled, Assert.Single(Of(1, Did(1, 20), Did(1, 13), Did(1, 7), Did(1, 1))).Kind);
+        Assert.Empty(Of(1, Did(1, 20), Did(1, 13), Did(1, 7), Did(1, 1, kg: 22.5)));
+        Assert.Empty(Of(1, Did(1, 20), Did(1, 13), Did(1, 7), Did(1, 1, amount: 11)));
+        Assert.Empty(Of(1, Did(1, 7), Did(1, 5), Did(1, 3), Did(1, 1)));               // under two weeks
+        Assert.Empty(Of(1, Did(1, 20), Did(1, 13), Did(1, 7), Did(1, 1, ExerciseFeeling.Hard))); // not the moment
+        Assert.Empty(Of(9, Did(9, 20, kg: null), Did(9, 13, kg: null), Did(9, 7, kg: null), Did(9, 1, kg: null)));
+
+        var monday = Today.AddDays(-TrainingEndpoints.DayIndexOf(Today) - 7);
+        Assert.Equal(new ProFollowUp.MissedWeek(monday, 1, 3), ProFollowUp.Missed(Today, monday, 3, [monday, monday, monday.AddDays(7), monday.AddDays(-1)]));
+        Assert.Equal(0, ProFollowUp.Missed(Today, monday, 1, [])!.Done);
+        Assert.Null(ProFollowUp.Missed(Today, monday, 3, [monday, monday.AddDays(2)]));
+        Assert.Null(ProFollowUp.Missed(Today, monday.AddDays(1), 3, [])); // sent during the week
+        Assert.Null(ProFollowUp.Missed(Today, null, 3, []));
+    }
+
+    [Fact]
+    public async Task The_client_says_how_it_felt_and_the_pro_adjusts_the_week()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, email) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        var plan = await PlanAsync(pro, file);
+        await LinkAsync(pro, file, client, nutrition: true, training: true, journal: false, sessions: false);
+        await Json(await pro.PostAsync($"{file}/training-plans/{plan}/send", null));
+        (await client.PostAsync($"/api/shared/training/{plan}/follow", null)).EnsureSuccessStatusCode();
+        async Task<JsonElement> Row() => (await pro.GetFromJsonAsync<JsonElement>($"{file}/training-plans/{plan}")).GetProperty("plan").GetProperty("days").EnumerateArray().SelectMany(d => d.GetProperty("items").EnumerateArray()).Single();
+        var row = (await Row()).GetProperty("id").GetGuid();
+        var squat = await ExerciseAsync("Squat gobelet");
+        Task<HttpResponseMessage> Feel(HttpClient c, string? feeling, string? note = null, DateOnly? on = null) => c.PutAsJsonAsync("/api/training/feeling", new { date = Iso(on ?? Today), planItemId = row, feeling, note });
+        Task<HttpResponseMessage> Adjust(HttpClient c, object change) => c.PostAsJsonAsync($"{file}/training-plans/{plan}/adjust", change);
+        async Task<JsonElement> Seen() => await Json(await pro.GetAsync($"{file}/training?date={Iso(Today)}"));
+        async Task<string?> InList() => (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray().Single().GetProperty("tooHard").GetString();
+
+        // Not shared: not asked, and refused. Shared: asked, once the exercise is noted.
+        async Task<string?> Asked() => (await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}")).GetProperty("feelingFor").GetString();
+        await Json(await client.PostAsJsonAsync("/api/training/entries", new { date = Iso(Today), exerciseId = squat, planItemId = row }));
+        Assert.Null(await Asked());
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Feel(client, "Hard")));
+        var link = (await client.GetFromJsonAsync<JsonElement>("/api/account/pros")).EnumerateArray().Single().GetProperty("linkId").GetString();
+        (await client.PutAsJsonAsync($"/api/account/pros/{link}", new { journal = false, sessions = true })).EnsureSuccessStatusCode();
+        Assert.Equal("Marie Roy", await Asked());
+        Assert.Equal("Marie Roy", (await client.GetFromJsonAsync<JsonElement>($"/api/training/session/{Iso(Today)}")).GetProperty("feelingFor").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Feel(client, "Hard", on: Today.AddDays(-1))));
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await Feel(client, "Hard", new string('a', 201))));
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Feel((await UserAsync(premium: true)).C, "Hard")));
+        Assert.Equal(HttpStatusCode.NoContent, Status(await Feel(client, "Hard", "  Je bloque à la 6e. ")));
+
+        // Once is a bad day. A second one, two days before, and the exercise is there to look at, in the file and in the list.
+        Assert.Empty((await Seen()).GetProperty("watch").EnumerateArray());
+        await Db(async db =>
+        {
+            var e = await db.WorkoutLog.SingleAsync(x => x.PlanItemId == row);
+            await db.WorkoutPlans.Where(w => w.Id == plan).ExecuteUpdateAsync(x => x.SetProperty(w => w.SentAt, DateTimeOffset.UtcNow.AddDays(-30)));
+            db.WorkoutLog.Add(new WorkoutLogEntry { ProfileId = e.ProfileId, ExerciseId = squat, Date = Today.AddDays(-2), CreatedAt = DateTimeOffset.UtcNow.AddDays(-2), PlanItemId = row, Sets = 3, Amount = 10, WeightKg = 20, Feeling = ExerciseFeeling.Hard });
+            return await db.SaveChangesAsync();
+        });
+        var data = await Seen();
+        var watch = data.GetProperty("watch").EnumerateArray().Single();
+        Assert.Equal(("Hard", "Je bloque à la 6e.", 20.0), (watch.GetProperty("kind").GetString(), watch.GetProperty("said").GetString(), watch.GetProperty("weightKg").GetDouble()));
+        Assert.Equal("Hard", data.GetProperty("exercises").EnumerateArray().Single().GetProperty("feeling").GetString());
+        Assert.Equal("Je bloque à la 6e.", data.GetProperty("days").EnumerateArray().First().GetProperty("exercises").EnumerateArray().Single().GetProperty("feelingNote").GetString());
+        Assert.Equal("Squat gobelet", await InList());
+
+        // Only their own pro, only rows of that plan, only sane values.
+        var ids = new[] { row };
+        Assert.Equal(HttpStatusCode.NotFound, Status(await Adjust((await UserAsync(pro: true)).C, new { exerciseId = squat, itemIds = ids, weightKg = 15 })));
+        Assert.Equal(HttpStatusCode.Forbidden, Status(await Adjust(client, new { exerciseId = squat, itemIds = ids, weightKg = 15 })));
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Adjust(pro, new { exerciseId = squat, itemIds = new[] { row, Guid.NewGuid() }, weightKg = 15 })));
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Adjust(pro, new { exerciseId = squat, weightKg = 15 })));
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await Adjust(pro, new { exerciseId = squat, itemIds = ids, amount = 0 })));
+        Assert.Equal(20, (await Row()).GetProperty("weightKg").GetDouble());
+        Assert.Equal("Squat gobelet", await InList()); // a refused change does not count as a look
+
+        // Lighter, with a word: in the client's day at once, and nothing left to look at.
+        Assert.Equal(HttpStatusCode.NoContent, Status(await Adjust(pro, new { exerciseId = squat, itemIds = ids, weightKg = 17.5, note = "On baisse un peu." })));
+        var item = (await client.GetFromJsonAsync<JsonElement>($"/api/training/day/{Iso(Today)}")).GetProperty("planned").EnumerateArray().Single().GetProperty("item");
+        Assert.Equal((17.5, 10, "On baisse un peu."), (item.GetProperty("weightKg").GetDouble(), item.GetProperty("amount").GetInt32(), item.GetProperty("note").GetString()));
+        Assert.Empty((await Seen()).GetProperty("watch").EnumerateArray());
+        Assert.Null(await InList());
+
+        // Another exercise, counted in seconds: its own dose, no load, no advice left from the first one. What was done stays as it was.
+        var plank = await ExerciseAsync("Planche");
+        Assert.Equal(HttpStatusCode.BadRequest, Status(await Adjust(pro, new { exerciseId = squat, itemIds = ids, replaceWithId = squat })));
+        Assert.Equal(HttpStatusCode.NoContent, Status(await Adjust(pro, new { exerciseId = squat, itemIds = ids, replaceWithId = plank })));
+        item = await Row();
+        Assert.Equal((plank, 3, 30), (item.GetProperty("exercise").GetProperty("id").GetInt32(), item.GetProperty("sets").GetInt32(), item.GetProperty("amount").GetInt32()));
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (item.GetProperty("weightKg").ValueKind, item.GetProperty("note").ValueKind));
+        Assert.Equal(HttpStatusCode.Conflict, Status(await Adjust(pro, new { exerciseId = squat }))); // no longer in the plan
+        Assert.Equal(2, await Db(db => db.WorkoutLog.CountAsync(e => e.ExerciseId == squat && e.PlanItemId == row)));
+
+        // Taken back by the client, and found in their own data.
+        Assert.Contains("Je bloque", await client.GetStringAsync("/api/account/export"));
+        Assert.Equal(HttpStatusCode.NoContent, Status(await Feel(client, null, "reste?")));
+        Assert.Equal(0, await Db(db => db.WorkoutLog.CountAsync(e => e.Date == Today && e.PlanItemId == row && (e.Feeling != null || e.FeelingNote != null))));
+    }
+
+    [Fact]
+    public async Task Seen_without_a_change_leaves_the_week_alone()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var file = await FileAsync(pro);
+        var plan = await PlanAsync(pro, file);
+        var squat = await ExerciseAsync("Squat gobelet");
+        var before = await Db(db => db.WorkoutPlans.Where(w => w.Id == plan).Select(w => w.UpdatedAt).SingleAsync());
+        Assert.Equal(HttpStatusCode.NoContent, Status(await pro.PostAsJsonAsync($"{file}/training-plans/{plan}/adjust", new { exerciseId = squat })));
+        var (updated, item) = await Db(async db => (await db.WorkoutPlans.Where(w => w.Id == plan).Select(w => w.UpdatedAt).SingleAsync(), await db.WorkoutPlanItems.SingleAsync(i => i.WorkoutPlanId == plan)));
+        Assert.Equal(before, updated);
+        Assert.NotNull(item.AdjustedAt);
+        Assert.Equal((3, 10, 20.0, "Talons au sol."), (item.Sets, item.Amount, item.WeightKg, item.Note));
+    }
 }

@@ -15,7 +15,8 @@ public static class GuidedSessionEndpoints
     public sealed record PersonalRecord(RecordKind Kind, int Amount, double? WeightKg, int PreviousAmount, double? PreviousWeightKg);
     public sealed record LastTime(DateOnly Date, List<LoggedSet> Sets);
     public sealed record SessionItem(TrainingEndpoints.ItemDto Item, Guid? EntryId, LastTime? Last, LoggedSet? Best);
-    public sealed record Session(DateOnly Date, Guid? PlanId, string? PlanName, List<SessionItem> Items);
+    /// <param name="FeelingFor">The pro who will read how each exercise felt. Null: do not ask.</param>
+    public sealed record Session(DateOnly Date, Guid? PlanId, string? PlanName, List<SessionItem> Items, string? FeelingFor);
     public sealed record DoneRequest(DateOnly Date, Guid PlanItemId, List<LoggedSet>? Sets);
     public sealed record Done(TrainingEndpoints.EntryDto Entry, PersonalRecord? Record);
 
@@ -51,7 +52,7 @@ public static class GuidedSessionEndpoints
                 var before = (await HistoryAsync(db, p.Id, x.Item.Exercise.Id, null, ct)).Where(e => e.Date < date).ToList();
                 items.Add(new(x.Item, x.EntryId, before.Count > 0 ? new(before[0].Date, SetsOf(before[0])) : null, Best(before.SelectMany(SetsOf))));
             }
-            return Results.Ok(new Session(date, day.PlanId, day.PlanName, items));
+            return Results.Ok(new Session(date, day.PlanId, day.PlanName, items, day.FeelingFor));
         });
 
         g.MapPost("/entries", async (DoneRequest r, HttpContext http, AppDbContext db, TimeProvider clock, CancellationToken ct) =>

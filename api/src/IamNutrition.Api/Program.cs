@@ -266,6 +266,7 @@ app.MapMealPlans();
 app.MapPlanTemplates();
 app.MapTraining();
 app.MapGuidedSession();
+app.MapFeeling();
 app.MapHealthCheck();
 app.MapAds();
 app.MapMealPhoto();

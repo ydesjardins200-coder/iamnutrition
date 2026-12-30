@@ -22,11 +22,13 @@ public static class TrainingEndpoints
     public sealed record PlanDto(Guid Id, string Name, string? Notes, bool Followed, List<PlanDayDto> Days, DateTimeOffset UpdatedAt);
     public sealed record PlanSummary(Guid Id, string Name, int TrainingDays, int Exercises, bool Followed, DateTimeOffset UpdatedAt);
 
-    public sealed record EntryDto(Guid Id, ExerciseDto Exercise, int? Sets, int? Amount, double? WeightKg, double Minutes, double Kcal, Guid? PlanItemId);
+    public sealed record EntryDto(Guid Id, ExerciseDto Exercise, int? Sets, int? Amount, double? WeightKg, double Minutes, double Kcal, Guid? PlanItemId,
+        ExerciseFeeling? Feeling = null, string? FeelingNote = null);
     public sealed record PlannedDto(ItemDto Item, Guid? EntryId);
     /// <param name="ProName">The pro who prepared the plan followed, when it is not the member's own.</param>
+    /// <param name="FeelingFor">The pro who will read how each exercise felt. Null: do not ask.</param>
     public sealed record TrainingDay(DateOnly Date, Guid? PlanId, string? PlanName, List<PlannedDto> Planned, List<EntryDto> Entries,
-        double Minutes, double Kcal, double WeightKg, string? ProName = null);
+        double Minutes, double Kcal, double WeightKg, string? ProName = null, string? FeelingFor = null);
 
     public sealed record ProgramCard(Guid Id, string Name, TrainingGoal Goal, TrainingLevel Level, TrainingPlace Place, string Summary,
         int Weeks, int SessionsPerWeek, string AuthorName, bool IsFree, bool Locked, string? ImageUrl);
@@ -128,7 +130,7 @@ public static class TrainingEndpoints
     /// <summary>0 = Monday … 6 = Sunday.</summary>
     public static int DayIndexOf(DateOnly d) => ((int)d.DayOfWeek + 6) % 7;
 
-    internal static EntryDto ToEntry(WorkoutLogEntry e) => new(e.Id, ToDto(e.Exercise!), e.Sets, e.Amount, e.WeightKg, e.Minutes, e.Kcal, e.PlanItemId);
+    internal static EntryDto ToEntry(WorkoutLogEntry e) => new(e.Id, ToDto(e.Exercise!), e.Sets, e.Amount, e.WeightKg, e.Minutes, e.Kcal, e.PlanItemId, e.Feeling, e.FeelingNote);
 
     private static void MapJournal(RouteGroupBuilder g)
     {
@@ -246,10 +248,11 @@ public static class TrainingEndpoints
         var planned = new List<PlannedDto>();
         string? planName = null;
         Guid? planId = null;
-        string? proName = null;
+        string? proName = null, feelingFor = null;
         if (p.FollowedWorkoutPlanId is { } fid && await Followable(db, p, proPlans).AsNoTracking().FirstOrDefaultAsync(w => w.Id == fid) is { } plan)
         {
             if (plan.ProfileId != p.Id) proName = await LinkEndpoints.ProNameOfFileAsync(db, plan.ProfileId!.Value);
+            feelingFor = await ProFollowUp.ReaderAsync(db, p, plan.ProfileId);
             planName = plan.Name;
             planId = plan.Id;
             var day = DayIndexOf(date);
@@ -258,7 +261,7 @@ public static class TrainingEndpoints
             planned = items.Select(i => new PlannedDto(ToItem(i, weight), entries.FirstOrDefault(e => e.PlanItemId == i.Id)?.Id)).ToList();
         }
         return new TrainingDay(date, planId, planName, planned, entries.Select(ToEntry).ToList(),
-            Math.Round(entries.Sum(e => e.Minutes), 1), entries.Sum(e => e.Kcal), weight, proName);
+            Math.Round(entries.Sum(e => e.Minutes), 1), entries.Sum(e => e.Kcal), weight, proName, feelingFor);
     }
 
     // ---------- Plans (own) ----------
@@ -406,13 +409,14 @@ public static class TrainingEndpoints
             if (plan.Items.Count(i => i.DayIndex == r.DayIndex) >= MaxItemsPerDay) return Results.Problem($"Maximum de {MaxItemsPerDay} exercices par jour.", statusCode: 400);
             var ex = await db.Exercises.FirstOrDefaultAsync(e => e.Id == r.ExerciseId && e.IsActive);
             if (ex is null) return Results.Problem("Exercice introuvable.", statusCode: 400);
+            var dose = DefaultDose(ex.Measure);
             var item = new WorkoutPlanItem
             {
                 WorkoutPlanId = plan.Id, DayIndex = r.DayIndex, ExerciseId = ex.Id, Exercise = ex,
                 Position = plan.Items.Where(i => i.DayIndex == r.DayIndex).Select(i => i.Position + 1).DefaultIfEmpty(0).Max(),
-                Sets = r.Sets ?? (ex.Measure == ExerciseMeasure.Minutes ? 1 : 3),
-                Amount = r.Amount ?? ex.Measure switch { ExerciseMeasure.Minutes => 20, ExerciseMeasure.Seconds => 30, _ => 10 },
-                RestSeconds = r.RestSeconds ?? (ex.Measure == ExerciseMeasure.Minutes ? null : 60),
+                Sets = r.Sets ?? dose.Sets,
+                Amount = r.Amount ?? dose.Amount,
+                RestSeconds = r.RestSeconds ?? dose.RestSeconds,
                 Note = r.Note,
                 WeightKg = r.WeightKg is > 0 ? r.WeightKg : null,
             };
@@ -504,7 +508,11 @@ public static class TrainingEndpoints
         });
     }
 
-    private static string? Validate(WorkoutPlanItem i)
+    /// <summary>Sets, amount and rest of an exercise just added.</summary>
+    internal static (int Sets, int Amount, int? RestSeconds) DefaultDose(ExerciseMeasure m) =>
+        m switch { ExerciseMeasure.Minutes => (1, 20, null), ExerciseMeasure.Seconds => (3, 30, 60), _ => (3, 10, 60) };
+
+    internal static string? Validate(WorkoutPlanItem i)
     {
         if (i.Sets is < 1 or > 20) return "Séries : entre 1 et 20.";
         var max = i.Exercise!.Measure switch { ExerciseMeasure.Minutes => 300, ExerciseMeasure.Seconds => 600, _ => 200 };
