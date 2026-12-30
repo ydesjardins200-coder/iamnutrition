@@ -10,10 +10,11 @@ import { api, can } from "@/lib/api";
 import { upgradeHref } from "@/lib/carry";
 import { shortDate, todayISO } from "@/lib/day";
 import {
-  clock, closeRow, current, keepSession, loadToKg, recordText, savedSession, sendLeftovers, sessionApi, setDone, setsText, settled, showLoad, start, suggested, undo, unitOf,
+  clock, restOf, closeRow, current, keepSession, loadToKg, recordText, savedSession, sendLeftovers, sessionApi, setDone, setsText, settled, showLoad, start, suggested, undo, unitOf,
   type GuidedSession as Session, type LoggedSet, type SessionItem, type SessionState,
 } from "@/lib/session";
-import { doseText, type TrainingDay, trainingApi } from "@/lib/training";
+import "./session.css";
+import { MUSCLE_LABEL, EQUIPMENT_LABEL, doseText, type TrainingDay, trainingApi } from "@/lib/training";
 
 const TROPHY = "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v1a4 4 0 0 0 4 4M17 6h3v1a4 4 0 0 1-4 4";
 const SOUND = "iam_seance_son";
@@ -162,7 +163,7 @@ export function GuidedSession() {
 
 /** This screen is dark in both themes. Colors named here are out of reach of the generated dark theme, which would lighten them. */
 const FIXED = { "--on-lime": "#0d2b20", "--on-gold": "#2b1a02", "--now": "rgb(255 255 255 / .65)" } as React.CSSProperties;
-const PRIMARY = "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#a6dc8c] px-6 text-lg font-bold text-[var(--on-lime)] hover:bg-[#b9e6a3] active:scale-[.98] transition";
+const PRIMARY = "iam-go inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#a6dc8c] px-6 text-lg font-bold text-[var(--on-lime)] hover:bg-[#b9e6a3] active:scale-[.98] transition";
 const QUIET = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white/80 hover:bg-white/10";
 
 function Note({ title, text, href, label }: { title: string; text: string; href: string; label: string }) {
@@ -189,14 +190,15 @@ function Intro({ data, metric, onStart }: { data: Session; metric: boolean; onSt
   const minutes = Math.round(rows.reduce((n, i) => n + i.item.minutes, 0));
   return (
     <>
-      <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[#a6dc8c]">Ta séance du jour</p>
+      <div className="iam-cover"><p className="iam-kicker">Ta séance du jour</p>
       <h2 className="mt-1 font-display text-4xl font-bold leading-tight">{plural(rows.length, "exercice")}, environ {minutes} min</h2>
-      <ul className="mt-5 divide-y divide-white/10">
+      <span>{plural(rows.reduce((sum, row) => sum + row.item.sets, 0), "série")} au programme</span></div>
+      <ul className="iam-lineup mt-5 divide-y divide-white/10">
         {rows.map(({ item, last }) => (
-          <li key={item.id} className="py-3">
+          <li key={item.id} className="py-3"><div>
             <span className="flex items-baseline justify-between gap-3"><span className="font-semibold">{item.exercise.name}</span><span className="shrink-0 tabular-nums text-white/75">{doseText(item.exercise.measure, item.sets, item.amount)}</span></span>
             {last && <span className="block text-[13px] text-white/65">La dernière fois : {setsText(last.sets, item.exercise.measure, metric)}</span>}
-          </li>
+          </div></li>
         ))}
       </ul>
       <div className="mt-auto pt-6">
@@ -229,6 +231,22 @@ function Stepper({ label, value, onChange, step, unit, decimal }: { label: strin
   );
 }
 
+function SetMeter({ index, count }: { index: number; count: number }) {
+  const step = 100 / count;
+  return <svg className="iam-meter" viewBox="0 0 100 100" aria-hidden="true">
+    {Array.from({ length: count }, (_, i) => <circle key={i} cx="50" cy="50" r="43" pathLength="100"
+      fill="none" strokeWidth="6" stroke={i < index ? "#d2fc8f" : i === index ? "#ffffff" : "#ffffff30"}
+      transform={`rotate(${-90 + i * 360 / count} 50 50)`} strokeDasharray={`${step * .91} 100`} />)}
+    <text x="50" y="60" textAnchor="middle" fill="white" fontWeight="700" fontSize="30">{index+1}<tspan fontSize="17" fill="#cfddda">/{count}</tspan></text>
+  </svg>;
+}
+
+function effort(set: LoggedSet, item: SessionItem["item"], metric: boolean) {
+  const weight = set.weightKg && item.exercise.measure === "Reps" && item.exercise.equipment !== "None"
+    ? ` · ${showLoad(set.weightKg, metric).toLocaleString("fr-CA")} ${metric ? "kg" : "lb"}` : "";
+  return `${set.amount} ${unitOf(item.exercise.measure)}${weight}`;
+}
+
 function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: SessionState; metric: boolean; ring: () => void; change: Change; items: SessionItem[] }) {
   const { item, last } = x;
   const m = item.exercise.measure;
@@ -254,11 +272,19 @@ function SetScreen({ x, s, metric, ring, change, items }: { x: SessionItem; s: S
   }
   return (
     <>
-      <p className="text-center text-sm font-semibold text-[#a6dc8c]">Série {done.length + 1} sur {item.sets}</p>
-      <h2 className="mt-1 text-center font-display text-3xl font-bold leading-tight">{item.exercise.name}</h2>
+      <div className="iam-current">
+        <div><p className="iam-kicker">{MUSCLE_LABEL[item.exercise.muscle]} · {EQUIPMENT_LABEL[item.exercise.equipment]}</p>
+        <h2 className="font-display text-3xl font-bold leading-tight">{item.exercise.name}</h2>
+        <p className="iam-phase">Série {done.length + 1} sur {item.sets}{restOf(item) > 0 && <span> · Repos {clock(restOf(item))}</span>}</p></div>
+        <SetMeter index={done.length} count={item.sets} />
+      </div>
+      {withLoad && !!item.weightKg && <p className="mt-2 text-center">Cible du plan · <strong>{effort({ amount: item.amount, weightKg: item.weightKg }, item, metric)}</strong></p>}
       {item.note && <p className="mt-1.5 text-center text-white/75">{item.note}</p>}
       <p className="mt-2 text-center text-[15px] text-white/75">{last ? <>La dernière fois : <strong className="text-white">{setsText(last.sets, m, metric)}</strong> <span className="whitespace-nowrap">({shortDate(last.date)})</span></> : withLoad ? "Première fois. Prends le temps de trouver la bonne charge." : "Première fois. Vas-y à ton rythme."}</p>
 
+      {done.length > 0 && <details className="iam-history"><summary>Séries faites ({done.length}) <strong>{effort(done[done.length - 1], item, metric)}</strong></summary>
+        {done.map((set, i) => <p key={i}>Série {i + 1}<span>{effort(set, item, metric)}</span></p>)}
+      </details>}
       <div className="my-auto flex flex-col gap-3 py-5">
         {until !== null ? (
           <div className="text-center"><p role="timer" className="font-display text-8xl font-bold tabular-nums">{clock(seconds)}</p><p className="mt-1 text-white/70">Tiens bon!</p></div>
@@ -297,19 +323,23 @@ function Rest({ s, x, metric, ring, change, items }: { s: SessionState; x: Sessi
   const before = done === 0 ? s.closed.at(-1) : undefined;
   const record = before ? s.records[before] : undefined;
   const broke = record && items.find((i) => i.item.id === before);
+  const next = suggested(x, s.sets[x.item.id] ?? []);
+  const previous = done ? x : items.find(i => i.item.id === before);
+  const logged = previous && s.sets[previous.item.id]?.at(-1);
   const r = 108, c = 2 * Math.PI * r;
   return (
     <>
       <p className="text-center text-sm font-semibold uppercase tracking-[0.12em] text-[#a6dc8c]">Repos</p>
-      <div className="relative mx-auto my-auto grid h-64 w-64 place-items-center py-4">
-        <svg aria-hidden viewBox="0 0 240 240" className="absolute inset-0 -rotate-90"><circle cx="120" cy="120" r={r} fill="none" stroke="#fff" strokeOpacity=".12" strokeWidth="12" /><circle cx="120" cy="120" r={r} fill="none" stroke="#a6dc8c" strokeWidth="12" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, seconds / rest.seconds))} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" /></svg>
+      <div className="iam-rest relative mx-auto my-auto grid h-64 w-64 place-items-center py-4">
+        <svg aria-hidden viewBox="0 0 240 240" className="absolute inset-0 -rotate-90"><circle cx="120" cy="120" r={r} fill="none" stroke="#fff" strokeOpacity=".12" strokeWidth="12" /><circle cx="120" cy="120" r={r} fill="none" stroke="#d2fc8f" strokeWidth="12" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, seconds / rest.seconds))} className="transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none" /></svg>
         <p role="timer" aria-label="Temps de repos restant" className="font-display text-6xl font-bold tabular-nums">{clock(seconds)}</p>
       </div>
+      {previous && logged && <p className="iam-logged"><Ico d={ICONS.check} size={17}/> Série faite · {effort(logged, previous.item, metric)}</p>}
       {broke && <p role="status" className="mb-3 flex items-center gap-3 rounded-3xl bg-[#e9a23b] p-4 text-[var(--on-gold)]"><Ico d={TROPHY} size={26} className="shrink-0" /><span><strong className="block font-display text-lg leading-tight">Nouveau record!</strong>{broke.item.exercise.name} : {recordText(record, broke.item.exercise.measure, metric)}</span></p>}
-      <div className="rounded-3xl bg-white/[0.06] p-4">
-        <p className="text-[13px] font-semibold text-white/70">Ensuite</p>
+      <div className="iam-next rounded-3xl bg-white/[0.06] p-4">
+        <p className="iam-kicker">Ensuite</p>
         <p className="font-display text-xl font-bold">{x.item.exercise.name}</p>
-        <p className="text-white/75">Série {done + 1} sur {x.item.sets} · {doseText(x.item.exercise.measure, null, x.item.amount)}{x.item.exercise.measure === "Reps" ? " répétitions" : ""}</p>
+        <p className="text-white/75">Série {done + 1} sur {x.item.sets} · {effort(next, x.item, metric)}</p>
       </div>
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => change((st) => (st.rest ? { ...st, rest: { until: st.rest.until + 15_000, seconds: st.rest.seconds + 15 } } : st))} className="min-h-14 flex-1 rounded-full border border-white/25 font-bold hover:bg-white/10">+ 15 s</button>
