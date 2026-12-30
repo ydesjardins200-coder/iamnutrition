@@ -57,7 +57,7 @@ export interface Me {
   /** Features whose provider is switched off on the server (no key yet): hidden, never shown as a lock. */
   off?: string[];
 }
-export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "guided-session" | "exercise-progress" | "micronutrients";
+export type FeatureCode = "meal-photo" | "sentence" | "recipe-ideas" | "plan-templates" | "meal-plans" | "training-plans" | "training-programs" | "guided-session" | "exercise-progress" | "micronutrients" | "pro-plans";
 /** Can this member use the feature? Falls back to Premium when the API did not say. */
 export const can = (me: Pick<Me, "premium" | "features">, code: FeatureCode) => me.features?.[code] ?? me.premium;
 /** Is the feature switched on at all? A feature that is off is hidden for everyone: a lock would sell something that does not work. */
@@ -191,12 +191,14 @@ export interface QuestionnaireTemplate { kind: QuestionnaireKind; title: string;
 export interface Questionnaire { id: string; kind: QuestionnaireKind; answers: Record<string, string>; createdAt: string; updatedAt: string }
 export interface AccessRequest { id: string; name: string; email: string; practiceType: string; createdAt: string; grantedAt: string | null; hasAccount: boolean; emailConfirmed: boolean }
 
-export interface LinkStatus { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null }
+/** What a pro follows a client for: at least one. */
+export interface CareScope { nutrition: boolean; training: boolean }
+export interface LinkStatus extends CareScope { status: "none" | "pending" | "linked"; since: string | null; expiresAt: string | null; sharesJournal: boolean; sharesSessions: boolean }
 export interface InvitationCreated { link: string; expiresAt: string; emailed: boolean }
 export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: NutritionTargets | null; consumed: NutrientTotals; meals: MealDay[]; habits: Habits; weights: WeightPoint[]; streak: number }
-export interface InvitationInfo { proName: string; fileName: string; expiresAt: string }
-export interface MyPro { linkId: string; proName: string; since: string }
-export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string }
+export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string }
+export interface MyPro extends CareScope { linkId: string; proName: string; since: string; sharesJournal: boolean; sharesSessions: boolean }
+export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean }
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
@@ -305,7 +307,8 @@ export const proApi = {
   accessRequests: () => request<AccessRequest[]>("/admin/pro-access-requests"),
   grant: (requestId: string) => request<void>(`/admin/pro-access-requests/${requestId}/grant`, { method: "POST" }),
   plans: (clientId: string) => planApi(`/pro/clients/${clientId}/meal-plans`),
-  invite: (id: string) => request<InvitationCreated>(`/pro/clients/${id}/invitation`, { method: "POST" }),
+  invite: (id: string, scope: CareScope) => request<InvitationCreated>(`/pro/clients/${id}/invitation`, { method: "POST", body: json(scope) }),
+  setScope: (id: string, scope: CareScope) => request<void>(`/pro/clients/${id}/link`, { method: "PUT", body: json(scope) }),
   link: (id: string) => request<LinkStatus>(`/pro/clients/${id}/link`),
   unlink: (id: string) => request<void>(`/pro/clients/${id}/link`, { method: "DELETE" }),
   appData: (id: string, date: string) => request<ClientAppData>(`/pro/clients/${id}/app?date=${date}`),
@@ -504,9 +507,10 @@ export const myFoodsApi = {
 /** Client side of the pro link. */
 export const linkApi = {
   invitation: (code: string) => request<InvitationInfo>(`/invitations/${encodeURIComponent(code)}`),
-  accept: (code: string) => request<void>(`/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: json({ consent: true }) }),
+  accept: (code: string, share: { shareJournal: boolean; shareSessions: boolean }) => request<void>(`/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: json(share) }),
   decline: (code: string) => request<void>(`/invitations/${encodeURIComponent(code)}/decline`, { method: "POST" }),
   pros: () => request<MyPro[]>("/account/pros"),
+  share: (linkId: string, share: { journal: boolean; sessions: boolean }) => request<void>(`/account/pros/${linkId}`, { method: "PUT", body: json(share) }),
   revoke: (linkId: string) => request<void>(`/account/pros/${linkId}`, { method: "DELETE" }),
   sharedPlans: () => request<SharedPlanSummary[]>("/shared/plans"),
   sharedSupplements: () => request<SharedSupplement[]>("/shared/supplements"),

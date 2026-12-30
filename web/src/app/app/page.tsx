@@ -8,6 +8,7 @@ import { FirstWeekCard, useFirstWeek } from "@/components/app/FirstWeek";
 import { InstallCard } from "@/components/app/InstallCard";
 import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
+import { ProPlanCard } from "@/components/app/ProPlans";
 import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -111,6 +112,8 @@ export default function TodayPage() {
       {t?.lowKcalAlert && (
         <p className="mb-5 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">Ta cible est basse. Avant de suivre un apport aussi bas, parles-en à un professionnel de la santé.</p>
       )}
+
+      <ProPlanCard dismissible />
 
       {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
 
@@ -218,7 +221,7 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
       <div className="iam-workout-photo">
         <span><Ico d={DUMBBELL} size={17}/> {move.done ? "En cours" : "À faire"}</span>
         <h2>{!move.done && training.planName && <span className="sr-only">Ta séance du jour · </span>}{training.planName || "Ta séance du jour"}</h2>
-        <p>{move.done} sur {move.planned} exercice{move.planned > 1 ? "s" : ""}</p>
+        <p>{move.done} sur {move.planned} exercice{move.planned > 1 ? "s" : ""}{training.proName ? ` · par ${training.proName}` : ""}</p>
       </div>
       <ul>
         {shown.map((x,i) => <li key={x.item.id}>
@@ -240,7 +243,7 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
           <Ico d={move.state === "done" ? ICONS.check : DUMBBELL} size={21} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="break-words text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}</p>
+          <p className="break-words text-[12px] font-bold uppercase tracking-[0.12em] text-spruce/60">Entraînement{training.planName ? ` · ${training.planName}` : ""}{training.proName ? ` · par ${training.proName}` : ""}</p>
           <h2 className="mt-0.5 font-display text-xl font-bold leading-tight">{title}</h2>
           {move.state === "done" && <p className="mt-1 text-sm text-spruce/70">{move.minutes} min · environ {nf0.format(move.kcal)} kcal dépensées</p>}
           {move.state === "rest" && <p className="mt-1 text-sm text-spruce/70">Rien de prévu à ton plan aujourd&apos;hui. Le repos fait partie de l&apos;entraînement.</p>}

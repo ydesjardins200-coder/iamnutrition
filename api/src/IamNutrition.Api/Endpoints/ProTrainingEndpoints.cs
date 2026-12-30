@@ -28,7 +28,7 @@ public static class ProTrainingEndpoints
     public sealed record DayRow(DateOnly Date, List<DoneExercise> Exercises);
     /// <summary>The first and the latest best set of an exercise, over everything the client noted.</summary>
     public sealed record ExerciseRow(int Id, string Name, ExerciseMeasure Measure, LoggedSet First, LoggedSet Latest, int Days, DateOnly LastOn);
-    public sealed record ClientTraining(UnitSystem UnitSystem, List<WeekRow> Weeks, List<DayRow> Days, List<ExerciseRow> Exercises);
+    public sealed record ClientTraining(List<WeekRow> Weeks, List<DayRow> Days, List<ExerciseRow> Exercises);
 
     /// <summary>What anyone sees of a plan prepared for them, Premium or not: that it is there, by whom, and its size.</summary>
     /// <param name="Days">The training days: 0 = Monday … 6 = Sunday.</param>
@@ -145,7 +145,7 @@ public static class ProTrainingEndpoints
                 var ex = x.First().Exercise!;
                 return new ExerciseRow(ex.Id, ex.Name, ex.Measure, per[0].Best, per[^1].Best, per.Count, per[^1].Date);
             }).OrderByDescending(x => x.LastOn).ThenByDescending(x => x.Days).ThenBy(x => x.Name).Take(30).ToList();
-            return Results.Ok(new ClientTraining(own.UnitSystem, weeks, days, exercises));
+            return Results.Ok(new ClientTraining(weeks, days, exercises));
         });
     }
 

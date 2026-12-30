@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { EmptyState, ErrorNote, ICONS, Ico, PageHead, Sheet, Skeleton, Spinner, Toast, nf0, useActiveInView } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { ProPlanCard, TRAINING_HREF } from "@/components/app/ProPlans";
 import { LockLink } from "@/components/app/PremiumPrompts";
 import { ExerciseProgress } from "@/components/training/ExerciseProgress";
 import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
@@ -16,7 +17,7 @@ import { kgToLb } from "@/lib/format";
 import { upgradeHref } from "@/lib/carry";
 import { savedSession, sendLeftovers } from "@/lib/session";
 import {
-  EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, trainingApi,
+  EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, loadText, trainingApi,
   type ExerciseInfo, type ExerciseKind, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
 } from "@/lib/training";
 
@@ -81,6 +82,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
 
   const planned = day?.planned ?? [];
   const left = planned.filter((p) => !p.entryId).length;
+  const planHref = day?.planId ? (day.proName ? TRAINING_HREF(day.planId) : `/app/entrainement/plans/${day.planId}`) : "";
   return (
     <div className="flex flex-col gap-4">
       <div className="app-rise flex items-center justify-between gap-2 rounded-full bg-white p-1 ring-1 ring-spruce/[0.06]">
@@ -89,6 +91,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
         <button type="button" aria-label="Jour suivant" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} className="grid h-11 w-11 place-items-center rounded-full hover:bg-spruce/5 disabled:opacity-30"><Ico d={ICONS.chevR} /></button>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
+      <ProPlanCard />
       {!day ? <Skeleton className="h-64 rounded-[28px]" /> : (
         <>
           <section aria-label="Résumé de la journée" className="app-rise grid grid-cols-2 gap-3">
@@ -107,7 +110,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
             <section aria-labelledby="seance" className="app-rise rounded-[28px] bg-white p-5 ring-1 ring-spruce/[0.05]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d4f7a]">Séance prévue · {day.planName}</p>
+                  <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d4f7a]">Séance prévue · {day.planName}{day.proName ? ` · par ${day.proName}` : ""}</p>
                   <h2 id="seance" className="font-display text-xl font-bold">{left === 0 ? "Séance terminée. Bravo!" : `${planned.length - left} sur ${planned.length} fait${planned.length - left > 1 ? "s" : ""}`}</h2>
                 </div>
                 {left > 0 && <button type="button" onClick={() => act(trainingApi.sessionDone(date), "Séance notée")} className={date === today ? "btn-ghost min-h-11 border-spruce/15 bg-white" : "btn-primary min-h-11 !bg-[#1d4f7a] hover:!bg-spruce"}><Ico d={ICONS.check} size={18} />Tout est fait</button>}
@@ -127,17 +130,17 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                     </button>
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-tight">{item.exercise.name}</span>
-                      <span className="block text-[13px] text-spruce/60">{doseText(item.exercise.measure, item.sets, item.amount)}{item.note ? ` · ${item.note}` : ""}</span>
+                      <span className="block text-[13px] text-spruce/60">{doseText(item.exercise.measure, item.sets, item.amount)}{item.weightKg ? ` à ${loadText(item.weightKg, unit)}` : ""}{item.note ? ` · ${item.note}` : ""}</span>
                     </span>
                     {item.kcal != null && <span className="shrink-0 text-[13px] font-semibold text-spruce/70">≈ {nf0.format(item.kcal)} kcal</span>}
                   </li>
                 ))}
               </ul>
-              <Link href={`/app/entrainement/plans/${day.planId}`} className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#1d4f7a]">Voir mon plan<Ico d={ICONS.chevR} size={16} /></Link>
+              <Link href={planHref} className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#1d4f7a]">Voir mon plan<Ico d={ICONS.chevR} size={16} /></Link>
             </section>
           ) : day.planId ? (
             <p className="app-rise rounded-2xl bg-white px-4 py-4 text-sm text-spruce/70 ring-1 ring-spruce/[0.06]">
-              Jour de repos dans <Link href={`/app/entrainement/plans/${day.planId}`} className="font-semibold text-[#1d4f7a] underline">{day.planName}</Link>. Tu peux quand même noter une activité.
+              Jour de repos dans <Link href={planHref} className="font-semibold text-[#1d4f7a] underline">{day.planName}</Link>. Tu peux quand même noter une activité.
             </p>
           ) : (
             <section className="app-rise grid gap-3 sm:grid-cols-2">

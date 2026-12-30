@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { ErrorNote, ICONS, Ico, Sheet, nf0 } from "@/components/app/ui";
-import { ApiError } from "@/lib/api";
+import { ApiError, type UnitSystem } from "@/lib/api";
 import {
-  DAY_LONG, DAY_SHORT, doseText, type ExerciseInfo, type WorkoutItem, type WorkoutPlan, type WorkoutPlanApi,
+  DAY_LONG, DAY_SHORT, doseText, loadKg, loadText, type ExerciseInfo, type WorkoutItem, type WorkoutPlan, type WorkoutPlanApi,
 } from "@/lib/training";
 import { ExerciseDetails, ExercisePicker, KIND_TONE, DUMBBELL } from "./ExercisePicker";
 
@@ -12,10 +12,10 @@ const unitOf = (e: ExerciseInfo) => (e.measure === "Seconds" ? "s" : e.measure =
 
 /**
  * A training week, day by day (Monday first). Editable (my plans, admin programs) or read-only (a program's preview).
- * Changes are saved as you go; the API answers with the whole plan.
+ * Changes are saved as you go; the API answers with the whole plan. loads = also ask for a load, in this unit (a pro's plan).
  */
-export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initialDay }: {
-  plan: WorkoutPlan; setPlan?: (p: WorkoutPlan) => void; rows?: WorkoutPlanApi; readOnly?: boolean; initialDay?: number;
+export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initialDay, loads, unit = "Imperial" }: {
+  plan: WorkoutPlan; setPlan?: (p: WorkoutPlan) => void; rows?: WorkoutPlanApi; readOnly?: boolean; initialDay?: number; loads?: UnitSystem; unit?: UnitSystem;
 }) {
   const firstDay = plan.days.find((d) => d.items.length)?.dayIndex ?? 0;
   const [day, setDay] = useState(initialDay ?? firstDay);
@@ -67,7 +67,7 @@ export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initi
                 <div className="min-w-0 flex-1">
                   <button type="button" onClick={() => setDetail(i.exercise)} className="text-left font-semibold leading-tight underline-offset-2 hover:underline">{i.exercise.name}</button>
                   <p className="text-[13px] text-spruce/60">
-                    {doseText(i.exercise.measure, i.sets, i.amount)}{i.restSeconds ? ` · repos ${i.restSeconds} s` : ""}{i.kcal != null ? ` · ≈ ${nf0.format(i.kcal)} kcal` : ""}
+                    {doseText(i.exercise.measure, i.sets, i.amount)}{i.weightKg ? ` à ${loadText(i.weightKg, loads ?? unit)}` : ""}{i.restSeconds ? ` · repos ${i.restSeconds} s` : ""}{i.kcal != null ? ` · ≈ ${nf0.format(i.kcal)} kcal` : ""}
                   </p>
                   {i.note && readOnly && <p className="mt-1 text-[13px] italic text-spruce/70">{i.note}</p>}
                 </div>
@@ -82,7 +82,7 @@ export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initi
                   </div>
                 )}
               </div>
-              {!readOnly && rows && <ItemFields key={`${i.id}-${i.sets}-${i.amount}-${i.restSeconds}-${i.note}`} item={i} onSave={(u) => run(rows.updateItem(plan.id, i.id, u))} />}
+              {!readOnly && rows && <ItemFields key={`${i.id}-${i.sets}-${i.amount}-${i.restSeconds}-${i.weightKg}-${i.note}`} item={i} loads={loads} onSave={(u) => run(rows.updateItem(plan.id, i.id, u))} />}
             </li>
           ))}
         </ol>
@@ -105,31 +105,41 @@ export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initi
   );
 }
 
-/** Sets, amount per set, rest and a note; saved when a field is left. */
-function ItemFields({ item, onSave }: { item: WorkoutItem; onSave: (u: { sets?: number; amount?: number; restSeconds?: number; note?: string }) => void }) {
+/** Sets, amount per set, rest, a load if asked, and a note; saved when a field is left. */
+function ItemFields({ item, loads, onSave }: { item: WorkoutItem; loads?: UnitSystem; onSave: (u: { sets?: number; amount?: number; restSeconds?: number; note?: string; weightKg?: number }) => void }) {
   const [sets, setSets] = useState(String(item.sets));
   const [amount, setAmount] = useState(String(item.amount));
   const [rest, setRest] = useState(item.restSeconds == null ? "" : String(item.restSeconds));
   const [note, setNote] = useState(item.note ?? "");
+  const shownLoad = loads && item.weightKg ? loadText(item.weightKg, loads).split(" ")[0] : "";
+  const [load, setLoad] = useState(shownLoad);
   const num = (s: string) => (s.trim() === "" ? undefined : Number(s));
   const commit = () => {
-    const u = { sets: num(sets), amount: num(amount), restSeconds: num(rest) ?? 0, note };
-    if (u.sets === item.sets && u.amount === item.amount && (u.restSeconds ?? 0) === (item.restSeconds ?? 0) && note === (item.note ?? "")) return;
+    // An empty load means none (0). Untouched, it is not sent: the rounding shown must not become the value.
+    const w = !loads || load === shownLoad ? undefined : load.trim() ? loadKg(Number(load.replace(",", ".")), loads) : 0;
+    const u = { sets: num(sets), amount: num(amount), restSeconds: num(rest) ?? 0, note, ...(w === undefined || Number.isNaN(w) ? {} : { weightKg: w }) };
+    if (u.weightKg === undefined && u.sets === item.sets && u.amount === item.amount && (u.restSeconds ?? 0) === (item.restSeconds ?? 0) && note === (item.note ?? "")) return;
     onSave(u);
   };
   const minutes = item.exercise.measure === "Minutes";
+  const withLoad = !!loads && !minutes;
   return (
-    <div className="mt-3 grid grid-cols-3 gap-2 [&_input]:min-w-0 [&_input]:px-2.5 [&_input]:py-2 [&_input]:text-center">
+    <div className={`mt-3 grid gap-2 ${withLoad ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} [&_input]:min-w-0 [&_input]:px-2.5 [&_input]:py-2 [&_input]:text-center`}>
       <label className="field"><span className="text-[12px]">Séries</span>
         <input inputMode="numeric" value={sets} onChange={(e) => setSets(e.target.value.replace(/\D/g, ""))} onBlur={commit} className="input" />
       </label>
       <label className="field"><span className="text-[12px]">{minutes ? "Minutes" : item.exercise.measure === "Seconds" ? "Secondes" : "Répétitions"}</span>
         <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} onBlur={commit} className="input" />
       </label>
+      {withLoad && (
+        <label className="field"><span className="text-[12px]">Charge ({loads === "Metric" ? "kg" : "lb"})</span>
+          <input inputMode="decimal" value={load} placeholder="—" onChange={(e) => setLoad(e.target.value.replace(/[^\d.,]/g, ""))} onBlur={commit} className="input" />
+        </label>
+      )}
       <label className="field"><span className="text-[12px]">Repos (s)</span>
         <input inputMode="numeric" value={rest} placeholder={minutes ? "—" : "60"} onChange={(e) => setRest(e.target.value.replace(/\D/g, ""))} onBlur={commit} className="input" />
       </label>
-      <label className="field col-span-3"><span className="sr-only">Note pour {item.exercise.name}</span>
+      <label className="field col-span-full"><span className="sr-only">Note pour {item.exercise.name}</span>
         <input value={note} maxLength={200} placeholder={`Note (ex. ${unitOf(item.exercise) === "rép." ? "tempo lent" : "rythme confortable"})`} onChange={(e) => setNote(e.target.value)} onBlur={commit} className="input !text-left" />
       </label>
     </div>

@@ -1,0 +1,117 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { ADMIN, PASSWORD, expectNoOverflow, makePremium, member, sql, uniqueEmail } from "./helpers";
+
+/** A pro account, signed in on its own browser context. */
+async function proPage(browser: Browser): Promise<Page> {
+  const email = uniqueEmail("pro-ex");
+  const admin = await browser.newContext();
+  expect((await admin.request.post("/api/auth/login?useCookies=true", { data: ADMIN })).ok()).toBeTruthy();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  expect((await ctx.request.post("/api/auth/register", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  sql(`update "AspNetUsers" set "EmailConfirmed" = true where "Email" = '${email}'`); // roles only go to confirmed emails
+  expect((await admin.request.post(`/api/admin/users/${email}/roles`, { data: { role: "pro" } })).ok()).toBeTruthy();
+  expect((await ctx.request.post("/api/auth/login?useCookies=true", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  await admin.close();
+  return ctx.newPage();
+}
+
+const file = async (pro: Page) => (await (await pro.request.post("/api/pro/clients", {
+  data: { firstName: "Sophie", lastName: "Martin", birthDate: "1998-04-04", sex: "F", heightCm: 165, weightKg: 70, activityLevel: "Active", goal: "Lose" },
+})).json()).id as string;
+
+test("volet Exercice : inviter, prescrire, suivre, et la cliente choisit ce qu'elle partage", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const pro = await proPage(browser);
+  const id = await file(pro);
+
+  // The pro follows Sophie for both, and writes her week.
+  await pro.goto(`/pro/clients/${id}`);
+  const scope = pro.getByRole("group", { name: "Tu le suis pour quoi?" });
+  await expect(scope.getByRole("button", { name: /Les deux/ })).toHaveAttribute("aria-pressed", "true");
+  await pro.getByRole("button", { name: "Inviter le client" }).click();
+  const invite = await pro.getByLabel("Lien d'invitation").inputValue();
+  await pro.getByRole("navigation", { name: "Dossier" }).getByRole("button", { name: "Exercice" }).click();
+  await pro.getByRole("button", { name: "Monter sa semaine" }).click();
+  await pro.getByRole("button", { name: /Semaine vide/ }).click();
+  await expect(pro.getByText("Brouillon : Sophie ne le voit pas encore.")).toBeVisible();
+  // The week opens on Monday; the plan needs something on today's weekday for the rest of the test.
+  const today = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"][(new Date(new Date().toLocaleString("en-US", { timeZone: "America/Toronto" })).getDay() + 6) % 7];
+  await pro.getByRole("tab", { name: new RegExp(`^${today}`) }).click();
+  await pro.getByRole("button", { name: "Ajouter un exercice" }).click();
+  const picker = pro.getByRole("dialog");
+  await picker.getByRole("searchbox").fill("squat gobelet");
+  await picker.getByRole("button", { name: /Squat gobelet/ }).first().click();
+  const load = pro.getByLabel("Charge (lb)");
+  await load.fill("35");
+  await load.blur();
+  await expect(pro.getByText(/3 × 10 à 35 lb/)).toBeVisible();
+  await pro.getByLabel("Ton mot pour Sophie").fill("On commence doucement.");
+  await pro.getByLabel("Ton mot pour Sophie").blur();
+  await pro.getByRole("button", { name: "Envoyer à Sophie" }).click();
+  await expect(pro.getByRole("status")).toContainText("dès que son compte sera lié");
+
+  // Sophie: nothing is ticked in advance; she shares nothing for now.
+  const email = await member(page.request, "cliente", { firstName: "Sophie", unitSystem: "Imperial" });
+  await page.goto(new URL(invite).pathname + new URL(invite).search);
+  await expect(page.getByRole("checkbox", { name: /Mes séances/ })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Mon journal et mes pesées/ })).not.toBeChecked();
+  await expect(page.getByText("Tu reçois ses plans, sans rien partager.")).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: "Accepter et lier mon compte" }).click();
+  await expect(page.getByRole("heading", { name: "Ton compte est lié" })).toBeVisible();
+
+  // Free: her plan is ready, with the pro's word, and following it is Premium.
+  await page.goto("/app");
+  const card = page.getByRole("region", { name: "Plan de ton professionnel" });
+  await expect(card.getByText("1 jour par semaine · 1 exercice")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Le suivre avec Premium" })).toHaveAttribute("href", /pour=plan-pro/);
+  await page.goto("/app/entrainement/partage");
+  await expect(page.getByText("On commence doucement.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Voir les forfaits" })).toBeVisible();
+  await expect(page.getByText("Squat gobelet")).toHaveCount(0);
+  await expectNoOverflow(page);
+
+  // Premium: she follows it, and it is her session of the day.
+  makePremium(email);
+  await page.goto("/app/entrainement/partage");
+  await page.getByRole("button", { name: "Suivre ce plan" }).click();
+  await expect(page.getByRole("button", { name: "Suivi dans ma journée" })).toBeVisible();
+  await page.goto("/app/entrainement");
+  await expect(page.getByRole("region", { name: "Plan de ton professionnel" })).toHaveCount(0);
+  await expect(page.getByText(/3 × 10 à 35 lb/)).toBeVisible();
+  await page.getByRole("button", { name: "Fait : Squat gobelet" }).click();
+  await expect(page.getByRole("heading", { name: "Séance terminée. Bravo!" })).toBeVisible();
+
+  // The pro sees none of it until she says so, from her account.
+  await pro.goto(`/pro/clients/${id}?onglet=seances`);
+  await expect(pro.getByText("Sophie ne partage pas ses séances")).toBeVisible();
+  await page.goto("/app/compte");
+  const share = page.getByRole("switch", { name: "Partager : Mes séances" });
+  await expect(share).toHaveAttribute("aria-checked", "false");
+  const saved = page.waitForResponse((r) => r.url().includes("/api/account/pros/") && r.request().method() === "PUT");
+  await share.click();
+  expect((await saved).ok()).toBeTruthy();
+  await pro.reload();
+  await expect(pro.getByRole("heading", { name: "1 jour sur 1 prévus" })).toBeVisible();
+  await expect(pro.getByRole("row", { name: /Squat gobelet/ })).toContainText("35 lb × 10");
+  await pro.goto(`/pro/clients/${id}?onglet=journal`);
+  await expect(pro.getByText("Ton client ne partage pas son journal.")).toBeVisible();
+  await pro.context().close();
+});
+
+test("dossier du client sur téléphone : le volet Exercice tient dans l'écran, et les anciens liens ouvrent la bonne vue", async ({ browser }) => {
+  const pro = await proPage(browser);
+  await pro.setViewportSize({ width: 390, height: 844 });
+  const id = await file(pro);
+  await pro.request.post(`/api/pro/clients/${id}/training-plans`, { data: { name: "Reprise" } });
+  await pro.goto(`/pro/clients/${id}?onglet=exercice`);
+  await expect(pro.getByLabel("Nom du plan")).toHaveValue("Reprise");
+  await expect(pro.getByText("Sophie n'a pas lié son compte", { exact: false })).toBeVisible();
+  await expectNoOverflow(pro);
+  for (const [k, on] of [["plans", "Nutrition"], ["journal", "Nutrition"], ["suivi", "Suivi"]]) {
+    await pro.goto(`/pro/clients/${id}?onglet=${k}`);
+    await expect(pro.getByRole("navigation", { name: "Dossier" }).getByRole("button", { name: on })).toHaveAttribute("aria-current", "page");
+    await expectNoOverflow(pro);
+  }
+  await pro.context().close();
+});

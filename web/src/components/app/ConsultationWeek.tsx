@@ -35,7 +35,7 @@ export function ConsultationWeek() {
   return (
     <section aria-label="Préparer ma consultation" className="my-5 rounded-3xl bg-spruce p-5 text-white">
       <h2 className="font-display text-xl font-bold">Mes repas et mes entraînements</h2>
-      <p className="mt-1 text-sm text-white/85">Montre ton bilan à ton pro en consultation. Tes séances ne lui sont pas envoyées.</p>
+      <p className="mt-1 text-sm text-white/85">Montre ton bilan à ton pro en consultation. Ce qu&apos;il voit à distance se règle dans Compte.</p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button type="button" className="min-h-11 rounded-full bg-[#a6dc8c] px-4 font-bold text-spruce" aria-expanded={open}
           disabled={result === "loading"} onClick={() => open ? setResult(null) : show()}>
