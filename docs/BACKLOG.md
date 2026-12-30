@@ -49,6 +49,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
+| B-47 | Aperçu membre des plans types et programmes | ChatGPT | En cours | Éditeurs existants |
 | B-46 | Tour complet du portail pro, vide et rempli, ordinateur et téléphone, puis corrections | Claude | Fait | 34 pages sur deux écrans. Corrigé : pesées du soir datées du lendemain (aussi chez les membres), nouveau client « à relancer » dès le premier jour, menu du téléphone sans noms, pas de déconnexion sur téléphone, onglet actif caché. |
 | B-45 | Admin : changer la photo d'un exercice et la couverture d'un programme | Claude | Fait | Admin › Entraînement. Le rôle « Contenu » (Dom) peut le faire. Un exercice renommé garde sa photo. |
 | B-44 | Moins de minutes GitHub : ne pas retester `main` quand la PR fusionnée a déjà passé les mêmes fichiers, arrêter un test dépassé | Claude | Fait | Demandé par Yan le 29 décembre. 2 990 minutes sur 3 000 en décembre, dont le tiers sur `main`. |
