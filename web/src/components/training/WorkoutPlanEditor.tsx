@@ -1,12 +1,14 @@
 "use client";
 
+import { Movement } from "@/components/training/TrainingVisual";
+
 import { useState } from "react";
 import { ErrorNote, ICONS, Ico, Sheet, nf0 } from "@/components/app/ui";
 import { ApiError, type UnitSystem } from "@/lib/api";
 import {
   DAY_LONG, DAY_SHORT, doseText, loadKg, loadText, type ExerciseInfo, type WorkoutItem, type WorkoutPlan, type WorkoutPlanApi,
 } from "@/lib/training";
-import { ExerciseDetails, ExercisePicker, KIND_TONE, DUMBBELL } from "./ExercisePicker";
+import { ExerciseDetails, ExercisePicker } from "./ExercisePicker";
 
 const unitOf = (e: ExerciseInfo) => (e.measure === "Seconds" ? "s" : e.measure === "Minutes" ? "min" : "rép.");
 
@@ -63,7 +65,7 @@ export function WorkoutPlanEditor({ plan, setPlan, rows, readOnly = false, initi
           {current.items.map((i, idx) => (
             <li key={i.id} className="rounded-2xl bg-white p-3 ring-1 ring-spruce/[0.06]">
               <div className="flex items-start gap-3">
-                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${KIND_TONE[i.exercise.kind]}`}><Ico d={i.exercise.kind === "Cardio" ? ICONS.activity : DUMBBELL} size={18} /></span>
+                <Movement exercise={i.exercise} />
                 <div className="min-w-0 flex-1">
                   <button type="button" onClick={() => setDetail(i.exercise)} className="text-left font-semibold leading-tight underline-offset-2 hover:underline">{i.exercise.name}</button>
                   <p className="text-[13px] text-spruce/60">

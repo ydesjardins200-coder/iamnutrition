@@ -1,5 +1,7 @@
 "use client";
 
+import { Movement, PlanCover } from "@/components/training/TrainingVisual";
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -9,7 +11,7 @@ import { useMe } from "@/components/MeProvider";
 import { ProPlanCard, TRAINING_HREF } from "@/components/app/ProPlans";
 import { LockLink } from "@/components/app/PremiumPrompts";
 import { ExerciseProgress } from "@/components/training/ExerciseProgress";
-import { DUMBBELL, ExerciseDetails, ExercisePicker, KIND_TONE } from "@/components/training/ExercisePicker";
+import { ExerciseDetails, ExercisePicker } from "@/components/training/ExercisePicker";
 import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
@@ -128,6 +130,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                       className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${entryId ? "bg-[#2f6ea3] text-white" : "border-2 border-[#a9c3da] bg-white text-transparent"}`}>
                       <Ico d={ICONS.check} size={20} />
                     </button>
+                    <Movement exercise={item.exercise} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-tight">{item.exercise.name}</span>
                       <span className="block text-[13px] text-spruce/60">{doseText(item.exercise.measure, item.sets, item.amount)}{item.weightKg ? ` à ${loadText(item.weightKg, unit)}` : ""}{item.note ? ` · ${item.note}` : ""}</span>
@@ -170,7 +173,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                   <li key={e.id}>
                     <button type="button" onClick={() => setDraft({ exercise: e.exercise, entry: e })}
                       className="app-press flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-spruce/[0.06]">
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${KIND_TONE[e.exercise.kind]}`}><Ico d={e.exercise.kind === "Cardio" ? ICONS.activity : DUMBBELL} size={18} /></span>
+                      <Movement exercise={e.exercise} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold leading-tight">{e.exercise.name}</span>
                         <span className="block text-[13px] text-spruce/60">
@@ -293,6 +296,7 @@ function MyPlans() {
             {plans.map((p) => (
               <li key={p.id}>
                 <Link href={`/app/entrainement/plans/${p.id}`} className="app-press flex h-full flex-col rounded-[24px] bg-white p-5 ring-1 ring-spruce/[0.06] hover:ring-[#1d4f7a]/40">
+                  <PlanCover plan={p} inset />
                   <span className="flex items-start justify-between gap-2">
                     <span className="font-display text-lg font-bold leading-tight">{p.name}</span>
                     {p.followed && <span className="shrink-0 rounded-full bg-[#e3f0fa] px-2.5 py-0.5 text-[12px] font-bold text-[#1d4f7a]">Suivi</span>}
@@ -328,6 +332,7 @@ function Programs() {
       {list.map((p) => (
         <li key={p.id}>
           <Link href={`/app/entrainement/programmes/${p.id}`} className={`app-press flex h-full flex-col rounded-[24px] bg-gradient-to-br p-5 ring-1 ring-spruce/[0.05] ${GOAL_TONE[p.goal] ?? ""}`}>
+                  <PlanCover plan={p} inset />
             <span className="flex flex-wrap gap-1.5 text-[12px] font-bold">
               <span className="rounded-full bg-white/80 px-2.5 py-0.5">{GOAL_LABEL[p.goal]}</span>
               <span className="rounded-full bg-white/80 px-2.5 py-0.5">{LEVEL_LABEL[p.level]}</span>
@@ -353,8 +358,9 @@ function Library() {
   const [list, setList] = useState<ExerciseInfo[] | null>(null);
   const [detail, setDetail] = useState<ExerciseInfo | null>(null);
   useEffect(() => {
-    const t = setTimeout(() => { trainingApi.exercises({ q: q.trim() || undefined, kind: kind || undefined }).then(setList).catch(() => setList([])); }, q ? 200 : 0);
-    return () => clearTimeout(t);
+    let live = true;
+    const t = setTimeout(() => { trainingApi.exercises({ q: q.trim() || undefined, kind: kind || undefined }).then(rows => { if (live) setList(rows); }).catch(() => { if (live) setList([]); }); }, q ? 200 : 0);
+    return () => { live = false; clearTimeout(t); };
   }, [q, kind]);
   return (
     <div>
@@ -369,15 +375,15 @@ function Library() {
             className={`min-h-10 rounded-full px-4 text-[13px] font-semibold ${kind === k ? "bg-spruce text-white" : "bg-white text-spruce ring-1 ring-spruce/10"}`}>{k ? KIND_LABEL[k] : "Tout"}</button>
         ))}
       </div>
-      {!list ? <Spinner /> : (
-        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+      {!list ? <Spinner /> : !list.length ? <p className="mt-5" role="status">Aucun exercice trouvé. Essaie un autre nom ou filtre.</p> : (
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {list.map((e) => (
             <li key={e.id}>
-              <button type="button" onClick={() => setDetail(e)} className="app-press flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-spruce/[0.06]">
-                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${KIND_TONE[e.kind]}`}><Ico d={e.kind === "Cardio" ? ICONS.activity : DUMBBELL} size={18} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold leading-tight">{e.name}</span>
-                  <span className="block text-[13px] text-spruce/60">{MUSCLE_LABEL[e.muscle]} · {EQUIPMENT_LABEL[e.equipment]}</span>
+              <button type="button" onClick={() => setDetail(e)} className="app-press flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-white text-left shadow-sm ring-1 ring-spruce/[0.06] hover:ring-leaf-dark">
+                <Movement exercise={e} size="card" />
+                <span className="w-full p-3 [overflow-wrap:anywhere]">
+                  <span className="block text-[15px] font-bold leading-tight">{e.name}</span>
+                  <span className="mt-1 block text-[12px] text-spruce/60">{MUSCLE_LABEL[e.muscle]} · {EQUIPMENT_LABEL[e.equipment]}</span>
                 </span>
               </button>
             </li>

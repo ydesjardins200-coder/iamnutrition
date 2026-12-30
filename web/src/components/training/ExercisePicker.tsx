@@ -1,5 +1,7 @@
 "use client";
 
+import { Movement } from "@/components/training/TrainingVisual";
+
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, Sheet, Spinner } from "@/components/app/ui";
 import {
@@ -65,7 +67,7 @@ export function ExercisePicker({ open, onClose, onPick, title = "Ajouter un exer
               <li key={e.id}>
                 <button type="button" onClick={() => onPick(e)}
                   className="app-press flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-spruce/[0.06] hover:ring-leaf/40">
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${KIND_TONE[e.kind]}`}><Ico d={e.kind === "Cardio" ? ICONS.activity : e.kind === "Mobility" ? ICONS.heart : DUMBBELL} size={19} /></span>
+                  <Movement exercise={e} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold leading-tight">{e.name}</span>
                     <span className="block text-[13px] text-spruce/60">{MUSCLE_LABEL[e.muscle]} · {EQUIPMENT_LABEL[e.equipment]} · {LEVEL_LABEL[e.level]}</span>
@@ -87,6 +89,7 @@ export const DUMBBELL = "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12";
 export function ExerciseDetails({ exercise }: { exercise: ExerciseInfo }) {
   return (
     <div>
+      <Movement exercise={exercise} size="detail" />
       <div className="flex flex-wrap gap-1.5 text-[12.5px] font-semibold">
         <span className={`rounded-full px-2.5 py-1 ${KIND_TONE[exercise.kind]}`}>{KIND_LABEL[exercise.kind]}</span>
         <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-spruce/10">{MUSCLE_LABEL[exercise.muscle]}</span>

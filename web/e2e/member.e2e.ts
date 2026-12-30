@@ -676,3 +676,23 @@ test("aujourd'hui : nutrition et entraînement ensemble, la série compte une jo
   await session.getByRole("link", { name: "Commencer ma séance" }).click();
   await expect(page).toHaveURL(/\/app\/entrainement/);
 });
+
+test("bibliothèque d'exercices : une image par mouvement, et une image de secours si celle de l'admin est brisée", async ({ page }) => {
+  await member(page.request, "images");
+  await page.route("**/images-brisees/**", (r) => r.fulfill({ status: 404 }));
+  await page.route("**/api/training/exercises*", async (r) => {
+    const rows = await (await r.fetch()).json();
+    await r.fulfill({ json: rows.map((e: { name: string }) => (e.name === "Planche" ? { ...e, imageUrl: "/images-brisees/planche.webp" } : e)) });
+  });
+  await page.goto("/app/entrainement?vue=exercices");
+  const picture = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) }).first().locator("img");
+  const drawn = (name: string) => picture(name).evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0);
+  for (const name of ["Squat gobelet", "Planche", "Vélo intense"]) {
+    await picture(name).scrollIntoViewIfNeeded();
+    await expect.poll(() => drawn(name)).toBe(true);
+  }
+  await expect(picture("Planche")).toHaveAttribute("src", /\/training\/move-25\.webp/);
+  await expectNoOverflow(page);
+  await page.getByRole("button", { name: /^Squat gobelet/ }).click();
+  await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+});
