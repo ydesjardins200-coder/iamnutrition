@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/MeProvider";
 import { ErrorNote, ICONS, Ico, Sheet, Spinner } from "@/components/app/ui";
 import { Preview, type Draft } from "@/components/admin/CreatorPreview";
@@ -12,11 +12,12 @@ import { ApiError, json, request, templateAdminApi } from "@/lib/api";
 import { trainingAdminApi, GOAL_LABEL, type TrainingGoal } from "@/lib/training";
 import { TEMPLATE_GOAL_LABEL } from "@/lib/labels";
 
+const reasons = { content:"Contenu à compléter", dose:"Portions, séries ou quantités à revoir", photo:"Visuels à revoir", author:"Attribution ou qualifications à vérifier" };
 const labels = { draft:"Brouillon", review:"En révision", changes:"À corriger", approved:"Approuvé", published:"Publié" };
 type Status = keyof typeof labels;
 type Kind = "food" | "sport";
 type Item = { id:string; name:string; kind:Kind; state:Status; version:string; goal:string; summary:string;
-  author:string|null; image:string|null; days:number; required:number; count:number; mine:boolean; updatedAt:string };
+  author:string|null; image:string|null; days:number; required:number; count:number; mine:boolean; updatedAt:string; reason?:keyof typeof reasons|null };
 const url = (kind:Kind) => kind==="food" ? "/admin/plans" : "/admin/entrainement";
 const edit = (item:Item) => url(item.kind)+"/"+item.id;
 const category = (kind:Kind) => kind==="food" ? "Nutrition" : "Entraînement";
@@ -26,6 +27,21 @@ const missing = (x:Item) => [!x.summary.trim() && "Résumé manquant", x.days<x.
 const btn = "app-press min-h-11 rounded-full px-4 text-sm font-bold";
 const primary = btn+" bg-spruce text-white";
 const panel = "rounded-[24px] bg-white shadow-sm ring-1 ring-spruce/[0.06]";
+
+// Netlify previews can precede the API rollout. Keep existing catalogs readable
+// without inventing ownership, review status or new write capabilities.
+async function existingCatalog(admin:boolean):Promise<Item[]> {
+  const [sport,food]=await Promise.all([trainingAdminApi.programs(),admin?templateAdminApi.list():Promise.resolve([])]);
+  const training:Item[]=sport.map(x=>({
+    id:x.id,name:x.name,summary:x.summary,kind:"sport",goal:x.goal,author:x.authorName,image:x.imageUrl,
+    state:x.isPublished?"published":"draft",mine:false,version:"old-sport-"+x.id,days:0,required:0,count:x.exercises,updatedAt:x.updatedAt
+  }));
+  const menus:Item[]=food.map(x=>({
+    id:x.id,name:x.name,summary:x.summary,kind:"food",goal:x.goal,author:null,image:null,
+    state:x.isPublished?"published":"draft",mine:false,version:"old-food-"+x.id,days:0,required:0,count:x.filledSlots,updatedAt:x.updatedAt
+  }));
+  return [...training,...menus].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+}
 
 function Cover({ item:x }: { item:Item }) {
   const [failed, setFailed] = useState(false);
@@ -45,7 +61,8 @@ function NewDraft({ admin, close }: { admin:boolean; close:()=>void }) {
   const [sport,setSport]=useState<TrainingGoal>("Start");
   const [busy,wait]=useState(false);
   const [failed,fail]=useState(false);
-  return <Sheet open title="Nouveau brouillon" onClose={()=>{if(!busy)close();}}>
+  const dismiss=useCallback(()=>{if(!busy)close();},[busy,close]);
+  return <Sheet open title="Nouveau brouillon" onClose={dismiss}>
     <form className="space-y-5" onSubmit={async e=>{
       e.preventDefault();
       if(!name.trim() || busy)return;
@@ -58,7 +75,7 @@ function NewDraft({ admin, close }: { admin:boolean; close:()=>void }) {
     }}>
       <fieldset disabled={busy} className="space-y-4">
         {admin && <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">{(["food","sport"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>type(k)} className={kind===k?primary:btn}>{category(k)}</button>)}</div>}
-        <label className="field"><span>Titre du brouillon</span><input className="input" required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/></label>
+        <label className="field"><span>Titre du brouillon</span><input className="input" data-autofocus required maxLength={150} value={name} onChange={e=>setName(e.target.value)}/></label>
         <label className="field"><span>Objectif</span><select className="input" value={kind==="food"?food:sport} onChange={e=>kind==="food"?setFood(e.target.value as typeof food):setSport(e.target.value as TrainingGoal)}>
           {Object.entries(kind==="food"?TEMPLATE_GOAL_LABEL:GOAL_LABEL).map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
@@ -71,10 +88,11 @@ function NewDraft({ admin, close }: { admin:boolean; close:()=>void }) {
   </Sheet>;
 }
 
-function Inspect({item,admin,close,refresh}:{item:Item;admin:boolean;close:()=>void;refresh:()=>void}) {
+function Inspect({item,admin,close,refresh,limited}:{limited:boolean;item:Item;admin:boolean;close:()=>void;refresh:()=>void}) {
   const [draft,set]=useState<Draft>();
   const [error,fail]=useState("");
   const [busy,wait]=useState(false);
+  const [reason,changeReason]=useState("content");
   const [checked,check]=useState(false);
   const guard=useRef(false);
   useEffect(()=>{
@@ -94,21 +112,26 @@ function Inspect({item,admin,close,refresh}:{item:Item;admin:boolean;close:()=>v
     if(guard.current)return;
     guard.current=true;wait(true);
     try{
-      await request("/admin/studio/"+item.id+"/review",{method:"POST",body:json({version:item.version,action,checked})});
+      await request("/admin/studio/"+item.id+"/review",{method:"POST",body:json({version:item.version,action,checked,reason})});
       refresh();
     }catch(e){fail(e instanceof ApiError && e.status===409?"La version a changé. Actualise le studio.":"Révision non confirmée. Actualise le studio.");}
     finally{guard.current=false;wait(false);}
   }
-  return <Sheet open title="Relecture" onClose={()=>{if(!busy)close();}}>
+  const dismiss=useCallback(()=>{if(!busy)close();},[busy,close]);
+  return <Sheet open title="Relecture" onClose={dismiss}>
     {draft?<Preview draft={draft}/>:!error && <Spinner/>}
     <div className="mt-4 space-y-3 border-t border-spruce/15 pt-4">
       {error && <><ErrorNote>{error}</ErrorNote><button className={primary} onClick={refresh}>Actualiser le studio</button></>}
       {draft && !error && <>
-        {missing(item)?<p className="font-bold">{missing(item)}</p>:
+        {item.reason && <p className="font-bold">{reasons[item.reason]}</p>}
+        {limited ? <p>Révision disponible après la mise à jour du serveur.</p> : missing(item)?<p className="font-bold">{missing(item)}</p>:
           item.state==="draft"||item.state==="changes"?<button className={primary+" w-full"} disabled={busy} onClick={()=>decide("review")}>Soumettre à la révision</button>:
           item.state==="review" && admin?<fieldset disabled={busy} className="space-y-3">
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-5 shrink-0" checked={checked} onChange={e=>check(e.target.checked)}/>J’ai relu ce contenu et vérifié les qualifications de son auteur.</label>
             <button className={primary+" w-full disabled:opacity-40"} disabled={!checked} onClick={()=>decide("approved")}>Approuver cette version</button>
+            <label className="field"><span>Si tu demandes des corrections</span><select className="input" value={reason} onChange={e=>changeReason(e.target.value)}>
+              {Object.entries(reasons).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+            </select></label>
             <button className={btn+" w-full ring-1 ring-spruce/20"} onClick={()=>decide("changes")}>Demander des corrections</button>
           </fieldset>:<p className="font-bold">{labels[item.state]}</p>}
         <p className="text-sm text-spruce/70">La révision concerne cette version. La publication reste une action distincte dans la fiche.</p>
@@ -122,6 +145,7 @@ export default function Studio() {
   const {me}=useMe();
   const admin=me.roles.includes("admin");
   const router=useRouter();
+  const [limited,limit]=useState(false);
   const [items,set]=useState<Item[]>();
   const [error,fail]=useState(false);
   const [rev,bump]=useState(0);
@@ -135,11 +159,24 @@ export default function Studio() {
   const [copyError,report]=useState(false);
   const [busy,wait]=useState(false);
   const lock=useRef(false);
+  const dismissCopy=useCallback(()=>{if(!busy)copy(undefined);},[busy]);
+  const dismissNew=useCallback(()=>create(false),[]);
+  const dismissReview=useCallback(()=>inspect(undefined),[]);
   useEffect(()=>{
     let live=true;
-    request<Item[]>("/admin/studio").then(rows=>{if(live)set(rows);}).catch(()=>{if(live)fail(true);});
+    request<Item[]>("/admin/studio").then(rows=>{if(live){set(rows);limit(false);}}).catch(async e=>{
+      if(!live)return;
+      if(e instanceof ApiError && e.status===404){
+        try{
+          const rows=await existingCatalog(admin);
+          if(live){set(rows);limit(true);choose("all");}
+          return;
+        }catch{ /* show the retry state */ }
+      }
+      if(live)fail(true);
+    });
     return ()=>{live=false;};
-  },[rev]);
+  },[rev,admin]);
   function refresh(){
     inspect(undefined);copy(undefined);fail(false);set(undefined);bump(n=>n+1);
   }
@@ -169,8 +206,9 @@ export default function Studio() {
           </select>}
         </div>
       </div>
+      {limited && <p role="status" className="rounded-2xl bg-white p-4 text-sm">La bibliothèque et les aperçus sont accessibles. Les copies, les révisions et le filtre personnel attendent la mise à jour du serveur. <button type="button" className="font-bold underline" onClick={refresh}>Actualiser</button></p>}
       <div role="group" aria-label="Filtres" className="flex flex-wrap gap-1.5">
-        {tabs.map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>choose(key)} className={filter===key?primary:btn+" bg-white ring-1 ring-spruce/10"}>{label} {items && <span className="ml-1 opacity-75">{pool.filter(x=>matches(x,key)).length}</span>}</button>)}
+        {tabs.filter(([k])=>!limited || (k!=="mine" && k!=="review")).map(([key,label])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>choose(key)} className={filter===key?primary:btn+" bg-white ring-1 ring-spruce/10"}>{label} {items && <span className="ml-1 opacity-75">{pool.filter(x=>matches(x,key)).length}</span>}</button>)}
       </div>
       {error ? <><ErrorNote>Bibliothèque indisponible.</ErrorNote><button className={primary} onClick={refresh}>Réessayer</button></> : !items ? <Spinner/> : !list.length ?
         <div className={panel+" p-6"}><p>{rows.length?"Aucun contenu avec ces filtres.":"Crée ton premier brouillon pour commencer."}</p>
@@ -183,19 +221,20 @@ export default function Studio() {
               <time dateTime={x.updatedAt}>{new Date(x.updatedAt).toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})}</time>
             </div>
             <h3 className="mt-3 font-display text-xl font-bold leading-tight"><Link href={edit(x)}>{x.name}</Link></h3>
+            {x.reason && <p className="mt-2 text-sm font-bold">{reasons[x.reason]}</p>}
             {x.author && <p className="mt-1 text-xs text-spruce/70">Par {x.author}</p>}
-            <p className="my-3 text-sm text-spruce/75">{missing(x)||`${x.days} jour${x.days>1?"s":""} · ${x.count} ${x.kind==="food"?"aliment":"exercice"}${x.count>1?"s":""}`}</p>
+            <p className="my-3 text-sm text-spruce/75">{limited ? x.summary : missing(x)||`${x.days} jour${x.days>1?"s":""} · ${x.count} ${x.kind==="food"?"aliment":"exercice"}${x.count>1?"s":""}`}</p>
             <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-spruce/10 pt-3">
               <Link href={edit(x)} className={primary+" inline-flex items-center"}>Ouvrir</Link>
               <button type="button" className="min-h-11 px-1 text-sm font-bold" onClick={()=>inspect(x)}>Relire</button>
-              <button type="button" aria-label={"Dupliquer "+x.name} className="ml-auto grid size-11 place-items-center rounded-full bg-spruce/5" title="Dupliquer" onClick={()=>{copy(x);rename(("Copie de "+x.name).slice(0,150));report(false);}}><Ico d="M8 8h12v12H8zM4 16V4h12" size={19}/></button>
+              {!limited && <button type="button" aria-label={"Dupliquer "+x.name} className="ml-auto grid size-11 place-items-center rounded-full bg-spruce/5" title="Dupliquer" onClick={()=>{copy(x);rename(("Copie de "+x.name).slice(0,150));report(false);}}><Ico d="M8 8h12v12H8zM4 16V4h12" size={19}/></button>}
             </div>
           </li>)}
         </ul>}
     </section>
-    {creating && <NewDraft admin={admin} close={()=>create(false)}/>}
-    {review && <Inspect item={review} admin={admin} close={()=>inspect(undefined)} refresh={refresh}/>}
-    {source && <Sheet open title="Dupliquer en brouillon" onClose={()=>{if(!busy)copy(undefined);}}>
+    {creating && <NewDraft admin={admin} close={dismissNew}/>}
+    {review && <Inspect limited={limited} item={review} admin={admin} close={dismissReview} refresh={refresh}/>}
+    {source && <Sheet open title="Dupliquer en brouillon" onClose={dismissCopy}>
       <form className="space-y-4" onSubmit={async e=>{
         e.preventDefault();
         if(!name.trim()||lock.current||copyError)return;
@@ -206,7 +245,7 @@ export default function Studio() {
         }catch{report(true);wait(false);lock.current=false;}
       }}>
         <p className="text-sm">L’original reste intact. La copie reprend les journées et les réglages sans reprendre l’approbation.</p>
-        <label className="field"><span>Nom de la copie</span><input required maxLength={150} className="input" value={name} onChange={e=>rename(e.target.value)}/></label>
+        <label className="field"><span>Nom de la copie</span><input data-autofocus required maxLength={150} className="input" value={name} onChange={e=>rename(e.target.value)}/></label>
         {copyError ? <><ErrorNote>Copie non confirmée. Vérifie la bibliothèque avant de réessayer.</ErrorNote><button type="button" className={primary} onClick={refresh}>Actualiser le studio</button></> :
           <button className={primary+" w-full"} disabled={!name.trim()||busy}>{busy?"Copie…":"Créer la copie"}</button>}
       </form>

@@ -8,12 +8,13 @@ namespace IamNutrition.Api.Endpoints;
 // refers to one saved revision, never to a future edit or to a member's personal plan.
 internal static class StudioEndpoints
 {
-    public sealed record Review(string Version, string Action, bool Checked = false);
+    public sealed record Review(string Version, string Action, bool Checked = false, string? Reason = null);
     public sealed record Copy(string? Name);
     private sealed record Card(Guid Id, string Kind, string Name, string Goal, string Summary, string? Author,
         string? Image, int Days, int Required, int Count, bool Mine, bool Published, DateTimeOffset UpdatedAt)
     {
         public string Version => $"{Kind}/{Id:N}/{UpdatedAt.UtcDateTime.Ticks}";
+        public string? Reason { get; init; }
         public string State { get; init; } = "draft";
     }
 
@@ -26,11 +27,12 @@ internal static class StudioEndpoints
             var keys = cards.Select(c => c.Version).ToArray();
             var events = await db.AdminAudit.AsNoTracking()
                 .Where(e => keys.Contains(e.Target) && e.Action.StartsWith("studio."))
-                .OrderByDescending(e => e.At).Select(e => new { e.Action, e.Target }).ToListAsync();
-            var latest = events.GroupBy(e => e.Target).ToDictionary(x => x.Key, x => x.First().Action);
+                .OrderByDescending(e => e.At).Select(e => new { e.Action, e.Target, e.Details }).ToListAsync();
+            var latest = events.GroupBy(e => e.Target).ToDictionary(x => x.Key, x => x.First());
             return Results.Ok(cards.OrderByDescending(c => c.UpdatedAt).Select(c => c with
             {
-                State = c.Published ? "published" : State(latest.GetValueOrDefault(c.Version))
+                State = c.Published ? "published" : State(latest.GetValueOrDefault(c.Version)?.Action),
+                Reason = !c.Published && latest.GetValueOrDefault(c.Version) is { Action: "studio.changes" } evt ? evt.Details : null
             }));
         });
 
@@ -45,9 +47,10 @@ internal static class StudioEndpoints
             var state = State(last);
             if (r.Action == "review" ? state is not ("draft" or "changes") : state != "review") return Results.Conflict();
             if (card.Days < card.Required || string.IsNullOrWhiteSpace(card.Summary)) return Results.BadRequest();
+            if (r.Action == "changes" && r.Reason is not ("content" or "dose" or "photo" or "author")) return Results.BadRequest();
             if (r.Action == "approved" && !r.Checked) return Results.BadRequest();
             await AdminEndpoints.AuditAsync(db, http, "studio." + r.Action, card.Version,
-                r.Action == "approved" ? "Content and author qualifications checked manually" : null);
+                r.Action == "approved" ? "Content and author qualifications checked manually" : r.Action == "changes" ? r.Reason : null);
             return Results.NoContent();
         });
 
