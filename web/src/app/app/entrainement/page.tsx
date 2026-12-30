@@ -12,6 +12,7 @@ import { ProPlanCard, TRAINING_HREF } from "@/components/app/ProPlans";
 import { LockLink } from "@/components/app/PremiumPrompts";
 import { ExerciseProgress } from "@/components/training/ExerciseProgress";
 import { ExerciseDetails, ExercisePicker } from "@/components/training/ExercisePicker";
+import { FeelingPicker } from "@/components/training/Feeling";
 import { HealthBanner } from "@/components/training/HealthBanner";
 import { ApiError, api, can, type UnitSystem } from "@/lib/api";
 import { addDays, longDate, todayISO } from "@/lib/day";
@@ -19,8 +20,8 @@ import { kgToLb } from "@/lib/format";
 import { upgradeHref } from "@/lib/carry";
 import { savedSession, sendLeftovers } from "@/lib/session";
 import {
-  EQUIPMENT_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, loadText, trainingApi,
-  type ExerciseInfo, type ExerciseKind, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
+  EQUIPMENT_LABEL, FEELING_LABEL, GOAL_LABEL, KINDS, KIND_LABEL, LEVEL_LABEL, MUSCLE_LABEL, PLACE_LABEL, doseText, loadText, trainingApi,
+  type ExerciseInfo, type ExerciseKind, type Feeling, type ProgramCard, type TrainingDay, type WorkoutEntry, type WorkoutPlanSummary,
 } from "@/lib/training";
 
 const LB = 0.45359237;
@@ -64,6 +65,7 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(autoAdd);
   const [draft, setDraft] = useState<{ exercise: ExerciseInfo; entry?: WorkoutEntry } | null>(null);
+  const [feeling, setFeeling] = useState<WorkoutEntry | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const today = todayISO();
   /** A guided session left on the way, on this phone. */
@@ -123,8 +125,11 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                 </Link>
               )}
               <ul className="mt-4 flex flex-col gap-2">
-                {planned.map(({ item, entryId }) => (
-                  <li key={item.id} className={`flex items-center gap-3 rounded-2xl p-2.5 ${entryId ? "bg-[#e3f0fa]" : "bg-paper"}`}>
+                {planned.map(({ item, entryId }) => {
+                  const noted = day.feelingFor ? day.entries.find((e) => e.id === entryId) : undefined;
+                  return (
+                  <li key={item.id} className={`rounded-2xl p-2.5 ${entryId ? "bg-[#e3f0fa]" : "bg-paper"}`}>
+                    <div className="flex items-center gap-3">
                     <button type="button" aria-pressed={!!entryId} aria-label={entryId ? `Annuler : ${item.exercise.name}` : `Fait : ${item.exercise.name}`}
                       onClick={() => entryId ? act(trainingApi.removeEntry(entryId)) : act(trainingApi.addEntry({ date, exerciseId: item.exercise.id, planItemId: item.id }))}
                       className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${entryId ? "bg-[#2f6ea3] text-white" : "border-2 border-[#a9c3da] bg-white text-transparent"}`}>
@@ -133,11 +138,17 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
                     <Movement exercise={item.exercise} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-tight">{item.exercise.name}</span>
-                      <span className="block text-[13px] text-spruce/60">{doseText(item.exercise.measure, item.sets, item.amount)}{item.weightKg ? ` à ${loadText(item.weightKg, unit)}` : ""}{item.note ? ` · ${item.note}` : ""}</span>
+                      <span className="block text-[13px] text-spruce/60">{doseText(item.exercise.measure, item.sets, item.amount)}{item.weightKg ? ` à ${loadText(item.weightKg, unit)}` : ""}{item.note ? ` · ${item.note}` : ""}{item.kcal != null ? ` · ≈\u00a0${nf0.format(item.kcal)}\u00a0kcal` : ""}</span>
                     </span>
-                    {item.kcal != null && <span className="shrink-0 text-[13px] font-semibold text-spruce/70">≈ {nf0.format(item.kcal)} kcal</span>}
+                    </div>
+                    {noted && (
+                      <button type="button" onClick={() => setFeeling(noted)} aria-label={`Dire comment c'était : ${item.exercise.name}`} className="ml-14 mt-1 inline-flex min-h-11 max-w-[calc(100%-3.5rem)] items-center gap-1 text-left text-sm font-semibold text-[#1d4f7a]">
+                        <span className="min-w-0 truncate">{noted.feeling ? `${FEELING_LABEL[noted.feeling]}${noted.feelingNote ? ` : « ${noted.feelingNote} »` : ""}` : "C'était comment?"}</span><Ico d={ICONS.chevR} size={16} className="shrink-0" />
+                      </button>
+                    )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <Link href={planHref} className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#1d4f7a]">Voir mon plan<Ico d={ICONS.chevR} size={16} /></Link>
             </section>
@@ -194,8 +205,23 @@ function Day({ autoAdd }: { autoAdd: boolean }) {
       <EntrySheet draft={draft} unit={unit} onClose={() => setDraft(null)}
         onSave={(v) => { const d = draft!; setDraft(null); act(d.entry ? trainingApi.updateEntry(d.entry.id, v) : trainingApi.addEntry({ date, exerciseId: d.exercise.id, ...v }), d.entry ? "Modifié" : "Ajouté à ta journée"); }}
         onDelete={() => { const d = draft!; setDraft(null); act(trainingApi.removeEntry(d.entry!.id), "Retiré"); }} />
+      <Sheet open={!!feeling} onClose={() => setFeeling(null)} title={feeling?.exercise.name ?? ""}>
+        {feeling && <FeelingForm key={feeling.id} entry={feeling} pro={day?.feelingFor ?? ""} onSave={(f, note) => { setFeeling(null); act(trainingApi.feel(date, feeling.planItemId!, f, note), f ? `Dit à ${day?.feelingFor}` : "Retiré"); }} />}
+      </Sheet>
       {toast && <Toast>{toast}</Toast>}
     </div>
+  );
+}
+
+/** For a session noted by hand: the same question as at the end of an exercise in the guided session. */
+function FeelingForm({ entry, pro, onSave }: { entry: WorkoutEntry; pro: string; onSave: (f: Feeling | null, note: string) => void }) {
+  const [value, setValue] = useState<Feeling | null>(entry.feeling ?? null);
+  const [note, setNote] = useState(entry.feelingNote ?? "");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onSave(value, note); }} className="flex flex-col gap-4">
+      <FeelingPicker pro={pro} value={value} note={note} onChange={(f, n) => { setValue(f); setNote(n); }} />
+      <button type="submit" disabled={!value && !entry.feeling} className="btn-primary min-h-12 justify-center disabled:opacity-50">Enregistrer</button>
+    </form>
   );
 }
 

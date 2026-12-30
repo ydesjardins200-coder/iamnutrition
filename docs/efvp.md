@@ -11,7 +11,7 @@
 | Profil | prénom, nom (facultatif), date de naissance, sexe, taille, poids, niveau d'activité, objectif, exercices | **Élevée (santé)** | Calcul des besoins nutritionnels |
 | Suivi | journal alimentaire, pesées, eau et habitudes, plans de repas, plans types suivis | **Élevée (santé)** | Service principal |
 | Dossiers des pros | fiches clients, notes, questionnaires d'évaluation | **Élevée (santé)** | Portail professionnel |
-| Liens pro ↔ client | ce que le pro suit (nutrition, exercice), deux consentements séparés et datés (journal, pesées et habitudes; séances d'entraînement), retrait | Moyenne | Partage consenti |
+| Liens pro ↔ client | ce que le pro suit (nutrition, exercice), deux consentements séparés et datés (journal, pesées et habitudes; séances d'entraînement, avec le ressenti par exercice et le mot du membre), retrait | Moyenne | Partage consenti |
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |
 | Photos de repas | image envoyée pour analyse | **Élevée** | Reconnaissance des aliments, **jamais conservée** |
 | Notifications | adresse d'abonnement du navigateur, préférences | Faible | Rappels |

@@ -64,7 +64,7 @@ function Invitation() {
       <fieldset className="mt-5">
         <legend className="font-display text-xl font-bold">Choisis ce que tu partages</legend>
         <div className="mt-3 grid gap-2.5">
-          {info.training && <Choice on={sessions} set={setSessions} title="Mes séances" text="Tes exercices faits, tes charges et tes progrès" />}
+          {info.training && <Choice on={sessions} set={setSessions} title="Mes séances" text="Tes exercices faits, tes charges, tes progrès et ce que tu en dis" />}
           {info.nutrition && <Choice on={journal} set={setJournal} title="Mon journal et mes pesées" text="Tes repas notés, ton eau, tes habitudes et ton poids" />}
         </div>
       </fieldset>
