@@ -183,6 +183,9 @@ public static partial class RecapEndpoints
     public static DateOnly FirstDay(DateTimeOffset at) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, IamNutrition.Api.Notifications.ReminderRunner.Zone("America/Toronto")).DateTime);
 
+    /// <summary>Today in Quebec, for what the server dates by itself. After 7 or 8 p.m., UTC is already tomorrow.</summary>
+    internal static DateOnly TodayInQuebec(TimeProvider clock) => FirstDay(clock.GetUtcNow());
+
     /// <param name="only">The days of the week to keep in the averages (null = the 7 days).</param>
     internal static async Task<WeekRecap> BuildAsync(AppDbContext db, Profile p, DateOnly to, NutritionEngine engine, TimeProvider clock, NutritionSettings? settings = null,
         IReadOnlySet<DateOnly>? only = null)

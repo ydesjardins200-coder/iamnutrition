@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
+import { PhotoField } from "@/components/admin/PhotoField";
+import { PlanCover } from "@/components/training/TrainingVisual";
 import { WorkoutPlanEditor } from "@/components/training/WorkoutPlanEditor";
 import { ApiError } from "@/lib/api";
 import {
@@ -47,6 +49,9 @@ export default function AdminProgramPage() {
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${meta.isPublished ? "bg-sprout text-[#235c26]" : "bg-spruce/[0.07] text-spruce/70"}`}>{meta.isPublished ? "Publié" : "Brouillon"}</span>
               <button type="button" onClick={() => save({ isPublished: !meta.isPublished })} className="btn-ghost min-h-10 !px-4 text-sm">{meta.isPublished ? "Retirer" : "Publier"}</button>
             </div>
+            <PhotoField url={form.imageUrl || null} onChange={(url) => set("imageUrl", url ?? "")} hint="Couverture du programme, affichée en large. Enregistre pour la mettre en ligne.">
+              <PlanCover plan={{ name: form.name ?? "", imageUrl: form.imageUrl, goal: form.goal }} />
+            </PhotoField>
             <label className="field"><span>Nom</span><input value={form.name ?? ""} maxLength={150} onChange={(e) => set("name", e.target.value)} className="input" /></label>
             <label className="field"><span>Résumé (sur la carte)</span><input value={form.summary ?? ""} maxLength={200} onChange={(e) => set("summary", e.target.value)} className="input" /></label>
             <label className="field"><span>Description</span><textarea rows={4} maxLength={4000} value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} className="input" /></label>
@@ -73,5 +78,5 @@ export default function AdminProgramPage() {
 
 const pick = (m: AdminProgram): ProgramMetaInput => ({
   name: m.name, summary: m.summary, description: m.description ?? "", goal: m.goal, level: m.level, place: m.place,
-  weeks: m.weeks, authorName: m.authorName, isFree: m.isFree,
+  weeks: m.weeks, authorName: m.authorName, isFree: m.isFree, imageUrl: m.imageUrl ?? "",
 });

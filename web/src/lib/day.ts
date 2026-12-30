@@ -17,4 +17,6 @@ export function dayLabel(iso: string) {
 }
 
 export const longDate = (iso: string) => fromISO(iso).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+/** The local day of an instant ("…Z"): an evening in Quebec is already tomorrow in UTC. */
+export const dayOf = (instant: string) => new Date(instant).toLocaleDateString("en-CA");
 export const shortDate = (iso: string) => fromISO(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "short" });

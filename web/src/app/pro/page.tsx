@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Card, ErrorNote, ICONS, Ico, PageHead, Sheet, Spinner, nf1 } from "@/components/app/ui";
 import { ClientForm } from "@/components/pro/ClientForm";
 import { proApi, type ClientSummary, type Goal } from "@/lib/api";
-import { fromISO, shortDate, todayISO } from "@/lib/day";
+import { dayOf, fromISO, shortDate, todayISO } from "@/lib/day";
 import { kgToLb } from "@/lib/format";
 import { GOAL_LABEL } from "@/lib/labels";
 
@@ -27,10 +27,11 @@ export default function ClientsPage() {
   }, [q]);
 
   const today = todayISO();
-  const daysSince = (iso: string) => Math.round((fromISO(today).getTime() - fromISO(iso.slice(0, 10)).getTime()) / 86_400_000);
+  const daysSince = (iso: string) => Math.round((fromISO(today).getTime() - fromISO(iso.length > 10 ? dayOf(iso) : iso).getTime()) / 86_400_000);
   // Silence only means something for a journal the client shares.
   const quiet = (c: ClientSummary) => c.sharesJournal && (!c.lastLoggedOn || daysSince(c.lastLoggedOn) >= 3);
-  const reviewDue = (c: ClientSummary) => !c.lastReview || daysSince(c.lastReview) >= 30;
+  // The first review comes a month after the file was opened, not the day it is.
+  const reviewDue = (c: ClientSummary) => { const from = c.lastReview ?? c.createdAt; return !from || daysSince(from) >= 30; };
   const follow = (c: ClientSummary) => quiet(c) || reviewDue(c);
   const shown = !list ? null : filter === "follow" ? list.filter(follow) : filter === "linked" ? list.filter((c) => c.linked) : list;
   const journal = (c: ClientSummary) => {
@@ -88,10 +89,11 @@ export default function ClientsPage() {
                     <div className="truncate text-sm text-spruce/60">
                       {c.age} ans · {nf1.format(kgToLb(c.weightKg))} lb{journal(c) ? <> · <span className={quiet(c) ? "font-semibold text-[#8a5410]" : ""}>{journal(c)}</span></> : null}
                     </div>
+                    {reviewDue(c) && <div className="text-sm font-semibold text-[#8a5410] sm:hidden">Révision à faire</div>}
                   </div>
                   <div className="hidden text-right text-xs text-spruce/55 sm:block">
-                    <div>Modifié le {shortDate(c.updatedAt.slice(0, 10))}</div>
-                    <div className={reviewDue(c) ? "font-semibold text-[#8a5410]" : ""}>{c.lastReview ? `Révision : ${shortDate(c.lastReview.slice(0, 10))}` : "Aucune révision"}</div>
+                    <div>Modifié le {shortDate(dayOf(c.updatedAt))}</div>
+                    <div className={reviewDue(c) ? "font-semibold text-[#8a5410]" : ""}>{c.lastReview ? `Révision : ${shortDate(dayOf(c.lastReview))}` : "Aucune révision"}</div>
                   </div>
                   <Ico d={ICONS.chevR} className="text-spruce/35" />
                 </Link>

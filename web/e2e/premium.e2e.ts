@@ -481,3 +481,50 @@ test("paiement refusé au renouvellement : on demande la carte, sans revendre l'
   await expect.poll(() => portal).toBe(1);
   await expect(page.getByText("Le portail de gestion n'est pas disponible pour le moment.")).toBeVisible();
 });
+
+test("photo d'un exercice : remplacée par l'équipe, gardée quand on le renomme, puis remise", async ({ page, browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await loginAdmin(ctx.request);
+  const admin = await ctx.newPage();
+  const name = `Pont fessier ${Date.now()}`;
+  const { exercise } = await (await ctx.request.post("/api/admin/training/exercises", { data: { name, kind: "Strength", muscle: "Glutes", equipment: "None", level: "Beginner", measure: "Reps", met: 3.5, instructions: "", imageUrl: "/training/move-9.webp", isActive: true } })).json();
+  try {
+    await admin.goto("/admin/entrainement");
+    await admin.getByRole("tab", { name: "Exercices" }).click();
+    await admin.getByRole("searchbox", { name: "Chercher un exercice" }).fill(name);
+    await admin.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Modifier" }).click();
+    const sheet = admin.getByRole("dialog");
+    await expect(sheet.locator("img")).toHaveAttribute("src", /\/training\/move-9\.webp$/);
+    // A real picture, drawn in the page: the browser compresses it before sending.
+    const png = await admin.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 60; c.getContext("2d")!.fillRect(0, 0, 60, 60); return c.toDataURL("image/png").split(",")[1]; });
+    await sheet.locator("input[type=file]").setInputFiles({ name: "mouvement.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await expect(sheet.locator("img")).toHaveAttribute("src", /\/api\/images\//);
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await member(page.request, "photo-ex");
+    const seen = async () => (await (await page.request.get(`/api/training/exercises/${exercise.id}`)).json()).imageUrl as string | null;
+    const url = await seen();
+    expect(url).toMatch(/^\/api\/images\//);
+    expect((await page.request.get(url!)).headers()["content-type"]).toMatch(/image\/(webp|jpeg)/);
+
+    await admin.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Modifier" }).click();
+    await sheet.getByRole("button", { name: "Remettre celle du site" }).click();
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(seen).toBeNull();
+
+    // The site finds its pictures by name: "Squat gobelet" renamed sends the one it had (caught here, nothing is saved).
+    let sent: { name: string; imageUrl: string | null } | null = null;
+    await admin.route("**/api/admin/training/exercises/*", async (r) => { sent = r.request().postDataJSON(); await r.fulfill({ json: {} }); });
+    await admin.getByRole("searchbox", { name: "Chercher un exercice" }).fill("squat gobelet");
+    await admin.getByRole("row", { name: /Squat gobelet/ }).getByRole("button", { name: "Modifier" }).click();
+    await sheet.getByLabel("Nom", { exact: true }).fill("Squat coupe");
+    await expect(sheet.locator("img")).toHaveAttribute("src", /\/training\/move-1\.webp$/);
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await expect.poll(() => sent).toMatchObject({ name: "Squat coupe", imageUrl: "/training/move-1.webp" });
+  } finally {
+    await ctx.request.put(`/api/admin/training/exercises/${exercise.id}`, { data: { name, kind: "Strength", muscle: "Glutes", equipment: "None", level: "Beginner", measure: "Reps", met: 3.5, instructions: "", imageUrl: null, isActive: false } });
+    await ctx.close();
+  }
+});

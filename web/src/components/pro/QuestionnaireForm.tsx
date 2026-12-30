@@ -30,9 +30,9 @@ export function QuestionnaireForm({ template, initial, onSave, submitLabel }: {
         if (q.type === "cups") {
           if (i !== firstCup) return null;
           return (
-            <fieldset key="cups" className="rounded-2xl bg-spruce/[0.03] p-4">
-              <legend className="px-1 text-sm font-bold">Quel type et quelle quantité de liquide bois-tu en moyenne par jour? (en tasses)</legend>
-              <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <fieldset key="cups" className="min-w-0">
+              <legend className="text-sm font-bold">Quel type et quelle quantité de liquide bois-tu en moyenne par jour? (en tasses)</legend>
+              <div className="mt-2 grid grid-cols-2 gap-3 rounded-2xl bg-spruce/[0.03] p-4 sm:grid-cols-3 lg:grid-cols-5">
                 {cups.map((c) => (
                   <label key={c.id} className="text-sm">{c.label.replace(" (tasses par jour)", "")}
                     <input inputMode="decimal" value={a[c.id] ?? ""} onChange={(e) => set(c.id, e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-center tabular-nums outline-none focus:border-leaf" />
