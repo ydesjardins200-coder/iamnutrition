@@ -1,12 +1,16 @@
 name: Surveillance (site et API)
 
-# Every hour: the site, the API and its database must answer. A failed run sends GitHub's failure
-# email to the repository owner (Settings > Notifications > Actions). The addresses are public and written below; when the domain is
-# in place, change them here or set the repository variables PROD_WEB_URL and PROD_API_URL, which come first.
+# Public defaults keep all probes active. Repository variables override them.
+# Failure notifications depend on the recipient's GitHub Actions preferences.
 on:
   schedule:
     - cron: "7 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Simuler un échec après les trois contrôles pour tester les notifications"
+        type: boolean
+        default: false
   # Tried before it is trusted: a pull request that changes this file runs it.
   pull_request:
     paths: [".github/workflows/uptime.yml"]
@@ -23,11 +27,27 @@ jobs:
           fail=0
           probe() { # name url expected-text
             for i in 1 2 3; do
-              body=$(curl -fsS --max-time 20 "$2" 2>/dev/null) && echo "$body" | grep -q "$3" && { echo "OK  $1"; return 0; }
+              body=$(curl -fsS --max-time 20 "$2" 2>/dev/null) && grep -Fq -- "$3" <<< "$body" && { echo "OK  $1"; return 0; }
               sleep 20
             done
-            echo "::error::$1 ne répond pas ($2)"; return 1
+            echo "::error::$1 ne répond pas après trois tentatives"; return 1
           }
-          [ -n "$API" ] && { probe "API + base de données" "${API%/}/health/ready" '"database":"ok"' || fail=1; } || echo "PROD_API_URL non défini"
-          [ -n "$WEB" ] && { probe "Site" "${WEB%/}/" "I AM NUTRITION" || fail=1; probe "Relais /api du site" "${WEB%/}/api/meta/activity-levels" "Sedentary" || fail=1; } || echo "PROD_WEB_URL non défini"
-          exit $fail
+          if [[ -n "$API" ]]; then
+            probe "API + base de données" "${API%/}/health/ready" '"database":"ok"' || fail=1
+          else
+            echo "::error::PROD_API_URL manquant, API et base non vérifiées"
+            fail=1
+          fi
+          if [[ -n "$WEB" ]]; then
+            probe "Site" "${WEB%/}/" "I AM NUTRITION" || fail=1
+            probe "Relais /api du site" "${WEB%/}/api/meta/activity-levels" "Sedentary" || fail=1
+          else
+            echo "::error::PROD_WEB_URL manquant, site et relais non vérifiés"
+            fail=1
+          fi
+          exit "$fail"
+      - name: Test manuel de notification
+        if: github.event_name == 'workflow_dispatch' && inputs.test_alert
+        run: |
+          echo "::error::TEST B-81 — Les trois contrôles ont réussi. Échec volontaire pour vérifier les notifications."
+          exit 1
