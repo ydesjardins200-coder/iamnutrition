@@ -253,7 +253,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
                     onChange={e => {
                       const f = r.item.candidates.find(c => c.id === Number(e.target.value))!;
                       update(i, { include: true, foodId: f.id, verified: true, fixed: r.fixed || unitOf(f) !== unitOf(food), qty: unitOf(f) === unitOf(food) ? r.qty : String(defaultQuantity(f)) });
-                    }} className="mt-2 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-sm">
+                    }} className="mt-2 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-base">
                     {r.item.candidates.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>}
                   {r.item.candidates.length === 1 && food.name !== r.item.label && <p className="mt-1 text-sm text-spruce/75">{food.name}</p>}
@@ -289,7 +289,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)_110px] gap-2 pl-8">
                   <label className="text-xs font-semibold text-spruce/60">Aliment
                     <select value={r.foodId ?? ""} onChange={(e) => update(i, { foodId: Number(e.target.value), include: true })}
-                      className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-sm text-spruce">
+                      className="mt-1 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-base text-spruce">
                       {r.item.candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </label>

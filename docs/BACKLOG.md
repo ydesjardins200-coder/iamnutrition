@@ -19,7 +19,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-70 | Bilan de santé indisponible à l’inscription | Claude | Fait | L'étape attend les questions; en cas d'échec : « Réessayer », ou « Remplir mon bilan plus tard », dit clairement. L'app le rappelle ensuite avant l'entraînement. |
 | B-71 | Guider vers la première réponse manquante et prévoir la reprise | Claude | Fait | Le nombre de réponses manquantes, la première à l'écran et marquée. Après un rechargement : prénom et date de naissance repris, jamais les réponses de santé. |
 | B-72 | Agrandir les commandes d’eau sur Aujourd’hui | Libre | À faire (P2) | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
-| B-73 | Champs mobiles du profil et de la recherche Nutrition | Libre | À faire (P2) | Taille 16 px et vérification clavier sur iPhone. #211. |
+| B-73 | Champs mobiles du profil et de la recherche Nutrition | Claude | Fait | 16 px au moins pour tous les champs du site, de l'app, du portail pro et de l'admin. Reste à confirmer sur un vrai iPhone. |
 | B-74 | Rendre les onglets hors écran plus faciles à trouver | Libre | À faire (P2) | Nutrition, entraînement et accès à Progrès. #211. |
 | B-65 | Fiche produit, photo agrandie, étiquette et achat mobile | ChatGPT | Fait | Boutique publique. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
@@ -64,6 +64,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-67 | Boutique : la liste « Prêt pour le lancement » | Claude | Fait | Accord de Yan, 30 décembre. Admin › Boutique : ce qui manque pour chaque produit et pour la boutique. |
 | B-68 | Boutique : aucun prix d'essai payable quand Stripe est en mode réel | Claude | Fait | Accord de Yan, 30 décembre. Le site affiche « Prix à venir » à la place. |
 | B-64 | Suivre le plan de repas d'un pro dans sa journée, comme en entraînement; un plan suivi ne se montre plus quand Premium se termine | Claude | Fait | Accord de Yan, 30 décembre. Le plan reste au pro et suit ses changements. Tout revient avec Premium, rien n'est effacé. Aujourd'hui l'affichera avec B-55 et B-59. |
+| B-79 | Préférences du membre (sport, cuisine) gardées avec son compte, pas dans le navigateur | Claude | Fait | Pour B-77 (#214). Accord de Yan, 31 décembre. Suivent le membre d'un appareil à l'autre; effaçables, exportées, supprimées avec le compte; invisibles pour les pros et l'admin. |
 | B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
 | B-77 | Coach V3 · Styles sportifs, idées par lieu et intérêts alimentaires | ChatGPT | En cours | Préférences locales. Suite serveur à coordonner avec Claude dans docs/handoff/COACH-V3.md. |
 | B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | En cours | Suite de B-58. |

@@ -124,6 +124,7 @@ public static class AccountEndpoints
                     disclaimerAcceptedAt = profile.DisclaimerAcceptedAt,
                     healthCheck = profile.HealthAnswers, healthCheckedAt = profile.HealthCheckedAt,
                 },
+                preferences = await PreferenceEndpoints.OfAsync(db, pid),
                 notifications = new
                 {
                     devices = await db.PushDevices.AsNoTracking().Where(d => d.UserId == user.Id).Select(d => new { d.CreatedAt, d.LastSuccessAt }).ToListAsync(),
