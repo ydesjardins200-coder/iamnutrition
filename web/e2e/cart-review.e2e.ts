@@ -62,16 +62,20 @@ test("retour depuis la caisse : le panier restauré permet de modifier puis de r
   await page.route("**/api/shop/catalog", r => r.fulfill({ json: { products, shippingCents: 800, freeShippingFromCents: 6000, maxQty: 5 } }));
   await page.route("**/api/billing/config", r => r.fulfill({ json: { publishableKey: "pk_test_e2e", testMode: true } }));
   // A 204 keeps the original document alive. Simulate BFCache even where Playwright disables it.
-  await page.route("**/boutique/caisse", r => r.fulfill({ status: 204 }));
+  let attempts = 0;
+  await page.route("**/boutique/caisse", async route => {
+    await route.fulfill({ status: 204 });
+    attempts++;
+  });
   await page.goto("/boutique");
   await expect(page.locator("#produits article")).toHaveCount(1);
   await page.getByRole("button", { name: "Ajouter Créatine au panier" }).click();
   const cart = page.getByRole("dialog", { name: "Nos suppléments" });
   const pay = cart.getByRole("button", { name: "Passer à la caisse" });
   const leave = async () => {
-    const response = page.waitForResponse(r => r.url().endsWith("/boutique/caisse") && r.status() === 204);
+    const previous = attempts;
     await pay.click();
-    await response;
+    await expect.poll(() => attempts).toBe(previous + 1);
     await expect(cart.getByRole("button", { name: /Ouverture du paiement/ })).toBeDisabled();
   };
   await leave();
