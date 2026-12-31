@@ -83,6 +83,8 @@ test("Premium : durée changée, carte refusée, payé une fois, 1 $ remboursé,
       // The first page either lists the subscription, or already shows it with its button.
       await expect(cancel.or(plan).first()).toBeVisible();
       if (!(await cancel.isVisible())) await plan.click();
+      await page.waitForTimeout(5000);
+      console.log("PORTAIL détail :", page.url().replace(/session\/[^/?]+/, "session/…"), "\n" + (await page.locator("body").ariaSnapshot()).split("\n").map((x) => "PORTAIL| " + x).slice(0, 90).join("\n"));
       await expect(cancel).toBeVisible();
       await words("abonnement");
       await cancel.click();
