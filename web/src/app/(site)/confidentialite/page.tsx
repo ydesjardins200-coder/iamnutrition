@@ -83,6 +83,13 @@ export default function PrivacyPage() {
           <li><strong>Railway</strong> : hébergement de l&apos;application et de la base de données (États-Unis).</li>
           <li><strong>Netlify</strong> : hébergement du site web (États-Unis).</li>
           <li><strong>Stripe</strong> : traitement des paiements.</li>
+          <li>
+            <strong>Anthropic</strong> : analyse par intelligence artificielle (États-Unis), seulement quand tu utilises une de ces fonctions.
+            Il reçoit ta photo de repas ou d&apos;étiquette, la phrase qui décrit ton repas, ou les aliments à utiliser et les calories et
+            protéines visées quand tu demandes des idées de recettes. Nous n&apos;envoyons ni ton nom, ni ton courriel, ni ton poids. Tes photos partent
+            seulement avec ton consentement, que tu retires en tout temps dans Compte, et nous ne les gardons pas. Anthropic efface ce qu&apos;il
+            reçoit dans les 30 jours, sauf si la loi ou la sécurité de son service l&apos;exige, et ne s&apos;en sert pas pour entraîner ses modèles.
+          </li>
         </ul>
         <p>
           Certains de ces fournisseurs sont situés à l&apos;extérieur du Québec. Avant de leur communiquer des renseignements, nous

@@ -43,6 +43,19 @@ public static class MealPlanEndpoints
         MapPlanRoutes(pro, (http, db) => ProEndpoints.ClientAsync(db, http), () => Results.NotFound(), journal: false, notifyClient: true);
     }
 
+    /// <summary>
+    /// The plans the member can follow (shown as "prévu" in the journal and on Aujourd'hui): their own while meal plans are open to them
+    /// (Premium), and those of a pro they are linked to for nutrition (Premium too). A pro's plan stays the pro's: read live, what the pro
+    /// changes shows right away, and it is gone as soon as the link or Premium ends. Nothing is erased: it all comes back with Premium.
+    /// </summary>
+    internal static async Task<IQueryable<MealPlan>> FollowableAsync(AppDbContext db, HttpContext http, Profile p, FeatureStore features, TimeProvider clock)
+    {
+        var own = await features.CanAsync(http.User, Features.MealPlans, clock) || await features.CanAsync(http.User, Features.PlanTemplates, clock);
+        var pros = await features.CanAsync(http.User, Features.ProPlans, clock);
+        return db.MealPlans.Where(m => (own && m.ProfileId == p.Id)
+            || (pros && db.ProClientLinks.Any(l => l.UserId == p.UserId && l.RevokedAt == null && l.Nutrition && l.ClientProfileId == m.ProfileId)));
+    }
+
     /// <summary>Who owns the plans of a route group: a profile (member or pro's client), or nobody (template content).</summary>
     internal sealed record PlanOwner(Guid? ProfileId, Profile? Profile);
 
@@ -61,18 +74,22 @@ public static class MealPlanEndpoints
                 .Where(x => x.ProfileId == p.Id && x.MealPlanId != null && ids.Contains(x.MealPlanId.Value))
                 .Select(x => new { x.MealPlanId, x.StartDate, x.EndDate, x.EndedAt })
                 .ToListAsync();
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            // Quebec's day: in the evening, UTC would already call a program finished on its last day.
+            var today = RecapEndpoints.TodayInQuebec(clock);
             return Results.Ok(list.Select(plan =>
             {
                 var run = programs.Where(x => x.MealPlanId == plan.Id)
                     .OrderByDescending(x => x.EndedAt == null).ThenByDescending(x => x.StartDate).FirstOrDefault();
+                var followed = p.FollowedPlanId == plan.Id;
+                // Followed again in the journal after its program was stopped: that old program says nothing about today.
+                if (followed && run?.EndedAt != null) run = null;
                 return new
                 {
                     plan.Id, plan.Name, plan.Kind, plan.FilledSlots, plan.UpdatedAt,
-                    Followed = p.FollowedPlanId == plan.Id,
+                    Followed = followed,
                     ProgramEnd = run?.EndDate,
                     Finished = run != null && today > run.EndDate,
-                    Stopped = run?.EndedAt != null && run.EndedAt.Value.UtcDateTime.Date <= run.EndDate.ToDateTime(TimeOnly.MinValue)
+                    Stopped = run?.EndedAt != null && RecapEndpoints.FirstDay(run.EndedAt.Value) <= run.EndDate
                 };
             }).ToArray());
         });
@@ -118,7 +135,10 @@ public static class MealPlanEndpoints
             var p = await resolve(http, db);
             if (p is null) return missing();
             var n = await db.MealPlans.Where(x => x.Id == id && x.ProfileId == p.Id).ExecuteDeleteAsync();
-            return n == 0 ? Results.NotFound() : Results.NoContent();
+            if (n == 0) return Results.NotFound();
+            // Nobody follows it any more: the member themselves, or the client it was prepared for.
+            await db.Profiles.Where(x => x.FollowedPlanId == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.FollowedPlanId, (Guid?)null));
+            return Results.NoContent();
         });
 
         MapPlanContent(g, async (http, db) => await resolve(http, db) is { } p ? new PlanOwner(p.Id, p) : null, missing);

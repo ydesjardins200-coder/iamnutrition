@@ -87,7 +87,7 @@ export function PersonalPlans({ rows, sport = false, onChange }: {
           <li key={r.id} className={`flex min-w-0 items-center gap-1 rounded-[22px] p-3 ring-1 ring-spruce/10 ${r.active ? "bg-spruce text-white md:col-span-2" : "bg-white"}`}>
             <Link href={href(r)} className="flex min-w-0 flex-1 items-center gap-3">
               {sport && r.count ? <span className="w-16 shrink-0 [&>span]:mb-0 [&>span]:h-20 [&>span]:rounded-2xl"><PlanCover plan={r} /></span> :
-                <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${r.active ? "bg-[#d2fc8f] text-[#12372a]" : "bg-sprout text-leaf-dark"}`}><Icon size={19} aria-hidden /></span>}
+                <span style={r.active ? { color: "#12372a" } : undefined} className={`grid size-10 shrink-0 place-items-center rounded-2xl ${r.active ? "bg-[#d2fc8f]" : "bg-sprout text-leaf-dark"}`}><Icon size={19} aria-hidden /></span>}
               <span className="min-w-0 text-sm">
                 <span className={`block text-[11px] font-bold uppercase tracking-wider ${r.active ? "text-[#d2fc8f]" : "text-leaf-dark"}`}>{describe(r)}{r.active && (r.finished || r.stopped) ? " · Dans mon journal" : ""}</span>
                 <span className="block font-display text-lg font-bold leading-tight [overflow-wrap:anywhere]">{r.name}</span>
@@ -109,7 +109,7 @@ export function PersonalPlans({ rows, sport = false, onChange }: {
           {mode === "menu" ? <>
             <button type="button" onClick={() => setMode("rename")} className="flex min-h-12 w-full items-center gap-3 font-bold"><Pencil size={18} />Renommer</button>
             {selected.active ? <p className="text-sm">Ce plan est suivi. Change de plan avant de le supprimer.</p> :
-              <button type="button" onClick={() => setMode("delete")} className="flex min-h-12 w-full items-center gap-3 font-bold text-red-700 dark:text-red-300"><Trash2 size={18} />Supprimer</button>}
+              <button type="button" onClick={() => setMode("delete")} className="flex min-h-12 w-full items-center gap-3 font-bold text-[#a3321f]"><Trash2 size={18} />Supprimer</button>}
           </> : <>
             {mode === "rename" ? <label className="block text-sm font-bold">Nouveau nom
               <input maxLength={150} disabled={busy} value={name} onChange={e => setName(e.target.value)} className="mt-2 block min-h-12 w-full rounded-xl bg-white px-3 text-base ring-1 ring-spruce/20" />

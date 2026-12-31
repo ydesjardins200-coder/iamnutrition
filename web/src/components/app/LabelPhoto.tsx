@@ -64,7 +64,7 @@ export function LabelPhoto({ consented, onCancel, onFood }: { consented: boolean
       <h3 className="font-display text-xl font-bold">Avant ta première photo</h3>
       <ul className="mt-3 space-y-2 text-sm text-spruce/80">
         {["Ta photo est envoyée à notre fournisseur d'analyse (Anthropic, aux États-Unis) pour lire le tableau.",
-          "Elle est supprimée tout de suite après la lecture : on ne la conserve jamais.",
+          "On ne la garde pas. Notre fournisseur l'efface de ses systèmes dans les 30 jours.",
           "Tu vérifies chaque valeur avant d'enregistrer l'aliment.",
           "Tu peux retirer ton consentement en tout temps dans Compte."].map((t) => (
           <li key={t} className="flex gap-2"><Ico d={ICONS.check} size={18} className="mt-0.5 shrink-0 text-leaf" />{t}</li>

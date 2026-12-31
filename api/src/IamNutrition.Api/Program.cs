@@ -295,6 +295,7 @@ app.MapReferrals();
 IamNutrition.Api.Shop.ShopEndpoints.MapShop(app);
 IamNutrition.Api.Shop.ShopAdminEndpoints.MapShopAdmin(app);
 IamNutrition.Api.Shop.ShopTrialPrices.MapShopTrialPrices(app);
+IamNutrition.Api.Shop.ShopReadiness.MapShopReadiness(app);
 IamNutrition.Api.Shop.ShopOrders.MapShopOrders(app);
 IamNutrition.Api.Email.EmailReminders.MapEmailReminders(app);
 IamNutrition.Api.Errors.ErrorEndpoints.MapErrors(app);

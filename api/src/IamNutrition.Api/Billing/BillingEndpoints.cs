@@ -197,8 +197,15 @@ public static class BillingEndpoints
         IamNutrition.Api.Shop.IShopGateway shopGateway, IamNutrition.Api.Email.IEmailService email, IOptions<IamNutrition.Api.Shop.ShopOptions> shop, IConfiguration config,
         IOptions<IamNutrition.Api.Email.EmailOptions> mail, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider dp, TimeProvider clock, IBillingGateway billing)
     {
-        // A paid shop order: the confirmation to the buyer and the notice to the team (once, see ShopOrders).
-        Task NotifyShopAsync(string id) => IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
+        // A paid shop order: the confirmation to the buyer and the notice to the team, once (see ShopOrders). In the sale's turn: of two
+        // notices at once, the second sees that the first was sent. False when the turn did not come: Stripe sends the notice again.
+        async Task<bool> NotifyShopAsync(string id)
+        {
+            await using var turn = await MemberLock.TakeSaleAsync(db, id);
+            if (turn is null) return false;
+            await IamNutrition.Api.Shop.ShopOrders.NotifyPaidAsync(id, shopGateway, email, shop.Value, WebUrl(config), lf.CreateLogger("Shop.Orders"));
+            return true;
+        }
         // A refund can be told before the sale: the commission just written then follows it at once.
         async Task TakeBackAsync(string sale)
         {
@@ -237,7 +244,7 @@ public static class BillingEndpoints
                     await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, inv.CustomerId, order ? ReferralKind.Shop : ReferralKind.Subscription, inv.Id, inv.Subtotal, evt.Created, inv.Parent?.SubscriptionDetails?.SubscriptionId);
                     await TakeBackAsync(inv.Id);
                 }
-                if (order) await NotifyShopAsync(inv.Id);
+                if (order && !await NotifyShopAsync(inv.Id)) return Results.StatusCode(503);
                 break;
             // …and shop orders paid at the checkout (no invoice for those).
             case EventTypes.CheckoutSessionCompleted when evt.Data.Object is Session { Mode: "payment", PaymentStatus: "paid" } shopSession
@@ -245,7 +252,7 @@ public static class BillingEndpoints
                 if (!await Commerce.ShopPaidAsync(db, shopSession, evt.Created)) return Results.StatusCode(503);
                 await IamNutrition.Api.Endpoints.ReferralEndpoints.RecordAsync(db, shopSession.CustomerId, ReferralKind.Shop, shopSession.Id, shopSession.AmountSubtotal ?? 0, evt.Created);
                 await TakeBackAsync(shopSession.Id);
-                await NotifyShopAsync(shopSession.Id);
+                if (!await NotifyShopAsync(shopSession.Id)) return Results.StatusCode(503);
                 break;
             case EventTypes.InvoicePaymentFailed when evt.Data.Object is Invoice declined:
                 await Commerce.PaymentFailedAsync(db, declined, opt.Value.Prices, evt.Created);

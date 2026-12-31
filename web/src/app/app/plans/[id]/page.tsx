@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ShoppingList } from "@/components/plans/ShoppingList";
 import { PlanEditor } from "@/components/app/PlanEditor";
 import { ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { ApiError, assistApi, planApi, type MealPlan } from "@/lib/api";
+import { ApiError, assistApi, linkApi, planApi, type MealPlan } from "@/lib/api";
 import { todayISO } from "@/lib/day";
 
 const P = planApi("/meal-plans");
@@ -22,8 +23,13 @@ function PlanPage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!me.hasProfile) return;
-    P.get(id).then(setPlan).catch((e) => setError(e instanceof ApiError && e.status === 403 ? "Les plans de repas font partie de Premium." : "Plan introuvable."));
-  }, [id, me.hasProfile]);
+    P.get(id).then(setPlan).catch(async (e) => {
+      // The plan followed can be a pro's: it has its own page, read only.
+      const pros = await linkApi.sharedPlans().catch(() => []);
+      if (pros.some((x) => x.id === id)) { router.replace(`/app/plans/partage?id=${id}${grocery ? "&vue=epicerie" : ""}`); return; }
+      setError(e instanceof ApiError && e.status === 403 ? "Les plans de repas font partie de Premium." : "Plan introuvable.");
+    });
+  }, [id, me.hasProfile, grocery, router]);
   if (!me.hasProfile) return <Welcome />;
   return (
     <>
@@ -32,7 +38,7 @@ function PlanPage() {
         <>
           <h1 className="mb-4 font-display text-[2rem] font-bold leading-tight">{plan.name}</h1>
           <FollowToggle planId={plan.id} />
-          <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={() => router.push("/app/plans")} />
+          <PlanEditor key={plan.id} groceryView={<ShoppingList planId={plan.id} />} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={() => router.push("/app/plans")} />
         </>
       )}
     </>

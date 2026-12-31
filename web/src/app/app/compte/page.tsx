@@ -201,7 +201,7 @@ function PhotoConsentCard() {
   return (
     <Card>
       <CardTitle icon={ICONS.camera} title="Photos de repas" />
-      <p className="mt-3 text-sm text-spruce/70">Tu as accepté que tes photos de repas soient analysées par notre fournisseur (Anthropic, aux États-Unis). Elles ne sont jamais conservées.</p>
+      <p className="mt-3 text-sm text-spruce/70">Tu as accepté que tes photos de repas soient analysées par notre fournisseur (Anthropic, aux États-Unis). Nous ne les gardons pas; il les efface dans les 30 jours.</p>
       <button type="button" onClick={async () => { await photoApi.consent(false).catch(() => {}); setS({ ...s, consented: false }); }}
         className="mt-3 min-h-10 rounded-full px-4 text-sm font-semibold text-[#a3321f] ring-1 ring-[#e7b4ac]">Retirer mon consentement</button>
     </Card>

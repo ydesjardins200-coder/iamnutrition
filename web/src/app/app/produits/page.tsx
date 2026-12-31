@@ -1,5 +1,6 @@
 "use client";
 
+import { productText } from "@/lib/productDetail";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -83,9 +84,23 @@ function SheetContent({ id }: { id: string }) {
   useEffect(() => { api.productSheet(id).then(setS).catch(() => setFailed(true)); }, [id]);
   if (failed) return <ErrorNote>La fiche n&apos;a pas pu être chargée. Réessaie dans un instant.</ErrorNote>;
   if (!s) return <Skeleton className="h-48" />;
+  const { description, nutrition } = productText(s.description);
   return (
     <>
-      <p className="whitespace-pre-line break-words leading-relaxed">{s.description}</p>
+      {description && <p className="whitespace-pre-line break-words leading-relaxed">{description}</p>}
+      {nutrition && (
+        <details className="mt-4 rounded-2xl bg-sprout-2 px-4">
+          <summary className="cursor-pointer py-3 font-bold">Valeur nutritive</summary>
+          <div className="divide-y divide-line pb-3 tabular-nums">
+            {nutrition.split(/\r?\n/).map((line, index) => {
+              const row = /^([^:]+:)[ \t]+(.+)$/.exec(line);
+              return row
+                ? <div key={index} className="flex justify-between gap-3 py-2 [overflow-wrap:anywhere]"><span>{row[1]}</span><strong>{row[2]}</strong></div>
+                : <div key={index} className="py-2 [overflow-wrap:anywhere]">{line}</div>;
+            })}
+          </div>
+        </details>
+      )}
       <SheetText s={s} className="mt-5 border-t border-line pt-5" />
     </>
   );

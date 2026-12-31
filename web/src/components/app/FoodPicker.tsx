@@ -27,7 +27,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   /** Open straight on the barcode scanner or the meal photo (quick-add menu). */
   start?: "scan" | "photo" | "phrase" | "etiquette";
   /** Several foods at once (meal photo). Without it, the photo button is hidden. */
-  onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean }[], meal: MealType) => Promise<void>;
+  onAddMany?: (items: { food: Food; quantity: number; useFridge?: boolean; clientId?: string }[], meal: MealType) => Promise<void>;
 }) {
   const { me } = useMe();
   const [photo, setPhoto] = useState<PhotoStatus | null>(null);
@@ -77,7 +77,7 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   }
   useEffect(() => { if (filter === "mine" && mine === null) myFoodsApi.list().then(setMine).catch(() => setMine([])); }, [filter, mine]);
   useEffect(() => {
-    if (canPhoto) photoApi.status().then(setPhoto).catch(() => {});
+    if (canPhoto) photoApi.status().then(setPhoto).catch(() => setPhotoMode(false));
     if (!onAddMany) return;
     if (canText) textApi.status().then(setText).catch(() => {});
   }, [onAddMany, canPhoto, canText]);
@@ -292,7 +292,11 @@ export function FoodPicker({ meal: initialMeal, onAdd, onAddMany, start, plate }
   if (picked) return <QuantityStep food={picked.food} initial={picked.quantity} meal={meal} onMeal={setMeal} onBack={() => setPicked(null)} onAdd={onAdd} />;
   if (textMode && onAddMany) return <MealText meal={meal} onCancel={() => setTextMode(false)} onAddMany={onAddMany} />;
   if (labelMode) return <LabelPhoto consented={photo?.consented ?? false} onCancel={() => setLabelMode(false)} onFood={(food, quantity) => { setLabelMode(false); setPicked({ food, quantity }); }} />;
-  if (photoMode && onAddMany) return <MealPhoto meal={meal} consented={photo?.consented ?? false} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
+  if (photoMode && onAddMany && !photo) return <div>
+    <p role="status">Préparation de la photo…</p>
+    <button type="button" className="min-h-11 font-bold" onClick={() => setPhotoMode(false)}>Recherche par nom</button>
+  </div>;
+  if (photoMode && onAddMany && photo?.enabled) return <MealPhoto meal={meal} allowance={photo.remainingToday} consented={photo.consented} onCancel={() => setPhotoMode(false)} onAddMany={onAddMany} />;
   if (scanning) return <BarcodeScanner onCancel={() => setScanning(false)} onFood={(f) => { setScanning(false); setPicked({ food: f, quantity: defaultQuantity(f) }); }} />;
 
   // The proposals show only while nothing is typed: once a search is on its way, they would be stale rows to tap by mistake.

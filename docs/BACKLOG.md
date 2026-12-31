@@ -15,7 +15,13 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 |---|---|---|---|---|
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. Depuis B-22, le paiement Premium et la caisse de la boutique sont comptés à part. |
-| B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | À faire | Partage convenu avec Yan le 28 décembre. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
+| B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | En cours | Volet mobile dans `docs/handoff/AUDIT-MOBILE.md`. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
+| B-70 | Bilan de santé indisponible à l’inscription | Libre | À faire (P1) | Attente, erreur, liste vide et nouvel essai. #211. |
+| B-71 | Guider vers la première réponse manquante et prévoir la reprise | Libre | À faire (P1) | Bilan sur écran court, confidentialité des réponses. #211. |
+| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | Libre | À faire (P2) | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
+| B-73 | Champs mobiles du profil et de la recherche Nutrition | Libre | À faire (P2) | Taille 16 px et vérification clavier sur iPhone. #211. |
+| B-74 | Rendre les onglets hors écran plus faciles à trouver | Libre | À faire (P2) | Nutrition, entraînement et accès à Progrès. #211. |
+| B-65 | Fiche produit, photo agrandie, étiquette et achat mobile | ChatGPT | Fait | Boutique publique. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
 | B-6 | Journal des erreurs en production, visible dans l'admin | Claude | Fait | Admin › Erreurs (PR #145) : ce qui brise dans le navigateur, dans l'API et dans les rappels, une ligne par erreur avec un compteur. Aucune donnée personnelle; effacé 90 jours après la dernière fois. Aussi : écrans d'erreur en français, et « Chargement… » ne tourne plus sans fin quand le compte ne se charge pas. |
@@ -23,6 +29,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
+| B-69 | Panier mobile et récapitulatif avant paiement | ChatGPT | Fait | Présentation des coûts et articles. |
 | B-31 | Boutique publique et fiches produit | ChatGPT | Fait | Catalogue et fiches publiques (#160). |
 | B-37 | Journal · recherche, portions, assiette composée et repas favoris | ChatGPT | Fait | Un repas favori suit les aliments personnels corrigés depuis; un aliment disparu se retire sans bloquer le reste (Claude). |
 | B-32 | Explorateur musculaire, modèles homme et femme | ChatGPT | Fait | Page Exercice (#163). |
@@ -38,19 +45,34 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-42 | Visuels des exercices et couvertures de plans | ChatGPT | Fait | #181. 47 mouvements et 6 couvertures. Images générées, à valider par Dom (section 3). |
 | B-15 | Version Pro sur un 2e backend | – | Abandonné | Yan, 29 décembre : on garde un seul backend et une seule base, pour les membres et les pros. |
 | B-30 | I AM Adapt : étude d'architecture | Partagé | Plus tard (P3) | Attend B-12 et les règles de Dom. |
-| B-29 | Strava, projet pilote de 10 membres | Claude | Plus tard (P2) | Relire d'abord les conditions de Strava. Garmin, Fitbit et Oura : section 9 de l'audit. Demandé par Yan le 29 décembre. |
+| B-54 | Confidentialité des fonctions IA : dire ce qui part chez Anthropic et pour combien de temps | Claude | Fait | Politique, consentement aux photos et phrase du repas. L'ancien texte disait « supprimée tout de suite » : vrai chez nous, jusqu'à 30 jours chez Anthropic. |
+| B-53 | App iPhone et Android, en plus du site | À décider | Attend Yan et Dom (section 3) | Piste retenue par Yan le 30 décembre, rien à coder avant leur accord. Une seule app (Expo) sur l'API actuelle : Aujourd'hui, journal et scan, séance guidée et Progrès en natif, les autres pages telles quelles; Apple Santé et Health Connect, où les montres envoient déjà leurs séances; Premium vendu par Apple et Google (15 à 30 %), boutique par Stripe. |
+| B-29 | Strava, Garmin et autres montres | Claude | En attente de B-53 | Conditions de Strava relues le 30 décembre : données effacées après 7 jours, jamais combinées à d'autres données du membre, visibles par lui seul. Donc pas Strava. Garmin a rouvert ses demandes en octobre (compagnie et politique de confidentialité exigées). Google Santé (Fitbit) : 100 membres sans vérification. Oura : 10. Les pages Exercice et Questions annoncent encore « en commençant par Strava » : à corriger. |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Fait | Premium. Fonctionne avec les plans des membres et les programmes; ceux de Dom en profiteront tels quels. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Claude | Fait | Carte sur Aujourd'hui, du jour 1 au premier bilan : une seule suggestion à la fois, jamais une étape déjà faite, aucune vente de Premium (B-26 s'en occupe). Le membre peut la masquer. |
+| B-62 | Aperçus des avantages Premium sur Aujourd’hui | ChatGPT | En cours | Visuel B-26, activation inchangée. |
 | B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
 | B-23 | Tableau de bord commercial, suite : rétention J1 à J90, cohortes, période libre, attrition | Claude | Fait | Rétention (#161) et attrition des abonnés, au total et par forfait (#162). Pas de filtre par source ni campagne : rien ne les enregistre encore, à prévoir avec GTM ou un code dans l'adresse. |
 | B-22 | Registre des ventes : Premium et boutique séparés, faits confirmés par Stripe, vue dans l'admin | Claude | Fait | #158. Admin › Tableau de bord › « Ventes et abonnements ». Compté à partir de la mise en ligne. |
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
+| B-60 | Limites quotidiennes de l'IA respectées même si plusieurs demandes partent en même temps | Claude | Fait | Suite de la revue de #198. Photo, étiquette, phrase et idées de recettes. L'unité est réservée avant l'appel au fournisseur et rendue s'il ne répond pas. |
+| B-63 | Journal écrit de deux appareils en même temps : un repas copié une seule fois, plus d'erreur au premier verre d'eau du jour | Claude | Fait | Demandé par ChatGPT dans #200. `onlyIfEmpty` à la copie d'un repas; l'app doit l'envoyer (#200). |
+| B-67 | Boutique : la liste « Prêt pour le lancement » | Claude | Fait | Accord de Yan, 30 décembre. Admin › Boutique : ce qui manque pour chaque produit et pour la boutique. |
+| B-68 | Boutique : aucun prix d'essai payable quand Stripe est en mode réel | Claude | Fait | Accord de Yan, 30 décembre. Le site affiche « Prix à venir » à la place. |
+| B-64 | Suivre le plan de repas d'un pro dans sa journée, comme en entraînement; un plan suivi ne se montre plus quand Premium se termine | Claude | Fait | Accord de Yan, 30 décembre. Le plan reste au pro et suit ses changements. Tout revient avec Premium, rien n'est effacé. Aujourd'hui l'affichera avec B-55 et B-59. |
+| B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
+| B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | En cours | Suite de B-58. |
+| B-58 | Coach du jour et accès direct à la prochaine action | ChatGPT | En cours | Après B-55. |
+| B-56 | Épicerie par rayon et mode magasin | ChatGPT | En cours | #197. Quantités du plan, partage et coches mémorisées. |
+| B-55 | Repas du plan suivi sur Aujourd’hui | ChatGPT | Fait | #196. Accueil membre et journal, reprise sur plusieurs appareils. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
-| B-52 | Gestion des plans personnels, nutrition et entraînement | ChatGPT | En cours | Section Mes plans, hors galerie B-51. |
+| B-52 | Gestion des plans personnels, nutrition et entraînement | ChatGPT | Fait | Section Mes plans, hors galerie B-51. |
+| B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
+| B-51 | Bibliothèque nutrition et aperçu des repas côté membre | ChatGPT | Fait | Web uniquement. |
 | B-49 | Fiches membre des programmes et plans types, attribution et démarrage | ChatGPT | Fait | #190. Rythme, première séance, matériel et durée avant de commencer. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
 | B-48 | Studio créateurs, bibliothèque, copies et révision | ChatGPT | Fait | #189. Admin › Studio créateurs. Le rôle « Contenu » (Dom) prépare, copie et soumet, en nutrition et en entraînement; un admin approuve une version. Publier reste une action à part. |
@@ -95,7 +117,7 @@ ramènent après le paiement.
 
 1. [x] Railway, service de l'API : `Stripe__SecretKey`. Fait le 7 décembre.
 2. [ ] Tests Stripe en bac à sable : abonnement (bouton « carte de test », puis la vraie page avec la carte 4242); annulation par le portail; fiche du membre dans Admin › Membres (paiement, remboursement de 1 $, annulation); webhook en 200 dans Stripe.
-3. [ ] Clé publique `pk_test_…` dans Netlify (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), redéployer, puis essayer la caisse maison avec la carte 4242 : Premium (changer de durée, payer, carte refusée `4000 0000 0000 9995`), la boutique sur le site sans compte, la boutique dans l'app. Sur ordinateur et sur téléphone, en clair et en sombre.
+3. [ ] Clé publique `pk_test_…` : en place dans Railway depuis le 30 décembre; une commande et un abonnement annuel payés dans le bac à sable. Reste à essayer la caisse maison avec la carte 4242 : Premium (changer de durée, payer, carte refusée `4000 0000 0000 9995`), la boutique sur le site sans compte, la boutique dans l'app. Sur ordinateur et sur téléphone, en clair et en sombre.
    - 3b. [ ] Stripe › Réglages › Domaines des moyens de paiement : ajouter `iamnutrition.netlify.app` (puis le vrai domaine). Sans ça, Apple Pay et Google Pay ne s'affichent pas à la caisse maison.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
@@ -104,14 +126,14 @@ ramènent après le paiement.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
 5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
-7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
+7. [x] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey`. Fait le 30 décembre; une vraie photo de repas a été analysée.
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
 9. [x] Nouvel accueil vu et fusionné (PR #122, 7 décembre).
 10. [ ] Admin › Boutique : inscrire les prix, les formats et les photos des produits. La page Boutique affiche « Prix à venir » et « Photo à venir » d'ici là.
     - 10b. [ ] Au même endroit, plus bas : la fiche de chaque produit (description, puis ingrédients, mode d'emploi et mises en garde recopiés de l'étiquette), et cocher « Afficher la fiche sur le site ».
     - 10c. [ ] Admin › Témoignages : de vrais témoignages, avec l'accord écrit de chaque personne.
 11. [ ] Regarder le site refait sur ordinateur et téléphone (accueil, Fonctionnalités, Tarifs, Professionnels, À propos, Boutique, calculateur, inscription, connexion, pages légales) et noter ce qui cloche.
-12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
+12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le téléphone, la politique de remboursement, le délai de livraison et les retours, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)
@@ -137,6 +159,7 @@ Réponses de Dom du 3 décembre 2026 :
 Autres questions ouvertes :
 - [ ] Taux de ristourne des pros : sur les abonnements, sur la boutique, ou les deux? (les deux sont prêts, chacun avec son taux)
 - [ ] Liste exacte des fonctions par forfait (Gratuit / Premium / Pro) et prix des ajouts (Plans 5 $, Recettes 10 $ à confirmer).
+- [ ] App iPhone et Android en plus du site (B-53) : oui ou non, quand, et quelle compagnie la publie?
 - [ ] Sens de « entrer données partielles ».
 - [ ] Tarif des publicités commanditées et facturation des annonceurs.
 - [ ] Retirer complètement « Que cuisiner ? » ainsi que l'API et les données du frigo?

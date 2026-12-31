@@ -31,7 +31,7 @@ public static class MealPhotoEndpoints
             var limit = await features.LimitAsync(Features.MealPhoto, o.Value.DailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Ok(new PhotoStatus(false, false, 0, limit));
-            return Results.Ok(new PhotoStatus(analyzer.Enabled, p.PhotoConsentAt is not null, await RemainingAsync(db, p.Id, limit, clock), limit));
+            return Results.Ok(new PhotoStatus(analyzer.Enabled, p.PhotoConsentAt is not null, await AiQuota.RemainingAsync(db, p.Id, AiUse.Photo, limit, clock), limit));
         });
 
         g.MapPut("/consent", async (ConsentRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
@@ -54,17 +54,19 @@ public static class MealPhotoEndpoints
             if (photo is null || photo.Length == 0) return Results.Problem("Aucune photo reçue.", statusCode: 400);
             if (photo.Length > o.MaxBytes) return Results.Problem("Photo trop lourde.", statusCode: 400);
             if (!MediaTypes.Contains(photo.ContentType)) return Results.Problem("Format accepté : JPEG, PNG ou WebP.", statusCode: 400);
-            var remaining = await RemainingAsync(db, p.Id, limit, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
+            var unit = await AiQuota.TakeAsync(db, p.Id, AiUse.Photo, limit, clock, ct);
+            if (unit is null) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
 
             byte[] bytes;
             using (var ms = new MemoryStream()) { await photo.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
             var (result, items) = await analyzer.AnalyzeAsync(bytes, photo.ContentType, ct);
             bytes = [];
-            if (result == PhotoResult.Unavailable) return Results.Problem("L'analyse ne répond pas pour le moment. Ajoute tes aliments par la recherche.", statusCode: 503);
-
-            db.MealPhotoUsages.Add(new MealPhotoUsage { ProfileId = p.Id, CreatedAt = clock.GetUtcNow(), Items = items.Count });
-            await db.SaveChangesAsync(ct);
+            if (result == PhotoResult.Unavailable)
+            {
+                await AiQuota.GiveBackAsync(db, unit, ct);
+                return Results.Problem("L'analyse ne répond pas pour le moment. Ajoute tes aliments par la recherche.", statusCode: 503);
+            }
+            await AiQuota.FoundAsync(db, unit, items.Count);
             if (result == PhotoResult.NotFood) return Results.Problem("Aucun aliment reconnu sur cette photo. Essaie une photo plus nette, vue de haut.", statusCode: 422);
 
             var list = new List<PhotoItem>();
@@ -75,7 +77,7 @@ public static class MealPhotoEndpoints
                 list.Add(new PhotoItem(it.Name, it.Grams, Math.Round(it.Confidence, 2), candidates.Select(FoodEndpoints.ToDto).ToList(),
                     best?.Id, best is null ? null : Quantity(best, it.Grams, engine)));
             }
-            return Results.Ok(new PhotoAnalysis(list, remaining - 1));
+            return Results.Ok(new PhotoAnalysis(list, unit.Remaining));
         }).DisableAntiforgery().RequireRateLimiting("public");
 
         // Photo of a nutrition facts table ("TVN"): the values for the printed serving, to check and save as one of the
@@ -91,26 +93,22 @@ public static class MealPhotoEndpoints
             if (photo is null || photo.Length == 0) return Results.Problem("Aucune photo reçue.", statusCode: 400);
             if (photo.Length > o.MaxBytes) return Results.Problem("Photo trop lourde.", statusCode: 400);
             if (!MediaTypes.Contains(photo.ContentType)) return Results.Problem("Format accepté : JPEG, PNG ou WebP.", statusCode: 400);
-            var remaining = await RemainingAsync(db, p.Id, limit, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Entre les valeurs à la main.", statusCode: 429);
+            var unit = await AiQuota.TakeAsync(db, p.Id, AiUse.Photo, limit, clock, ct);
+            if (unit is null) return Results.Problem($"Tu as atteint la limite de {limit} photos aujourd'hui. Entre les valeurs à la main.", statusCode: 429);
 
             byte[] bytes;
             using (var ms = new MemoryStream()) { await photo.CopyToAsync(ms, ct); bytes = ms.ToArray(); }
             var (result, values) = await reader.ReadAsync(bytes, photo.ContentType, ct);
             bytes = [];
-            if (result == PhotoResult.Unavailable) return Results.Problem("La lecture ne répond pas pour le moment. Entre les valeurs à la main.", statusCode: 503);
-            db.MealPhotoUsages.Add(new MealPhotoUsage { ProfileId = p.Id, CreatedAt = clock.GetUtcNow(), Items = values is null ? 0 : 1 });
-            await db.SaveChangesAsync(ct);
+            if (result == PhotoResult.Unavailable)
+            {
+                await AiQuota.GiveBackAsync(db, unit, ct);
+                return Results.Problem("La lecture ne répond pas pour le moment. Entre les valeurs à la main.", statusCode: 503);
+            }
+            await AiQuota.FoundAsync(db, unit, values is null ? 0 : 1);
             if (values is null) return Results.Problem("Aucun tableau de la valeur nutritive lisible. Essaie une photo plus nette, bien droite.", statusCode: 422);
-            return Results.Ok(new LabelReading(values, remaining - 1));
+            return Results.Ok(new LabelReading(values, unit.Remaining));
         }).DisableAntiforgery().RequireRateLimiting("public");
-    }
-
-    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
-    {
-        var since = clock.GetUtcNow().AddDays(-1);
-        var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && !x.FromText && x.CreatedAt >= since);
-        return Math.Max(0, limit - used);
     }
 
     private static readonly string[] DishWords = [" au ", " aux ", " a la ", " avec ", "sandwich", "sauce", "pane", "frit", "frites"];

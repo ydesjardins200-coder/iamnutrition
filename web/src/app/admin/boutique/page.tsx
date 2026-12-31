@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/compressImage";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
 import { TrialPrices } from "@/components/admin/TrialPrices";
+import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 
 const input = "mt-1.5 block h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-base outline-none focus:border-leaf";
 /** "59,99" → 5999; empty → null (not decided); anything else → undefined (invalid). */
@@ -61,6 +62,7 @@ export default function AdminShopPage() {
       </p>
 
       <TrialPrices shop={shop} onChanged={async () => { await load(); setTrial((n) => n + 1); }} />
+      <LaunchChecklist shop={shop} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <section aria-labelledby="produits" className="rounded-[24px] bg-white ring-1 ring-spruce/[0.05]">
@@ -176,6 +178,7 @@ function SheetForm({ p, onSaved, onWriting }: { p: AdminShopProduct; onSaved: ()
         {live && <Link href={`/boutique/${p.id}`} target="_blank" className="ml-auto inline-flex min-h-11 items-center text-sm font-semibold text-leaf-dark underline-offset-4 hover:underline">Voir la page</Link>}
       </div>
       <p className="text-[13px] text-spruce/70">Recopie l&apos;étiquette pour les ingrédients, le mode d&apos;emploi et les mises en garde. Dans la description, aucune promesse de santé : pas de «&nbsp;soigne&nbsp;», «&nbsp;prévient&nbsp;» ou «&nbsp;fait maigrir&nbsp;».</p>
+      <p className="text-[13px] text-spruce/70">Pour afficher les valeurs du fabricant à part, termine la description par « Valeur nutritive » sur une ligne, suivie de la portion et des valeurs exactes de l’étiquette.</p>
       <label className="block text-sm font-bold">Description<textarea value={f.description ?? ""} rows={4} maxLength={2000} onChange={(e) => set({ description: e.target.value, ...(e.target.value.trim() ? {} : { on: false }) })} className={area} /></label>
       <label className="block text-sm font-bold">Ingrédients<textarea value={f.ingredients ?? ""} rows={3} maxLength={2000} onChange={(e) => set({ ingredients: e.target.value })} className={area} /></label>
       <div className="grid gap-3 sm:grid-cols-2">

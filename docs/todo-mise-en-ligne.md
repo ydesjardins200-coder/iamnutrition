@@ -68,7 +68,7 @@ Sans ces variables, les boutons restent cachés.
 - [ ] `MealPhoto__Model` : `claude-haiku-5-5` par défaut
 - [ ] Limites par membre par jour : `MealPhoto__DailyLimit` (photos, 20), `MealPhoto__TextDailyLimit` (phrases, 40), `MealPhoto__RecipeDailyLimit` (idées de recettes, 10). Modifiables aussi dans Admin › Forfaits
 - [ ] Mettre une limite de dépense mensuelle dans la console Anthropic. Le coût estimé est affiché dans Admin › Tableau de bord
-- [ ] Politique de confidentialité : mentionner l'envoi des photos et des phrases à Anthropic (États-Unis), sans conservation
+- [x] Politique de confidentialité : l'envoi des photos et des phrases à Anthropic (États-Unis) y est. À faire relire avec le reste par l'avocat
 
 ## 5. Google (photos des aliments, déjà générées)
 - [ ] Révoquer la clé Gemini utilisée pour générer les photos (Google AI Studio → API keys)

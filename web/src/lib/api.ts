@@ -199,7 +199,7 @@ export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: 
 /** commission: what this pro could earn on if the member accepts. Null: nothing. */
 export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string; commission?: { subscription: boolean; shop: boolean } | null }
 export interface MyPro extends CareScope { linkId: string; proName: string; since: string; sharesJournal: boolean; sharesSessions: boolean }
-export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean }
+export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean; followed?: boolean }
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
@@ -390,7 +390,8 @@ export const textApi = {
 export interface FillItem { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
 export interface FillSuggestion { proteinLeftG: number; kcalLeft: number; proteinTargetG: number; items: FillItem[] }
 export interface PlannedItem { slot: number; isSnack: boolean; meal: MealType; slotGroup: FoodGroup; food: Food; quantity: number; nutrients: NutrientTotals; logged: boolean }
-export interface PlannedDay { planId: string | null; planName: string | null; dayIndex: number; items: PlannedItem[] }
+/** proName: the pro who prepared the plan followed, when it is not the member's own. */
+export interface PlannedDay { planId: string | null; planName: string | null; dayIndex: number; items: PlannedItem[]; proName?: string | null }
 export interface Equivalent { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
 export interface Equivalents { group: FoodGroup; keyMacroG: number; original: NutrientTotals; items: Equivalent[] }
 
@@ -618,7 +619,7 @@ export const api = {
   /** Days with at least one entry (ISO dates), max 62 days. */
   journalDays: (from: string, to: string) => request<string[]>(`/journal/days?from=${from}&to=${to}`),
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
-  copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
+  copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType; onlyIfEmpty?: boolean }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   /** days = only these days of the week count in the averages (omit for the 7 days). */
   weekRecap: (end?: string, days?: string[]) => request<WeekRecap>(`/recap/week?${new URLSearchParams({ ...(end ? { end } : {}), ...(days?.length ? { days: days.join(",") } : {}) })}`),
   weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
@@ -795,6 +796,11 @@ export interface AdminShop { products: AdminShopProduct[]; shippingCents: number
 export type ShopProductEdit = Omit<AdminShopProduct, "id" | "position" | "sheet">;
 /** Invented prices to try the payment (Stripe in test mode only): how many products carry one, and the delivery. */
 export interface ShopTrialPrices { allowed: boolean; count: number; shipping: boolean }
+/** What is missing before the shop sells for real. Never the value of a setting, only whether it is there. */
+export interface ShopReadiness {
+  shipping: boolean; trialShipping: boolean; trialPrices: number; stripeLive: boolean; webhook: boolean; taxes: boolean; buyerEmails: boolean; teamEmail: boolean;
+  products: { id: string; name: string; missing: string[]; npn: boolean }[];
+}
 /** Admin › Commandes: one paid order with what is needed to ship it (admin role; read from Stripe). */
 export interface AdminShopOrder {
   id: string; at: string; number: string | null; customerName: string | null; email: string | null;
@@ -810,6 +816,7 @@ export const shopAdminApi = {
   save: (id: string, p: ShopProductEdit) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}`, { method: "PUT", body: json(p) }),
   saveSheet: (id: string, s: AdminSheet) => request<AdminShopProduct>(`/admin/shop/products/${encodeURIComponent(id)}/sheet`, { method: "PUT", body: json(s) }),
   order: (ids: string[]) => request<void>("/admin/shop/order", { method: "PUT", body: json({ ids }) }),
+  readiness: () => request<ShopReadiness>("/admin/shop/readiness"),
   trialPrices: () => request<ShopTrialPrices>("/admin/shop/trial-prices"),
   setTrialPrices: (on: boolean) => request<ShopTrialPrices>("/admin/shop/trial-prices", { method: "PUT", body: json({ on }) }),
   settings: (s: { shippingCents: number | null; freeShippingFromCents: number | null }) => request<void>("/admin/shop/settings", { method: "PUT", body: json(s) }),

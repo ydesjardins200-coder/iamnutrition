@@ -32,9 +32,9 @@ export function ProPlanCard({ dismissible = false }: { dismissible?: boolean }) 
     if (dismissible) linkApi.sharedPlans().then(setMeals).catch(() => {});
   }, [dismissible]);
 
-  // The latest training plan not followed; for meals, only what is locked: an open meal plan has its place in Plans.
+  // The latest plan of each kind, unless one is already followed.
   const t = training.some((p) => p.followed) ? undefined : training[0];
-  const m = meals.find((p) => p.locked && (p.filledDays ?? 0) > 0);
+  const m = meals.some((p) => p.followed) ? undefined : meals.find((p) => (p.filledDays ?? 0) > 0);
   const items = [t, m].filter((p) => !!p).filter((p) => !seen.includes(mark(p)));
   if (items.length === 0) return null;
   const locked = items.some((p) => p.locked);

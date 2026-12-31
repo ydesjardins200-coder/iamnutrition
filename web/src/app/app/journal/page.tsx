@@ -236,7 +236,7 @@ function Journal() {
             await load(date);
           }} onAddMany={async (items, meal) => {
             const added: JournalEntry[] = [];
-            for (const it of items) added.push(await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity, useFridge: it.useFridge ?? true }));
+            for (const it of items) added.push(await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity, useFridge: it.useFridge ?? true }, it.clientId));
             setAdding(null);
             noteFridge(added);
             await load(date);
@@ -326,7 +326,7 @@ function PlanBanner({ planned }: { planned: PlannedDay }) {
         <Ico d={ICONS.planMeal} size={16} className="absolute text-leaf-dark" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] text-spruce/60">Ton plan · {planned.planName}</span>
+        <span className="block truncate text-[13px] text-spruce/60">{planned.proName ? `Préparé par ${planned.proName}` : "Ton plan"} · {planned.planName}</span>
         <span className="block font-bold">{done === total ? "Journée du plan complétée" : `${done} sur ${total} aliments prévus notés`}</span>
       </span>
       <Ico d={ICONS.chevR} size={17} className="shrink-0 text-spruce/35" />

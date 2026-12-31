@@ -32,7 +32,7 @@ public static class RecipeIdeaEndpoints
             var limit = await features.LimitAsync(Features.RecipeIdeas, o.Value.RecipeDailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Ok(new IdeasStatus(false, 0, limit, 0));
-            return Results.Ok(new IdeasStatus(ideas.Enabled, await RemainingAsync(db, p.Id, limit, clock), limit,
+            return Results.Ok(new IdeasStatus(ideas.Enabled, await AiQuota.RemainingAsync(db, p.Id, AiUse.RecipeIdea, limit, clock), limit,
                 await db.FridgeItems.CountAsync(x => x.ProfileId == p.Id && !x.Out)));
         });
 
@@ -42,8 +42,6 @@ public static class RecipeIdeaEndpoints
             if (!ideas.Enabled) return Results.Problem("Les idées de recettes ne sont pas encore offertes.", statusCode: 404);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
-            var remaining = await RemainingAsync(db, p.Id, limit, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} demandes aujourd'hui.", statusCode: 429);
 
             var day = today is { } d && Math.Abs(d.DayNumber - DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).DayNumber) <= 1 ? d : DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             var fridge = await db.FridgeItems.AsNoTracking().Include(x => x.Food).Where(x => x.ProfileId == p.Id && !x.Out).ToListAsync(ct);
@@ -54,22 +52,16 @@ public static class RecipeIdeaEndpoints
             var t = NutritionEndpoints.TargetsFor(p, engine, clock);
             // One meal ≈ a third of the day's target.
             var request = new IdeaRequest(names, useFirst, t is null ? null : t.TargetKcal / 3, t is null ? null : t.ProteinRefG / 3);
+            // Counted even when no idea comes back, as before.
+            var unit = await AiQuota.TakeAsync(db, p.Id, AiUse.RecipeIdea, limit, clock, ct);
+            if (unit is null) return Results.Problem($"Tu as atteint la limite de {limit} demandes aujourd'hui.", statusCode: 429);
             var result = await ideas.SuggestAsync(request, ct);
-            db.RecipeIdeaUsages.Add(new RecipeIdeaUsage { ProfileId = p.Id, CreatedAt = clock.GetUtcNow() });
-            await db.SaveChangesAsync(ct);
             if (result is null) return Results.Problem("Les idées ne répondent pas pour le moment. Réessaie dans un instant.", statusCode: 503);
 
             var list = new List<IdeaDto>();
             foreach (var idea in result) list.Add(await BuildAsync(db, p.Id, idea, fridge, engine, ct));
-            return Results.Ok(new IdeasDto(list, remaining - 1));
+            return Results.Ok(new IdeasDto(list, unit.Remaining));
         }).RequireRateLimiting("public");
-    }
-
-    private static async Task<int> RemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
-    {
-        var since = clock.GetUtcNow().AddDays(-1);
-        var used = await db.RecipeIdeaUsages.CountAsync(x => x.ProfileId == profileId && x.CreatedAt >= since);
-        return Math.Max(0, limit - used);
     }
 
     public static bool IsBasic(string name)
