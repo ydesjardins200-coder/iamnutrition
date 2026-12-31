@@ -268,6 +268,7 @@ app.MapTraining();
 app.MapGuidedSession();
 app.MapFeeling();
 app.MapHealthCheck();
+app.MapPreferences();
 app.MapAds();
 app.MapMealPhoto();
 app.MapJournalAssist();

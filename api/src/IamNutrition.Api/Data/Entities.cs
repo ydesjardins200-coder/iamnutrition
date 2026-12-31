@@ -336,6 +336,16 @@ public sealed class PushDevice
     public DateTimeOffset? LastSuccessAt { get; set; }
 }
 
+/// <summary>What a member likes (sport, cooking styles). Optional; see <see cref="Endpoints.PreferenceEndpoints"/>. No row = nothing said.</summary>
+public sealed class MemberPreferences
+{
+    public Guid ProfileId { get; set; }
+    /// <summary>jsonb: places, equipment by place, level, goal, minutes, days, interests.</summary>
+    public string? Sport { get; set; }
+    public List<string> FoodTopics { get; set; } = [];
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>Reminder preferences of a member (local times in <see cref="TimeZone"/>).</summary>
 public sealed class NotificationSettings
 {
