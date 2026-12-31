@@ -1,0 +1,14 @@
+// How long an API call takes through the site, and straight to the API: only public routes, no account.
+const site = "https://iamnutrition.netlify.app", api = "https://iamnutrition-production.up.railway.app";
+const median = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
+async function time(url, init) {
+  const all = [];
+  for (let i = 0; i < 12; i++) {
+    const t = performance.now(); const r = await fetch(url, { cache: "no-store", ...init }); await r.arrayBuffer(); all.push(Math.round(performance.now() - t));
+    if (i === 0) console.log("  ", r.status, r.headers.get("server"), (r.headers.get("x-nf-request-id") ? "netlify" : ""), r.headers.get("x-railway-edge") ?? "", r.headers.get("cache-status") ?? "");
+  }
+  return `premier ${all[0]} ms, médiane ${median(all.slice(1))} ms, max ${Math.max(...all.slice(1))} ms`;
+}
+console.log("RUNNER", (await (await fetch("https://ipinfo.io/json")).json()).region);
+for (const [name, url] of [["api direct, sans base", api + "/health"], ["api direct, avec base", api + "/health/ready"], ["api direct, meta", api + "/api/meta/activity-levels"], ["par le site, meta", site + "/api/meta/activity-levels"], ["par le site, me 401", site + "/api/me"], ["api direct, me 401", api + "/api/me"], ["page statique", site + "/connexion"], ["fichier statique", site + "/icon.svg"]]) console.log("RELAIS", name, "·", await time(url));
+console.log("RELAIS page /app (visiteur avec témoin vide) ·", await time(site + "/app", { headers: { cookie: "iam_session=x" }, redirect: "manual" }));

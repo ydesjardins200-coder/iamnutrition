@@ -1,0 +1,12 @@
+name: Relais (mesure)
+on:
+  pull_request:
+    paths: ["web/scripts/relais.mjs", ".github/workflows/relais.yml"]
+permissions:
+  contents: read
+jobs:
+  relais:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node web/scripts/relais.mjs
