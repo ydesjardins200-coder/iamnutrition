@@ -245,7 +245,8 @@ public static class ReferralEndpoints
             CommissionCents = floor is { } f ? Math.Max(f, commission) : commission, At = at,
         });
         try { await db.SaveChangesAsync(); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // the same event delivered twice at once: counted once
+        // The same event delivered twice at once: counted once. Only that: a lost connection must not pass for "already counted", Stripe sends its notice again.
+        catch (DbUpdateException x) when (x.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_ReferralEarnings_SourceId" }) { db.ChangeTracker.Clear(); }
     }
 
     /// <summary>

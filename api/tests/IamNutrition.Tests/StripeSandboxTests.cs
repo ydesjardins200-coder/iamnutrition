@@ -190,4 +190,59 @@ public sealed class StripeSandboxTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal("canceled", (await AtStripeAsync(m.Subscription)).Status);
         Assert.Empty((await new InvoiceService(_stripe).ListAsync(new InvoiceListOptions { Customer = m.Customer, Status = "open" })).Data);
     }
+
+    /// <summary>Stripe's own notice about this customer, as Stripe wrote it, delivered to our webhook (signed with the secret of the tests).</summary>
+    private async Task<HttpStatusCode> DeliverAsync(string type, string customer)
+    {
+        var events = new EventService(_stripe);
+        Event? found = null;
+        for (var i = 0; found is null; i++)
+        {
+            Assert.True(i < 20, $"Stripe has no {type} for this customer.");
+            if (i > 0) await Task.Delay(1500);
+            found = (await events.ListAsync(new EventListOptions { Type = type, Limit = 100 })).Data.FirstOrDefault(e =>
+                (e.Data.Object as Stripe.Subscription)?.CustomerId == customer || (e.Data.Object as Invoice)?.CustomerId == customer);
+        }
+        var payload = (await events.GetAsync(found.Id)).StripeResponse.Content;
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var sig = Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ApiFactory.WebhookSecret), System.Text.Encoding.UTF8.GetBytes($"{ts}.{payload}"))).ToLowerInvariant();
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/billing/webhook") { Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json") };
+        req.Headers.Add("Stripe-Signature", $"t={ts},v1={sig}");
+        return (await _app.CreateClient().SendAsync(req)).StatusCode;
+    }
+
+    [SandboxFact]
+    public async Task Stripes_own_notices_count_once_and_a_cancelled_member_keeps_premium_until_the_end()
+    {
+        var clocks = new Stripe.TestHelpers.TestClockService(_stripe);
+        var clock = await clocks.CreateAsync(new Stripe.TestHelpers.TestClockCreateOptions { FrozenTime = DateTime.UtcNow });
+        _clocks.Add(clock.Id);
+        var m = await MemberAsync(ending: false, clock.Id);
+        async Task TwiceAsync(string type)
+        {
+            Assert.Equal(HttpStatusCode.OK, await DeliverAsync(type, m.Customer));
+            Assert.Equal(HttpStatusCode.OK, await DeliverAsync(type, m.Customer));
+        }
+        async Task<List<string>> FactsAsync()
+        {
+            using var scope = _app.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().CommerceEvents.AsNoTracking().Where(e => e.UserId == m.UserId).OrderBy(e => e.At).Select(e => e.Name).ToListAsync();
+        }
+        async Task<HttpStatusCode> PremiumRouteAsync() => (await m.Client.GetAsync("/api/journal/photo/status")).StatusCode;
+
+        await TwiceAsync("invoice.paid");
+        Assert.Equal([CommerceEvent.PremiumPurchase], await FactsAsync());
+
+        (await m.Admin.PostAsJsonAsync($"/api/admin/members/{m.UserId}/billing/cancel", new { now = false, reason = "Essai automatique" })).EnsureSuccessStatusCode();
+        await TwiceAsync("customer.subscription.updated");
+        Assert.True((await AtStripeAsync(m.Subscription)).CancelAtPeriodEnd);
+        Assert.Equal(HttpStatusCode.OK, await PremiumRouteAsync());
+
+        await clocks.AdvanceAsync(clock.Id, new Stripe.TestHelpers.TestClockAdvanceOptions { FrozenTime = DateTime.UtcNow.AddDays(32) });
+        for (var i = 0; (await clocks.GetAsync(clock.Id)).Status != "ready"; i++) { Assert.True(i < 60, "The test clock did not finish."); await Task.Delay(2000); }
+        await TwiceAsync("customer.subscription.deleted");
+        Assert.Equal(HttpStatusCode.Forbidden, await PremiumRouteAsync());
+        // Each told twice, each counted once.
+        Assert.Equal(new[] { CommerceEvent.PremiumPurchase, CommerceEvent.Cancelled, CommerceEvent.Expired }.Order(), (await FactsAsync()).Order());
+    }
 }

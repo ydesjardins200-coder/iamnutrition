@@ -10,6 +10,7 @@ namespace IamNutrition.Api.Shop;
 /// <summary>
 /// Invented prices, to try the cart and the payment before the real ones are known (asked by Yan, 29 December 2026). Only while Stripe is in
 /// test mode, only where nothing was entered, and taken away in one click without touching a real price. All end in 97 cents: easy to spot.
+/// Any left with a live key is "price to come" on the site: nobody pays an invented price (<see cref="ShopCatalog"/>).
 /// </summary>
 public static class ShopTrialPrices
 {
@@ -25,8 +26,8 @@ public static class ShopTrialPrices
     /// <summary>Allowed: Stripe is in test mode. Count: how many products carry an invented price now. Shipping: so does the delivery.</summary>
     public sealed record State(bool Allowed, int Count, bool Shipping);
 
-    private static bool IsTrial(ShopProductRow p) => p.PriceCents is { } c && Prices.GetValueOrDefault(p.Id) == c;
-    private static bool IsTrial(ShopSettingsRow? s) => s is { ShippingCents: Shipping, FreeShippingFromCents: FreeFrom };
+    internal static bool IsTrial(ShopProductRow p) => p.PriceCents is { } c && Prices.GetValueOrDefault(p.Id) == c;
+    internal static bool IsTrial(ShopSettingsRow? s) => s is { ShippingCents: Shipping, FreeShippingFromCents: FreeFrom };
 
     public static void MapShopTrialPrices(this IEndpointRouteBuilder app)
     {
