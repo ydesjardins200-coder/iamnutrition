@@ -2,7 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import "./shop-compare.css";
+import { useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/shop";
 import { hasConcept, type Product } from "@/lib/supplements";
 import { ArrowIcon, DrawnCheck, EASE, Rise, Tilt } from "../home/fx";
@@ -23,6 +24,12 @@ function Contours() {
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
+// Editorial collections only. Every new product stays discoverable in the full catalogue.
+const collections = [
+  { label: "Nutrition", ids: ["proteine", "greens", "esto-control", "probio-7", "synermag"] },
+  { label: "Entraînement", ids: ["proteine", "electrolytes", "pre-entrainement", "creatine", "cool-down"] },
+];
+
 export function ShopPage() {
   const { catalog, openWith, qty, setQty, totals } = useCart();
   const showStudio = ["proteine", "greens", "creatine"].every(id =>
@@ -30,8 +37,18 @@ export function ShopPage() {
   const [brand, setBrand] = useState("");
   const brands = useMemo(() => [...new Set(catalog.products.map((p) => p.brand))], [catalog.products]);
   const [query, setQuery] = useState("");
+  const [path, setPath] = useState("");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const groups = collections.filter(c => catalog.products.some(p => c.ids.includes(p.id)));
+  const collection = groups.find(c => c.label === path);
+  const pair = chosen.flatMap(id => catalog.products.filter(p => p.id === id));
+  function toggle(id: string) {
+    const ids = pair.map(p => p.id);
+    setChosen(ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id].slice(0, 2));
+  }
   const term = normalize(query);
-  const list = catalog.products.filter(p => (!brand || p.brand === brand) &&
+  const list = catalog.products.filter(p => (!collection || collection.ids.includes(p.id)) && (!brand || p.brand === brand) &&
     normalize([p.name, p.brand, p.format].join(" ")).includes(term));
 
   const delivery = catalog.shippingCents == null ? "Frais confirmés à la caisse"
@@ -65,6 +82,12 @@ export function ShopPage() {
           </label>
           {showStudio && <p className="mt-3 text-xs font-medium text-white/90">Emballages illustrés à titre indicatif.</p>}
         </header>
+        {groups.length > 0 && <div className="shop-paths" role="group" aria-label="Explorer la boutique">
+          <button type="button" aria-pressed={!collection} onClick={() => setPath("")}>Tout voir</button>
+          {groups.map(c => <button type="button" key={c.label} aria-pressed={collection === c} onClick={() => setPath(c.label)}>
+            {c.label}<span aria-hidden>{catalog.products.filter(p => c.ids.includes(p.id)).length}</span>
+          </button>)}
+        </div>}
         {/* Filters: one chip per brand found in the products */}
         <div className="relative mt-7 flex flex-wrap items-center gap-2 lg:gap-3" role="group" aria-label="Filtrer par marque">
           <h2 id="produits-titre" className="w-full font-display text-2xl lg:w-auto lg:mr-4 font-bold sm:text-[1.75rem]">Tous les produits</h2>
@@ -84,7 +107,7 @@ export function ShopPage() {
         {!list.length && (
           <div className="mt-6 rounded-3xl bg-sprout-2 p-8 text-center">
             <p role="status">{catalog.products.length ? "Aucun produit ne correspond à ta recherche." : "Le catalogue sera bientôt disponible."}</p>
-            {(brand || query) && <button type="button" className="mt-2 min-h-11 font-bold underline" onClick={() => { setBrand(""); setQuery(""); }}>Réinitialiser les filtres</button>}
+            {(brand || query || collection) && <button type="button" className="mt-2 min-h-11 font-bold underline" onClick={() => { setBrand(""); setQuery(""); setPath(""); }}>Réinitialiser les filtres</button>}
           </div>
         )}
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
@@ -92,11 +115,45 @@ export function ShopPage() {
             {list.map((p, i) => (
               <motion.li key={p.id} layout initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }}
                 transition={{ duration: 0.45, delay: Math.min(i, 8) * 0.04, ease: EASE }}>
-                <Card p={p} inCart={qty(p.id)} max={catalog.maxQty} onAdd={() => openWith(p.id)} onQty={(q) => setQty(p.id, q)} />
+                <Card p={p} picked={chosen.includes(p.id)} full={pair.length === 2} onPick={() => toggle(p.id)} inCart={qty(p.id)} max={catalog.maxQty} onAdd={() => openWith(p.id)} onQty={(q) => setQty(p.id, q)} />
               </motion.li>
             ))}
           </AnimatePresence>
         </ul>
+
+        {pair.length > 0 && <div className="shop-picks">
+          <div role="status"><strong>{pair.map(p => p.name).join(" · ")}</strong>
+            <small>{pair.length === 1 ? "Choisis un deuxième produit" : "2 produits sélectionnés"}</small>
+          </div>
+          {pair.length === 2 && <button type="button" className="shop-open" onClick={() => dialog.current?.showModal()}>Comparer</button>}
+          <button type="button" className="shop-clear" aria-label="Effacer la sélection" onClick={() => setChosen([])}>×</button>
+        </div>}
+        {pair.length === 2 && <dialog className="shop-compare" ref={dialog} aria-labelledby="shop-compare-title">
+          <header><h2 id="shop-compare-title">Comparer les produits</h2>
+            <button type="button" aria-label="Fermer le comparatif" onClick={() => dialog.current?.close()}>×</button>
+          </header>
+          <table>
+            <thead><tr>{pair.map(p => <th scope="col" key={p.id}>
+              <div className="shop-photo"><ProductImage p={p} className="h-full w-full object-contain p-3" /></div>
+              <small>{p.brand}</small>{p.name}
+            </th>)}</tr></thead>
+            <tbody>
+              <tr><th colSpan={2}>Format</th></tr>
+              <tr>{pair.map(p => <td key={p.id}>{p.format?.trim() || "Non précisé"}</td>)}</tr>
+              <tr><th colSpan={2}>Prix avant taxes</th></tr>
+              <tr>{pair.map(p => <td key={p.id}><strong>{p.priceCents == null ? "Prix à venir" : formatMoney(p.priceCents)}</strong></td>)}</tr>
+              <tr>{pair.map(p => <td key={p.id}>
+                <button className="shop-add" type="button" aria-label={`Ajouter ${p.name} au panier`}
+                  disabled={p.priceCents == null || qty(p.id) >= catalog.maxQty}
+                  onClick={() => { dialog.current?.close(); openWith(p.id); }}>
+                  {p.priceCents == null ? "À venir" : qty(p.id) >= catalog.maxQty ? "Maximum atteint" : "Ajouter"}
+                </button>
+                {p.hasSheet && <Link aria-label={`Voir la fiche de ${p.name}`} href={`/boutique/${p.id}`}>Voir la fiche</Link>}
+              </td>)}</tr>
+            </tbody>
+          </table>
+          <footer><span>{delivery}</span><button type="button" onClick={() => { dialog.current?.close(); setChosen([]); }}>Recommencer</button></footer>
+        </dialog>}
 
         {totals.count > 0 && (
           <Rise className="mt-6 flex justify-center">
@@ -130,7 +187,8 @@ export function ShopPage() {
   );
 }
 
-function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; max: number; onAdd: () => void; onQty: (q: number) => void }) {
+function Card({ p, inCart, max, onAdd, onQty, picked, full, onPick }: {
+  picked: boolean; full: boolean; onPick: () => void; p: Product; inCart: number; max: number; onAdd: () => void; onQty: (q: number) => void }) {
 
   return (
     <Tilt max={4} className="h-full rounded-[26px]">
@@ -168,6 +226,8 @@ function Card({ p, inCart, max, onAdd, onQty }: { p: Product; inCart: number; ma
               </button>
             )}
           </div>
+          <button type="button" className="shop-pick" aria-label={`Comparer ${p.name}`} aria-pressed={picked}
+            disabled={full && !picked} onClick={onPick}>{picked ? "✓ Sélectionné" : "+ Comparer"}</button>
         </div>
       </article>
     </Tilt>
