@@ -50,6 +50,8 @@ test("photo : corriger le repas avant confirmation et conserver les identifiants
   const submit = d.getByRole("button", { name: /Ajouter 2 aliments au souper/ });
   await submit.click();
   await expect(d.getByRole("alert")).toBeVisible();
+  await expect(rice).toBeDisabled();
+  await expect(submit).toBeEnabled();
   await submit.click();
   await expect(d).toHaveCount(0);
   expect(writes).toHaveLength(4);
