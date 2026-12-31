@@ -47,6 +47,107 @@ test("inscription puis profil en 5 étapes (avis légal et bilan de santé)", as
   expect(hc.exerciseCaution).toBe(true);
 });
 
+/** First step of the first profile, filled in and passed. */
+async function firstStep(page: Page) {
+  await page.getByLabel("Prénom").fill("Camille");
+  await page.getByLabel("Date de naissance").fill("1992-06-15");
+  await page.getByRole("checkbox", { name: /J'accepte que mes renseignements de santé/ }).check();
+  await page.getByRole("checkbox", { name: /J'ai lu et j'accepte l'avis légal/ }).check();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { name: "Ton bilan de santé" })).toBeVisible();
+}
+async function newAccount(page: Page, tag: string) {
+  const data = { email: uniqueEmail(tag), password: PASSWORD };
+  expect((await page.request.post("/api/auth/register", { data })).ok()).toBeTruthy();
+  expect((await page.request.post("/api/auth/login?useCookies=true", { data })).ok()).toBeTruthy();
+}
+
+test("bilan de santé à l'inscription : un échec ne passe jamais pour un bilan rempli", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await newAccount(page, "bilan-echec");
+  let answer: "wait" | "fail" | "empty" | "ok" = "wait";
+  let release = () => {};
+  await page.route("**/api/health-check/questions", async (r) => {
+    if (answer === "wait") await new Promise<void>((ok) => { release = ok; });
+    if (answer === "fail") return r.fulfill({ status: 503, json: {} });
+    if (answer === "empty") return r.fulfill({ json: [] });
+    return r.continue();
+  });
+  await page.goto("/app/profil");
+  await firstStep(page);
+  const next = page.getByRole("button", { name: "Continuer", exact: true });
+  await expect(page.getByText("Chargement des questions…")).toBeVisible();
+  await expect(next).toBeDisabled();
+  answer = "fail"; release();
+  await expect(page.getByText("Les questions ne se chargent pas.")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0); // no consent for answers that were never asked
+  await expect(next).toBeDisabled();
+  await expectNoOverflow(page);
+  answer = "empty";
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Les questions ne se chargent pas.")).toBeVisible();
+  answer = "ok";
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("group")).toHaveCount(11);
+  await expect(next).toBeEnabled();
+});
+
+test("bilan de santé à l'inscription : remis à plus tard, il reste à remplir", async ({ page }) => {
+  await newAccount(page, "bilan-plus-tard");
+  await page.route("**/api/health-check/questions", (r) => r.fulfill({ status: 503, json: {} }));
+  await page.goto("/app/profil");
+  await firstStep(page);
+  await page.getByRole("button", { name: "Remplir mon bilan plus tard" }).click();
+  await expect(page.getByRole("heading", { name: "Tes mensurations" })).toBeFocused();
+  await page.getByLabel("Poids (lb)").fill("150");
+  await page.getByLabel("Taille (pi)").fill("5");
+  await page.getByLabel("(po)").fill("6");
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("button", { name: "Voir mes besoins" }).click();
+  await expect(page.getByRole("dialog", { name: "Camille, voici ton plan." })).toBeVisible();
+  expect((await (await page.request.get("/api/health-check")).json()).checkedAt).toBeNull();
+  await page.goto("/app/entrainement");
+  await expect(page.getByRole("link", { name: /Remplis ton bilan de santé/ })).toBeVisible();
+});
+
+test("bilan de santé à l'inscription : la première réponse manquante vient à l'écran, rien de santé n'est gardé dans le navigateur", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await newAccount(page, "reponse-manque");
+  await page.goto("/app/profil");
+  await firstStep(page);
+  await expect(page.getByRole("heading", { name: "Ton bilan de santé" })).toBeInViewport();
+  const groups = page.getByRole("group");
+  await expect(groups).toHaveCount(11);
+  for (let i = 1; i < 11; i++) await groups.nth(i).getByRole("button", { name: "Non" }).click();
+  await page.getByRole("checkbox", { name: /J'accepte que ces réponses soient conservées/ }).check();
+  const next = page.getByRole("button", { name: "Continuer", exact: true });
+  await next.click();
+  await expect(page.getByText("Il manque 1 réponse.")).toBeAttached();
+  await expect(page.getByText("Réponse manquante")).toHaveCount(1);
+  await expect(groups.first().getByRole("button", { name: "Oui" })).toBeFocused();
+  await expect(groups.first()).toBeInViewport();
+  await groups.first().getByRole("button", { name: "Non" }).click();
+  await expect(page.getByText("Réponse manquante")).toHaveCount(0);
+  await expect(groups.nth(4).getByRole("button", { name: "Non" })).toHaveAttribute("aria-pressed", "true"); // the others are kept
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Tes mensurations" })).toBeInViewport();
+  await page.getByLabel("Poids (lb)").fill("150");
+
+  // A reload: the first step is filled in again; no health answer and no measure was left in the browser.
+  const kept = await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]));
+  expect(kept).toContain("Camille");
+  expect(kept).not.toMatch(/weightKg|answers|bilan/i);
+  await page.reload();
+  await expect(page.getByLabel("Prénom")).toHaveValue("Camille");
+  await expect(page.getByLabel("Date de naissance")).toHaveValue("1992-06-15");
+  // Another account in the same tab starts empty.
+  await page.context().clearCookies();
+  await newAccount(page, "autre-compte");
+  await page.goto("/app/profil");
+  await expect(page.getByLabel("Prénom")).toHaveValue("");
+});
+
 test("calculateur puis inscription : les réponses sont reprises dans le premier profil", async ({ page }) => {
   // The calculator's form as a visitor would have filled it (it keeps it for the tab), then the calculation itself.
   // (Put in place before the page's own scripts run, so the form opens with them.)

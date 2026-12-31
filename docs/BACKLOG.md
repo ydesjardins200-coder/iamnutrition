@@ -16,8 +16,8 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. Depuis B-22, le paiement Premium et la caisse de la boutique sont comptés à part. |
 | B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | En cours | Volet mobile dans `docs/handoff/AUDIT-MOBILE.md`. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
-| B-70 | Bilan de santé indisponible à l’inscription | Libre | À faire (P1) | Attente, erreur, liste vide et nouvel essai. #211. |
-| B-71 | Guider vers la première réponse manquante et prévoir la reprise | Libre | À faire (P1) | Bilan sur écran court, confidentialité des réponses. #211. |
+| B-70 | Bilan de santé indisponible à l’inscription | Claude | Fait | L'étape attend les questions; en cas d'échec : « Réessayer », ou « Remplir mon bilan plus tard », dit clairement. L'app le rappelle ensuite avant l'entraînement. |
+| B-71 | Guider vers la première réponse manquante et prévoir la reprise | Claude | Fait | Le nombre de réponses manquantes, la première à l'écran et marquée. Après un rechargement : prénom et date de naissance repris, jamais les réponses de santé. |
 | B-72 | Agrandir les commandes d’eau sur Aujourd’hui | Libre | À faire (P2) | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
 | B-73 | Champs mobiles du profil et de la recherche Nutrition | Libre | À faire (P2) | Taille 16 px et vérification clavier sur iPhone. #211. |
 | B-74 | Rendre les onglets hors écran plus faciles à trouver | Libre | À faire (P2) | Nutrition, entraînement et accès à Progrès. #211. |
@@ -137,6 +137,9 @@ ramènent après le paiement.
 11. [ ] Regarder le site refait sur ordinateur et téléphone (accueil, Fonctionnalités, Tarifs, Professionnels, À propos, Boutique, calculateur, inscription, connexion, pages légales) et noter ce qui cloche.
 12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le téléphone, la politique de remboursement, le délai de livraison et les retours, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
+14. [ ] Quand la compagnie aura sa carte de crédit : Railway › forfait **Pro** (20 $ US par mois, utilisation comprise), payé par la compagnie. Dire ensuite à Claude « Pro est actif ». Accord de Yan pour la suite (31 décembre) :
+    - 14b. [ ] Claude : sauvegarde de la base, puis sauvegardes automatiques chaque jour. Aujourd'hui, aucune n'est prévue; la seule date du 12 décembre.
+    - 14c. [ ] Claude : déménager la base et l'API de l'ouest (`us-west2`) à l'est des États-Unis, plus près du Québec, avec une courte interruption. Corriger ensuite `docs/efvp.md` et `docs/specs/plan-projet.md`. À faire avant le lancement.
 
 ### Avant les vrais paiements (Stripe en mode réel)
 - [ ] **Claude, avant de changer la clé** : repartir à neuf pour les membres qui ont ouvert un paiement en bac à sable. Leur numéro de client Stripe n'existe pas en mode réel : leur paiement serait refusé, et un abonnement d'essai garderait Premium jusqu'à sa date de fin. Les lignes se reconnaissent (`Subscriptions.LiveMode = false`, B-22). Les ventes du bac à sable, elles, ne se mêlent déjà plus aux vraies.
@@ -177,7 +180,6 @@ Autres questions ouvertes :
 - [ ] Erreur dans la liste d'aliments : « Gruyère » donne 207 kcal pour 5 g, soit 10 fois trop. Les calories correspondent à 50 g. Dom confirme? Correction en une minute dans Admin › Aliments (portion : 50). C'est la seule valeur impossible trouvée sur 3 266 aliments (vérifié le 28 décembre).
 - [ ] 267 aliments de la liste de Dom n'ont pas de sodium : laissés vides plutôt que devinés. Le bilan de la semaine peut donc sous-estimer le sel. Dom a-t-il ces valeurs?
 - [ ] Classement de deux aliments à valider par Dom : l'avocat est dans les glucides, les frites dans les lipides.
-- [ ] Région d'hébergement : l'API et la base sont dans l'ouest des États-Unis (`us-west2`, vérifié dans Railway le 31 décembre, évaluation de la Loi 25 corrigée). Les déménager dans l'est, plus près du Québec, avant le lancement? L'app répondrait plus vite. À faire avec une sauvegarde et une courte interruption.
 - [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
 - [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
 - [ ] Fiche détaillée par produit : la page est prête, il manque un texte par produit, validé, sans allégation santé (section 2, étape 10b).

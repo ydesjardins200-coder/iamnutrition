@@ -17,11 +17,17 @@ export function AvisLegal({ compact = false }: { compact?: boolean }) {
 }
 
 /** The question set of the health check, yes/no buttons per question (sign-up and "Mon bilan de santé"). */
-export function YesNo({ label, value, onChange }: { label: string; value: boolean | undefined; onChange: (v: boolean) => void }) {
+export function YesNo({ label, value, onChange, id, missing = false }: {
+  label: string; value: boolean | undefined; onChange: (v: boolean) => void;
+  /** Lets a form bring the question into view (focus goes to its "Oui"). */
+  id?: string;
+  /** Asked to answer, and still waiting for it. */
+  missing?: boolean;
+}) {
   const btn = (on: boolean) => `min-h-11 min-w-[56px] rounded-xl px-3 text-sm font-bold transition-colors ${on ? "bg-spruce text-white" : "bg-white text-spruce ring-1 ring-spruce/15 hover:ring-spruce/40"}`;
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-white p-3 pl-4 ring-1 ring-spruce/[0.06]">
-      <p className="flex-1 text-[14.5px] leading-snug">{label}</p>
+    <div id={id} className={`flex items-center gap-3 rounded-2xl bg-white p-3 pl-4 ${missing ? "ring-2 ring-[#a3321f]" : "ring-1 ring-spruce/[0.06]"}`}>
+      <p className="flex-1 text-[14.5px] leading-snug">{label}{missing && <span className="mt-0.5 block text-[13px] font-bold text-[#a3321f]">Réponse manquante</span>}</p>
       <div role="group" aria-label={label} className="flex shrink-0 gap-1.5">
         <button type="button" aria-pressed={value === true} onClick={() => onChange(true)} className={btn(value === true)}>Oui</button>
         <button type="button" aria-pressed={value === false} onClick={() => onChange(false)} className={btn(value === false)}>Non</button>
