@@ -6,9 +6,18 @@ import { ICONS, Ico } from "@/components/app/ui";
 import { healthApi, type HealthCheck } from "@/lib/health";
 
 /** Exercise side of the health check: a caution after a "yes", or an invitation to fill it in. Nothing when all is fine. */
-export function HealthBanner() {
+export function HealthBanner({ onReady }: { onReady?: (ready: boolean) => void } = {}) {
   const [hc, setHc] = useState<HealthCheck | null>(null);
-  useEffect(() => { healthApi.get().then(setHc).catch(() => {}); }, []);
+  useEffect(() => {
+    let live = true;
+    onReady?.(false);
+    healthApi.get().then(data => {
+      if (!live) return;
+      setHc(data);
+      onReady?.(!!data.checkedAt && !data.exerciseCaution);
+    }).catch(() => { if (live) onReady?.(false); });
+    return () => { live = false; };
+  }, [onReady]);
   if (!hc || (hc.checkedAt && !hc.exerciseCaution)) return null;
   return hc.exerciseCaution ? (
     <p role="status" className="app-rise mb-4 flex items-start gap-3 rounded-2xl bg-[#fcefd6] px-4 py-3 text-sm text-[#5c3a0a]">

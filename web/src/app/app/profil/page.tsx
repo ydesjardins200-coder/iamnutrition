@@ -1,5 +1,7 @@
 "use client";
 
+import { FoodInterests } from "@/components/app/FoodInterests";
+import { SportCard } from "@/components/training/SportCard";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardTitle, ErrorNote, ICONS, PageHead, Spinner, nf0 } from "@/components/app/ui";
 import { BodyForm, emptyBody, type BodyValues } from "@/components/BodyForm";
@@ -65,6 +67,8 @@ export default function ProfilePage() {
   return (
     <>
       <PageHead title="Profil" sub="Tes renseignements servent à calculer tes cibles. Elles se mettent à jour quand tu enregistres." />
+      <SportCard view="profile" />
+      <FoodInterests />
       <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
         <div className="space-y-4">
           <Card>

@@ -1,5 +1,7 @@
 "use client";
 
+import { FoodInterests } from "@/components/app/FoodInterests";
+import { SportCard } from "@/components/training/SportCard";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -208,6 +210,8 @@ export function Onboarding() {
         ) : (
           <>
             {carried && <p role="note" className="flex items-start gap-2 rounded-xl bg-sprout-2 px-3.5 py-2.5 text-sm text-spruce"><Ico d={ICONS.check} size={17} className="mt-0.5 shrink-0 text-leaf-dark" />Repris de ton calcul sur le site. Change ce qu&apos;il faut, puis continue.</p>}
+            {s.parts?.includes("measures") && <SportCard view="signup" />}
+            {s.parts?.includes("goal") && <FoodInterests />}
             <BodyForm value={body} onChange={setBody} parts={s.parts} metric={carried?.metric ?? false} />
             {s.parts?.includes("goal") && carried?.customPace && body.goal === carried.goal && (
               <p role="note" className="rounded-2xl bg-paper p-4 text-sm leading-relaxed text-spruce">

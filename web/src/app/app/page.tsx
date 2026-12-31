@@ -1,5 +1,6 @@
 "use client";
 
+import { SportCard } from "@/components/training/SportCard";
 import "./today.css";
 import { CoachMeals, CoachWeek, UpcomingSession } from "@/components/app/Coach";
 import { dailyCoach } from "@/lib/dailyCoach";
@@ -141,6 +142,7 @@ export default function TodayPage() {
         </div>
       </div>
 
+      <SportCard view="today" free={move.state === "free" && !training?.planId && !move.minutes} />
       {/* What brings a member back tomorrow: the reminders, or the install card when they cannot be offered here. */}
       <NotificationsPrompt fallback={<InstallCard dismissible />} />
 
