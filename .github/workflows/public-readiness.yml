@@ -1,0 +1,32 @@
+name: Préparation au lancement
+on:
+  workflow_dispatch:
+    inputs:
+      strict:
+        type: boolean
+        default: false
+        description: "Échouer si un prérequis public manque"
+  pull_request:
+    paths:
+      - "tools/monitor/**"
+      - ".github/workflows/public-readiness.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PROD_WEB_URL: ${{ vars.PROD_WEB_URL }}
+      PROD_API_URL: ${{ vars.PROD_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tools/monitor/check.test.mjs
+      - run: node tools/monitor/check.mjs
+      - name: Vérifier les signaux publics
+        run: node tools/monitor/launch.mjs ${{ inputs.strict && '--strict' || '' }}

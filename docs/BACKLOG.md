@@ -30,6 +30,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-87 | Enregistrer le lien et le rattachement ensemble | ChatGPT | Fait | #230, suite B-84. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Claude | Fait | Réécrit en français : architecture telle que bâtie, sort de chaque section du croquis, sources des aliments, décisions, idées. Reprend aussi les décisions et les retours qui n'étaient que dans le projet Claude. |
 | B-81 | Confirmer les trois sondes et la livraison des alertes | ChatGPT | En cours (P1) | Simulation #212 exécutée. Réception non confirmée et intervalles irréguliers. Voir docs/handoff/B-81.md. |
+| B-91 | Préparer la surveillance externe et vérifier les prérequis publics | ChatGPT | En révision | #235. [Contrôles prêts](handoff/B-91.md). Activation externe et réception à confirmer. |
 | B-90 | Audit de préparation au lancement | ChatGPT | Fait | [Décision et preuves](handoff/B-90.md), #234. Essais internes uniquement recommandés. |
 | B-84 | Audit backend des écritures et de la reprise après erreur | ChatGPT | Fait | [Audit ciblé](handoff/B-84.md), deux risques P1 à corriger. #228. |
 | B-82 | Caisse configurée, livraison et rapprochement en bac à sable | Claude | Fait | #223. Quatre parcours dans un vrai navigateur, contre le vrai bac à sable : `.github/workflows/caisse.yml` (à la main, ou quand une PR change la caisse). Reste hors essai : Apple Pay, Google Pay, Klarna, Affirm, Link, carte avec vérification 3D, courriels. |
