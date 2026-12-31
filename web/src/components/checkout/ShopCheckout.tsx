@@ -110,15 +110,19 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
   const freeFrom = catalog.freeShippingFromCents;
   const missing = freeFrom !== null && shipping !== 0 ? freeFrom - subtotal : 0;
 
+  const count = items.reduce((sum, i) => sum + i.qty, 0);
   const summary = (
     <SummaryCard title="Ta commande" right={<Link href={back} className="inline-flex min-h-11 items-center text-[14.5px] font-semibold text-leaf-dark hover:text-spruce">Modifier le panier</Link>}>
-      <ul className="-mt-2 flex flex-col gap-3.5">
+      <p className="-mt-2 text-sm font-semibold">{count} article{count > 1 ? "s" : ""} · Prix en dollars canadiens</p>
+      <ul className="flex flex-col gap-3.5">
         {items.map((i) => {
           const p = catalog.products.find((x) => x.id === i.id);
           return (
             <li key={i.id} className="flex items-center gap-3.5">
               <Thumb p={p} qty={i.qty} />
-              <p className="min-w-0 flex-1"><span className="block font-bold">{p?.name ?? i.id}</span>{p && <span className="block text-sm text-[#44604f]">{[p.brand, p.format].filter(Boolean).join(" · ")}</span>}</p>
+              <p className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="block font-bold">{p?.name ?? i.id}</span>{p && <span className="block text-sm text-[#44604f]">{[p.brand, p.format].filter(Boolean).join(" · ")}</span>}
+                <span className="block text-sm tabular-nums">{i.qty} × {formatMoney(i.unitPriceCents)}</span>
+              </p>
               <span className="font-bold tabular-nums">{formatMoney(i.unitPriceCents * i.qty)}</span>
             </li>
           );
@@ -131,7 +135,8 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
         </div>
       )}
       {shipping === 0 && <p className="flex items-center gap-2 rounded-[14px] bg-sprout-2 px-3.5 py-2.5 text-[14.5px] font-semibold"><TickIcon />Tu as la livraison gratuite</p>}
-      <Totals label="Total" total={formatMoney(total)}
+      {!ready && <p className="text-sm">Montant provisoire. Vérifie les frais et les taxes après avoir saisi ton adresse.</p>}
+      <Totals label={ready ? "Total" : "Total provisoire"} total={formatMoney(total)}
         rows={[["Sous-total", formatMoney(subtotal)], [shippingLabel, shippingPrice], ...taxes.map((t): [string, string] => [t.displayName, formatMoney(t.minorUnitsAmount)])]} />
     </SummaryCard>
   );
@@ -193,12 +198,24 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
           <Step n={3} id="etape-paiement" title="Paiement">
             {ready && page.checkout ? <CardFields checkout={page.checkout} /> : <FieldsLoading />}
             <div className="rounded-[18px] border border-line p-4 lg:hidden">
-              <Totals bare label="Total" total={formatMoney(total)}
+              <Totals bare label={ready ? "Total" : "Total provisoire"} total={formatMoney(total)}
                 rows={[["Sous-total", formatMoney(subtotal)], [shippingLabel, shippingPrice], ...taxes.map((t): [string, string] => [t.displayName, formatMoney(t.minorUnitsAmount)])]} />
             </div>
+            <details className="rounded-2xl border border-line px-4 lg:hidden">
+              <summary className="cursor-pointer py-3.5 font-semibold">Vérifier les articles ({count})</summary>
+              <ul className="divide-y divide-line">
+                {items.map(i => <li key={i.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{catalog.products.find(p => p.id === i.id)?.name ?? i.id}
+                    <span className="block">{i.qty} × {formatMoney(i.unitPriceCents)}</span>
+                  </span>
+                  <strong className="shrink-0">{formatMoney(i.qty * i.unitPriceCents)}</strong>
+                </li>)}
+              </ul>
+              <Link href={back} className="inline-flex min-h-11 items-center font-semibold underline">Modifier le panier</Link>
+            </details>
             <PayBar label={`Payer ${formatMoney(total)}`} busy={paying} disabled={!ready} error={payError} />
             <p className="text-[13.5px] leading-relaxed text-[#44604f] lg:text-center">
-              Un seul paiement, aucun abonnement.{member && " La prochaine fois, tu commanderas en un clic."} En payant, tu acceptes les <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link>.
+              Un seul paiement, aucun abonnement. En payant, tu acceptes les <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link>.
             </p>
             {setup.testMode && <TestModeBox><CopyTestCard /></TestModeBox>}
           </Step>
