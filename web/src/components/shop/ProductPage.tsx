@@ -25,8 +25,8 @@ export function ProductPage({ p }: { p: ProductSheet }) {
     : `Livraison au Canada : ${formatMoney(catalog.shippingCents)}${threshold != null ? `, gratuite dès ${formatMoney(threshold)}` : ""}.`;
   const projected = price != null && (!totals.count || totals.pricesReady)
     ? totals.subtotalCents + (inCart ? 0 : price) : null;
-  const buy = inCart > 0 ? `Voir mon panier (${inCart})` : !item ? "Indisponible" : price == null ? "Prix à venir" : "Ajouter au panier";
-  const action = <button type="button" className="pd-buy" disabled={!inCart && (price == null || catalog === DEFAULT_CATALOG)}
+  const buy = inCart > 0 ? `Voir mon panier (${inCart})` : !item ? "Indisponible" : "Ajouter au panier";
+  const action = <button type="button" className="pd-buy" disabled={!inCart && (!item || catalog === DEFAULT_CATALOG)}
     onClick={() => openWith(inCart ? undefined : p.id)}>{buy}</button>;
   return (
     <div className="pd-wrap">
@@ -51,6 +51,7 @@ export function ProductPage({ p }: { p: ProductSheet }) {
             {price != null && <span>CAD · taxes en sus</span>}
           </div>
           {cost != null && cost > 0 && <p className="pd-cost">≈ {formatMoney(cost)} par portion</p>}
+          {item && price == null && <p className="pd-caption">Tu peux garder ce produit au panier. Le paiement sera possible une fois le prix publié.</p>}
           <div className="pd-desktop">{action}</div>
           <div className="pd-delivery">
             <p>{shipping}</p>
