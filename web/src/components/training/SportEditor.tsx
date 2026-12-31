@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Dumbbell, House, Trees, Building2, ChevronRight, type LucideIcon } from "lucide-react";
-import { Sheet } from "@/components/app/ui";
-import { EQUIPMENT_LABEL, EQUIPMENTS, GOAL_LABEL, LEVEL_LABEL, LEVELS, PLACE_LABEL, type TrainingPlace } from "@/lib/training";
-import { keys, sports, styles } from "@/lib/topics";
-import { APPS, DAYS, GOALS, PLACES, TIMES, type Sport } from "@/lib/sport";
+import { ErrorNote, Sheet } from "@/components/app/ui";
+import { EQUIPMENT_LABEL, EQUIPMENTS, GOAL_LABEL, LEVEL_LABEL, LEVELS, PLACE_LABEL, trainingApi, type TrainingPlace } from "@/lib/training";
+import { available, keys, sports, styles, type Movement } from "@/lib/topics";
+import { DAYS, GOALS, PLACES, TIMES, type Sport } from "@/lib/sport";
 
 const icons: Record<TrainingPlace, LucideIcon> = { Home: House, Gym: Building2, Outdoor: Trees };
 const titles = ["Où bouges-tu?", "Quel est ton objectif?", "Ta semaine idéale", "Ce que tu aimes"];
@@ -21,11 +21,15 @@ function Choice({ label, active, pick, icon: Icon }: { label: string; active: bo
   </button>;
 }
 
-export function SportEditor({ initial, save, close, remove, error }: {
-  initial: Sport; save: (p: Sport) => void; close: () => void; remove?: () => void; error: string;
+export function SportEditor({ initial, save, close, remove, error, busy }: {
+  initial: Sport; save: (p: Sport) => void; close: () => void; remove?: () => void; error: string; busy: boolean;
 }) {
   const [p, set] = useState(initial);
   const [step, go] = useState(0);
+  // Only the interests an exercise answers to. All of them when the library does not load.
+  const [offered, setOffered] = useState<Movement[] | null>(null);
+  useEffect(() => { trainingApi.exercises().then(list => setOffered(available(list))).catch(() => {}); }, []);
+  const shown = (id: Movement) => !offered || offered.includes(id) || initial.interests.includes(id);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (heading.current?.parentElement) heading.current.parentElement.scrollTop = 0;
@@ -70,25 +74,22 @@ export function SportEditor({ initial, save, close, remove, error }: {
       <div className={group}>{TIMES.map(minutes => <Choice key={minutes} label={minutes + (minutes === 60 ? " min et +" : " min")} active={p.minutes === minutes} pick={() => set({ ...p, minutes })} />)}</div>
       <p className={sub}>Quand es-tu disponible?</p>
       <p className="text-sm">Laisse les jours vides si ton horaire varie.</p>
-      <div className={group}>{DAYS.map(day => <Choice key={day} label={day} active={p.days.includes(day)} pick={() => set({ ...p, days: toggle(p.days, day) })} />)}</div>
+      <div className={group}>{DAYS.map((label, day) => <Choice key={day} label={label} active={p.days.includes(day)} pick={() => set({ ...p, days: toggle(p.days, day) })} />)}</div>
     </>}
     {step === 3 && <>
       <p className="font-bold">Quels types d’entraînement aimes-tu?</p>
-      <p className="mt-1 text-sm">Choisis autant de styles que tu veux. Les exercices qui correspondent remontent dans tes suggestions.</p>
-      <div className={group}>{keys(styles).map(a => <Choice key={a} label={styles[a]} active={p.interests.includes(a)} pick={() => set({ ...p, interests: toggle(p.interests, a) })} />)}</div>
+      <p className="mt-1 text-sm">Choisis autant de styles que tu veux. Les exercices qui correspondent remontent dans tes suggestions, selon tes lieux et ton niveau.</p>
+      <div className={group}>{keys(styles).filter(shown).map(a => <Choice key={a} label={styles[a]} active={p.interests.includes(a)} pick={() => set({ ...p, interests: toggle(p.interests, a) })} />)}</div>
       <p className={sub}>Sports et activités</p>
-      <div className={group}>{keys(sports).map(a => <Choice key={a} label={sports[a]} active={p.interests.includes(a)} pick={() => set({ ...p, interests: toggle(p.interests, a) })} />)}</div>
-      <p className={sub}>Utilises-tu une appli ou une montre?</p>
-      <p className="text-sm">Facultatif. Aucun appareil ne sera connecté et aucune donnée ne sera importée.</p>
-      <div className={group}>{APPS.map(a => <Choice key={a} label={a} active={p.apps.includes(a)} pick={() => set({ ...p, apps: toggle(p.apps, a) })} />)}</div>
-      <p className="mt-5 rounded-2xl bg-sprout-2 p-4 text-sm">Ces préférences restent dans ce navigateur pour personnaliser tes idées d’exercices. Tu peux les effacer dans Profil. Elles ne changent ni tes cibles ni ton programme.</p>
+      <div className={group}>{keys(sports).filter(shown).map(a => <Choice key={a} label={sports[a]} active={p.interests.includes(a)} pick={() => set({ ...p, interests: toggle(p.interests, a) })} />)}</div>
+      <p className="mt-5 rounded-2xl bg-sprout-2 p-4 text-sm">Ces préférences sont gardées avec ton compte pour personnaliser tes idées d’exercices. Toi seul les vois. Tu peux les effacer dans Profil. Elles ne changent ni tes cibles ni ton programme.</p>
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
     <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="min-h-12 px-2 font-semibold" onClick={() => step ? go(step-1) : close()}>{step ? "Retour" : "Plus tard"}</button>
-      <button type="button" disabled={!p.places.length} className="btn-primary inline-flex min-h-12 items-center gap-1 disabled:opacity-50"
-        onClick={() => step < 3 ? go(step+1) : save(p)}>{step < 3 ? "Suivant" : "Enregistrer ici"}<ChevronRight aria-hidden size={17}/></button>
+      <button type="button" disabled={!p.places.length || busy} className="btn-primary inline-flex min-h-12 items-center gap-1 disabled:opacity-50"
+        onClick={() => step < 3 ? go(step+1) : save(p)}>{step < 3 ? "Suivant" : "Enregistrer"}<ChevronRight aria-hidden size={17}/></button>
     </div>
-    {remove && step === 0 && <button type="button" className="mt-3 min-h-11 text-sm underline" onClick={remove}>Effacer mon profil sportif de cet appareil</button>}
+    {remove && step === 0 && <button type="button" disabled={busy} className="mt-3 min-h-11 text-sm underline" onClick={remove}>Effacer mon profil sportif</button>}
   </Sheet>;
 }

@@ -66,7 +66,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-64 | Suivre le plan de repas d'un pro dans sa journée, comme en entraînement; un plan suivi ne se montre plus quand Premium se termine | Claude | Fait | Accord de Yan, 30 décembre. Le plan reste au pro et suit ses changements. Tout revient avec Premium, rien n'est effacé. Aujourd'hui l'affichera avec B-55 et B-59. |
 | B-79 | Préférences du membre (sport, cuisine) gardées avec son compte, pas dans le navigateur | Claude | Fait | Pour B-77 (#214). Accord de Yan, 31 décembre. Suivent le membre d'un appareil à l'autre; effaçables, exportées, supprimées avec le compte; invisibles pour les pros et l'admin. |
 | B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
-| B-77 | Coach V3 · Styles sportifs, idées par lieu et intérêts alimentaires | ChatGPT | En cours | Préférences locales. Suite serveur à coordonner avec Claude dans docs/handoff/COACH-V3.md. |
+| B-77 | Coach V3 · Styles sportifs, idées par lieu et intérêts alimentaires | ChatGPT | Fait | Gardé avec le compte (B-79), corrections de Claude. Suites : `docs/handoff/COACH-V3.md`. |
 | B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | En cours | Suite de B-58. |
 | B-58 | Coach du jour et accès direct à la prochaine action | ChatGPT | En cours | Après B-55. |
 | B-56 | Épicerie par rayon et mode magasin | ChatGPT | En cours | #197. Quantités du plan, partage et coches mémorisées. |
