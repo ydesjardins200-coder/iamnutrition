@@ -82,3 +82,18 @@ test("un plan actif sur deux écrans, une seule entrée dans le journal", async 
   const day = await (await api.get("/api/journal/" + entries[0].date)).json();
   expect(day.meals.find((m: { meal: string }) => m.meal === "Lunch").entries).toHaveLength(1);
 });
+
+test("mode sombre : « J’ai mangé ça » se lit sur le repas à venir", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await member(page.request, "plan-sombre");
+  const items = ["Breakfast", "Lunch", "Dinner"].map((meal, i) => ({
+    slot: 0, isSnack: false, meal, slotGroup: "Protein", quantity: 100, logged: false,
+    nutrients: { kcal: 100, proteinG: 10, carbG: 0, fatG: 2 }, food: { name: "Poulet", id: i + 1, group: "Protein", unit: "Gram" },
+  }));
+  await page.route("**/api/journal/planned?*", r => r.fulfill({ json: { planId: "x", planName: "Ma semaine", items } }));
+  await page.goto("/app");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const eat = page.locator('li[id^="plan-"][data-next]').getByRole("button", { name: "J’ai mangé ça" });
+  await expect(eat).toHaveCSS("background-color", "rgb(210, 252, 143)");
+  await expect(eat).toHaveCSS("color", "rgb(18, 55, 42)");
+});

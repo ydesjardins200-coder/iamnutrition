@@ -137,7 +137,9 @@ export function PlannedMeal({ day, items, next, actions }: {
       {!!day.entries.length && <p className="mt-2 text-sm font-bold">Déjà noté · {nf0.format(day.totals.kcal)} kcal</p>}
       <div className="mt-auto pt-4">
         <button type="button" disabled={actions.busy} onClick={() => submit(remaining)}
-          className={`min-h-11 w-full rounded-full px-2 text-sm font-bold disabled:opacity-60 ${next ? "bg-[#d2fc8f] text-[#12372a]" : "bg-spruce text-white"}`}>
+          // Inline colour: the dark theme turns the class text-[#12372a] into a light text, invisible on lime.
+          style={next ? { color: "#12372a" } : undefined}
+          className={`min-h-11 w-full rounded-full px-2 text-sm font-bold disabled:opacity-60 ${next ? "bg-[#d2fc8f]" : "bg-spruce text-white"}`}>
           {partial ? "Noter le reste" : "J’ai mangé ça"}
         </button>
         <button type="button" disabled={actions.busy} onClick={() => setEditing(true)} className="min-h-11 w-full text-sm font-bold underline underline-offset-4">Modifier ou remplacer</button>
