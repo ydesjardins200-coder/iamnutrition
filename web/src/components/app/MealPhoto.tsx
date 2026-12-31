@@ -146,6 +146,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
   const [rows, setRows] = useState<Row[]>(() => items.map((it) => ({ item: it, include: it.candidates.some(c => c.id === it.foodId), foodId: it.foodId, qty: it.quantity !== null ? String(it.quantity) : "", fromFridge: true })));
   const [meal, setMeal] = useState(initialMeal);
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState<number | null>(null);
@@ -193,6 +194,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
 
   return (
     <div>
+      <fieldset className="min-w-0" disabled={saving || submitted}>
       {preview && <div className="mb-3 rounded-[24px] bg-spruce p-3 text-white">
         <Plate src={preview} />
         <div className="px-2 pb-1 pt-3" aria-live="polite">
@@ -324,6 +326,8 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
         )}
         <p className="mt-1 pl-8 text-xs text-spruce/55">Pour le remettre au journal d&apos;un tap la prochaine fois.</p>
       </div>
+      </fieldset>
+      {submitted && !saving && <p className="mt-3 text-sm">Une partie du repas pourrait déjà être enregistrée. Réessaie sans modifier les portions ou ferme cette fenêtre pour vérifier ton journal.</p>}
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#fbeceb] px-4 py-3 text-sm text-[#8a2a20]">{error}</p>}
       <button type="button" disabled={saving || invalid || search !== null || chosen.length === 0} className="btn-primary mt-4 min-h-12 w-full flex-wrap justify-center !whitespace-normal"
         onClick={async () => {
@@ -337,6 +341,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
               return { food, quantity, useFridge: r.fromFridge, clientId: ids.current.get(key) };
             });
             if (asRecipe) { await myFoodsApi.createRecipe({ name: recipeName.trim() || "Mon assiette", servings: 1, ingredients: items.map((x) => ({ foodId: x.food.id, quantity: x.quantity })) }); setAsRecipe(false); }
+            setSubmitted(true);
             await onAddMany(items, meal);
           } catch (e) { setError(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); setSaving(false); }
         }}>
@@ -344,7 +349,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
         {!saving && total > 0 && <span className="ml-1.5 rounded-full bg-white/20 px-2 py-0.5 text-[13px] tabular-nums">{nf0.format(total)} kcal</span>}
       </button>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button type="button" disabled={saving} onClick={onRetry} className="inline-flex min-h-11 items-center gap-1 font-semibold text-leaf">{retry}</button>
+        <button type="button" disabled={saving || submitted} onClick={onRetry} className="inline-flex min-h-11 items-center gap-1 font-semibold text-leaf">{retry}</button>
         {remaining !== null && <span className="text-spruce/55">{remaining} {source === "photo" ? "analyse" : "phrase"}{remaining > 1 ? "s" : ""} restante{remaining > 1 ? "s" : ""} aujourd&apos;hui</span>}
       </div>
     </div>
