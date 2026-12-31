@@ -1,0 +1,30 @@
+name: Vitesse en production
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/production-speed.yml"
+      - "web/scripts/production-speed.mjs"
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [mobile, desktop]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/production-speed.mjs ${{ matrix.profile }}

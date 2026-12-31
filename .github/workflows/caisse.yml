@@ -1,0 +1,131 @@
+name: Caisse (bac à sable Stripe)
+
+# The whole payment path in a real browser against the real Stripe sandbox: the card typed in Stripe's fields, the notices Stripe
+# sends back, the member's page, the admin. No real money: a live key is refused before any call. Everything made here is refunded
+# or deleted at the end, but Stripe also tells the live site (same sandbox): its test-mode sales figures show these orders and refunds.
+# So it runs by hand, or when a pull request changes the checkout, never on every push.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/caisse.yml"
+      - "web/e2e-stripe/**"
+      - "web/playwright.stripe.config.ts"
+      - "web/src/components/checkout/**"
+      - "web/src/lib/payPage.ts"
+      - "api/src/IamNutrition.Api/Billing/**"
+      - "api/src/IamNutrition.Api/Shop/ShopEndpoints.cs"
+      - "api/src/IamNutrition.Api/Shop/ShopGateway.cs"
+
+# One at a time: they share the sandbox.
+concurrency:
+  group: caisse-bac-a-sable
+
+permissions:
+  contents: read
+
+jobs:
+  caisse:
+    # A pull request from a fork has no secret: nothing to run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ASPNETCORE_URLS: http://localhost:5080
+      ConnectionStrings__Default: Host=localhost;Username=postgres;Password=dev;Database=iam_caisse
+      Admin__Email: admin@e2e.test
+      Admin__Password: AdminPass123
+      App__WebUrl: http://localhost:3000
+      RateLimits__AuthPerMinute: "1000"
+      RateLimits__ProxySecret: e2e-proxy-secret
+      IAM_PROXY_SECRET: e2e-proxy-secret
+      API_URL: http://localhost:5080
+      E2E_PG: postgresql://postgres:dev@localhost:5432/iam_caisse
+      E2E_ADMIN_EMAIL: admin@e2e.test
+      E2E_ADMIN_PASSWORD: AdminPass123
+      # The three prices of the sandbox (docs/BACKLOG.md, section 4). Not secrets.
+      Stripe__Prices__Monthly: price_1Uk34cBMJMjRnKuvdNssudlc
+      Stripe__Prices__SixMonths: price_1Uk34pBMJMjRnKuvr2ty136X
+      Stripe__Prices__Yearly: price_1Uk34wBMJMjRnKuvuuFcb4Ed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Only the sandbox of I AM NUTRITION
+        env:
+          KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
+        run: |
+          case "$KEY" in sk_test_*|rk_test_*) ;; *) echo "::error::STRIPE_SANDBOX_KEY is missing or is not a test key. Nothing was sent to Stripe."; exit 1;; esac
+          account=$(curl -fsS https://api.stripe.com/v1/account -u "$KEY:" | jq -r .id)
+          [ "$account" = "acct_1Ujey1BMJMjRnKuv" ] || { echo "::error::This key opens another account. Nothing was created."; exit 1; }
+          # The publishable key is public: the live site gives it to every visitor of its checkout.
+          pk=$(curl -fsS https://iamnutrition-production.up.railway.app/api/billing/config | jq -r .publishableKey)
+          case "$pk" in pk_test_*) ;; *) echo "::error::The live site has no test publishable key."; exit 1;; esac
+          echo "Stripe__PublishableKey=$pk" >> "$GITHUB_ENV"
+      - name: Stripe's notices, sent to this machine
+        env:
+          STRIPE_API_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
+        run: |
+          curl -fsSL https://packages.stripe.dev/api/security/keypair/stripe-cli-gpg/public | gpg --dearmor | sudo tee /usr/share/keyrings/stripe.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/stripe.gpg] https://packages.stripe.dev/stripe-cli-debian-local stable main" | sudo tee /etc/apt/sources.list.d/stripe.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq stripe
+          secret=$(stripe listen --print-secret)
+          echo "::add-mask::$secret"
+          echo "Stripe__WebhookSecret=$secret" >> "$GITHUB_ENV"
+          nohup stripe listen --latest --forward-to http://localhost:5080/api/billing/webhook \
+            --events checkout.session.completed,checkout.session.expired,invoice.paid,invoice.payment_failed,charge.refunded,refund.updated,refund.failed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed \
+            > stripe.log 2>&1 &
+      - name: Start the API
+        working-directory: api
+        env:
+          Stripe__SecretKey: ${{ secrets.STRIPE_SANDBOX_KEY }}
+        run: |
+          dotnet build -c Release src/IamNutrition.Api
+          nohup dotnet run -c Release --no-build --no-launch-profile --project src/IamNutrition.Api > ../api.log 2>&1 &
+      - name: Build and start the site
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          nohup npx next start -p 3000 > ../web.log 2>&1 &
+      - name: Wait for both
+        run: |
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:5080/health >/dev/null && curl -fs -o /dev/null http://localhost:3000 && exit 0
+            sleep 2
+          done
+          echo "Servers did not start"; tail -50 api.log; tail -50 web.log; exit 1
+      - name: Pay, refuse, order, refund, cancel
+        working-directory: web
+        env:
+          CI: "true"
+          STRIPE_SANDBOX_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
+        run: npx playwright test -c playwright.stripe.config.ts
+      - name: Notices received
+        if: always()
+        run: grep -oE "(--> [a-z_.]+|<--  \[[0-9]+\])" stripe.log | sort | uniq -c; grep -iE "fail|error" stripe.log | grep -v payment_failed | head -5 || true
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caisse
+          path: |
+            web/test-results
+            api.log
+            web.log
+          retention-days: 7

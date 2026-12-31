@@ -13,7 +13,7 @@ import { WeekRecapCard } from "@/components/app/WeekRecap";
 import { NotificationsPrompt } from "@/components/app/Notifications";
 import { ProPlanCard } from "@/components/app/ProPlans";
 import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useMounted } from "@/components/app/ui";
 import { PlannedMeal, signature, useTodayPlan, type TodayPlan } from "@/components/app/TodayPlan";
@@ -151,7 +151,7 @@ export default function TodayPage() {
       {storyReady() && <StoryCard />}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <div id="habitudes" className="grid scroll-mt-24"><HabitsCard date={date} initial={d.habits} onChange={(habits) => setD({ ...d, habits })} /></div>
+        <div id="habitudes" className="grid scroll-mt-24"><HabitsCard key={date} date={date} initial={d.habits} onChange={(habits) => setD(current => current?.date === date ? { ...current, habits } : current)} /></div>
         <WeightCard d={d} />
       </div>
 
@@ -704,14 +704,40 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
   const [h, setH] = useState(initial);
   const [error, setError] = useState(false);
 
-  async function save(next: Habits) {
-    const prev = h;
-    setH(next); setError(false);
-    navigator.vibrate?.(12);
+  const [saving, setSaving] = useState(false);
+  const confirmed = useRef(initial);
+  const pending = useRef<Habits | null>(null);
+  const sending = useRef(false);
+
+  // A PUT replaces the whole day. Coalesce edits, never race two writes.
+  async function flush(fasting?: boolean) {
+    if (sending.current) return;
+    sending.current = true;
+    setSaving(true);
     try {
-      const saved = await api.putHabits(date, next.waterCups, next.habits.filter((x) => x.done && x.code !== "water").map((x) => x.code));
-      setH(saved); onChange(saved);
-    } catch { setH(prev); setError(true); }
+      if (fasting !== undefined) confirmed.current = await api.habitSettings(date, fasting);
+      while (pending.current) {
+        const next = pending.current;
+        pending.current = null;
+        confirmed.current = await api.putHabits(date, next.waterCups,
+          next.habits.filter(x => x.done && x.code !== "water").map(x => x.code));
+      }
+    } catch {
+      pending.current = null;
+      setError(true);
+    } finally {
+      sending.current = false;
+      setSaving(false);
+      setH(confirmed.current);
+      onChange(confirmed.current);
+    }
+  }
+  function save(next: Habits) {
+    setError(false);
+    setH(next);
+    pending.current = next;
+    navigator.vibrate?.(12);
+    void flush();
   }
   const withWater = (cups: number): Habits => {
     const habits = h.habits.map((x) => (x.code === "water" ? { ...x, done: cups >= h.waterTargetCups } : x));
@@ -721,11 +747,11 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
     const habits = h.habits.map((x) => (x.code === code ? { ...x, done: !x.done } : x));
     return { ...h, habits, done: habits.filter((x) => x.done).length };
   };
-  const glasses = Math.max(h.waterTargetCups, h.waterCups);
+  const fraction = Math.min(1, h.waterCups / Math.max(1, h.waterTargetCups));
   // Fasting is opt-in: not everyone fasts, so it only counts once the member adds it.
-  async function setFasting(on: boolean) {
+  function setFasting(on: boolean) {
     setError(false);
-    try { setH(await api.habitSettings(date, on)); } catch { setError(true); }
+    void flush(on);
   }
 
   return (
@@ -734,24 +760,19 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
         <h2 className="font-display text-xl font-bold">Habitudes</h2>
         <span className="text-sm font-bold tabular-nums text-spruce/60" aria-live="polite">{h.done} / {h.total}</span>
       </div>
-      <div className="mt-4 rounded-[18px] bg-[#eef5fb] p-3.5">
+      <div role="group" aria-label="Eau" aria-busy={saving} className="mt-4 rounded-[18px] bg-[#eef5fb] p-3.5">
         <div className="flex items-center justify-between text-[#1d4f7a]">
           <span className="inline-flex items-center gap-2 font-bold"><Ico d={ICONS.water} size={18} />Eau</span>
           <span className="text-sm tabular-nums" aria-live="polite"><b>{h.waterCups}</b> / {h.waterTargetCups} verres</span>
         </div>
-        <div className="mt-3 flex gap-[5px]">
-          {Array.from({ length: glasses }, (_, i) => {
-            const on = i < h.waterCups;
-            return (
-              <button key={i} type="button" aria-label={on && i === h.waterCups - 1 ? "Retirer un verre" : `${i + 1} verre${i ? "s" : ""}`}
-                onClick={() => save(withWater(h.waterCups === i + 1 ? i : i + 1))}
-                className={`app-press h-10 min-w-0 flex-1 overflow-hidden rounded-[10px] ${on ? "bg-[#2f7fc1]" : "bg-[#d9e8f4] hover:bg-[#c8dcee]"}`}>
-                {on && <span className="app-pop block h-full w-full rounded-[10px] bg-[#2f7fc1]" />}
-              </button>
-            );
-          })}
-          <button type="button" aria-label="Ajouter un verre" onClick={() => save(withWater(h.waterCups + 1))}
-            className="app-press grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white text-[#1d4f7a]"><Ico d={ICONS.plus} size={18} /></button>
+        <div className="mt-3 flex items-center gap-3">
+          <button type="button" aria-label="Retirer un verre" disabled={h.waterCups <= 0} onClick={() => save(withWater(h.waterCups - 1))}
+            className="app-press grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-2xl font-bold text-[#1d4f7a] disabled:opacity-50">−</button>
+          <div aria-hidden className="h-3 flex-1 overflow-hidden rounded-full bg-[#c5dcee]">
+            <div className="h-full rounded-full bg-[#226ba9] motion-safe:transition-[width]" style={{ width: (fraction * 100) + "%" }} />
+          </div>
+          <button type="button" aria-label="Ajouter un verre" disabled={h.waterCups >= 40} onClick={() => save(withWater(h.waterCups + 1))}
+            className="app-press grid size-12 shrink-0 place-items-center rounded-2xl bg-[#1d4f7a] text-white disabled:opacity-50"><Ico d={ICONS.plus} size={21} /></button>
         </div>
       </div>
       <ul className="mt-2.5 grid grid-cols-2 gap-2">
@@ -767,7 +788,7 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => setFasting(!h.fastingEnabled)}
+      <button type="button" disabled={saving} onClick={() => setFasting(!h.fastingEnabled)}
         className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-leaf hover:underline">
         {h.fastingEnabled ? "Retirer le jeûne de mes habitudes" : <><Ico d={ICONS.plus} size={16} />Tu fais du jeûne? Ajoute-le à tes habitudes</>}
       </button>

@@ -23,3 +23,20 @@
  .iam-dock button[aria-expanded=true] svg {transform:rotate(45deg)}
 }
 @media(max-width:355px){.iam-dock{padding-inline:5px}.iam-dock a{font-size:9.5px}}
+
+/* Keep secondary destinations visible even on a narrow phone. */
+@media (max-width: 639px) {
+  nav:is([aria-label="Volet nutrition"],[aria-label="Volet entraînement"]) {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  nav[aria-label="Volet nutrition"] > a:nth-child(-n+3) { flex-basis: 28%; }
+  nav[aria-label="Volet nutrition"] > a:nth-child(n+4) { flex-basis: 44%; }
+  nav:is([aria-label="Volet nutrition"],[aria-label="Volet entraînement"]) > a {
+    flex-grow: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
