@@ -45,6 +45,7 @@ export function ProductPage({ p }: { p: ProductSheet }) {
           <div className="pd-brand">{p.brand}</div>
           <h1 className="font-display">{p.name}</h1>
           {format && <p className="pd-format">{format}</p>}
+          {nutrition && <a href="#valeur-nutritive" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Voir la valeur nutritive ↓</a>}
           <div className="pd-price">
             <strong>{!item ? "Indisponible" : price == null ? "Prix à venir" : formatMoney(price)}</strong>
             {price != null && <span>CAD · taxes en sus</span>}
@@ -59,7 +60,12 @@ export function ProductPage({ p }: { p: ProductSheet }) {
                 : `${inCart ? "Il manque" : "Après cet ajout, il manquera"} ${formatMoney(threshold - projected)} pour la livraison gratuite.`}</strong>}
           </div>
           {description && <section className="pd-description"><h2>À propos du produit</h2><p>{description}</p></section>}
-          {nutrition && <section className="pd-nutrition"><h2>Valeur nutritive</h2><p>{nutrition}</p></section>}
+          {nutrition && <section id="valeur-nutritive" className="pd-nutrition scroll-mt-28"><h2>Valeur nutritive</h2>{nutrition.split(/\r?\n/).map((line, index) => {
+            const row = /^([^:]+:)[ \t]+(.+)$/.exec(line);
+            return row
+              ? <p key={index} className="flex justify-between gap-3 border-t border-white/20 pt-1.5"><span>{row[1]}</span><strong className="text-right">{row[2]}</strong></p>
+              : <p key={index}>{line || "\u00a0"}</p>;
+          })}</section>}
           {(p.ingredients || p.directions || p.warnings || p.npn) && <SheetText s={p} className="pd-label divide-y divide-line" />}
           <Link href="/contact" className="pd-contact">Une question sur ce produit?<span aria-hidden>↗</span></Link>
           <p className="pd-note">Les suppléments ne remplacent pas une alimentation variée. Parle à ton médecin ou à ton pharmacien si tu prends des médicaments, si tu es enceinte ou si tu allaites.</p>
