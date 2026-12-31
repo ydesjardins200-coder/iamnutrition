@@ -236,7 +236,7 @@ function Journal() {
             await load(date);
           }} onAddMany={async (items, meal) => {
             const added: JournalEntry[] = [];
-            for (const it of items) added.push(await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity, useFridge: it.useFridge ?? true }));
+            for (const it of items) added.push(await api.addEntry({ date, meal, foodId: it.food.id, quantity: it.quantity, useFridge: it.useFridge ?? true }, it.clientId));
             setAdding(null);
             noteFridge(added);
             await load(date);
