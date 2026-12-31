@@ -102,6 +102,11 @@ test("habitudes : conserver les changements d’un autre écran et signaler les 
     await expect(water(p)).toHaveAttribute("aria-busy", "false");
   };
   await expect(water(other).locator("b")).toHaveText("0");
+  // The stale screen loses its connection for one write. Its retry must preserve the other screen's water.
+  await other.route("**/api/habits/*", route => route.abort("internetdisconnected"), {times:1});
+  await add(other);
+  await expect(other.getByRole("alert").filter({hasText:"sauvegarde"})).toBeVisible();
+  await expect(water(other).locator("b")).toHaveText("0");
   await add(page);
   const habit = other.locator("#habitudes").getByRole("checkbox").first();
   await habit.click();

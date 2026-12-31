@@ -203,7 +203,7 @@ public static class TrackingEndpoints
                 {
                     if (water == before.WaterCups) water = cups;
                     else if (cups != before.WaterCups && water != cups)
-                        return Results.Problem("Le nombre de verres a changé sur un autre appareil.", statusCode: 409);
+                        return Results.Conflict(ToHabits(date, current, WaterTarget(p, engine, clock), p.FastingHabit));
                 }
                 var merged = ((mask & ~changed) | (desired & changed)) & allowed;
                 var now = clock.GetUtcNow();
@@ -223,7 +223,7 @@ public static class TrackingEndpoints
                 }
                 return Results.Ok(ToHabits(date, saved, WaterTarget(p, engine, clock), p.FastingHabit));
             }
-            return Results.Problem("Cette journée vient de changer. Réessaie.", statusCode: 409);
+            return Results.Conflict(ToHabits(date, await day.AsNoTracking().SingleOrDefaultAsync(), WaterTarget(p, engine, clock), p.FastingHabit));
         })).WithTags("Habits");
 
         // ---------------- Dashboard ----------------

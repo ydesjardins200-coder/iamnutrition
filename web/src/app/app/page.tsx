@@ -729,10 +729,13 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
       pending.current = null;
       setError("La sauvegarde n’a pas fonctionné. Réessaie.");
       if (e instanceof ApiError && e.status === 409) {
-        try {
-          confirmed.current = await api.habits(date);
+        // The conflicting write already returns the current day. No second request
+        // during which another tap could be lost.
+        const latest = e.body as Habits | undefined;
+        if (latest?.date === date && Array.isArray(latest.habits) && Number.isInteger(latest.waterCups)) {
+          confirmed.current = latest;
           setError("Cette journée a changé sur un autre appareil. Vérifie les valeurs et refais ta modification.");
-        } catch { /* Keep the last confirmed state if the connection was lost. */ }
+        }
       }
     } finally {
       sending.current = false;
