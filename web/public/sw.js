@@ -13,7 +13,8 @@ const OFFLINE = "/hors-ligne";
 /** Pages that work without network. */
 const SHELL = ["/app", "/app/journal"];
 
-const filesOf = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) || [])].sort();
+/** Some names hold parentheses ("app/(site)/layout-….js"); a closing one with no opening is the end of a url(…) in the styles. */
+const filesOf = (html) => [...new Set((html.match(/\/_next\/static\/[^"'\\\s<>]+/g) || []).map((f) => (f.includes("(") ? f : f.split(")")[0])))].sort();
 
 /**
  * Keeps a page and the scripts, styles and fonts it names. The files first, the page last: a page kept here always has all its files,

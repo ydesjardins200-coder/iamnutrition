@@ -1,7 +1,9 @@
 name: Relais (mesure)
+# By hand, or when the relay between the site and the API changes (web/src/middleware.ts).
 on:
+  workflow_dispatch:
   pull_request:
-    paths: ["web/scripts/relais.mjs", ".github/workflows/relais.yml"]
+    paths: ["web/scripts/relais.mjs", "web/src/middleware.ts", ".github/workflows/relais.yml"]
 permissions:
   contents: read
 jobs:
@@ -9,5 +11,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: node web/scripts/relais.mjs https://deploy-preview-${{ github.event.number }}--iamnutrition.netlify.app
+      - if: github.event_name == 'pull_request'
+        run: node web/scripts/relais.mjs https://deploy-preview-${{ github.event.number }}--iamnutrition.netlify.app
       - run: node web/scripts/relais.mjs

@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { makePremium, member, PASSWORD, sql } from "./helpers";
 
 /** Past the first week, whose card the page waits for. */
-const settled = (email: string) => sql(`update "Profiles" set "CreatedAt" = now() - interval '40 days' where "UserId" = (select "Id" from "AspNetUsers" where "Email" = '${email}')`);
-const kept = (page: Page) => page.waitForFunction(async () => !!(await caches.match("/app")) && localStorage.getItem("iam.off.first") === "false", null, { timeout: 20_000 });
+const settled = (email: string) => sql(`update "AspNetUsers" set "CreatedAt" = now() - interval '40 days' where "Email" = '${email}'`);
+const kept = (page: Page) => expect.poll(() => page.evaluate(async () => [!!(await caches.match("/app")), localStorage.getItem("iam.off.first")]), { timeout: 20_000 }).toEqual([true, "false"]);
 /** Holds the answers of the API until released. */
 async function hold(page: Page, url: string) {
   let release = () => {};
@@ -79,10 +79,28 @@ test("après la déconnexion, l'app ouvre la page de connexion et ne garde rien"
   await page.goto("/app");
   await kept(page);
   await page.goto("/app/compte");
-  await page.getByRole("button", { name: /Déconnexion|Se déconnecter/ }).first().click();
+  await page.getByRole("button", { name: /Mon compte|Menu|Julie/ }).first().click();
+  await page.getByRole("button", { name: "Déconnexion" }).or(page.getByRole("menuitem", { name: "Déconnexion" })).click();
   await expect(page).toHaveURL(/\/($|connexion)/);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("iam.off.")))).toEqual([]);
   await expect.poll(() => page.evaluate(async () => !!(await caches.match("/app")))).toBe(false);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/connexion/);
+});
+
+test("nouvelle version du site : la copie gardée se remplace derrière la page", async ({ page }) => {
+  settled(await member(page.request, "ouverture-version"));
+  await page.goto("/app");
+  await kept(page);
+  // As if the copy dated from the version before.
+  const old = () => page.evaluate(async () => (await (await caches.match("/app"))!.text()).includes("/_next/static/ancien.js"));
+  await page.evaluate(async () => {
+    const c = await caches.open((await caches.keys()).find((k) => k.startsWith("iam-static"))!);
+    const html = await (await c.match("/app"))!.text();
+    await c.put("/app", new Response(html.replace("</body>", "<!-- /_next/static/ancien.js --></body>"), { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+  });
+  expect(await old()).toBe(true);
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: /Julie/ })).toBeVisible();
+  await expect.poll(old).toBe(false);
 });
