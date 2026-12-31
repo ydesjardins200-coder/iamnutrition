@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, Ico, Ring, nf0, useCountUp } from "./app/ui";
 import { BodyForm, emptyBody, type BodyPart, type BodyValues } from "./BodyForm";
@@ -27,10 +27,20 @@ function ageFrom(iso: string) {
   return n.getFullYear() - b.getFullYear() - (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate()) ? 1 : 0);
 }
 
+/** First name and date of birth survive a reload of this tab. Health answers and body measures never leave the page before they are saved. */
+const DRAFT = "iam_onboarding_v1";
+/** Kept for the account that typed it: on a shared computer, the next one starts empty. */
+const readDraft = (account: string): { firstName?: string; birthDate?: string } => {
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "{}"); return d?.account === account ? d : {}; } catch { return {}; }
+};
+const writeDraft = (d: { account: string; firstName: string; birthDate: string } | null) => {
+  try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* private browsing */ }
+};
+
 /** First profile: 5 short steps, then the dashboard. */
 export function Onboarding() {
   const router = useRouter();
-  const { reload } = useMe();
+  const { me, reload } = useMe();
   const [step, setStep] = useState(0);
   const [firstName, setFirstName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -39,7 +49,19 @@ export function Onboarding() {
   const [questions, setQuestions] = useState<HealthQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [healthConsent, setHealthConsent] = useState(false);
-  useEffect(() => { healthApi.questions().then(setQuestions).catch(() => setQuestions([])); }, []);
+  // null + not failed: on its way. An empty list is a failure too: no question asked is not a health check filled in.
+  const [healthFailed, setHealthFailed] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
+  const loadQuestions = useCallback(() => {
+    setHealthFailed(false);
+    healthApi.questions().then((q) => { if (q.length) setQuestions(q); else setHealthFailed(true); }).catch(() => setHealthFailed(true));
+  }, []);
+  useEffect(loadQuestions, [loadQuestions]);
+  useEffect(() => {
+    const d = readDraft(me.id);
+    if (typeof d.firstName === "string") setFirstName(d.firstName);
+    if (typeof d.birthDate === "string") setBirthDate(d.birthDate);
+  }, [me.id]);
   const [special, setSpecial] = useState(false);
   const [body, setBody] = useState<BodyValues>(emptyBody);
   // Came from the site's calculator: the same answers, already filled in (to check, not to retype).
@@ -55,6 +77,17 @@ export function Onboarding() {
   const [targets, setTargets] = useState<NutritionTargets | null>(null);
   const last = step === STEPS.length - 1;
   const s = STEPS[step];
+  const missing = (questions ?? []).filter((q) => answers[q.code] === undefined);
+  // A long step leaves the page scrolled down: each new one starts at its title.
+  const title = useRef<HTMLHeadingElement>(null);
+  const goTo = (n: number) => { setError(null); setStep(n); };
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    title.current?.focus({ preventScroll: true });
+  }, [step]);
 
   async function next(e: React.FormEvent) {
     e.preventDefault();
@@ -64,16 +97,23 @@ export function Onboarding() {
       return;
     }
     if (step === 0 && special) return;
-    if (s.health && questions && questions.some((q) => answers[q.code] === undefined)) {
-      setError("Réponds à chaque question par oui ou non.");
+    if (s.health && !questions) return; // still loading, or failed: the step has its own buttons
+    if (s.health && missing.length) {
+      setShowMissing(true);
+      setError(missing.length === 1 ? "Il manque 1 réponse." : `Il manque ${missing.length} réponses.`);
+      const first = document.getElementById(`bilan-${missing[0].code}`);
+      first?.scrollIntoView({ block: "center" });
+      first?.querySelector("button")?.focus({ preventScroll: true });
       return;
     }
-    if (!last) { setStep(step + 1); return; }
+    if (step === 0) writeDraft({ account: me.id, firstName, birthDate });
+    if (!last) { goTo(step + 1); return; }
     setBusy(true);
     try {
       const { goalAdjustmentPct: _pace, ...profileBody } = body; void _pace;
       await api.saveProfile({ firstName, lastName: null, birthDate, ...profileBody });
       forgetCalculatorAnswers();
+      writeDraft(null);
       await healthApi.acceptDisclaimer();
       if (questions?.length) await healthApi.save(answers);
       // The reveal: the member's numbers, then the dashboard.
@@ -100,7 +140,7 @@ export function Onboarding() {
       </div>
       <div key={step} className="app-rise">
         <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-spruce/60">Étape {step + 1} sur {STEPS.length}</p>
-        <h1 className="mt-1.5 font-display text-[2.2rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{s.title}</h1>
+        <h1 ref={title} tabIndex={-1} className="mt-1.5 outline-none font-display text-[2.2rem] font-bold leading-[1.05] tracking-[-0.02em] sm:text-[2.6rem]">{s.title}</h1>
         <p className="mt-2 text-[15px] text-spruce/70 sm:text-base">{s.lead}</p>
       </div>
 
@@ -141,21 +181,29 @@ export function Onboarding() {
           </>
         ) : s.health ? (
           <>
-            {!questions ? <p className="text-sm text-spruce/60">Chargement…</p> : (
+            {questions ? (
               <div className="flex flex-col gap-2">
-                {questions.map((q) => <YesNo key={q.code} label={q.text} value={answers[q.code]} onChange={(v) => setAnswers((a) => ({ ...a, [q.code]: v }))} />)}
+                {questions.map((q) => <YesNo key={q.code} id={`bilan-${q.code}`} label={q.text} value={answers[q.code]} missing={showMissing && answers[q.code] === undefined}
+                  onChange={(v) => { setAnswers((a) => ({ ...a, [q.code]: v })); setError(null); }} />)}
               </div>
-            )}
+            ) : healthFailed ? (
+              <div role="alert" className="flex flex-col gap-3">
+                <p className="text-[15px] leading-snug"><strong>Les questions ne se chargent pas.</strong> Vérifie ta connexion, puis réessaie. Ce que tu as déjà rempli est gardé.</p>
+                <button type="button" onClick={loadQuestions} className="btn-primary min-h-12 justify-center">Réessayer</button>
+                <button type="button" onClick={() => goTo(step + 1)} className="min-h-12 rounded-full px-5 font-semibold text-spruce/70 underline underline-offset-4 hover:text-spruce">Remplir mon bilan plus tard</button>
+                <p className="text-[13px] text-spruce/65">Ton bilan restera à remplir dans Moi › Mon bilan de santé, avant ton premier entraînement.</p>
+              </div>
+            ) : <p role="status" className="text-sm text-spruce/60">Chargement des questions…</p>}
             {Object.values(answers).some(Boolean) && (
               <div className="rounded-xl bg-[#fcefd6] p-4 text-sm text-[#5c3a0a]" role="status">
                 <strong>Merci, on va y aller en douceur.</strong> Parle à ton médecin avant de commencer un nouveau programme. Tes suggestions resteront
                 prudentes, et un professionnel de la plateforme pourra t&apos;accompagner.
               </div>
             )}
-            <label className="flex items-start gap-3 text-sm">
+            {questions && <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" required checked={healthConsent} onChange={(e) => setHealthConsent(e.target.checked)} className="mt-1 accent-[var(--leaf)]" />
               <span>J&apos;accepte que ces réponses soient conservées pour adapter mes recommandations. Je peux les modifier ou les effacer en tout temps (Moi › Mon bilan de santé).</span>
-            </label>
+            </label>}
           </>
         ) : (
           <>
@@ -173,9 +221,9 @@ export function Onboarding() {
       {error && <div className="error" role="alert">{error}</div>}
       <div className="mt-auto flex flex-col-reverse items-stretch gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
         {step > 0
-          ? <button type="button" className="min-h-12 rounded-full px-5 font-semibold text-spruce/70 hover:text-spruce" onClick={() => setStep(step - 1)}>Retour</button>
+          ? <button type="button" className="min-h-12 rounded-full px-5 font-semibold text-spruce/70 hover:text-spruce" onClick={() => goTo(step - 1)}>Retour</button>
           : <span className="hidden sm:block" />}
-        <button className="btn-primary min-h-[54px] justify-center !px-8 text-[17px]" disabled={busy || (step === 0 && special)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
+        <button className="btn-primary min-h-[54px] justify-center !px-8 text-[17px]" disabled={busy || (step === 0 && special) || (!!s.health && !questions)}>{busy ? "Calcul de tes besoins…" : last ? "Voir mes besoins" : "Continuer"}</button>
       </div>
     </form>
   );
