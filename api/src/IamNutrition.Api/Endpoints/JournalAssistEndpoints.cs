@@ -38,7 +38,7 @@ public static class JournalAssistEndpoints
             var limit = await features.LimitAsync(Features.Sentence, o.Value.TextDailyLimit);
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Ok(new TextStatus(false, 0, limit));
-            return Results.Ok(new TextStatus(parser.Enabled, await TextRemainingAsync(db, p.Id, limit, clock), limit));
+            return Results.Ok(new TextStatus(parser.Enabled, await AiQuota.RemainingAsync(db, p.Id, AiUse.Sentence, limit, clock), limit));
         });
 
         text.MapPost("/", async (TextRequest r, HttpContext http, AppDbContext db, IMealTextParser parser, IOptions<MealPhotoOptions> opt, FeatureStore features, NutritionEngine engine, TimeProvider clock, CancellationToken ct) =>
@@ -51,13 +51,16 @@ public static class JournalAssistEndpoints
             var sentence = (r.Text ?? "").Trim();
             if (sentence.Length == 0) return Results.Problem("Dis-nous ce que tu as mangé.", statusCode: 400);
             if (sentence.Length > MaxText) return Results.Problem($"Garde ça court : {MaxText} caractères au plus.", statusCode: 400);
-            var remaining = await TextRemainingAsync(db, p.Id, limit, clock);
-            if (remaining <= 0) return Results.Problem($"Tu as atteint la limite de {limit} phrases aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
+            var unit = await AiQuota.TakeAsync(db, p.Id, AiUse.Sentence, limit, clock, ct);
+            if (unit is null) return Results.Problem($"Tu as atteint la limite de {limit} phrases aujourd'hui. Ajoute tes aliments par la recherche.", statusCode: 429);
 
             var foods = await parser.ParseAsync(sentence, ct);
-            if (foods is null) return Results.Problem("L'analyse ne répond pas pour le moment. Ajoute tes aliments par la recherche.", statusCode: 503);
-            db.MealPhotoUsages.Add(new MealPhotoUsage { ProfileId = p.Id, CreatedAt = clock.GetUtcNow(), Items = foods.Count, FromText = true });
-            await db.SaveChangesAsync(ct);
+            if (foods is null)
+            {
+                await AiQuota.GiveBackAsync(db, unit, ct);
+                return Results.Problem("L'analyse ne répond pas pour le moment. Ajoute tes aliments par la recherche.", statusCode: 503);
+            }
+            await AiQuota.FoundAsync(db, unit, foods.Count);
             if (foods.Count == 0) return Results.Problem("Aucun aliment reconnu. Essaie par exemple : « 2 œufs, une rôtie et un café ».", statusCode: 422);
 
             var list = new List<MealPhotoEndpoints.PhotoItem>();
@@ -68,7 +71,7 @@ public static class JournalAssistEndpoints
                 list.Add(new MealPhotoEndpoints.PhotoItem(f.Name, f.Grams, 1, candidates.Select(FoodEndpoints.ToDto).ToList(),
                     best?.Id, best is null ? null : SpokenQuantity(best, f, engine)));
             }
-            return Results.Ok(new MealPhotoEndpoints.PhotoAnalysis(list, remaining - 1));
+            return Results.Ok(new MealPhotoEndpoints.PhotoAnalysis(list, unit.Remaining));
         }).RequireRateLimiting("public");
 
         var g = app.MapGroup("/api").WithTags("Journal").RequireAuthorization();
@@ -192,12 +195,5 @@ public static class JournalAssistEndpoints
         var ids = await db.FoodLog.AsNoTracking().Where(e => e.ProfileId == profileId && e.Date >= since)
             .GroupBy(e => e.FoodId).Where(x => x.Select(e => e.Date).Distinct().Count() >= 2).Select(x => x.Key).ToListAsync(ct);
         return ids.ToHashSet();
-    }
-
-    private static async Task<int> TextRemainingAsync(AppDbContext db, Guid profileId, int limit, TimeProvider clock)
-    {
-        var since = clock.GetUtcNow().AddDays(-1);
-        var used = await db.MealPhotoUsages.CountAsync(x => x.ProfileId == profileId && x.FromText && x.CreatedAt >= since);
-        return Math.Max(0, limit - used);
     }
 }
