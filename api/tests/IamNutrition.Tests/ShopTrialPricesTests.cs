@@ -76,6 +76,33 @@ public sealed class ShopTrialPricesTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task With_a_live_key_nobody_can_pay_an_invented_price()
+    {
+        await ResetAsync();
+        await SetAsync(await AdminAsync(factory), true);
+        await DbAsync(db => db.ShopProducts.Where(p => p.Id == "creatine").ExecuteUpdateAsync(x => x.SetProperty(p => p.PriceCents, 3999L)));
+        await using var live = factory.WithWebHostBuilder(b => b.UseSetting("Stripe:SecretKey", "sk_live_fake_never_called"));
+        var visitor = live.CreateClient();
+        async Task<(long? Invented, long? Real, long? Shipping)> CatalogAsync()
+        {
+            var c = await visitor.GetFromJsonAsync<JsonElement>("/api/shop/catalog");
+            long? Cents(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : e.GetInt64();
+            long? Price(string id) => Cents(c.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("id").GetString() == id).GetProperty("priceCents"));
+            return (Price("proteine"), Price("creatine"), Cents(c.GetProperty("shippingCents")));
+        }
+        Assert.Equal((null, 3999L, null), await CatalogAsync());
+        // The price sent by an old page is refused too, and Stripe is never called.
+        foreach (var (id, unitPriceCents) in new[] { ("proteine", 5497L), ("creatine", 3999L) })
+            Assert.NotEqual(HttpStatusCode.OK, (await visitor.PostAsJsonAsync("/api/shop/checkout", new { items = new[] { new { id, qty = 1, unitPriceCents } } })).StatusCode);
+
+        // The admin still sees what is left, and real delivery opens the shop again for the real price only.
+        var admin = await AdminAsync(live);
+        Assert.Equal("False 8 True", Read(await admin.GetFromJsonAsync<JsonElement>(Url)));
+        (await admin.PutAsJsonAsync("/api/admin/shop/settings", new { shippingCents = 1200, freeShippingFromCents = (long?)null })).EnsureSuccessStatusCode();
+        Assert.Equal((null, 3999L, 1200L), await CatalogAsync());
+    }
+
+    [Fact]
     public async Task The_launch_list_says_what_is_missing_product_by_product()
     {
         await ResetAsync();
