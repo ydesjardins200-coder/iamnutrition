@@ -24,7 +24,7 @@
 
 | Fournisseur | Rôle | Lieu | Ce qui est transmis | Mesures |
 | --- | --- | --- | --- | --- |
-| Railway | Hébergement de l'API et de la base | États-Unis (US East) | Toutes les données | Chiffrement en transit (TLS); accès par compte admin; sauvegardes |
+| Railway | Hébergement de l'API et de la base | États-Unis (US West, `us-west2`; API et base, lu dans Railway le 31 décembre 2026) | Toutes les données | Chiffrement en transit (TLS); accès par compte admin; sauvegardes |
 | Netlify | Hébergement du site, relais `/api` | Mondial (CDN) | Requêtes en transit (rien n'est stocké) | TLS, en-têtes de sécurité, aucun cache des réponses `/api` |
 | GitHub | Code, CI, copie de sauvegarde nocturne | États-Unis | Copie **chiffrée** de la base (14 jours) | AES-256, phrase secrète hors GitHub |
 | Stripe | Paiements | États-Unis / Irlande | Courriel, abonnement | Pas de carte chez nous; PCI chez Stripe |
