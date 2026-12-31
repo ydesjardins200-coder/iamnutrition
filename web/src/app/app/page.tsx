@@ -1,6 +1,7 @@
 "use client";
 
 import "./today.css";
+import { dailyCoach } from "@/lib/dailyCoach";
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
 import { AdSpace } from "@/components/app/AdSpace";
@@ -126,7 +127,7 @@ export default function TodayPage() {
         {!firstWeek && <RecentDays key={d.date} d={d} training={training} />}
         <MealsGrid actions={actions} d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         <div className="iam-guidance">
-          <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
+          <CoachCard training={training} date={date} d={d} move={move} guided={can(me, "guided-session")} quiet={!!firstWeek} />
         </div>
       </div>
 
@@ -326,38 +327,34 @@ function DayHero({ plan, d, move, hour }: { plan: TodayPlan["plan"]; d: Dashboar
   );
 }
 
-/** One nudge for today, about whichever side is behind: the session first, then the protein, then the meals. */
-function focusOf(d: Dashboard, move: Move): string | null {
-  const t = d.targets;
-  const proteinLeft = t ? Math.round(t.proteinRefG - d.consumed.proteinG) : 0;
-  const mealsLogged = d.meals.some((x) => x.entries.length > 0);
-  if (move.state === "todo") return move.done > 0 ? `Ta séance est commencée : encore ${move.planned - move.done} exercice${move.planned - move.done > 1 ? "s" : ""}.` : "Ta séance t'attend. Même courte, elle compte.";
-  if (!mealsLogged) return "Note ton premier repas : c'est le geste qui lance ta journée.";
-  if (proteinLeft >= 20) return `Il te reste ${nf0.format(proteinLeft)} g de protéines à aller chercher aujourd'hui.`;
-  if (move.state === "free" && move.minutes === 0) return "Côté assiette, ça va bien. Une marche de 30 minutes compléterait ta journée.";
-  if (move.state === "done" || move.state === "rest") return "Assiette et mouvement : ta journée est sur la bonne voie.";
-  return null;
-}
-
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
-function CoachCard({ date, d, move, quiet }: { date: string; d: Dashboard; move: Move; quiet: boolean }) {
+function CoachCard({ training, date, d, move, quiet, guided }: { training: TrainingDay | null | undefined; date: string; d: Dashboard; move: Move; guided: boolean; quiet: boolean }) {
   const [w, setW] = useState<WeekRecap | null | undefined>(undefined);
   useEffect(() => { api.weekRecap(date).then(setW).catch(() => setW(null)); }, [date]);
   if (w === null) return <Link href="/app/semaine" className="glass-card p-5 font-semibold">Bilan indisponible · Revoir ma semaine →</Link>;
   if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
   const goal = 5, done = Math.min(w.daysProteinOk, goal);
   // The first-week card already says what to do next: one voice at a time. A session planned today is still worth its line.
-  const focus = (quiet && move.state !== "todo") || move.state === "loading" ? null : focusOf(d, move);
+  const focus = dailyCoach({
+    state: training === null ? "unavailable" : move.state, remaining: move.planned - move.done, started: move.done > 0, guided, quiet,
+    logged: d.meals.some(m => m.entries.length > 0),
+    kcal: d.targets ? Math.round(d.targets.targetKcal - d.consumed.kcal) : null,
+    protein: d.targets ? Math.round(d.targets.proteinRefG - d.consumed.proteinG) : null,
+  });
   return (
     <>
-      <section className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">
+      <section aria-label="Ton coach" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.bulb} size={19} /></span>
           <div className="min-w-0">
             {focus && (
               <>
                 <p className="text-[13px]"><b>Ton coach</b> <span className="text-spruce/60">· aujourd&apos;hui</span></p>
-                <p className="mt-1 text-[15px] font-semibold leading-snug">{focus}</p>
+                <h2 className="mt-2 font-display text-xl font-bold leading-tight">{focus.title}</h2>
+                <p className="mt-2 text-[15px] leading-snug">{focus.detail}</p>
+                <Link className="btn-primary mt-3 inline-flex min-h-11 items-center gap-2" href={focus.href}>
+                  {focus.label}<Ico d={ICONS.chevR} size={16} />
+                </Link>
               </>
             )}
             <p className={`text-[13px] ${focus ? "mt-3" : ""}`}>{focus ? <span className="text-spruce/60">Conseil de la semaine</span> : <><b>Ton coach</b> <span className="text-spruce/60">· conseil de la semaine</span></>}</p>
@@ -446,7 +443,7 @@ function MealsGrid({ actions, d, yesterday, onSame, hour }: { actions: TodayPlan
   const emptyMain = main.filter((x) => x.entries.length === 0).length;
   const aim = t && emptyMain > 0 ? Math.max(0, Math.round((t.proteinRefG - d.consumed.proteinG) / emptyMain)) : 0;
   return (
-    <section aria-label="Repas" className="mt-2 lg:mt-1">
+    <section id="repas-du-jour" aria-label="Repas" className="scroll-mt-24 mt-2 lg:mt-1">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-1">
         <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Repas d’aujourd’hui</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
