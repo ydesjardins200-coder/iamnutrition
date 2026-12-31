@@ -139,6 +139,7 @@ function ExportCard() {
 }
 
 function DeleteCard() {
+  const { me } = useMe();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -149,7 +150,7 @@ function DeleteCard() {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      await api.deleteAccount(password);
+      await api.deleteAccount(password, me.id);
       router.replace("/?compte=supprime");
       router.refresh();
     } catch (err) {

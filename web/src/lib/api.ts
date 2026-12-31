@@ -668,7 +668,19 @@ export const api = {
 
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>("/account/password", { method: "POST", body: json({ currentPassword, newPassword }) }),
-  deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: json({ password }) }),
+  deleteAccount: async (password: string, memberId: string) => {
+    await request<void>("/account", { method: "DELETE", body: json({ password }) });
+    // A rejected deletion must not discard pending offline entries.
+    const owner = offline.me()?.id;
+    if (!owner || owner === memberId) {
+      offline.clear();
+      markMember(false);
+    }
+    try {
+      const draft = JSON.parse(sessionStorage.getItem("iam_onboarding_v1") ?? "null");
+      if (draft?.account === memberId) sessionStorage.removeItem("iam_onboarding_v1");
+    } catch { /* absent or unreadable draft */ }
+  },
 };
 
 // ---------- Administration (admin role; plan types also for the "content" role) ----------
