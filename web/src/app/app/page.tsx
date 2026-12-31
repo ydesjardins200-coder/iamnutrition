@@ -1,6 +1,7 @@
 "use client";
 
 import "./today.css";
+import { CoachMeals, CoachWeek, UpcomingSession } from "@/components/app/Coach";
 import { dailyCoach } from "@/lib/dailyCoach";
 import Link from "next/link";
 import { ProgramCard } from "@/components/plans/ProgramCard";
@@ -19,7 +20,7 @@ import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { api, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
+import { api, ApiError, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, fromISO, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
 import { doseText, trainingApi, type TrainingDay } from "@/lib/training";
@@ -31,6 +32,7 @@ export default function TodayPage() {
   const { me } = useMe();
   const [d, setD] = useState<Dashboard | null>(null);
   const [yesterday, setYesterday] = useState<JournalDay | null>(null);
+  const [copyNotice, setCopyNotice] = useState("");
   /** The training side of the day; undefined while loading, null if it could not be read (the page still works). */
   const [training, setTraining] = useState<TrainingDay | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,14 @@ export default function TodayPage() {
 
   const t = d.targets;
   const sameAsYesterday = async (meal: MealType) => {
-    await api.copyJournal({ fromDate: addDays(date, -1), fromMeal: meal, toDate: date }).catch(() => {});
+    setCopyNotice("");
+    try {
+      await api.copyJournal({ fromDate: addDays(date, -1), fromMeal: meal, toDate: date, onlyIfEmpty: true });
+    } catch (error) {
+      setCopyNotice(error instanceof ApiError && error.status === 409
+        ? "Ce repas est déjà noté."
+        : "Ajout non confirmé. Vérifie ton journal avant de réessayer.");
+    }
     await Promise.all([load(), refresh()]);
   };
 
@@ -125,9 +134,10 @@ export default function TodayPage() {
         <DayHero plan={actions.plan} d={d} move={move} hour={hour} />
         <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
         {!firstWeek && <RecentDays key={d.date} d={d} training={training} />}
-        <MealsGrid actions={actions} d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
+        <MealsGrid copyNotice={copyNotice} actions={actions} d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         <div className="iam-guidance">
-          <CoachCard training={training} date={date} d={d} move={move} guided={can(me, "guided-session")} quiet={!!firstWeek} />
+          <CoachCard key={date} date={date} next={mealMoment(emptyMeals(d), hour).next} actions={actions}
+            premium={me.premium} training={training} reload={resync} d={d} move={move} guided={can(me, "guided-session")} quiet={!!firstWeek} />
         </div>
       </div>
 
@@ -328,41 +338,57 @@ function DayHero({ plan, d, move, hour }: { plan: TodayPlan["plan"]; d: Dashboar
 }
 
 /** The weekly coach tip and the protein challenge (days at the protein target over the last 7 days). */
-function CoachCard({ training, date, d, move, quiet, guided }: { training: TrainingDay | null | undefined; date: string; d: Dashboard; move: Move; guided: boolean; quiet: boolean }) {
+function CoachCard({ date, d, move, quiet, guided, next, actions, training, premium, reload }: {
+  next: MainMeal | null; actions: TodayPlan; training: TrainingDay | null | undefined; premium: boolean; reload: () => void;
+  date: string; d: Dashboard; move: Move; guided: boolean; quiet: boolean }) {
   const [w, setW] = useState<WeekRecap | null | undefined>(undefined);
-  useEffect(() => { api.weekRecap(date).then(setW).catch(() => setW(null)); }, [date]);
-  if (w === null) return <Link href="/app/semaine" className="glass-card p-5 font-semibold">Bilan indisponible · Revoir ma semaine →</Link>;
-  if (!w) return <Skeleton className="h-[180px] !rounded-[28px]" />;
-  const goal = 5, done = Math.min(w.daysProteinOk, goal);
+  useEffect(() => {
+    let live = true;
+    api.weekRecap(date).then(v => { if (live) setW(v); }).catch(() => { if (live) setW(null); });
+    return () => { live = false; };
+  }, [date, d]);
+  const goal = 5, done = Math.min(w?.daysProteinOk ?? 0, goal);
+  const planned = training !== undefined && next && actions.plan?.items.some(i => i.meal === next && !i.logged);
+  const upcoming = training?.planned.find(x => !x.entryId)?.item;
+  const last = training?.entries.at(-1);
+  const available = d.targets && !d.targets.lowKcalAlert && d.targets.targetKcal > d.consumed.kcal;
+  const showMeals = training !== undefined && next && !quiet && available && actions.plan && !planned;
+  const finished = move.state === "done" && !quiet && last;
   // The first-week card already says what to do next: one voice at a time. A session planned today is still worth its line.
   const focus = dailyCoach({
     state: training === null ? "unavailable" : move.state, remaining: move.planned - move.done, started: move.done > 0, guided, quiet,
     logged: d.meals.some(m => m.entries.length > 0),
-    kcal: d.targets ? Math.round(d.targets.targetKcal - d.consumed.kcal) : null,
+    kcal: d.targets && available ? Math.round(d.targets.targetKcal - d.consumed.kcal) : null,
     protein: d.targets ? Math.round(d.targets.proteinRefG - d.consumed.proteinG) : null,
   });
   return (
     <>
-      <section aria-label="Ton coach" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.05s]">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sprout-2 text-leaf-dark"><Ico d={ICONS.bulb} size={19} /></span>
-          <div className="min-w-0">
-            {focus && (
-              <>
-                <p className="text-[13px]"><b>Ton coach</b> <span className="text-spruce/60">· aujourd&apos;hui</span></p>
-                <h2 className="mt-2 font-display text-xl font-bold leading-tight">{focus.title}</h2>
-                <p className="mt-2 text-[15px] leading-snug">{focus.detail}</p>
-                <Link className="btn-primary mt-3 inline-flex min-h-11 items-center gap-2" href={focus.href}>
-                  {focus.label}<Ico d={ICONS.chevR} size={16} />
-                </Link>
-              </>
-            )}
-            <p className={`text-[13px] ${focus ? "mt-3" : ""}`}>{focus ? <span className="text-spruce/60">Conseil de la semaine</span> : <><b>Ton coach</b> <span className="text-spruce/60">· conseil de la semaine</span></>}</p>
-            <p className="mt-1 text-[15px] italic leading-snug">« {w.tip} »</p>
-          </div>
+      <section aria-label="Ton coach" className="iam-coach app-rise">
+        <div className="iam-coach-top">
+          <div className="iam-kicker"><Ico d={ICONS.bulb} size={17} /> Ton coach <span>Aujourd’hui</span></div>
+          {focus && <>
+            <h2>{focus.title}</h2>
+            {upcoming && move.state === "todo"
+              ? <p>{focus.detail} À suivre : {upcoming.exercise.name} · {doseText(upcoming.exercise.measure, upcoming.sets, upcoming.amount)}</p>
+              : !finished || focus.href !== "/app/progres" ? <p>{focus.detail}</p> : null}
+          </>}
+          {training !== undefined && !focus && <h2>{planned && !quiet ? "Ton menu est prêt" : showMeals ? "Qu’est-ce qu’on mange?" : "Ta semaine en bref"}</h2>}
+          {finished && <p>{move.minutes > 0 ? move.minutes + " min d’activité. " : ""}Retrouve {finished.exercise.name} dans le détail de ta séance.</p>}
+          {focus && focus.href !== "#repas-du-jour" && <Link className="iam-action" href={finished && focus.href === "/app/progres" ? "/app/entrainement" : focus.href}>
+            {finished && focus.href === "/app/progres" ? "Revoir ma séance" : focus.label} <span aria-hidden>→</span>
+          </Link>}
+          {planned && next && !quiet ? <a className="iam-idea" href={`#plan-${next}`}>Mon {MEAL_LABEL[next].toLowerCase()} prévu <span aria-hidden>↓</span></a>
+            : showMeals && next ? <CoachMeals key={next} d={d} next={next} reload={reload} />
+            : focus?.href === "#repas-du-jour" && <a className="iam-idea" href={focus.href}>{focus.label} ↓</a>}
+          {finished && focus?.href !== "/app/progres" && <Link className="iam-session" href="/app/entrainement">Revoir ma séance →</Link>}
+          {!quiet && training?.planId && (move.state === "done" || move.state === "rest") &&
+            <UpcomingSession key={training.planId} date={date} planId={training.planId} />}
         </div>
+        {w ? <CoachWeek key={w.from + "-" + w.daysLogged} week={w} premium={premium} /> : w === null
+          ? <Link href="/app/semaine" className="block p-5 font-semibold">Bilan indisponible · Revoir ma semaine →</Link>
+          : <Skeleton className="h-24" />}
       </section>
-      <section aria-label="Défi protéines" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.1s]">
+      {w && <section aria-label="Défi protéines" className="app-rise rounded-[28px] border border-spruce/[0.07] bg-white/90 p-5 [animation-delay:.1s]">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#8a5410]">Défi de la semaine</p>
           <b className="text-sm tabular-nums text-leaf-dark">{done}/{goal}</b>
@@ -374,7 +400,7 @@ function CoachCard({ training, date, d, move, quiet, guided }: { training: Train
           ))}
         </div>
         <p className="mt-2 text-[13px] text-spruce/60">{done >= goal ? "Défi réussi! Badge « Costaud » en route." : `Sur les 7 derniers jours. Encore ${goal - done} jour${goal - done > 1 ? "s" : ""}.`}</p>
-      </section>
+      </section>}
     </>
   );
 }
@@ -435,7 +461,7 @@ function DayDetail({date,meals,kcal,training}: {
 }
 
 /** Two columns on mobile, four on desktop. The next empty meal is highlighted with the protein to aim for. */
-function MealsGrid({ actions, d, yesterday, onSame, hour }: { actions: TodayPlan; d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
+function MealsGrid({ copyNotice, actions, d, yesterday, onSame, hour }: { copyNotice: string; actions: TodayPlan; d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
   const plan = actions.plan;
   const main = d.meals.filter((x) => x.meal !== "Snack");
   const next = mealMoment(emptyMeals(d), hour).next;
@@ -452,6 +478,7 @@ function MealsGrid({ actions, d, yesterday, onSame, hour }: { actions: TodayPlan
         <Link href="/app/plans" className="min-w-0 font-bold underline underline-offset-4 [overflow-wrap:anywhere]">{plan.planName || "Mon plan"}</Link>
         <span>{plan.items.length ? `${plan.items.filter(i => i.logged).length} / ${plan.items.length} aliments notés` : "Aucun aliment prévu aujourd’hui"}</span>
       </div>}
+      {copyNotice && <p role="status" className="mb-3 text-sm font-semibold">{copyNotice}</p>}
       {actions.notice && <p role="status" className="mb-3 text-sm font-semibold">{actions.notice}</p>}
       <ul className={plan?.items.length ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 md:grid-cols-4"}>
         {d.meals.map((m, i) => {
