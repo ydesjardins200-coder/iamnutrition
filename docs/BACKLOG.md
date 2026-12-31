@@ -15,18 +15,20 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 |---|---|---|---|---|
 | B-1 | Audit de la première semaine du membre dans l'app (inscription, profil, premier repas, jour 7, invitation à Premium), puis corrections | Claude | Fait | Audit et corrections du 28 décembre (PR #138 à #142), sur téléphone, membre gratuit. Détail et ce qui reste : section 1b. |
 | B-2 | Chiffres de l'entonnoir dans l'admin : profil complété, premier repas noté, retour en 2e semaine, paiement commencé, Premium | Claude | Fait | Admin › Tableau de bord › « Parcours des nouveaux membres », sur 7, 30 ou 90 jours (PR #143). Des comptes seulement; testeurs, équipe et pros exclus. Depuis B-22, le paiement Premium et la caisse de la boutique sont comptés à part. |
-| B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | En cours | Volet mobile dans `docs/handoff/AUDIT-MOBILE.md`. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
-| B-80 | Effacer le cache hors ligne après suppression du compte | ChatGPT | En cours | #218. Après confirmation du serveur uniquement. |
+| B-3 | Audit technique et commercial en lecture seule : architecture, moteur de nutrition, Stripe, dette technique, UX mobile, SEO, CRO, vitesse | ChatGPT | En cours | Voir `docs/handoff/AUDIT-MOBILE.md` et `docs/handoff/ETAT-PRODUIT.md`. Aucun changement de code. Résultat attendu : une note dans `docs/handoff/` et des tâches ajoutées ici. |
+| B-80 | Effacer le cache hors ligne après suppression du compte | ChatGPT | Fait | #218. Après confirmation du serveur uniquement. |
 | B-70 | Bilan de santé indisponible à l’inscription | Claude | Fait | L'étape attend les questions; en cas d'échec : « Réessayer », ou « Remplir mon bilan plus tard », dit clairement. L'app le rappelle ensuite avant l'entraînement. |
 | B-71 | Guider vers la première réponse manquante et prévoir la reprise | Claude | Fait | Le nombre de réponses manquantes, la première à l'écran et marquée. Après un rechargement : prénom et date de naissance repris, jamais les réponses de santé. |
-| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | Libre | À faire (P2) | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
+| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | ChatGPT | En cours | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
 | B-73 | Champs mobiles du profil et de la recherche Nutrition | Claude | Fait | 16 px au moins pour tous les champs du site, de l'app, du portail pro et de l'admin. Reste à confirmer sur un vrai iPhone. |
-| B-74 | Rendre les onglets hors écran plus faciles à trouver | Libre | À faire (P2) | Nutrition, entraînement et accès à Progrès. #211. |
+| B-74 | Rendre les onglets hors écran plus faciles à trouver | ChatGPT | En cours | Nutrition, entraînement et accès à Progrès. #211. |
 | B-65 | Fiche produit, photo agrandie, étiquette et achat mobile | ChatGPT | Fait | Boutique publique. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
 | B-6 | Journal des erreurs en production, visible dans l'admin | Claude | Fait | Admin › Erreurs (PR #145) : ce qui brise dans le navigateur, dans l'API et dans les rappels, une ligne par erreur avec un compteur. Aucune donnée personnelle; effacé 90 jours après la dernière fois. Aussi : écrans d'erreur en français, et « Chargement… » ne tourne plus sans fin quand le compte ne se charge pas. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Claude | Fait | Réécrit en français : architecture telle que bâtie, sort de chaque section du croquis, sources des aliments, décisions, idées. Reprend aussi les décisions et les retours qui n'étaient que dans le projet Claude. |
+| B-81 | Confirmer les trois sondes et la livraison des alertes | Libre | À faire (P1) | Voir docs/handoff/ETAT-PRODUIT.md. |
+| B-82 | Caisse configurée, livraison et rapprochement en bac à sable | Claude | Accord de Yan attendu | Scénarios et critères dans docs/handoff/ETAT-PRODUIT.md. |
 | B-8 | Remesurer la vitesse du site en production | Libre | À faire | Les mesures actuelles sont locales. Claude ne peut pas joindre le site en ligne depuis son espace de travail. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |
 | B-10 | Stripe : essayer le mode de facturation flexible pour les abonnements | Claude | Fait | Déjà en place, sans rien changer : les abonnements créés par la caisse et par le bouton de test sont en mode `flexible` (vérifié dans le bac à sable le 28 décembre). Changement de forfait simulé dans Stripe, montants justes au prorata. À revérifier sur le premier abonnement en mode réel. |
@@ -53,7 +55,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-29 | Strava, Garmin et autres montres | Claude | En attente de B-53 | Conditions de Strava relues le 30 décembre : données effacées après 7 jours, jamais combinées à d'autres données du membre, visibles par lui seul. Donc pas Strava. Garmin a rouvert ses demandes en octobre (compagnie et politique de confidentialité exigées). Google Santé (Fitbit) : 100 membres sans vérification. Oura : 10. Le site ne nomme plus aucune marque (B-75). |
 | B-28 | Entraînement : séance guidée, minuterie de repos, comparaison avec la dernière fois | Claude | Fait | Premium. Fonctionne avec les plans des membres et les programmes; ceux de Dom en profiteront tels quels. |
 | B-27 | Sept premiers jours : parcours qui suit ce que le membre a vraiment fait | Claude | Fait | Carte sur Aujourd'hui, du jour 1 au premier bilan : une seule suggestion à la fois, jamais une étape déjà faite, aucune vente de Premium (B-26 s'en occupe). Le membre peut la masquer. |
-| B-62 | Aperçus des avantages Premium sur Aujourd’hui | ChatGPT | En cours | Visuel B-26, activation inchangée. |
+| B-62 | Aperçus des avantages Premium sur Aujourd’hui | ChatGPT | Fait | Visuel B-26, activation inchangée. |
 | B-26 | Invitations à Premium au bon moment : logique, fréquence, refus, mesure | Claude | Fait, éteint | Admin › Forfaits › « Invitations à Premium » : l'interrupteur, le rythme et les résultats. ChatGPT peut reprendre le visuel de la carte (`PremiumPrompts.tsx`). |
 | B-25 | Essai Premium de 7 jours sans carte, éteint par défaut, avec groupe témoin | Claude | À faire (P1) | Après B-23. Décisions de Yan d'abord. Ne pas activer sans son accord. |
 | B-24 | Textes du site conformes à la matrice Gratuit / Premium | ChatGPT | Fait | #154 · Accueil et Tarifs partagent les listes. Plans d’entraînement personnels gratuits, démos identifiées, aucun rappel ni service futur vendu. |
@@ -68,13 +70,13 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-79 | Préférences du membre (sport, cuisine) gardées avec son compte, pas dans le navigateur | Claude | Fait | Pour B-77 (#214). Accord de Yan, 31 décembre. Suivent le membre d'un appareil à l'autre; effaçables, exportées, supprimées avec le compte; invisibles pour les pros et l'admin. |
 | B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
 | B-77 | Coach V3 · Styles sportifs, idées par lieu et intérêts alimentaires | ChatGPT | Fait | Gardé avec le compte (B-79), corrections de Claude. Suites : `docs/handoff/COACH-V3.md`. |
-| B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | En cours | Suite de B-58. |
-| B-58 | Coach du jour et accès direct à la prochaine action | ChatGPT | En cours | Après B-55. |
-| B-56 | Épicerie par rayon et mode magasin | ChatGPT | En cours | #197. Quantités du plan, partage et coches mémorisées. |
+| B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | Fait | Suite de B-58. |
+| B-58 | Coach du jour et accès direct à la prochaine action | ChatGPT | Fait | Après B-55. |
+| B-56 | Épicerie par rayon et mode magasin | ChatGPT | Fait | #197. Quantités du plan, partage et coches mémorisées. |
 | B-55 | Repas du plan suivi sur Aujourd’hui | ChatGPT | Fait | #196. Accueil membre et journal, reprise sur plusieurs appareils. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
 | B-52 | Gestion des plans personnels, nutrition et entraînement | ChatGPT | Fait | Section Mes plans, hors galerie B-51. |
-| B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
+| B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | Fait | Web membre. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
 | B-51 | Bibliothèque nutrition et aperçu des repas côté membre | ChatGPT | Fait | Web uniquement. |
@@ -127,7 +129,7 @@ ramènent après le paiement.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
 4. [ ] Achat en 1 clic : l'essayer (bouton « carte et adresse de test », puis une carte refusée) une fois les prix inscrits dans Admin › Boutique. Regarder aussi « Mes commandes ».
-4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 5 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
+4b. [x] GitHub › Settings › Secrets and variables › Actions : ajouter `STRIPE_SANDBOX_KEY` (la clé secrète **de test**, `sk_test_…`). Les 6 essais de `StripeSandboxTests` passent alors dans le vrai bac à sable à chaque PR; sans elle, ils sont sautés.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
 5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
