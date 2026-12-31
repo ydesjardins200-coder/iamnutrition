@@ -24,7 +24,7 @@ Il ne répète pas les autres :
 | Rappels | Notifications web, sans fournisseur externe. | Aucune |
 | Intelligence artificielle | Anthropic (photo du repas, étiquette, phrase, idées de recettes). L'IA nomme les aliments et les quantités; les valeurs nutritives viennent de notre base. | Aucune |
 | Sauvegardes | Volume Railway, plus une copie chiffrée chaque nuit sur GitHub, restaurée pour vérification. | Pas de copie sur R2. |
-| Région | À confirmer : `docs/efvp.md` dit l'est des États-Unis, Railway affiche `us-west2`. | Voir `docs/BACKLOG.md`, section 3. |
+| Région | Ouest des États-Unis (`us-west2`), API et base. | Lu dans Railway le 31 décembre 2026. |
 
 ## 2. Les sections du croquis de départ
 
