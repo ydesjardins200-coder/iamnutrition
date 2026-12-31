@@ -42,6 +42,13 @@ export function CartDrawer() {
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); prevFocus?.focus?.(); };
   }, [open, setOpen]);
 
+  // Safari and Chrome can restore the busy drawer from the back/forward cache.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+
   useEffect(() => setError(null), [lines]);
 
   async function checkout() {
@@ -146,17 +153,19 @@ export function CartDrawer() {
                 <Row label="Livraison" value={totals.count === 0 ? "—" : catalog.shippingCents === null || totals.shippingCents === null ? "À confirmer" : totals.shippingCents === 0 ? "Gratuite" : formatMoney(totals.shippingCents)} />
                 <Row label="Taxes" value="Calculées à la caisse" muted />
               </dl>
-              <div className="mt-3 flex items-baseline justify-between border-t border-line/70 pt-3">
-                <span className="font-display text-lg font-bold">Total avant taxes</span>
-                <span className="font-display text-2xl font-extrabold tabular-nums">
-                  {totals.count === 0 ? formatMoney(0) : totals.pricesReady && catalog.shippingCents !== null && totals.shippingCents !== null ? formatMoney(totals.subtotalCents + totals.shippingCents) : "—"}
-                </span>
+              <div className="basket-pay">
+                <div className="mt-3 flex items-baseline justify-between border-t border-line/70 pt-3">
+                  <span className="font-display text-lg font-bold">Total avant taxes</span>
+                  <span className="font-display text-2xl font-extrabold tabular-nums">
+                    {totals.count === 0 ? formatMoney(0) : totals.pricesReady && catalog.shippingCents !== null && totals.shippingCents !== null ? formatMoney(totals.subtotalCents + totals.shippingCents) : "—"}
+                  </span>
+                </div>
+                {error && <p className="error mt-3" role="alert">{error}</p>}
+                <button type="button" onClick={quick ? () => quick.buy(lines, true) : checkout} disabled={blocked || busy}
+                  className="btn-primary mt-4 min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
+                  {busy ? "Ouverture du paiement…" : quick ? "Commander" : "Passer à la caisse"}
+                </button>
               </div>
-              {error && <p className="error mt-3" role="alert">{error}</p>}
-              <button type="button" onClick={quick ? () => quick.buy(lines, true) : checkout} disabled={blocked || busy}
-                className="btn-primary mt-4 min-h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-50">
-                {busy ? "Ouverture du paiement…" : quick ? "Commander" : "Passer à la caisse"}
-              </button>
               <p className="mt-2.5 text-center text-xs text-spruce/75">
                 {pending.length > 0
                   ? `Prix à venir pour ${pending.map(p => p.name).join(", ")}. Ton panier est gardé.`
