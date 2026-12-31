@@ -1,6 +1,6 @@
 # À faire : I AM NUTRITION
 
-Mis à jour le 30 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
+Mis à jour le 31 décembre 2026. **Ce fichier est la source de vérité** pour ce qui reste à faire. Une copie est
 tenue à jour par Claude dans le projet Claude de Yan (`specs/todo.md`).
 
 Audit Premium et conversion (29 décembre) : `docs/handoff/PREMIUM-CONVERSION-AUDIT.md`.
@@ -20,9 +20,9 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-80 | Effacer le cache hors ligne après suppression du compte | ChatGPT | Fait | #218. Après confirmation du serveur uniquement. |
 | B-70 | Bilan de santé indisponible à l’inscription | Claude | Fait | L'étape attend les questions; en cas d'échec : « Réessayer », ou « Remplir mon bilan plus tard », dit clairement. L'app le rappelle ensuite avant l'entraînement. |
 | B-71 | Guider vers la première réponse manquante et prévoir la reprise | Claude | Fait | Le nombre de réponses manquantes, la première à l'écran et marquée. Après un rechargement : prénom et date de naissance repris, jamais les réponses de santé. |
-| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | ChatGPT | En cours | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
+| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | ChatGPT | Fait | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
 | B-73 | Champs mobiles du profil et de la recherche Nutrition | Claude | Fait | 16 px au moins pour tous les champs du site, de l'app, du portail pro et de l'admin. Reste à confirmer sur un vrai iPhone. |
-| B-74 | Rendre les onglets hors écran plus faciles à trouver | ChatGPT | En cours | Nutrition, entraînement et accès à Progrès. #211. |
+| B-74 | Rendre les onglets hors écran plus faciles à trouver | ChatGPT | Fait | Nutrition, entraînement et accès à Progrès. #211. |
 | B-65 | Fiche produit, photo agrandie, étiquette et achat mobile | ChatGPT | Fait | Boutique publique. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
@@ -34,6 +34,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-90 | Audit de préparation au lancement | ChatGPT | Fait | [Décision et preuves](handoff/B-90.md), #234. Essais internes uniquement recommandés. |
 | B-84 | Audit backend des écritures et de la reprise après erreur | ChatGPT | Fait | [Audit ciblé](handoff/B-84.md), deux risques P1 à corriger. #228. |
 | B-82 | Caisse configurée, livraison et rapprochement en bac à sable | Claude | Fait | #223. Quatre parcours dans un vrai navigateur, contre le vrai bac à sable : `.github/workflows/caisse.yml` (à la main, ou quand une PR change la caisse). Reste hors essai : Apple Pay, Google Pay, Klarna, Affirm, Link, carte avec vérification 3D, courriels. |
+| B-83 | L'app installée s'ouvre tout de suite | Claude | Fait | Demandé par Yan, 31 décembre. La page gardée sur l'appareil et la dernière journée vue s'affichent d'abord, la mise à jour suit derrière; les appels à l'API ne passent plus par une fonction Netlify qui s'endormait (1,6 s au premier appel, 0,26 s ensuite; 0,05 s maintenant). Reste : le déménagement dans l'est (section 2, 14c), un essai sur un vrai téléphone. |
 | B-85 | Accélérer les images de l’accueil | ChatGPT | Fait | Suite B-8, #226. |
 | B-8 | Remesurer la vitesse du site en production | ChatGPT | Fait | [48 mesures et analyse dans #225](https://github.com/ydesjardins200-coder/iamnutrition/pull/225). Accueil mobile à optimiser, LCP médian de 4,08 s. |
 | B-9 | Ristournes : retirer la ristourne quand un paiement est remboursé | Claude | Fait | En proportion du remboursement, fait dans l'admin ou dans Stripe; déduite du prochain versement si elle était déjà versée. Le crédit d'un passage à un forfait plus court compte en négatif (PR #149). Fusionnée à la demande de Yan, sans relecture de ChatGPT. Essayé avec un vrai remboursement de 1 $ dans le bac à sable : avis reçus et traités. Pas essayé en vrai : une ristourne existante qui baisse (aucun membre référé, taux à 0). Une contestation de carte (« dispute ») ne retire rien : à traiter à la main. |

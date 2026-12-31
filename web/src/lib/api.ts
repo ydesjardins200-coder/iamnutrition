@@ -270,6 +270,11 @@ function translateIdentity(msg: string): string {
 
 export const json = (body: unknown) => JSON.stringify(body);
 
+/** Signed out: the member pages the service worker opens at once (public/sw.js) are put away, so the next visit goes to the login page. */
+function forgetPages() {
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "forget" });
+}
+
 /** Meal plan routes: "/meal-plans" (member) or "/pro/clients/{id}/meal-plans" (pro's client). */
 export const planApi = (base: string) => ({
   list: () => request<PlanSummary[]>(base),
@@ -531,13 +536,13 @@ export const sharedPlanApi: PlanApi = {
 export const api = {
   register: (email: string, password: string) => request<void>("/auth/register", { method: "POST", body: json({ email, password }) }),
   login: (email: string, password: string) =>
-    request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }).then(() => markMember(true)),
+    request<void>("/auth/login?useCookies=true", { method: "POST", body: json({ email, password }) }).then(() => { offline.forgetStart(); markMember(true); }),
   /** Google or Apple: the one-time code of the provider's window, exchanged by the API, which opens the session. */
-  externalSignIn: (provider: "google" | "apple", code: string) => request<{ created: boolean }>("/auth/external", { method: "POST", body: json({ provider, code }) }),
-  logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => { offline.clear(); markMember(false); }),
+  externalSignIn: (provider: "google" | "apple", code: string) => request<{ created: boolean }>("/auth/external", { method: "POST", body: json({ provider, code }) }).then((r) => { offline.forgetStart(); return r; }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }).finally(() => { offline.clear(); forgetPages(); markMember(false); }),
   /** Without network: the account as last seen on this device, so the app can open. */
   me: () => request<Me>("/me").then((m) => { offline.owner(m.id); offline.saveMe(m); markMember(true); return m; }, (e) => {
-    if (e instanceof ApiError && e.status === 401) { offline.clear(); markMember(false); }
+    if (e instanceof ApiError && e.status === 401) { offline.clear(); forgetPages(); markMember(false); }
     const kept = isNetworkError(e) ? offline.me() : null;
     if (kept) return kept;
     throw e;

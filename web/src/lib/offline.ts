@@ -1,3 +1,4 @@
+import { addDays } from "./day";
 import type { Dashboard, Food, JournalDay, JournalEntry, Me, MealDay, MealType, NutrientTotals, RecentFood } from "./api";
 
 /**
@@ -5,7 +6,7 @@ import type { Dashboard, Food, JournalDay, JournalEntry, Me, MealDay, MealType, 
  * send it when the network is back.
  *
  * Kept on this device (localStorage, this browser only), and erased at logout or when another account signs in:
- * the account summary (/api/me), the last day seen (journal and Aujourd'hui), foods already seen (names and values),
+ * the account summary (/api/me), the last day seen (journal and Aujourd'hui; never the weight), foods already seen (names and values),
  * the adds waiting to be sent, and the guided session under way (lib/session.ts, same prefix). Nothing else: weight, habits, plans and the rest stay on the server.
  * Disclosed in the privacy policy (Law 25).
  */
@@ -66,6 +67,16 @@ export const offline = {
 
   saveMe(me: Me) { write("me", me); },
   me: () => read<Me | null>("me", null),
+  /** Someone just signed in: what opens the app at once (below) must not be the previous person's, whose session simply ran out. */
+  forgetStart() { try { for (const k of ["me", "dash", "first"]) localStorage.removeItem(P + k); } catch { /* ignore */ } },
+  /** Was the member in their first week, the last time it was asked? Their page then waits for the card rather than jump when it arrives. */
+  saveFirstWeek(on: boolean) { write("first", on); },
+  /** Aujourd'hui as last seen, to show while the server answers. Only a page of today or yesterday, and not during the first week. */
+  start(date: string): Dashboard | null {
+    const last = read<Dashboard | null>("dash", null);
+    if (!last || read("first", true) || last.date > date || last.date < addDays(date, -1)) return null;
+    return offline.dashboard(date);
+  },
 
   // ---------- adds waiting for the network ----------
   queue: () => read<PendingAdd[]>("queue", []),
@@ -110,7 +121,7 @@ export const offline = {
     const { meals, extra } = withPending(base.meals, date);
     return { date, totals: add(base.totals, extra), meals };
   },
-  saveDashboard(d: Dashboard) { write("dash", d); },
+  saveDashboard(d: Dashboard) { write("dash", { ...d, latestWeightKg: null, weightChange30dKg: null }); },
   /** Aujourd'hui: the last one seen for this date, or a new day built from the last one (same targets, nothing eaten yet). */
   dashboard(date: string, fresh?: Dashboard): Dashboard | null {
     const last = fresh ?? read<Dashboard | null>("dash", null);

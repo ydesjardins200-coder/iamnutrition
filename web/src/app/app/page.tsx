@@ -21,6 +21,7 @@ import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { offline } from "@/lib/offline";
 import { api, ApiError, can, linkApi, type Dashboard, type Habits, type JournalDay, type MealType, type Badge, type SharedSupplement, type WeekRecap, type WeightHistory } from "@/lib/api";
 import { addDays, fromISO, longDate, todayISO } from "@/lib/day";
 import { DUMBBELL } from "@/components/training/ExercisePicker";
@@ -31,15 +32,17 @@ import { BadgeMedal, CHEER } from "@/components/app/Badges";
 
 export default function TodayPage() {
   const { me } = useMe();
-  const [d, setD] = useState<Dashboard | null>(null);
+  const date = todayISO();
+  // Opens on the day as last seen on this device; the server's answer replaces it a moment later.
+  const [d, setD] = useState<Dashboard | null>(() => (me.hasProfile ? offline.start(date) : null));
+  const [fresh, setFresh] = useState(false);
   const [yesterday, setYesterday] = useState<JournalDay | null>(null);
   const [copyNotice, setCopyNotice] = useState("");
   /** The training side of the day; undefined while loading, null if it could not be read (the page still works). */
   const [training, setTraining] = useState<TrainingDay | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const date = todayISO();
 
-  const load = useCallback(() => api.dashboard(date).then(setD).catch(() => setError("Impossible de charger ta journée. Réessaie dans un instant.")), [date]);
+  const load = useCallback(() => api.dashboard(date).then((x) => { setD(x); setFresh(true); }).catch(() => setError("Impossible de charger ta journée. Réessaie dans un instant.")), [date]);
   const actions = useTodayPlan(date, me.hasProfile, load);
   const { refresh } = actions;
   const resync = useCallback(() => { load(); refresh(); }, [load, refresh]);
@@ -51,7 +54,8 @@ export default function TodayPage() {
     trainingApi.day(date).then(setTraining).catch(() => setTraining(null));
   }, [me.hasProfile, load, date]);
 
-  const { week, ready, hide } = useFirstWeek(date, me.hasProfile, d);
+  const { week, ready, hide } = useFirstWeek(date, me.hasProfile, fresh ? d : null);
+  const opened = useRef(d !== null);
 
   /** No plan: one touch notes the 30 minutes of walking Dom recommends for a day without a program. */
   async function walk() {
@@ -64,7 +68,9 @@ export default function TodayPage() {
 
   if (!me.hasProfile) return <Welcome />;
   if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!d || !ready) return <TodaySkeleton />;
+  // A page opened on what was last seen does not wait for the first-week card: that member had none (see offline.start).
+  if (!d || (fresh && !ready && !opened.current)) return <TodaySkeleton />;
+  opened.current = true;
 
   const t = d.targets;
   const sameAsYesterday = async (meal: MealType) => {
@@ -151,15 +157,15 @@ export default function TodayPage() {
       {storyReady() && <StoryCard />}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-5">
-        <div id="habitudes" className="grid scroll-mt-24"><HabitsCard key={date} date={date} initial={d.habits} onChange={(habits) => setD(current => current?.date === date ? { ...current, habits } : current)} /></div>
-        <WeightCard d={d} />
+        <div id="habitudes" className="grid scroll-mt-24" inert={!fresh}><HabitsCard key={date} date={date} initial={d.habits} wait={!fresh} onChange={(habits) => setD(current => current?.date === date ? { ...current, habits } : current)} /></div>
+        <WeightCard d={d} wait={!fresh} />
       </div>
 
       {can(me, "plan-templates") && <ProgramCard unit={d.unitSystem} compact />}
       {[0, 1].includes(new Date().getDay()) && !week && <WeekRecapCard unit={d.unitSystem} compact />}
       <ProRecommendations />
       <AdSpace slot="Today" className="mt-4" />
-      <Celebrate d={d} />
+      {fresh && <Celebrate d={d} />}
 
       {!me.premium && (
         <p className="mt-6 text-center text-sm text-spruce/60">Planifie ta semaine selon tes cibles avec les <Link href="/app/plans" className="font-semibold text-spruce underline">plans de repas Premium</Link>.</p>
@@ -646,7 +652,7 @@ function Confetti() {
 }
 
 /** Latest weight, change over 30 days and a small curve. */
-function WeightCard({ d }: { d: Dashboard }) {
+function WeightCard({ d, wait }: { d: Dashboard; wait: boolean }) {
   const [hist, setHist] = useState<WeightHistory | null>(null);
   useEffect(() => { api.weight(30).then(setHist).catch(() => {}); }, []);
   const change = d.weightChange30dKg;
@@ -657,7 +663,7 @@ function WeightCard({ d }: { d: Dashboard }) {
         <Link href="/app/progres#poids" className="text-sm font-semibold text-leaf hover:underline">Voir mes progrès</Link>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-display text-[2.5rem] font-extrabold leading-none tracking-tight tabular-nums">{d.latestWeightKg ? fmtWeight(d.latestWeightKg, d.unitSystem) : "—"}</span>
+        <span className="font-display text-[2.5rem] font-extrabold leading-none tracking-tight tabular-nums">{wait ? <span className="skeleton block h-10 w-32" /> : d.latestWeightKg ? fmtWeight(d.latestWeightKg, d.unitSystem) : "—"}</span>
         {change !== null && change !== 0 && (
           <span className="inline-flex h-7 items-center gap-1 rounded-full bg-sprout-2 px-2.5 text-[13px] font-bold text-[#235c26]">
             <Ico d={change < 0 ? ICONS.down : ICONS.up} size={13} />{fmtWeightDelta(change, d.unitSystem).replace(/^[+−]/, "")} en 30 jours
@@ -700,7 +706,9 @@ function TodaySkeleton() {
 }
 
 /** Water (one tap per glass) and the habit checklist. Optimistic updates, saved right away. */
-function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits; onChange: (h: Habits) => void }) {
+/** wait: the page still shows the day as last seen on this device. The card is inert until the server's day is here, so a tap is never
+ * counted from an old total. */
+function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: Habits; wait: boolean; onChange: (h: Habits) => void }) {
   const [h, setH] = useState(initial);
   const [error, setError] = useState<string | null>(null);
 
@@ -708,6 +716,8 @@ function HabitsCard({ date, initial, onChange }: { date: string; initial: Habits
   const confirmed = useRef(initial);
   const pending = useRef<Habits | null>(null);
   const sending = useRef(false);
+  const waited = useRef(wait);
+  useEffect(() => { if (waited.current && !wait) { waited.current = false; confirmed.current = initial; setH(initial); } }, [wait, initial]);
 
   const checked = (day: Habits) => day.habits.filter(x => x.done && x.code !== "water").map(x => x.code);
   // Pending taps are based on what was displayed, not on any unseen server merge.

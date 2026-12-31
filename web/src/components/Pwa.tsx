@@ -12,8 +12,20 @@ export function PwaRegister() {
     const done = () => { window.__iamInstall = null; window.dispatchEvent(new Event("iam-install-ready")); };
     window.addEventListener("beforeinstallprompt", keep);
     window.addEventListener("appinstalled", done);
+    // The page came from the copy kept on the device, and the site has a new version since. The next opening has it; a page left open
+    // takes it when the member leaves the app, unless something is open or being typed.
+    let stale = false;
+    const news = (e: MessageEvent) => { if (e.data?.type === "new-version") stale = true; };
+    const away = () => {
+      const busy = document.querySelector("[role=dialog]") || document.activeElement?.matches("input, textarea, select");
+      if (stale && document.visibilityState === "hidden" && !busy && /^\/app(\/journal)?\/?$/.test(location.pathname)) location.reload();
+    };
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", news);
+    document.addEventListener("visibilitychange", away);
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
-    return () => { window.removeEventListener("beforeinstallprompt", keep); window.removeEventListener("appinstalled", done); };
+    return () => {
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", news);
+      document.removeEventListener("visibilitychange", away); window.removeEventListener("beforeinstallprompt", keep); window.removeEventListener("appinstalled", done); };
   }, []);
   return null;
 }

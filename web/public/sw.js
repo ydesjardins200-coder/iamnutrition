@@ -2,34 +2,48 @@
  * I AM NUTRITION service worker.
  * - Never caches /api: the app itself keeps the little it needs offline (lib/offline.ts), erased at logout.
  * - Static files (_next/static, icons, fonts): cache first, they are versioned by their name.
- * - Aujourd'hui and the Journal: network first, the last copy without network. These pages hold no personal
- *   data (the app loads it after), so the copy is the same for everyone.
+ * - Aujourd'hui and the Journal: the copy kept here first, at once, and a new one fetched behind it for the next time. These pages
+ *   hold no personal data (the app loads it after), so the copy is the same for everyone. Put away at logout ("forget").
  * - Other pages: network first; without network, the offline page.
  * - Push: reminders sent by the API (neutral text, no health values), a tap opens the right page.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC = `iam-static-${VERSION}`;
 const OFFLINE = "/hors-ligne";
 /** Pages that work without network. */
 const SHELL = ["/app", "/app/journal"];
 
-/** Keeps a page and the scripts, styles and fonts it names, for the next time without network. */
+/** Some names hold parentheses ("app/(site)/layout-….js"); a closing one with no opening is the end of a url(…) in the styles. */
+const filesOf = (html) => [...new Set((html.match(/\/_next\/static\/[^"'\\\s<>]+/g) || []).map((f) => (f.includes("(") ? f : f.split(")")[0])))].sort();
+
+/**
+ * Keeps a page and the scripts, styles and fonts it names. The files first, the page last: a page kept here always has all its files,
+ * even after a new version of the site took the old ones away. Tells the open pages when the version changed.
+ */
 async function warm(path) {
   const res = await fetch(path, { credentials: "same-origin" });
-  if (!res.ok || res.redirected) return;
   const cache = await caches.open(STATIC);
-  await cache.put(path, res.clone());
-  const html = await res.text();
-  const files = [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) || [])];
-  await Promise.all(files.map(async (f) => {
-    if (await cache.match(f)) return;
+  // Sent to the login page: the session is over, so is the copy.
+  if (res.redirected) { await cache.delete(path); return; }
+  if (!res.ok) return;
+  const html = await res.clone().text();
+  const files = filesOf(html);
+  const got = await Promise.all(files.map(async (f) => {
+    if (await cache.match(f)) return true;
     const r = await fetch(f).catch(() => null);
     if (r && r.ok) await cache.put(f, r);
+    return !!(r && r.ok);
   }));
+  if (got.includes(false)) return;
+  const old = await cache.match(path);
+  const changed = old && filesOf(await old.text()).join() !== files.join();
+  await cache.put(path, res);
+  if (changed) for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "new-version" });
 }
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "warm") event.waitUntil(Promise.all(SHELL.map((p) => warm(p).catch(() => {}))));
+  if (event.data && event.data.type === "forget") event.waitUntil(caches.open(STATIC).then((c) => Promise.all(SHELL.map((p) => c.delete(p)))));
 });
 
 self.addEventListener("install", (event) => {
@@ -61,12 +75,11 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.mode === "navigate") {
-    const shell = SHELL.includes(url.pathname.replace(/\/$/, "") || "/");
+    const path = url.pathname.replace(/\/$/, "") || "/";
+    // The member area asks to "warm" its pages once open (components/app/Offline.tsx): that is what refreshes the copy, behind the page.
     event.respondWith(
-      fetch(req).then((res) => {
-        if (shell && res.ok && !res.redirected) { const copy = res.clone(); caches.open(STATIC).then((c) => c.put(url.pathname, copy)); }
-        return res;
-      }).catch(() => (shell ? caches.match(url.pathname) : Promise.resolve(undefined)).then((r) => r || caches.match(OFFLINE)).then((r) => r || Response.error())),
+      (SHELL.includes(path) ? caches.match(path) : Promise.resolve(undefined))
+        .then((kept) => kept || fetch(req).catch(() => caches.match(OFFLINE).then((r) => r || Response.error()))),
     );
   }
 });

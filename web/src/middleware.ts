@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const SECRET = process.env.IAM_PROXY_SECRET ?? "";
+/** The API's address, written at build time (next.config.ts). */
+const API = process.env.API_ORIGIN ?? "";
 
 export function middleware(req: NextRequest) {
   // /api is relayed to the API: tell it who the visitor is (rate limits), with a secret it trusts.
@@ -13,6 +15,9 @@ export function middleware(req: NextRequest) {
       const ip = req.headers.get("x-nf-client-connection-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
       if (ip) { headers.set("x-iam-proxy-secret", SECRET); headers.set("x-iam-client-ip", ip); }
     }
+    // Straight to the API from here. Left to next.config.ts, the call goes through a server function first: a second and a half more
+    // when it was asleep, which is what the first call of the day meets.
+    if (API) return NextResponse.rewrite(new URL(req.nextUrl.pathname + req.nextUrl.search, API), { request: { headers }, headers: { "x-iam-relay": "edge" } });
     return NextResponse.next({ request: { headers } });
   }
 

@@ -503,10 +503,10 @@ test("hors ligne : voir sa journée, noter un repas, envoi au retour du réseau"
   await expect(page.getByRole("button", { name: /Pomme avec pelure/ })).toHaveCount(1);
 
   // The service worker keeps Aujourd'hui and the Journal; one more visit of each under its control keeps their files.
-  await page.waitForFunction(async () => {
-    const c = await caches.open("iam-static-v3");
+  await expect.poll(() => page.evaluate(async () => {
+    const c = await caches.open("iam-static-v4");
     return !!(await c.match("/app")) && !!(await c.match("/app/journal"));
-  }, null, { timeout: 20_000 });
+  }), { timeout: 20_000 }).toBe(true);
   await page.goto("/app");
   await expect(page.getByText(/kcal/).first()).toBeVisible();
   await page.goto("/app/journal");
