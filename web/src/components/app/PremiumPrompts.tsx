@@ -1,5 +1,6 @@
 "use client";
 
+import "./premium-offer.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, type PremiumPrompt, type PromptPreference } from "@/lib/api";
@@ -10,47 +11,226 @@ import { Card, CardTitle, ICONS, Ico } from "./ui";
 /** Counting never gets in the way of the member: a failure is ignored. */
 const note = (key: string, what: "view" | "click" | "dismiss") => { api.notePrompt(key, what, todayISO()).catch(() => {}); };
 
-/** What is really behind each one, in plain words. The title comes from the server. */
-const DETAIL: Record<string, string> = {
-  "first-meal": "Avec Premium, pars d'un plan type ajusté à tes cibles, puis change ce que tu veux.",
-  "three-days": "Compose tes menus. Ta liste d'épicerie se prépare à partir de tes repas.",
-  "first-activity": "Avec Premium, suis les programmes préparés par l'équipe, une séance à la fois.",
-  "seven-days": "Avec Premium, ton bilan de la semaine inclut tes vitamines et minéraux.",
+type Example = { detail: string; tabs: string[]; rows: string[][][] };
+const examples: Record<string, Example> = {
+  "first-meal": {
+    "detail": "Avec Premium, organise tes repas de la semaine et ajuste chaque portion.",
+    "tabs": [
+      "Déjeuner",
+      "Souper"
+    ],
+    "rows": [
+      [
+        [
+          "Yogourt grec",
+          "175 g"
+        ],
+        [
+          "Bleuets",
+          "100 g"
+        ],
+        [
+          "Flocons d’avoine",
+          "40 g"
+        ]
+      ],
+      [
+        [
+          "Saumon",
+          "125 g"
+        ],
+        [
+          "Riz basmati cuit",
+          "150 g"
+        ],
+        [
+          "Brocoli",
+          "100 g"
+        ]
+      ]
+    ]
+  },
+  "three-days": {
+    "detail": "Tes repas deviennent une liste d’épicerie. Regarde comment les quantités se regroupent.",
+    "tabs": [
+      "Mes repas",
+      "Mon épicerie"
+    ],
+    "rows": [
+      [
+        [
+          "Lundi · bol de riz",
+          "150 g de poulet"
+        ],
+        [
+          "Mardi · salade",
+          "100 g de poulet"
+        ],
+        [
+          "Mercredi · tacos",
+          "125 g de poulet"
+        ]
+      ],
+      [
+        [
+          "Poulet",
+          "375 g"
+        ],
+        [
+          "Rayon",
+          "Viandes"
+        ],
+        [
+          "Repas prévus",
+          "3"
+        ]
+      ]
+    ]
+  },
+  "first-activity": {
+    "detail": "Avec Premium, choisis un programme préparé par l’équipe et retrouve les exercices de chaque séance.",
+    "tabs": [
+      "Séance 1",
+      "Séance 2"
+    ],
+    "rows": [
+      [
+        [
+          "Squat",
+          "3 × 10"
+        ],
+        [
+          "Pompes au mur",
+          "3 × 8"
+        ],
+        [
+          "Planche",
+          "3 × 20 s"
+        ]
+      ],
+      [
+        [
+          "Fentes",
+          "3 × 8"
+        ],
+        [
+          "Pont fessier",
+          "3 × 12"
+        ],
+        [
+          "Planche latérale",
+          "2 × 20 s"
+        ]
+      ]
+    ]
+  },
+  "seven-days": {
+    "detail": "Avec Premium, consulte tes apports moyens en vitamines et minéraux pour les jours notés.",
+    "tabs": [
+      "Vitamines",
+      "Minéraux"
+    ],
+    "rows": [
+      [
+        [
+          "Vitamine C",
+          "76 mg"
+        ],
+        [
+          "Vitamine D",
+          "9 µg"
+        ],
+        [
+          "Vitamine B12",
+          "3 µg"
+        ]
+      ],
+      [
+        [
+          "Fer",
+          "12 mg"
+        ],
+        [
+          "Calcium",
+          "840 mg"
+        ],
+        [
+          "Magnésium",
+          "310 mg"
+        ]
+      ]
+    ]
+  }
 };
 
-/**
- * Today page: at most one invitation to Premium, chosen by the server (rarely, and never after a no). A card in the page, never a
- * window over it; it takes no room until it is known, and counts as seen only once it is on screen.
- */
+/** The example is local. Only the server chooses the invitation, destination and timing. */
 export function PremiumPromptCard({ date }: { date: string }) {
+  return <Invitation key={date} date={date} />;
+}
+
+function Invitation({ date }: { date: string }) {
   const [prompt, setPrompt] = useState<PremiumPrompt | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [saving, save] = useState(false);
+  const [error, fail] = useState(false);
+  const [tab, select] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { api.nextPrompt(date).then((p) => setPrompt(p ?? null)).catch(() => {}); }, [date]);
+  useEffect(() => {
+    let live = true;
+    api.nextPrompt(date).then(p => { if (live) setPrompt(p ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, [date]);
   useEffect(() => {
     const el = box.current;
     if (!prompt || !el) return;
-    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { note(prompt.key, "view"); seen.disconnect(); } }, { threshold: 0.6 });
+    const seen = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+        note(prompt.key, "view");
+        seen.disconnect();
+      }
+    }, { threshold: 0.6 });
     seen.observe(el);
     return () => seen.disconnect();
   }, [prompt]);
 
-  if (stopped) return <p role="status" className="mt-4 rounded-2xl bg-sprout-2 px-4 py-3 text-sm text-spruce">C&apos;est noté. Tu peux les ramener dans <Link href="/app/compte" className="font-semibold underline">Compte</Link>.</p>;
+  if (stopped) return <p role="status" className="mt-4 rounded-2xl bg-sprout-2 px-4 py-3 text-sm text-spruce">Suggestions désactivées. Tu peux les réactiver dans <Link href="/app/compte" className="font-semibold underline">Compte</Link>.</p>;
   if (!prompt) return null;
-  async function never() {
-    note(prompt!.key, "dismiss");
-    try { await api.setPromptPreference(false); setStopped(true); } catch { setPrompt(null); }
+  const sample = examples[prompt.key];
+  async function never(key: string) {
+    save(true); fail(false);
+    try {
+      const result = await api.setPromptPreference(false);
+      if (result.on) { fail(true); return; }
+      note(key, "dismiss");
+      setPrompt(null); setStopped(true);
+    } catch { fail(true); }
+    finally { save(false); }
   }
   return (
-    <div ref={box} className="mt-4" data-prompt={prompt.key}>
-      <Card>
-        <CardTitle icon={ICONS.sparkle} tone="citrus" title={prompt.text} sub={DETAIL[prompt.key]}
-          action={<button type="button" aria-label="Fermer cette suggestion" onClick={() => { note(prompt.key, "dismiss"); setPrompt(null); }} className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-spruce/60 hover:bg-spruce/5"><Ico d="M6 6l12 12M18 6 6 18" size={18} /></button>} />
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Link href={upgradeHref(prompt.wanted, prompt.back)} onClick={() => note(prompt.key, "click")} className="btn-primary min-h-11 !px-5">Voir Premium</Link>
-          <button type="button" onClick={never} className="min-h-11 rounded-full px-4 text-sm font-semibold text-spruce/70 hover:bg-spruce/5">Ne plus me proposer</button>
+    <div ref={box} className="iam-offer" data-prompt={prompt.key}>
+      <header>
+        <div className="offer-line">
+          <span className="offer-mark"><Ico d={ICONS.sparkle} size={17} /> PREMIUM</span>
+          <button className="offer-close" type="button" disabled={saving} aria-label="Fermer cette suggestion"
+            onClick={() => { note(prompt.key, "dismiss"); setPrompt(null); }}><Ico d="M6 6l12 12M18 6 6 18" size={18} /></button>
         </div>
-      </Card>
+        <h2>{prompt.text}</h2>
+        {sample && <p>{sample.detail}</p>}
+      </header>
+      <div className="offer-body">
+        {sample && <>
+          <div role="group" aria-label="Explorer l’exemple" className="offer-tabs">
+            {sample.tabs.map((label,i) => <button type="button" key={label} aria-pressed={tab === i} onClick={() => select(i)}>{label}</button>)}
+          </div>
+          <p className="offer-example">Exemple fictif · {sample.tabs[tab]}</p>
+          <div aria-live="polite" aria-atomic="true">
+            {sample.rows[tab].map(([label,value]) => <div className="offer-row" key={label}><span>{label}</span><b>{value}</b></div>)}
+          </div>
+        </>}
+        <Link className="offer-link" href={upgradeHref(prompt.wanted, prompt.back)} onClick={() => note(prompt.key, "click")}>Voir Premium <span aria-hidden>→</span></Link>
+        {error && <p role="alert">Je n’ai pas pu confirmer ton choix. Réessaie ou modifie tes préférences dans Compte.</p>}
+        <button className="offer-stop" type="button" disabled={saving} onClick={() => never(prompt.key)}>{saving ? "Enregistrement…" : "Ne plus me proposer"}</button>
+      </div>
     </div>
   );
 }
