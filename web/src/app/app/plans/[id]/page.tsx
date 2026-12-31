@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ShoppingList } from "@/components/plans/ShoppingList";
 import { PlanEditor } from "@/components/app/PlanEditor";
 import { ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
@@ -37,7 +38,7 @@ function PlanPage() {
         <>
           <h1 className="mb-4 font-display text-[2rem] font-bold leading-tight">{plan.name}</h1>
           <FollowToggle planId={plan.id} />
-          <PlanEditor key={plan.id} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={() => router.push("/app/plans")} />
+          <PlanEditor key={plan.id} groceryView={<ShoppingList planId={plan.id} />} initialTab={grocery ? "grocery" : "plan"} p={P} plan={plan} setPlan={setPlan} onDeleted={() => router.push("/app/plans")} />
         </>
       )}
     </>
