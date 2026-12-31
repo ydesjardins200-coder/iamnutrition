@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoOverflow, member } from "./helpers";
+import { expectNoOverflow, makePremium, member } from "./helpers";
 
 test("accueil : portions, ajout partiel et reprise sans doubler le repas", async ({ page }) => {
   await member(page.request, "jour-menu");
@@ -44,27 +44,41 @@ test("accueil : portions, ajout partiel et reprise sans doubler le repas", async
 });
 
 test("un plan actif sur deux écrans, une seule entrée dans le journal", async ({ page, context }) => {
-  await member(page.request, "plan-deux-ecrans");
-  const food = (await (await page.request.get("/api/foods?q=pomme&take=1")).json())[0];
-  const plan = {
-    planId: "2207efad-48b0-4a98-830c-ecc91a647bab", planName: "Menu de la semaine", dayIndex: 0,
-    items: [{ meal: "Lunch", slot: 0, isSnack: false, logged: false, quantity: 1,
-      slotGroup: food.group, food, nutrients: { kcal: 70, proteinG: 1, carbG: 15, fatG: 0, fibreG: 2 } }],
-  };
-  // Both clients see the same unlogged snapshot. Writes go to the real test API.
-  await context.route("**/api/journal/planned?*", r => r.fulfill({ json: plan }));
+  const api = page.request;
+  makePremium(await member(api, "plan-deux-ecrans"));
+  const food = (await (await api.get("/api/foods?q=pomme&group=Carb&take=1")).json())[0];
+  const create = await api.post("/api/meal-plans", { data: { kind: "SingleDay", name: "Menu de la semaine" } });
+  expect(create.ok()).toBeTruthy();
+  const plan = await create.json();
+  const url = "/api/meal-plans/" + plan.id;
+  expect((await api.put(url + "/slots", { data: {
+    dayIndex: 0, meal: "Lunch", isSnack: false, slot: 3, foodId: food.id, quantity: 100,
+  } })).ok()).toBeTruthy();
+  expect((await api.put(url + "/follow", { data: { follow: true } })).ok()).toBeTruthy();
+
+  // Both screens must finish reading the unlogged plan before either request reaches the test API.
+  let release!: () => void;
+  const both = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  await context.route("**/api/journal", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    if (++writes === 2) release();
+    await both;
+    await route.continue();
+  });
   const second = await context.newPage();
   const entries = await Promise.all([page, second].map(async tab => {
     await tab.goto("/app");
-    await expect(tab.getByText("Menu de la semaine", { exact: true }).first()).toBeVisible();
+    await expect(tab.getByRole("link", { name: plan.name, exact: true }).first()).toBeVisible();
     const result = tab.waitForResponse(r => new URL(r.url()).pathname === "/api/journal" && r.request().method() === "POST");
     await tab.locator("#plan-Lunch").getByRole("button", { name: "J’ai mangé ça" }).click();
     const response = await result;
     expect(response.ok()).toBeTruthy();
     return response.request().postDataJSON();
   }));
+  expect(writes).toBe(2);
   expect(entries[0].clientId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(entries[1].clientId).toBe(entries[0].clientId);
-  const day = await (await page.request.get("/api/journal/" + entries[0].date)).json();
+  const day = await (await api.get("/api/journal/" + entries[0].date)).json();
   expect(day.meals.find((m: { meal: string }) => m.meal === "Lunch").entries).toHaveLength(1);
 });
