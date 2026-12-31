@@ -267,9 +267,7 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
     /// <summary>Accepts, sharing nothing. Returns whether a commission was announced before.</summary>
     private static async Task<bool> AcceptAsync(HttpClient pro, HttpClient member)
     {
-        var file = await (await pro.PostAsJsonAsync("/api/pro/clients", new { firstName = "Léa", birthDate = "1992-02-02", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain" })).Content.ReadFromJsonAsync<JsonElement>();
-        var inv = await (await pro.PostAsJsonAsync($"/api/pro/clients/{file.GetProperty("id").GetString()}/invitation", new { nutrition = true, training = true })).Content.ReadFromJsonAsync<JsonElement>();
-        var code = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(inv.GetProperty("link").GetString()!).Query)["code"].ToString();
+        var code = await InviteAsync(pro);
         var info = await member.GetFromJsonAsync<JsonElement>($"/api/invitations/{code}");
         (await member.PostAsJsonAsync($"/api/invitations/{code}/accept", new { shareJournal = false, shareSessions = false })).EnsureSuccessStatusCode();
         return info.GetProperty("commission").ValueKind == JsonValueKind.Object;
@@ -403,5 +401,45 @@ public sealed class ReferralTests(ApiFactory factory) : IClassFixture<ApiFactory
             Assert.Equal(900, await Owed());
         }
         finally { (await admin.PutAsJsonAsync("/api/admin/referrals/rates", new { subscriptionRatePct = 0, shopRatePct = 0 })).EnsureSuccessStatusCode(); }
+    }
+
+    private static async Task<string> InviteAsync(HttpClient pro)
+    {
+        var file = await (await pro.PostAsJsonAsync("/api/pro/clients", new { firstName = "Léa", birthDate = "1992-02-02", sex = "F", heightCm = 165, weightKg = 60, activityLevel = "Active", goal = "Maintain" })).Content.ReadFromJsonAsync<JsonElement>();
+        var inv = await (await pro.PostAsJsonAsync($"/api/pro/clients/{file.GetProperty("id").GetString()}/invitation", new { nutrition = true, training = true })).Content.ReadFromJsonAsync<JsonElement>();
+        var code = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(inv.GetProperty("link").GetString()!).Query)["code"].ToString();
+        return code;
+    }
+
+    [Fact]
+    public async Task Referral_write_failure_leaves_the_invitation_open_for_retry()
+    {
+        var (pro, proId, _) = await AccountAsync("Test Pro");
+        var (member, memberId, _) = await AccountAsync();
+        var code = await InviteAsync(pro);
+        var url = $"/api/invitations/{code}/accept";
+        var consent = new { shareJournal = false, shareSessions = false };
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Only this fixture's temporary Postgres database. Existing rows remain valid.
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Referrals\" ADD CONSTRAINT test_fail_referral CHECK (false) NOT VALID");
+        try
+        {
+            var failed = await member.PostAsJsonAsync(url, consent);
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            Assert.False(await db.ProClientLinks.AnyAsync(l => l.UserId == memberId));
+            Assert.False(await db.Referrals.AnyAsync(r => r.UserId == memberId));
+            Assert.Equal(HttpStatusCode.OK, (await member.GetAsync($"/api/invitations/{code}")).StatusCode);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Referrals\" DROP CONSTRAINT test_fail_referral");
+        }
+
+        var attempts = await Task.WhenAll(member.PostAsJsonAsync(url, consent), member.PostAsJsonAsync(url, consent));
+        Assert.Single(attempts, a => a.StatusCode == HttpStatusCode.NoContent);
+        Assert.Single(attempts, a => a.StatusCode == HttpStatusCode.NotFound);
+        Assert.Equal(1, await db.ProClientLinks.CountAsync(l => l.UserId == memberId && l.ProUserId == proId));
+        Assert.Equal(1, await db.Referrals.CountAsync(r => r.UserId == memberId && r.ProUserId == proId));
     }
 }
