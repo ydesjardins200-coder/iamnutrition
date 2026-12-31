@@ -10,6 +10,7 @@ namespace IamNutrition.Api.Shop;
 /// <summary>
 /// Invented prices, to try the cart and the payment before the real ones are known (asked by Yan, 29 December 2026). Only while Stripe is in
 /// test mode, only where nothing was entered, and taken away in one click without touching a real price. All end in 97 cents: easy to spot.
+/// Any left with a live key is "price to come" on the site: nobody pays an invented price (<see cref="ShopCatalog"/>).
 /// </summary>
 public static class ShopTrialPrices
 {
