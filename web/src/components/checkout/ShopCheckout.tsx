@@ -215,7 +215,7 @@ export function ShopCheckout({ back, backLabel, home, homeLabel, member = false 
             </details>
             <PayBar label={`Payer ${formatMoney(total)}`} busy={paying} disabled={!ready} error={payError} />
             <p className="text-[13.5px] leading-relaxed text-[#44604f] lg:text-center">
-              Un seul paiement, aucun abonnement. En payant, tu acceptes les <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link>.
+              Un seul paiement, aucun abonnement.{member && " Ta carte sera gardée chez Stripe pour commander en un clic la prochaine fois."} En payant, tu acceptes les <Link href="/conditions" className="underline">conditions d&apos;utilisation</Link>.
             </p>
             {setup.testMode && <TestModeBox><CopyTestCard /></TestModeBox>}
           </Step>
