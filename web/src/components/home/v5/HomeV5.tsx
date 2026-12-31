@@ -5,7 +5,7 @@ import {useEffect, useState, type ReactNode, type CSSProperties} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {chooseCalculatorGoal} from "@/lib/carry";
-import {Journal,examples,kcal} from "./Journal";
+import {Journal,examples,kcal,plateSizes} from "./Journal";
 import {Week} from "./Week";
 import "./home-v5.css";
 
@@ -17,13 +17,21 @@ const cards=[
 
 export function HomeV5({shop,plans,faq}:{shop:ReactNode;plans:ReactNode;faq:ReactNode}){
   const [picked,setPicked]=useState<number|null>(null);
+  const [loaded,setLoaded]=useState<number[]>([]);
   useEffect(()=>{
     const initial=readDemoGoal();
     const i=examples.findIndex(e=>e.goal===initial);
     if(i>=0)setPicked(i);
   },[]);
-  function pick(i:number){setPicked(i);rememberDemoGoal(examples[i].goal)}
+
   const index=picked??0, g=examples[index];
+  const [previous,setPrevious]=useState(0);
+  const visible=loaded.includes(index) ? index : previous;
+  function pick(i:number){
+    setPrevious(visible);
+    setPicked(i);
+    rememberDemoGoal(examples[i].goal);
+  }
   // A default example must never overwrite the draft. Commit only on calculator navigation.
   function carry(){if(picked!==null)chooseCalculatorGoal(g.goal)}
   return <>
@@ -40,7 +48,15 @@ export function HomeV5({shop,plans,faq}:{shop:ReactNode;plans:ReactNode;faq:Reac
           <small>Gratuit　·　Sans compte　·　2 minutes</small>
         </div>
         <div className="art">
-          <div className="orbit">{examples.map((e,i)=><Image key={e.goal} unoptimized priority={i===0} width={1254} height={1254} alt={e.title} aria-hidden={index!==i} className={index===i?"on":""} src={"/v5/b"+i+".webp"}/>)}</div>
+          <div className="orbit">{examples.map((e,i)=>{
+            // Keep the child positions used by the three different circular crops.
+            if(i!==0 && i!==index && !loaded.includes(i)) return <span hidden key={e.goal}/>;
+            return <Image key={e.goal} priority={i===0} width={1254} height={1254}
+              sizes={plateSizes}
+              onLoad={()=>setLoaded(prev=>prev.includes(i) ? prev : [...prev,i])}
+              alt={e.title} aria-hidden={index!==i} className={visible===i?"on":""}
+              src={"/v5/b"+i+".webp"}/>;
+          })}</div>
           <div className="annotation kcal"><span className="wheel"/><div><small>Énergie</small><b key={index} className="pop">{kcal(g.food)}</b> kcal</div></div>
           <div className="annotation grams"><div><small>Protéines</small><b key={index} className="pop">{g.food[0]}</b> g</div><div className="bars"><s/><s/><s/><s/><s/></div></div>
           <div className="dishline"><button aria-label="Exemple précédent" onClick={()=>pick((index+2)%3)}>←</button><div aria-live="polite"><small id="index">EXEMPLE 0{index+1} / 03</small><b>{g.title}</b></div><button aria-label="Exemple suivant" onClick={()=>pick((index+1)%3)}>→</button></div>

@@ -1,6 +1,6 @@
 import {useState} from "react";
 import Image from "next/image";
-import {examples} from "./Journal";
+import {examples,plateSizes} from "./Journal";
 
 const recipes=[
  ["Saumon et quinoa","b0","Saumon, Avocat, Quinoa, Radis, Concombre"],
@@ -37,7 +37,7 @@ export function Week({index}:{index:number}){
       <div className="planner">
         <div className="days">{days.map((d,i)=><button key={d} aria-label={d} aria-pressed={day===i} onClick={()=>{setDay(i);setBefore([])}}>{d.slice(0,3)}</button>)}</div>
         <div className="plate">
-          <Image unoptimized className="pop" key={img} src={"/v5/"+img+".webp"} width={460} height={460} alt=""/>
+          <Image sizes={plateSizes} className="pop" key={img} src={"/v5/"+img+".webp"} width={460} height={460} alt=""/>
           <div><small id="day">{days[day]} • Souper</small><h3 aria-live="polite">{name}</h3><p>{items}</p>
           <button className="v5-outline" onClick={swap}>Changer ce plat <i>↻</i></button></div>
         </div>

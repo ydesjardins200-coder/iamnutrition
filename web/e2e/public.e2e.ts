@@ -265,3 +265,17 @@ test("montres : la page Exercice ne promet aucune marque tant que rien n'est dé
   await expect(page.getByRole("heading", { name: "Tu portes une montre?" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/Strava|Garmin|Fitbit|Oura/);
 });
+
+test("accueil : charger les assiettes à la demande et garder le dernier choix", async ({page})=>{
+  await page.goto("/");
+  const orbit=page.locator(".iam5 .orbit");
+  await expect(orbit.locator("img")).toHaveCount(1);
+  await expect(orbit.locator("img")).toHaveAttribute("srcset", /b0\.webp/);
+  const goals=page.getByRole("group",{name:"Ton objectif",exact:true}).getByRole("button");
+  for (const i of [1,2,0,2]) {
+    await goals.nth(i).click();
+    await expect(goals.nth(i)).toHaveAttribute("aria-pressed","true");
+  }
+  await expect(orbit.locator("img.on")).toHaveAttribute("src", /b2\.webp/);
+  await expect.poll(()=>orbit.locator("img.on").evaluate((img: HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+});
