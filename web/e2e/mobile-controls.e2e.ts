@@ -91,3 +91,28 @@ test("réseau lent : cumuler les verres et les habitudes, revenir au dernier suc
   await expect(habit).toBeChecked();
   expect(maximum).toBe(1);
 });
+
+test("habitudes : conserver les changements d’un autre écran et signaler les conflits", async ({page})=>{
+  await member(page.request, "cups-sync");
+  const other = await page.context().newPage();
+  await Promise.all([page.goto("/app"), other.goto("/app")]);
+  const water = (p: typeof page) => p.getByRole("group", {name:"Eau", exact:true});
+  const add = async (p: typeof page) => {
+    await water(p).getByRole("button", {name:"Ajouter un verre"}).click();
+    await expect(water(p)).toHaveAttribute("aria-busy", "false");
+  };
+  await expect(water(other).locator("b")).toHaveText("0");
+  await add(page);
+  const habit = other.locator("#habitudes").getByRole("checkbox").first();
+  await habit.click();
+  await expect(water(other).locator("b")).toHaveText("1");
+  await expect(habit).toBeChecked();
+  await add(page);
+  await add(page);
+  await add(other);
+  await expect(other.getByRole("alert").filter({hasText:"autre appareil"})).toBeVisible();
+  await expect(water(other).locator("b")).toHaveText("3");
+  await other.reload();
+  await expect(habit).toBeChecked();
+  await expect(water(other).locator("b")).toHaveText("3");
+});
