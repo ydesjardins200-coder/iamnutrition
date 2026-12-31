@@ -1,5 +1,6 @@
 "use client";
 
+import { SportIdeas } from "@/components/training/SportCard";
 import { ProgramGallery } from "@/components/training/ProgramGallery";
 import { newPlanName, PersonalPlans } from "@/components/plans/PersonalPlans";
 import { Movement } from "@/components/training/TrainingVisual";
@@ -33,6 +34,7 @@ const VIEWS: [View, string][] = [["jour", "Ma journée"], ["plans", "Mes plans"]
 /** Volet Entraînement: built like Nutrition — the day (planned session + what was done), my plans, programs, the exercise library. */
 function Training() {
   const { me } = useMe();
+  const [readyForIdeas, setReadyForIdeas] = useState(false);
   const params = useSearchParams();
   const view = (VIEWS.find(([v]) => v === params.get("vue"))?.[0] ?? "jour") as View;
   const bar = useActiveInView(view);
@@ -48,11 +50,11 @@ function Training() {
           </Link>
         ))}
       </nav>
-      <HealthBanner />
+      <HealthBanner key={me.id} onReady={setReadyForIdeas} />
       {view === "jour" && <Day autoAdd={params.get("ajouter") === "1"} />}
       {view === "plans" && <MyPlans />}
       {view === "programmes" && <Programs />}
-      {view === "exercices" && <Library />}
+      {view === "exercices" && <Library ready={readyForIdeas} />}
     </>
   );
 }
@@ -347,7 +349,7 @@ function Programs() {
 
 // ---------- Exercices ----------
 
-function Library() {
+function Library({ ready }: { ready: boolean }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<ExerciseKind | "">("");
   const [list, setList] = useState<ExerciseInfo[] | null>(null);
@@ -359,6 +361,7 @@ function Library() {
   }, [q, kind]);
   return (
     <div>
+      {ready && !q && !kind && !!list?.length && <SportIdeas list={list} pick={setDetail} />}
       <label className="relative block max-w-md">
         <span className="sr-only">Chercher un exercice</span>
         <Ico d={ICONS.search} size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-spruce/50" />

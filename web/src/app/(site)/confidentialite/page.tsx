@@ -35,6 +35,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Ton prénom, ta date de naissance, ton sexe, ta taille, ton poids et ton niveau d&apos;activité.</li>
           <li>Ton objectif, tes exercices, ton journal alimentaire, ton suivi de poids et tes habitudes.</li>
+          <li>Si tu le veux : où et comment tu aimes bouger, et les styles de cuisine qui t&apos;intéressent. Toi seul les vois, et tu peux les effacer dans ton profil.</li>
         </ul>
         <p>
           Ces renseignements touchent ta santé et sont considérés comme <strong>sensibles</strong>. Nous les recueillons seulement avec ton
