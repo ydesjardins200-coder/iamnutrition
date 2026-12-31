@@ -173,7 +173,7 @@ Autres questions ouvertes :
 - [ ] Erreur dans la liste d'aliments : « Gruyère » donne 207 kcal pour 5 g, soit 10 fois trop. Les calories correspondent à 50 g. Dom confirme? Correction en une minute dans Admin › Aliments (portion : 50). C'est la seule valeur impossible trouvée sur 3 266 aliments (vérifié le 28 décembre).
 - [ ] 267 aliments de la liste de Dom n'ont pas de sodium : laissés vides plutôt que devinés. Le bilan de la semaine peut donc sous-estimer le sel. Dom a-t-il ces valeurs?
 - [ ] Classement de deux aliments à valider par Dom : l'avocat est dans les glucides, les frites dans les lipides.
-- [ ] Région d'hébergement : `docs/efvp.md` dit que l'API et la base sont dans l'est des États-Unis; Railway affiche `us-west2` pour le service de l'API. À vérifier dans Railway et à corriger dans l'évaluation (Loi 25) avant de la faire relire.
+- [ ] Région d'hébergement : l'API et la base sont dans l'ouest des États-Unis (`us-west2`, vérifié dans Railway le 31 décembre, évaluation de la Loi 25 corrigée). Les déménager dans l'est, plus près du Québec, avant le lancement? L'app répondrait plus vite. À faire avec une sauvegarde et une courte interruption.
 - [ ] Site public : les moments des suppléments dans la carte « Complète » de l'accueil (Protéine « après la séance », GREENS « au déjeuner », marqués « exemple »), et les textes des quatre moments de la journée.
 - [ ] Photo du héro (aussi sur l'inscription, la connexion et l'image de partage) : l'homme a un physique de modèle; à régénérer si on veut quelqu'un de plus ordinaire.
 - [ ] Fiche détaillée par produit : la page est prête, il manque un texte par produit, validé, sans allégation santé (section 2, étape 10b).
