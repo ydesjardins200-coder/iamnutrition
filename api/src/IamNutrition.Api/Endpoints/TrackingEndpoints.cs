@@ -64,7 +64,7 @@ public static class TrackingEndpoints
             return Results.Ok(days);
         }).WithTags("Journal");
 
-        g.MapPost("/journal", async (AddEntryRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        g.MapPost("/journal", (AddEntryRequest r, HttpContext http, AppDbContext db, TimeProvider clock) => Simultaneous.AgainIfTakenAsync<IResult>(db, async () =>
         {
             var p = await ProfileAsync(db, http);
             if (p is null) return NoProfile();
@@ -82,7 +82,7 @@ public static class TrackingEndpoints
             var use = await FridgeEndpoints.UseAsync(db, p.Id, food, r.Quantity, r.Date, r.UseFridge);
             e.Food = food;
             return Results.Created($"/api/journal/entries/{e.Id}", ToEntry(e) with { Fridge = use });
-        }).WithTags("Journal");
+        })).WithTags("Journal");
 
         g.MapPatch("/journal/entries/{id:guid}", async (Guid id, UpdateEntryRequest r, HttpContext http, AppDbContext db) =>
         {
@@ -131,7 +131,7 @@ public static class TrackingEndpoints
         }).WithTags("Weight");
 
         // One weigh-in per day. The most recent weigh-in also updates the profile weight (targets follow).
-        g.MapPut("/weight/{date}", async (DateOnly date, WeightRequest r, HttpContext http, AppDbContext db, TimeProvider clock) =>
+        g.MapPut("/weight/{date}", (DateOnly date, WeightRequest r, HttpContext http, AppDbContext db, TimeProvider clock) => Simultaneous.AgainIfTakenAsync<IResult>(db, async () =>
         {
             var p = await ProfileAsync(db, http, tracking: true);
             if (p is null) return NoProfile();
@@ -145,7 +145,7 @@ public static class TrackingEndpoints
             if (latest is null || date >= latest) { p.WeightKg = kg; p.UpdatedAt = clock.GetUtcNow(); }
             await db.SaveChangesAsync();
             return Results.Ok(new WeightPoint(date, kg));
-        }).WithTags("Weight");
+        })).WithTags("Weight");
 
         g.MapDelete("/weight/{date}", async (DateOnly date, HttpContext http, AppDbContext db) =>
         {
@@ -177,7 +177,7 @@ public static class TrackingEndpoints
             return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), r.Fasting));
         }).WithTags("Habits");
 
-        g.MapPut("/habits/{date}", async (DateOnly date, HabitsRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
+        g.MapPut("/habits/{date}", (DateOnly date, HabitsRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) => Simultaneous.AgainIfTakenAsync<IResult>(db, async () =>
         {
             var p = await ProfileAsync(db, http);
             if (p is null) return NoProfile();
@@ -190,7 +190,7 @@ public static class TrackingEndpoints
             log.UpdatedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), p.FastingHabit));
-        }).WithTags("Habits");
+        })).WithTags("Habits");
 
         // ---------------- Dashboard ----------------
         g.MapGet("/dashboard", async (DateOnly? date, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock) =>
