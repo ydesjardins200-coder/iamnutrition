@@ -38,7 +38,7 @@ export function JournalDemo({ meal, setMeal }: { meal: F[]; setMeal: React.Dispa
       <label className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 ring-2 ring-leaf/30 focus-within:ring-leaf">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <span className="sr-only">Rechercher un aliment</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Essaie « poulet » ou « bleuets »" className="min-w-0 w-full bg-transparent text-[12px] outline-none placeholder:text-spruce/70" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Essaie « poulet »" className="min-w-0 w-full bg-transparent text-base outline-none placeholder:text-spruce/70" />
       </label>
       <div className="flex min-h-0 flex-col gap-1.5 overflow-hidden">
         {results.length === 0 && <p className="px-1 text-[11px] text-spruce/70">Aucun résultat dans cet aperçu. L&apos;app en compte plus de 1 100.</p>}

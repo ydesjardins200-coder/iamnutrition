@@ -76,6 +76,10 @@ h1, h2, h3, .font-display {
 p { text-wrap: pretty; }
 
 :focus-visible { outline: 3px solid var(--citrus); outline-offset: 2px; border-radius: 6px; }
+/* Safari on iPhone zooms the page in when a field under 16 px takes the focus: 16 px is the floor for every field. */
+@layer base {
+  input, select, textarea { font-size: 1rem; }
+}
 /* Fields already show a green ring on focus: same family for the outline. */
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--leaf); outline-width: 2px; }
 
@@ -98,7 +102,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-colo
   @apply flex flex-col gap-1.5 text-sm;
 }
 @utility input {
-  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[0.95rem] text-spruce outline-none transition focus:border-leaf focus:ring-2 focus:ring-leaf/20;
+  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-spruce outline-none transition focus:border-leaf focus:ring-2 focus:ring-leaf/20;
 }
 @utility error {
   @apply rounded-xl border border-danger/30 bg-danger/5 px-3.5 py-2.5 text-sm text-danger;

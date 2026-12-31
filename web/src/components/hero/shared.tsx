@@ -215,7 +215,7 @@ export function SelectField({ label, value, onChange, children }:
     <label className="flex flex-col gap-1.5 text-sm">
       <span className="font-medium">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 rounded-xl border border-line bg-white/90 px-3 text-[0.95rem] outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/20">
+        className="min-h-11 rounded-xl border border-line bg-white/90 px-3 text-base outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/20">
         {children}
       </select>
     </label>

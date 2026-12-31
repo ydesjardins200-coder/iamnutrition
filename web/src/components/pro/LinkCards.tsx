@@ -93,7 +93,7 @@ export function LinkCard({ clientId, hasEmail, onGoJournal }: { clientId: string
             <div className="mt-3 rounded-2xl bg-spruce/[0.04] p-3 text-sm">
               <p>{link.emailed ? "Invitation envoyée par courriel. Tu peux aussi partager ce lien :" : "Partage ce lien avec ton client (courriel, texto) :"}</p>
               <div className="mt-2 flex gap-2">
-                <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} aria-label="Lien d'invitation" className="h-10 min-w-0 flex-1 rounded-xl border border-spruce/15 bg-white px-3 text-xs" />
+                <input readOnly value={link.url} onFocus={(e) => e.currentTarget.select()} aria-label="Lien d'invitation" className="h-10 min-w-0 flex-1 rounded-xl border border-spruce/15 bg-white px-3 text-base" />
                 <button type="button" onClick={copy} className="btn-ghost min-h-10 shrink-0 border-spruce/15 bg-white !px-4">{copied ? "Copié" : "Copier"}</button>
               </div>
             </div>
