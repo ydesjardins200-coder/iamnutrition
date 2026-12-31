@@ -1,12 +1,15 @@
 name: Surveillance (site et API)
 
 # Every hour: the site, the API and its database must answer. A failed run sends GitHub's failure
-# email to the repository owner (Settings > Notifications > Actions). Repository variables:
-# PROD_WEB_URL (e.g. https://iamnutrition.ca) and PROD_API_URL (Railway URL). Missing variable = check skipped.
+# email to the repository owner (Settings > Notifications > Actions). The addresses are public and written below; when the domain is
+# in place, change them here or set the repository variables PROD_WEB_URL and PROD_API_URL, which come first.
 on:
   schedule:
     - cron: "7 * * * *"
   workflow_dispatch:
+  # Tried before it is trusted: a pull request that changes this file runs it.
+  pull_request:
+    paths: [".github/workflows/uptime.yml"]
 
 jobs:
   check:
@@ -14,8 +17,8 @@ jobs:
     steps:
       - name: Check
         env:
-          WEB: ${{ vars.PROD_WEB_URL }}
-          API: ${{ vars.PROD_API_URL }}
+          WEB: ${{ vars.PROD_WEB_URL || 'https://iamnutrition.netlify.app' }}
+          API: ${{ vars.PROD_API_URL || 'https://iamnutrition-production.up.railway.app' }}
         run: |
           fail=0
           probe() { # name url expected-text
