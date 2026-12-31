@@ -258,15 +258,15 @@ export function FeaturesPage({page}: {page: "nutrition" | "exercice"}) {
     {sport && <section className="fv-recap connections">
       <div>
         <div className="fv-label">Connexions à l’étude</div>
-        <h2>Déjà sur <em>Strava?</em></h2>
-        <p>On étudie comment relier I AM aux applis et aux montres, en commençant par Strava, pour que tu n’aies pas à entrer tes activités deux fois.</p>
+        <h2>Tu portes une <em>montre?</em></h2>
+        <p>On étudie comment relier I AM aux montres et aux applis de sport, pour que tu n’aies pas à entrer tes activités deux fois.</p>
         <small>Rien n’est offert pour l’instant. Tu peux déjà ajouter tes activités à la main.</small>
       </div>
       <div className="connect-map" aria-hidden="true">
         <svg viewBox="0 0 400 200" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="5 6">
           <path d="M65 40 C160 40 135 100 200 100 S245 40 335 40 M65 160 C160 160 135 100 200 100 S245 160 335 160"/>
         </svg>
-        {["Strava","Garmin","Fitbit","Oura"].map(app => <b key={app}>{app}</b>)}<strong>I AM</strong>
+        {["Course","Vélo","Pas","Sommeil"].map(app => <b key={app}>{app}</b>)}<strong>I AM</strong>
       </div>
     </section>}
     <section className="fv-recap finish" id="bilan">
