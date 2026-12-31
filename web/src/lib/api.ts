@@ -619,7 +619,7 @@ export const api = {
   /** Days with at least one entry (ISO dates), max 62 days. */
   journalDays: (from: string, to: string) => request<string[]>(`/journal/days?from=${from}&to=${to}`),
   /** Copies a meal (fromMeal) or the whole day to another day (and meal). */
-  copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
+  copyJournal: (c: { fromDate: string; fromMeal?: MealType; toDate: string; toMeal?: MealType; onlyIfEmpty?: boolean }) => request<{ added: number }>("/journal/copy", { method: "POST", body: json(c) }),
   /** days = only these days of the week count in the averages (omit for the 7 days). */
   weekRecap: (end?: string, days?: string[]) => request<WeekRecap>(`/recap/week?${new URLSearchParams({ ...(end ? { end } : {}), ...(days?.length ? { days: days.join(",") } : {}) })}`),
   weekStory: (end: string) => request<WeekStory>(`/recap/story?end=${end}`),
