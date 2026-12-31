@@ -21,7 +21,9 @@ test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page 
     await expect(page.getByText("Données de test",{exact:true})).toBeVisible();
     await expect(page.getByText("Exemple d’ingrédient")).toBeVisible();
     const bar = page.locator(".pd-mobile");
-    await expect(bar.getByRole("button",{name:"Prix à venir"})).toBeDisabled();
+    await expect(page.getByText("Prix à venir", {exact:true})).toBeVisible();
+    await expect(page.getByText(/Tu peux garder ce produit/)).toBeVisible();
+    await expect(bar.getByRole("button",{name:"Ajouter au panier"})).toBeEnabled();
     priceCents = 4500;
     await page.reload();
     await expect(page.getByText(/1,50.*par portion/)).toBeVisible();
