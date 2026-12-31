@@ -19,9 +19,9 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-80 | Effacer le cache hors ligne après suppression du compte | ChatGPT | Fait | #218. Après confirmation du serveur uniquement. |
 | B-70 | Bilan de santé indisponible à l’inscription | Claude | Fait | L'étape attend les questions; en cas d'échec : « Réessayer », ou « Remplir mon bilan plus tard », dit clairement. L'app le rappelle ensuite avant l'entraînement. |
 | B-71 | Guider vers la première réponse manquante et prévoir la reprise | Claude | Fait | Le nombre de réponses manquantes, la première à l'écran et marquée. Après un rechargement : prénom et date de naissance repris, jamais les réponses de santé. |
-| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | Libre | À faire (P2) | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
+| B-72 | Agrandir les commandes d’eau sur Aujourd’hui | ChatGPT | En cours | Ajouter et retirer un verre à 320, 375 et 390 px. #211. |
 | B-73 | Champs mobiles du profil et de la recherche Nutrition | Claude | Fait | 16 px au moins pour tous les champs du site, de l'app, du portail pro et de l'admin. Reste à confirmer sur un vrai iPhone. |
-| B-74 | Rendre les onglets hors écran plus faciles à trouver | Libre | À faire (P2) | Nutrition, entraînement et accès à Progrès. #211. |
+| B-74 | Rendre les onglets hors écran plus faciles à trouver | ChatGPT | En cours | Nutrition, entraînement et accès à Progrès. #211. |
 | B-65 | Fiche produit, photo agrandie, étiquette et achat mobile | ChatGPT | Fait | Boutique publique. |
 | B-4 | Fiches produit et témoignages prêts à remplir : champs dans l'admin, pages et sections cachées tant que c'est vide | Claude | Fait | Fiches : Admin › Boutique › Modifier. Témoignages : Admin › Témoignages. Rien n'apparaît sur le site avant d'être écrit et affiché (PR #146). Le contenu reste à fournir (sections 2 et 3). |
 | B-5 | Pages d'atterrissage pour la recherche, bâties sur le calculateur (ex. « combien de calories par jour ») | Claude | Fait | Trois guides : `/guides/calories-par-jour`, `/guides/proteines-par-jour`, `/guides/calculer-ses-macros` (PR #148). Chiffres tirés du moteur et de la liste d'aliments, aucune nouvelle règle. Textes approuvés par Yan le 28 décembre. |
