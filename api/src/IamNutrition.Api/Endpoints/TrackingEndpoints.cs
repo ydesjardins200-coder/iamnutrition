@@ -216,8 +216,12 @@ public static class TrackingEndpoints
                 }
                 else
                 {
-                    var count = await day.Where(x => x.Id == current.Id && x.WaterCups == cups && x.HabitsMask == mask)
-                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.WaterCups, water)
+                    // Legacy absolute writes do not depend on the values read above.
+                    // Only a field-level merge needs a compare-and-swap guard.
+                    var target = day.Where(x => x.Id == current.Id);
+                    if (before is not null)
+                        target = target.Where(x => x.WaterCups == cups && x.HabitsMask == mask);
+                    var count = await target.ExecuteUpdateAsync(s => s.SetProperty(x => x.WaterCups, water)
                             .SetProperty(x => x.HabitsMask, merged).SetProperty(x => x.UpdatedAt, now));
                     if (count == 0) continue;
                 }
