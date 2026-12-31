@@ -8,6 +8,10 @@ export const SITE = {
   email: "[COURRIEL DE CONTACT]",
   privacyOfficer: "[NOM DU RESPONSABLE DE LA PROTECTION DES RENSEIGNEMENTS PERSONNELS]",
   address: "[ADRESSE POSTALE]",
+  phone: "[TÉLÉPHONE]",
+  /** Shown in the terms, one sentence each. */
+  refundPolicy: "[POLITIQUE DE REMBOURSEMENT À DÉFINIR]",
+  deliveryPolicy: "[DÉLAI DE LIVRAISON, TRANSPORTEUR ET RETOURS À DÉFINIR]",
   lastLegalUpdate: "30 décembre 2026",
 };
 

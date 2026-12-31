@@ -75,6 +75,29 @@ public sealed class ShopTrialPricesTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync(Url)).StatusCode);
     }
 
+    [Fact]
+    public async Task The_launch_list_says_what_is_missing_product_by_product()
+    {
+        await ResetAsync();
+        var admin = await AdminAsync(factory);
+        await SetAsync(admin, true);
+        async Task<JsonElement> ListAsync() => await admin.GetFromJsonAsync<JsonElement>("/api/admin/shop/readiness");
+        static string Missing(JsonElement s, string id) => string.Join(" ", s.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("id").GetString() == id).GetProperty("missing").EnumerateArray().Select(x => x.GetString()));
+        var state = await ListAsync();
+        Assert.Equal((9, true, false), (state.GetProperty("trialPrices").GetInt32(), state.GetProperty("trialShipping").GetBoolean(), state.GetProperty("stripeLive").GetBoolean()));
+        Assert.Equal("trial-price format photo sheet ingredients directions warnings", Missing(state, "greens"));
+
+        await DbAsync(db => db.ShopProducts.Where(p => p.Id == "greens").ExecuteUpdateAsync(x => x.SetProperty(p => p.PriceCents, 4500L).SetProperty(p => p.Format, "300 g").SetProperty(p => p.ImageUrl, "/api/images/x")
+            .SetProperty(p => p.Description, "Texte").SetProperty(p => p.SheetOn, true).SetProperty(p => p.Ingredients, "a").SetProperty(p => p.Directions, "b").SetProperty(p => p.Warnings, "c")));
+        state = await ListAsync();
+        Assert.Equal("", Missing(state, "greens")); // the NPN is told apart: a food has none
+        Assert.False(state.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "greens").GetProperty("npn").GetBoolean());
+        Assert.Equal(8, state.GetProperty("trialPrices").GetInt32());
+        // What is configured is said, never its value; and only to an admin.
+        Assert.DoesNotContain("sk_", state.GetRawText());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/admin/shop/readiness")).StatusCode);
+    }
+
     private static readonly ShopOptions Shop = new()
     {
         ShippingCents = ShopTrialPrices.Shipping, FreeShippingFromCents = ShopTrialPrices.FreeFrom,
