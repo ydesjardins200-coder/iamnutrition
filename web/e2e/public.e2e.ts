@@ -259,3 +259,9 @@ test("tarifs : les durées, menus et simulations restent reliés",async({page})=
  await expect(page.locator(".t-faq")).toContainText("tes propres plans gratuitement");
  await expectNoOverflow(page);
 });
+
+test("montres : la page Exercice ne promet aucune marque tant que rien n'est décidé", async ({ page }) => {
+  await page.goto("/exercice");
+  await expect(page.getByRole("heading", { name: "Tu portes une montre?" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/Strava|Garmin|Fitbit|Oura/);
+});

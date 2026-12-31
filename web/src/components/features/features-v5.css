@@ -362,7 +362,6 @@
 .connect-map svg{position:absolute;inset:0;width:100%;color:#6a9265}
 .connect-map b,.connect-map strong{display:grid;place-items:center;background:white;border-radius:100px;height:100%;box-shadow:0 10px 32px #244d2015;position:relative}
 .connect-map{grid-template-rows:38% 38%}
-.connect-map b:nth-of-type(1){color:#c43600}
 .connect-map strong{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:23%;height:auto;aspect-ratio:1;background:var(--pine);color:var(--mint);font-size:clamp(17px,2vw,32px)}
 @media(prefers-reduced-motion:no-preference){.connect-map path{animation:connect-flow 3s linear infinite}}
 @keyframes connect-flow{to{stroke-dashoffset:-44}}
