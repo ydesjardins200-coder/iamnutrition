@@ -28,6 +28,7 @@ test("coach : revoir les portions, refuser une copie périmée puis confirmer un
   await page.goto("/app");
   const open = page.getByRole("button", { name: /Des idées pour mon/ });
   const dialog = page.getByRole("dialog");
+  await expect(open).toBeVisible();
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await expect(page.locator(".iam-coach")).toHaveCSS("background-color", "rgb(25, 61, 51)");
   await expectNoOverflow(page);
