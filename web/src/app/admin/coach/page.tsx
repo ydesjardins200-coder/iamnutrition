@@ -42,7 +42,7 @@ function TipRow({ t, onSaved, onError }: { t: CoachTip; onSaved: () => void; onE
       </div>
       <label className="sr-only" htmlFor={`tip-${t.key}`}>Conseil : {t.label}</label>
       <textarea id={`tip-${t.key}`} value={text} maxLength={300} rows={2} onChange={(e) => { setText(e.target.value); setState("idle"); }}
-        className="mt-2 w-full rounded-xl border border-spruce/15 bg-white p-3 text-[15px] leading-relaxed outline-none focus:border-leaf" />
+        className="mt-2 w-full rounded-xl border border-spruce/15 bg-white p-3 text-base leading-relaxed outline-none focus:border-leaf" />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" disabled={state === "busy" || text.trim() === t.text} onClick={() => save(text)} className="btn-primary min-h-10 !px-4 disabled:opacity-40">Enregistrer</button>
         {t.custom && <button type="button" disabled={state === "busy"} onClick={() => { setText(t.defaultText); save(""); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-spruce/60 hover:bg-spruce/5">Revenir au texte d&apos;origine</button>}
