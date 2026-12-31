@@ -73,6 +73,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |
+| B-51 | Bibliothèque nutrition et aperçu des repas côté membre | ChatGPT | Fait | Web uniquement. |
 | B-49 | Fiches membre des programmes et plans types, attribution et démarrage | ChatGPT | Fait | #190. Rythme, première séance, matériel et durée avant de commencer. |
 | B-18 | Accueil V5 interactif et continuité vers le calculateur | ChatGPT | Fait | Démo locale sans données personnelles. |
 | B-48 | Studio créateurs, bibliothèque, copies et révision | ChatGPT | Fait | #189. Admin › Studio créateurs. Le rôle « Contenu » (Dom) prépare, copie et soumet, en nutrition et en entraînement; un admin approuve une version. Publier reste une action à part. |
