@@ -61,28 +61,34 @@ test("retour depuis la caisse : le panier restauré permet de modifier puis de r
   const products = [{ id:"creatine", name:"Créatine", brand:"XPN", priceCents:3000, format:"300 g", imageUrl:null }];
   await page.route("**/api/shop/catalog", r => r.fulfill({ json: { products, shippingCents: 800, freeShippingFromCents: 6000, maxQty: 5 } }));
   await page.route("**/api/billing/config", r => r.fulfill({ json: { publishableKey: "pk_test_e2e", testMode: true } }));
-  // A 204 keeps the original document alive. Simulate BFCache even where Playwright disables it.
-  let attempts = 0;
-  await page.route("**/boutique/caisse", async route => {
-    await route.fulfill({ status: 204 });
-    attempts++;
-  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/boutique");
   await expect(page.locator("#produits article")).toHaveCount(1);
   await page.getByRole("button", { name: "Ajouter Créatine au panier" }).click();
   const cart = page.getByRole("dialog", { name: "Nos suppléments" });
   const pay = cart.getByRole("button", { name: "Passer à la caisse" });
-  const leave = async () => {
-    const previous = attempts;
+  // Playwright normally disables BFCache. Keep this exact document alive after the
+  // real checkout handoff writes the order, then deliver the browser's restore event.
+  await page.evaluate(() => {
+    const navigation = Reflect.get(window, "navigation") as EventTarget;
+    navigation.addEventListener("navigate", e => {
+      const destination = (e as Event & { destination: { url: string } }).destination;
+      if (new URL(destination.url).pathname === "/boutique/caisse") e.preventDefault();
+    });
+  });
+  const leave = async (quantity: number) => {
+    await expect(pay).toBeInViewport({ ratio: 1 });
     await pay.click();
-    await expect.poll(() => attempts).toBe(previous + 1);
     await expect(cart.getByRole("button", { name: /Ouverture du paiement/ })).toBeDisabled();
+    await expect.poll(() => page.evaluate(() => {
+      const order = sessionStorage.getItem("iam_caisse_v1");
+      return order && JSON.parse(order).items[0].qty;
+    })).toBe(quantity);
   };
-  await leave();
+  await leave(1);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await expect(pay).toBeEnabled();
   await cart.getByRole("button", { name: "Augmenter Créatine" }).click();
   await expect(cart.getByText("2 articles dans ton panier")).toBeVisible();
-  await leave();
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("iam_caisse_v1")!).items[0].qty)).toBe(2);
+  await leave(2);
 });
