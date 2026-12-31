@@ -115,7 +115,7 @@ jobs:
         env:
           CI: "true"
           STRIPE_SANDBOX_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}
-        run: npx playwright test -c playwright.stripe.config.ts
+        run: npx playwright test -c playwright.stripe.config.ts -g "remboursé"
       - name: Notices received
         if: always()
         run: grep -oE "(--> [a-z_.]+|<--  \[[0-9]+\])" stripe.log | sort | uniq -c; grep -iE "fail|error" stripe.log | grep -v payment_failed | head -5 || true

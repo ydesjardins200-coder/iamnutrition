@@ -73,7 +73,9 @@ test("Premium : durée changée, carte refusée, payé une fois, 1 $ remboursé,
       await page.getByRole("button", { name: "Gérer l'abonnement" }).click();
       await expect(page).toHaveURL(/billing\.stripe\.com/, { timeout: 60_000 });
       const cancel = () => page.getByRole("link", { name: /Annuler l.abonnement|Cancel subscription/i }).or(page.getByRole("button", { name: /Annuler l.abonnement|Cancel subscription/i })).first();
-      await cancel().click({ timeout: 60_000 });
+      await page.waitForLoadState("networkidle").catch(() => {});
+      console.log("PORTAIL :", (await page.locator("a, button").allInnerTexts()).map((x) => x.trim()).filter(Boolean).join(" | "));
+      await cancel().click({ timeout: 20_000 });
       await expect(page).toHaveURL(/cancel/, { timeout: 30_000 });
       await page.getByRole("button", { name: /Annuler l.abonnement|Cancel subscription/i }).first().click();
       await page.screenshot({ path: "test-results/portail.png" });
