@@ -436,6 +436,7 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Mon espace" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique");
+  await expect(page.getByText(/Ta carte sera gardée chez Stripe/)).toBeVisible();
   await expect(page.getByTestId("adresse-stripe")).toContainText("Adresse de livraison Stripe (simulée)");
   await expect(page.getByRole("heading", { name: "Paiement express" })).toBeVisible();
   await expect(page.getByText(/Ta confirmation de commande ira à/)).toContainText("membre@e2e.test");
@@ -454,6 +455,7 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique_invite");
+  await expect(page.getByText(/Ta carte sera gardée chez Stripe/)).toHaveCount(0);
   // On a phone the order folds under the top bar, its total still showing.
   const summary = page.locator("details").filter({ has: page.locator("summary", { hasText: "Voir le résumé" }) });
   await expect(summary.locator("summary")).toContainText("82,77");
