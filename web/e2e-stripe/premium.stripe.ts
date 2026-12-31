@@ -72,13 +72,24 @@ test("Premium : durée changée, carte refusée, payé une fois, 1 $ remboursé,
       await page.goto("/app/abonnement");
       await page.getByRole("button", { name: "Gérer l'abonnement" }).click();
       await expect(page).toHaveURL(/billing\.stripe\.com/, { timeout: 60_000 });
-      const cancel = () => page.getByRole("link", { name: /Annuler l.abonnement|Cancel subscription/i }).or(page.getByRole("button", { name: /Annuler l.abonnement|Cancel subscription/i })).first();
-      await page.waitForLoadState("networkidle").catch(() => {});
-      console.log("PORTAIL :", (await page.locator("a, button").allInnerTexts()).map((x) => x.trim()).filter(Boolean).join(" | "));
-      await cancel().click({ timeout: 20_000 });
-      await expect(page).toHaveURL(/cancel/, { timeout: 30_000 });
-      await page.getByRole("button", { name: /Annuler l.abonnement|Cancel subscription/i }).first().click();
+      // Stripe's page, not ours: its words are printed, so that a change over there is quick to understand.
+      const words = async (step: string) => {
+        await page.waitForLoadState("networkidle").catch(() => {});
+        console.log(`PORTAIL ${step} :`, new URL(page.url()).pathname.split("/").slice(-1)[0], (await page.locator("a, button").allInnerTexts()).map((x) => x.trim()).filter(Boolean).join(" | "));
+      };
+      const cancel = page.getByRole("link", { name: /Annuler/i }).or(page.getByRole("button", { name: /Annuler/i })).first();
+      const plan = page.getByRole("link", { name: "I AM NUTRITION Premium" }).or(page.getByRole("button", { name: "I AM NUTRITION Premium" })).first();
+      await words("accueil");
+      // The first page either lists the subscription, or already shows it with its button.
+      await expect(cancel.or(plan).first()).toBeVisible();
+      if (!(await cancel.isVisible())) await plan.click();
+      await expect(cancel).toBeVisible();
+      await words("abonnement");
+      await cancel.click();
+      await page.waitForTimeout(3000);
+      await words("annulation");
       await page.screenshot({ path: "test-results/portail.png" });
+      await page.getByRole("button", { name: /^Annuler l.abonnement|^Annuler le forfait|^Confirmer/i }).last().click();
       await expect.poll(async () => {
         const s = (await stripe<{ data: Sub[] }>("GET", "subscriptions", { customer })).data[0];
         return s?.status === "active" && (s.cancel_at_period_end || s.cancel_at !== null);
