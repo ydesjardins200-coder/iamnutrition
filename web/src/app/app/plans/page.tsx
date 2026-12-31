@@ -1,5 +1,6 @@
 "use client";
 
+import { newPlanName, PersonalPlans } from "@/components/plans/PersonalPlans";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -90,10 +91,14 @@ function Plans() {
 
       <MealGallery templates={templates} unit={unit} premium={can(me, "plan-templates")} following={!!(program?.mealPlanId || followedId)} />
 
-      <MyPlans mine={mine} locked={locked} followedId={followedId} onCreate={() => setCreating(true)} />
+      <MyPlans mine={mine} locked={locked} followedId={followedId} program={program}
+        onChange={(id, name) => setMine(old => old && (name
+          ? old.map(p => p.id === id ? { ...p, name, updatedAt: new Date().toISOString() } : p)
+          : old.filter(p => p.id !== id)))}
+        onCreate={() => setCreating(true)} />
 
       <Sheet open={creating} onClose={() => setCreating(false)} title="Créer mon plan">
-        {creating && <Create templates={templates ?? []} onDone={(id) => router.push(`/app/plans/${id}`)} />}
+        {creating && <Create existing={mine ?? []} templates={templates ?? []} onDone={(id) => router.push(`/app/plans/${id}`)} />}
       </Sheet>
     </>
   );
@@ -156,12 +161,12 @@ function Current({ program, planned, templates }: { program: PlanProgram | null;
 const MEAL_NAME = { Breakfast: "Déjeuner", Lunch: "Dîner", Dinner: "Souper", Snack: "Collations" } as const;
 
 /** Your own plans (copies of plan types, from scratch), with "Créer mon plan". */
-function MyPlans({ mine, locked, followedId, onCreate }: { mine: PlanSummary[] | null; locked: boolean; followedId: string | null; onCreate: () => void }) {
+function MyPlans({ mine, locked, followedId, program, onChange, onCreate }: { program: PlanProgram | null; onChange: (id: string, name?: string) => void; mine: PlanSummary[] | null; locked: boolean; followedId: string | null; onCreate: () => void }) {
   return (
     <section aria-labelledby="mine">
       <div className="mb-3 flex items-end justify-between gap-3">
         <h2 id="mine" className="font-display text-[1.35rem] font-bold">Mes plans</h2>
-        {!locked && <button type="button" onClick={onCreate} className="app-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark"><Ico d={ICONS.plus} size={16} />Créer mon plan</button>}
+        {!locked && (mine?.length ?? 0) < 10 && <button type="button" onClick={onCreate} className="app-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark"><Ico d={ICONS.plus} size={16} />Créer mon plan</button>}
       </div>
       {locked ? (
         <LockLink moment="meal-planning" href={upgradeHref("plans", "/app/plans")} className="flex items-center gap-4 rounded-[24px] border border-dashed border-spruce/20 bg-white/70 p-4">
@@ -175,28 +180,22 @@ function MyPlans({ mine, locked, followedId, onCreate }: { mine: PlanSummary[] |
           <span className="min-w-0 flex-1"><span className="block font-bold">Bâtis ton propre plan</span><span className="block text-sm text-spruce/60">À partir d&apos;un plan type, ou d&apos;une page blanche.</span></span>
         </button>
       ) : (
-        <ul className="overflow-hidden rounded-[24px] bg-white ring-1 ring-spruce/[0.05]">
-          {mine.map((p) => (
-            <li key={p.id} className="border-b border-spruce/[0.06] last:border-0">
-              <Link href={`/app/plans/${p.id}`} className="flex min-h-[68px] items-center gap-3 px-4 py-2.5 hover:bg-sprout/25">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sprout-2 text-leaf-dark"><Ico d={ICONS.planMeal} size={20} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5"><span className="truncate font-bold">{p.name}</span>
-                    {p.id === followedId && <span className="shrink-0 rounded-full bg-sprout px-1.5 py-0.5 text-[11px] font-bold text-[#235c26]">Dans mon journal</span>}</span>
-                  <span className="block text-[13px] text-spruce/60">{p.kind === "Weekly" ? "Semaine" : "Journée"} · {p.filledSlots} aliment{p.filledSlots > 1 ? "s" : ""}</span>
-                </span>
-                <Ico d={ICONS.chevR} size={17} className="shrink-0 text-spruce/35" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <PersonalPlans onChange={onChange} rows={mine.map(p => {
+          const current = p.id === program?.mealPlanId ? program : null;
+          return {
+            ...p, active: p.followed ?? (p.id === followedId || !!current && !current.finished),
+            count: p.filledSlots, end: p.programEnd ?? current?.endDate,
+            finished: p.finished ?? current?.finished, stopped: p.stopped,
+            detail: (p.kind === "Weekly" ? "Semaine" : "Journée") + " · " + p.filledSlots + (p.filledSlots > 1 ? " aliments" : " aliment"),
+          };
+        })} />
       )}
     </section>
   );
 }
 
 /** "Créer mon plan": from a plan type (recommended: already balanced, adjust the foods) or from scratch. */
-function Create({ templates, onDone }: { templates: TemplateCard[]; onDone: (planId: string) => void }) {
+function Create({ templates, onDone, existing }: { existing: PlanSummary[]; templates: TemplateCard[]; onDone: (planId: string) => void }) {
   const [step, setStep] = useState<"choose" | "template" | "blank">("choose");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,7 +204,7 @@ function Create({ templates, onDone }: { templates: TemplateCard[]; onDone: (pla
     try { onDone(await f()); } catch (e) { setError(e instanceof Error ? e.message : "La création n'a pas fonctionné."); setBusy(null); }
   }
   const copy = (t: TemplateCard) => run(t.id, async () => (await templateApi.copy(t.id)).planId);
-  const blank = (k: PlanKind) => run(k, async () => (await P.create(k)).id);
+  const blank = (k: PlanKind) => run(k, async () => (await P.create(k, newPlanName(k === "Weekly" ? "Semaine" : "Journée", existing))).id);
   return (
     <div>
       {step === "choose" && (

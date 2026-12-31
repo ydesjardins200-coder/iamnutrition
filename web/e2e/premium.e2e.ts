@@ -52,6 +52,10 @@ test("plan type : publié par l'admin, démarré par le membre, suivi dans Progr
   await expect(page.locator("#detail-plan")).toBeInViewport();
   await page.getByRole("button", { name: /Commencer ce plan/ }).click();
   await expect(page).toHaveURL(/\/app\/plans$/);
+  const summaries = await (await page.request.get("/api/meal-plans")).json();
+  expect(summaries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ followed: true, programEnd: expect.any(String), stopped: false }),
+  ]));
   // The plan you follow is on top of Plans.
   await expect(page.getByRole("heading", { name }).first()).toBeVisible();
   await page.goto("/app/progres");

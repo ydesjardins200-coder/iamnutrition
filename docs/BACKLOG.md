@@ -70,6 +70,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-56 | Épicerie par rayon et mode magasin | ChatGPT | En cours | #197. Quantités du plan, partage et coches mémorisées. |
 | B-55 | Repas du plan suivi sur Aujourd’hui | ChatGPT | Fait | #196. Accueil membre et journal, reprise sur plusieurs appareils. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
+| B-52 | Gestion des plans personnels, nutrition et entraînement | ChatGPT | Fait | Section Mes plans, hors galerie B-51. |
 | B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
 | B-20 | Correctifs des pages Nutrition, Exercice et Objectifs (audit de #151) | Claude | Fait | Texte illisible, images trop lourdes, traction et planche latérale, « Maintenir » par défaut. `/fonctionnalites` redirige vers `/nutrition`. Connexions sportives annoncées « à l'étude ». |
 | B-19 | Nutrition, Exercice, Objectifs et visite interactive | ChatGPT | Fait | Démo locale sur profil fictif. |

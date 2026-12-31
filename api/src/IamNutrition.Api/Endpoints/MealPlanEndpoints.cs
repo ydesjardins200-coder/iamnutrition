@@ -61,13 +61,37 @@ public static class MealPlanEndpoints
 
     private static void MapPlanRoutes(RouteGroupBuilder g, Func<HttpContext, AppDbContext, Task<Profile?>> resolve, Func<IResult> missing, bool journal, bool notifyClient = false)
     {
-        g.MapGet("/", async (HttpContext http, AppDbContext db) =>
+        g.MapGet("/", async (HttpContext http, AppDbContext db, TimeProvider clock) =>
         {
             var p = await resolve(http, db);
             if (p is null) return missing();
             var list = await db.MealPlans.AsNoTracking().Where(x => x.ProfileId == p.Id).OrderByDescending(x => x.UpdatedAt)
                 .Select(x => new PlanSummary(x.Id, x.Name, x.Kind, x.Items.Count, x.UpdatedAt)).ToListAsync();
-            return Results.Ok(list);
+            if (!journal || list.Count == 0) return Results.Ok(list);
+            // Only member-owned plans. A reusable personal plan has no expiry of its own.
+            var ids = list.Select(x => x.Id).ToArray();
+            var programs = await db.PlanPrograms.AsNoTracking()
+                .Where(x => x.ProfileId == p.Id && x.MealPlanId != null && ids.Contains(x.MealPlanId.Value))
+                .Select(x => new { x.MealPlanId, x.StartDate, x.EndDate, x.EndedAt })
+                .ToListAsync();
+            // Quebec's day: in the evening, UTC would already call a program finished on its last day.
+            var today = RecapEndpoints.TodayInQuebec(clock);
+            return Results.Ok(list.Select(plan =>
+            {
+                var run = programs.Where(x => x.MealPlanId == plan.Id)
+                    .OrderByDescending(x => x.EndedAt == null).ThenByDescending(x => x.StartDate).FirstOrDefault();
+                var followed = p.FollowedPlanId == plan.Id;
+                // Followed again in the journal after its program was stopped: that old program says nothing about today.
+                if (followed && run?.EndedAt != null) run = null;
+                return new
+                {
+                    plan.Id, plan.Name, plan.Kind, plan.FilledSlots, plan.UpdatedAt,
+                    Followed = followed,
+                    ProgramEnd = run?.EndDate,
+                    Finished = run != null && today > run.EndDate,
+                    Stopped = run?.EndedAt != null && RecapEndpoints.FirstDay(run.EndedAt.Value) <= run.EndDate
+                };
+            }).ToArray());
         });
 
         g.MapPost("/", async (CreatePlanRequest r, HttpContext http, AppDbContext db, NutritionEngine engine, TimeProvider clock, IamNutrition.Api.Notifications.Notifier notifier) =>
