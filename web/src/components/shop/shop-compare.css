@@ -1,0 +1,34 @@
+.shop-paths,.shop-picks,.shop-pick,.shop-compare header,.shop-compare footer{display:flex;align-items:center;gap:8px}
+.shop-paths{margin-top:22px;flex-wrap:wrap}
+.shop-paths button,.shop-pick,.shop-picks button,.shop-compare button,.shop-compare a{min-height:44px;font-size:14px;font-weight:700;cursor:pointer}
+.shop-paths button{padding:10px 16px;border-radius:15px;background:#ebf3e4;color:#1b4736}
+.shop-paths button[aria-pressed=true]{background:#163d30;color:white}
+.shop-paths button span{color:inherit;opacity:.78;margin-left:5px;font-size:12px}
+.shop-pick{justify-content:center;margin-top:5px;border-radius:13px;color:#24553d;width:100%}
+.shop-pick[aria-pressed=true]{background:#e4f3d4}
+.shop-pick:disabled{opacity:.5;cursor:default}
+.shop-picks{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;background:#10392d;color:#fff;border-radius:22px;box-shadow:0 10px 26px #123c3026;max-width:700px;margin:16px auto;padding:10px 14px;flex-wrap:wrap}
+.shop-picks>div{min-width:0;flex:1 1 150px;line-height:1.3;font-size:14px;overflow-wrap:anywhere}
+.shop-picks small{display:block;font-size:12px;color:#daebdc}
+.shop-picks .shop-open,.shop-compare .shop-add{padding:10px 15px;background:#cff49a;color:#143429;border-radius:14px}
+.shop-picks .shop-clear{width:44px;font-size:22px}
+.shop-compare{position:fixed;inset:0;margin:auto;width:min(620px,94vw);max-height:90vh;max-height:90dvh;padding:20px;border:0;border-radius:28px;background:#fafbf6;color:#10392d;overflow:auto;overscroll-behavior:contain}
+.shop-compare::backdrop{background:#09271ecd}
+.shop-compare header,.shop-compare footer{justify-content:space-between}
+.shop-compare header button{width:44px;flex:none;font-size:24px}
+.shop-compare h2{font-size:24px;letter-spacing:-.04em;font-weight:750;line-height:1.12}
+.shop-compare table{width:100%;table-layout:fixed;margin:14px 0;border-collapse:collapse;text-align:left}
+.shop-compare td,.shop-compare th{vertical-align:top;padding:9px 6px;overflow-wrap:anywhere;line-height:1.35}
+.shop-compare thead th{font-size:18px}
+.shop-compare tbody th{padding-bottom:0;border-top:1px solid #cedbcf}
+.shop-compare tbody td{font-size:15px;padding-top:4px}
+.shop-compare small,.shop-compare tbody th{font-size:12px;font-weight:700;color:#43654f}
+.shop-compare small{display:block;margin:10px 0 3px}
+.shop-compare .shop-photo{position:relative;overflow:hidden;border-radius:17px;background:#e9f3e2;aspect-ratio:1}
+.shop-compare .shop-add{width:100%;padding:10px 4px;display:block}
+.shop-compare .shop-add:disabled{background:#e4ebdf;color:#44604f;cursor:default}
+.shop-compare a{display:flex;align-items:center;justify-content:center;text-decoration:underline}
+.shop-compare footer{font-size:13px;color:#43654f;border-top:1px solid #cedbcf;padding-top:8px}
+.shop-compare footer button{text-decoration:underline;flex-shrink:0}
+.shop-compare :focus-visible,.shop-picks button:focus-visible,.shop-pick:focus-visible,.shop-paths button:focus-visible{outline:3px solid #e78330;outline-offset:2px}
+@media(max-width:480px){.shop-paths{display:grid;grid-template-columns:auto 1fr 1.35fr;gap:4px}.shop-paths button{font-size:13px;padding:9px 4px}.shop-paths button span{display:none}.shop-compare{padding:14px}.shop-pick{font-size:13px}.shop-picks{gap:4px;padding:8px 10px}.shop-picks>div{flex-basis:100px}.shop-picks .shop-open{padding:9px 10px}}
