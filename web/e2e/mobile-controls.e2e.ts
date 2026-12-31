@@ -41,8 +41,8 @@ test("tous les onglets sont accessibles sans balayage horizontal", async ({ page
       await page.setViewportSize({ width, height: 740 });
       await expectNoOverflow(page);
       for (const link of await nav.getByRole("link").all()) {
+        await expect.poll(async () => (await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         const box = await link.boundingBox();
-        expect(box!.height).toBeGreaterThanOrEqual(44);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       }
