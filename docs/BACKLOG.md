@@ -30,6 +30,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-87 | Enregistrer le lien et le rattachement ensemble | ChatGPT | En révision | #230, suite B-84. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Claude | Fait | Réécrit en français : architecture telle que bâtie, sort de chaque section du croquis, sources des aliments, décisions, idées. Reprend aussi les décisions et les retours qui n'étaient que dans le projet Claude. |
 | B-81 | Confirmer les trois sondes et la livraison des alertes | ChatGPT | En cours (P1) | Trois sondes OK (#222). Réception à confirmer, voir docs/handoff/B-81.md. |
+| B-84 | Audit backend des écritures et de la reprise après erreur | ChatGPT | Fait | [Audit ciblé](handoff/B-84.md), deux risques P1 à corriger. #228. |
 | B-82 | Caisse configurée, livraison et rapprochement en bac à sable | Claude | Fait | #223. Quatre parcours dans un vrai navigateur, contre le vrai bac à sable : `.github/workflows/caisse.yml` (à la main, ou quand une PR change la caisse). Reste hors essai : Apple Pay, Google Pay, Klarna, Affirm, Link, carte avec vérification 3D, courriels. |
 | B-85 | Accélérer les images de l’accueil | ChatGPT | En révision | Suite B-8, #226. |
 | B-8 | Remesurer la vitesse du site en production | ChatGPT | Fait | [48 mesures et analyse dans #225](https://github.com/ydesjardins200-coder/iamnutrition/pull/225). Accueil mobile à optimiser, LCP médian de 4,08 s. |
