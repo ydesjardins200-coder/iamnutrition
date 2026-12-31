@@ -60,6 +60,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
 | B-59 | Coach V2, suggestions du journal et bilan de la semaine | ChatGPT | En cours | Suite de B-58. |
 | B-58 | Coach du jour et accès direct à la prochaine action | ChatGPT | En cours | Après B-55. |
+| B-56 | Épicerie par rayon et mode magasin | ChatGPT | En cours | #197. Quantités du plan, partage et coches mémorisées. |
 | B-55 | Repas du plan suivi sur Aujourd’hui | ChatGPT | Fait | #196. Accueil membre et journal, reprise sur plusieurs appareils. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
 | B-57 | Repas photo, aperçu et correction dans le journal | ChatGPT | En cours | Web membre. |
