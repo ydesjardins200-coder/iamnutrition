@@ -20,7 +20,8 @@ public static class JournalAssistEndpoints
     public sealed record FillDto(double ProteinLeftG, double KcalLeft, double ProteinTargetG, List<FillItem> Items);
 
     public sealed record PlannedItem(int Slot, bool IsSnack, MealType Meal, FoodGroup SlotGroup, FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients, bool Logged);
-    public sealed record PlannedDay(Guid? PlanId, string? PlanName, int DayIndex, List<PlannedItem> Items);
+    /// <param name="ProName">The pro who prepared the plan, when it is not the member's own.</param>
+    public sealed record PlannedDay(Guid? PlanId, string? PlanName, int DayIndex, List<PlannedItem> Items, string? ProName = null);
     public sealed record FollowRequest(bool Follow);
 
     public sealed record Equivalent(FoodEndpoints.FoodDto Food, double Quantity, NutrientTotals Nutrients, bool Usual);
@@ -111,7 +112,7 @@ public static class JournalAssistEndpoints
         });
 
         // ---------- Le plan du jour dans le journal ----------
-        g.MapGet("/journal/planned", async (DateOnly date, HttpContext http, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/journal/planned", async (DateOnly date, HttpContext http, AppDbContext db, FeatureStore features, TimeProvider clock, CancellationToken ct) =>
         {
             var p = await TrackingEndpoints.ProfileAsync(db, http);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
@@ -123,8 +124,8 @@ public static class JournalAssistEndpoints
                     .Where(x => x.ProfileId == p.Id && x.EndedAt == null && x.StartDate <= date && x.EndDate >= date)
                     .OrderByDescending(x => x.CreatedAt).Select(x => (Guid?)x.MealPlanId).FirstOrDefaultAsync(ct);
             }
-            var plan = planId is null ? null : await db.MealPlans.AsNoTracking().Include(x => x.Items).ThenInclude(i => i.Food)
-                .FirstOrDefaultAsync(x => x.Id == planId && x.ProfileId == p.Id, ct);
+            var plan = planId is null ? null : await (await MealPlanEndpoints.FollowableAsync(db, http, p, features, clock)).AsNoTracking().Include(x => x.Items).ThenInclude(i => i.Food)
+                .FirstOrDefaultAsync(x => x.Id == planId, ct);
             if (plan is null) return Results.Ok(new PlannedDay(null, null, 0, []));
             var day = plan.Kind == MealPlanKind.Weekly ? ((int)date.DayOfWeek + 6) % 7 : 0;
             var logged = await db.FoodLog.AsNoTracking().Where(e => e.ProfileId == p.Id && e.Date == date)
@@ -142,14 +143,16 @@ public static class JournalAssistEndpoints
                 if (logged.FirstOrDefault(l => !used.Contains(l.Id) && l.Meal == meal && l.Group == i.SlotGroup) is { } hit) { used.Add(hit.Id); done.Add(i); }
             var items = planned.Select(x => new PlannedItem(x.i.Slot, x.i.IsSnack, x.meal, x.i.SlotGroup, FoodEndpoints.ToDto(x.i.Food!), x.i.Quantity,
                 NutritionEngine.ForQuantity(x.i.Food!.ToNutrients(), x.i.Quantity), done.Contains(x.i))).ToList();
-            return Results.Ok(new PlannedDay(plan.Id, plan.Name, day, items));
+            return Results.Ok(new PlannedDay(plan.Id, plan.Name, day, items, plan.ProfileId == p.Id ? null : await LinkEndpoints.ProNameOfFileAsync(db, plan.ProfileId!.Value)));
         });
 
-        g.MapPut("/meal-plans/{id:guid}/follow", async (Guid id, FollowRequest r, HttpContext http, AppDbContext db) =>
+        // The member's own plan, or one a linked pro prepared for them.
+        g.MapPut("/meal-plans/{id:guid}/follow", async (Guid id, FollowRequest r, HttpContext http, AppDbContext db, FeatureStore features, TimeProvider clock) =>
         {
             var p = await TrackingEndpoints.ProfileAsync(db, http, tracking: true);
             if (p is null) return Results.Problem("Complète ton profil d'abord.", statusCode: 409);
-            if (!await db.MealPlans.AnyAsync(x => x.Id == id && x.ProfileId == p.Id)) return Results.NotFound();
+            // Stopping is always possible, even after Premium or the link has ended.
+            if ((r.Follow || p.FollowedPlanId != id) && !await (await MealPlanEndpoints.FollowableAsync(db, http, p, features, clock)).AnyAsync(x => x.Id == id)) return Results.NotFound();
             if (r.Follow) p.FollowedPlanId = id;
             else if (p.FollowedPlanId == id) p.FollowedPlanId = null;
             await db.SaveChangesAsync();

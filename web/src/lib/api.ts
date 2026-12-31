@@ -199,7 +199,7 @@ export interface ClientAppData { date: string; unitSystem: UnitSystem; targets: 
 /** commission: what this pro could earn on if the member accepts. Null: nothing. */
 export interface InvitationInfo extends CareScope { proName: string; fileName: string; expiresAt: string; commission?: { subscription: boolean; shop: boolean } | null }
 export interface MyPro extends CareScope { linkId: string; proName: string; since: string; sharesJournal: boolean; sharesSessions: boolean }
-export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean }
+export interface SharedPlanSummary { id: string; name: string; kind: PlanKind; proName: string; updatedAt: string; filledDays?: number; notes?: string | null; locked?: boolean; followed?: boolean }
 export interface ClientSupplement { id: string; productId: string; productName: string; note: string | null; createdAt: string }
 export interface SharedSupplement { productId: string; productName: string; note: string | null; proName: string; createdAt: string }
 
@@ -390,7 +390,8 @@ export const textApi = {
 export interface FillItem { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
 export interface FillSuggestion { proteinLeftG: number; kcalLeft: number; proteinTargetG: number; items: FillItem[] }
 export interface PlannedItem { slot: number; isSnack: boolean; meal: MealType; slotGroup: FoodGroup; food: Food; quantity: number; nutrients: NutrientTotals; logged: boolean }
-export interface PlannedDay { planId: string | null; planName: string | null; dayIndex: number; items: PlannedItem[] }
+/** proName: the pro who prepared the plan followed, when it is not the member's own. */
+export interface PlannedDay { planId: string | null; planName: string | null; dayIndex: number; items: PlannedItem[]; proName?: string | null }
 export interface Equivalent { food: Food; quantity: number; nutrients: NutrientTotals; usual: boolean }
 export interface Equivalents { group: FoodGroup; keyMacroG: number; original: NutrientTotals; items: Equivalent[] }
 
