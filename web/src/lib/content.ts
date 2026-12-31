@@ -35,7 +35,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Est-ce que ça se connecte à ma montre?",
-    a: "Pas pour l'instant. On étudie les connexions possibles, en commençant par Strava. En attendant, tu ajoutes tes activités à la main. Apple Santé n'est pas accessible à partir d'une application web, donc il ne sera pas offert pour l'instant.",
+    a: "Pas pour l'instant. On étudie les connexions possibles, sans date promise. En attendant, tu ajoutes tes activités à la main. Apple Santé n'est pas accessible à partir d'une application web, donc il ne sera pas offert pour l'instant.",
   },
   {
     q: "Qu'arrive-t-il à mes données?",
