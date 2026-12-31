@@ -193,7 +193,7 @@ function Invitation({ date }: { date: string }) {
     return () => seen.disconnect();
   }, [prompt]);
 
-  if (stopped) return <p role="status" className="mt-4 rounded-2xl bg-sprout-2 px-4 py-3 text-sm text-spruce">Suggestions désactivées. Tu peux les réactiver dans <Link href="/app/compte" className="font-semibold underline">Compte</Link>.</p>;
+  if (stopped) return <p role="status" className="mt-4 rounded-2xl bg-sprout-2 px-4 py-3 text-sm text-spruce">C&apos;est noté. Suggestions désactivées. Tu peux les réactiver dans <Link href="/app/compte" className="font-semibold underline">Compte</Link>.</p>;
   if (!prompt) return null;
   const sample = examples[prompt.key];
   async function never(key: string) {
