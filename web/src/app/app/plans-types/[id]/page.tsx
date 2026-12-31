@@ -7,6 +7,7 @@ import { PlanEditor } from "@/components/app/PlanEditor";
 import { Card, ErrorNote, ICONS, Ico, Spinner, nf0 } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
+import { PlanByline } from "@/components/plans/PlanByline";
 import { SplitBar } from "@/components/plans/SplitBar";
 import { DURATION_LABEL, DURATION_WEEKS, GOAL_ICON, TONE, rangeText, stableText } from "@/components/plans/templates";
 import { PhotoCard } from "@/components/app/PhotoCard";
@@ -67,18 +68,20 @@ export default function TemplateDetailPage() {
         <div>
           <div className="app-rise">
             <PhotoCard eager heading="h1" image={card.imageUrl} tone={TONE[card.goal]} icon={GOAL_ICON[card.goal]} title={card.name}
-              tags={[TEMPLATE_GOAL_LABEL[card.goal], "Par I AM NUTRITION"]}
+              tags={[TEMPLATE_GOAL_LABEL[card.goal]]}
               meta={[
                 { icon: ICONS.planMeal, text: card.kind === "Weekly" ? "Semaine type de 7 jours" : "1 journée type" },
                 ...(personal ? [{ icon: ICONS.flame, text: `${nf0.format(personal.targetKcal)} kcal/jour pour toi` }] : []),
               ]} />
           </div>
+          <PlanByline />
           <p className="mt-3 max-w-2xl text-[15px] text-spruce/75">{card.summary}{data.description && data.description !== card.summary ? ` ${data.description}` : ""}</p>
 
-          <div role="radiogroup" aria-label="Durée" className={`mt-5 inline-grid gap-1 rounded-full border border-spruce/10 bg-white p-1 ${durations.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
+          <h2 className="mt-5 font-display text-xl font-bold">{durations.length > 1 ? "Combien de temps veux-tu le suivre?" : "Durée du plan"}</h2>
+          <div role="radiogroup" aria-label="Durée" className={`mt-2 grid w-full max-w-md gap-1 rounded-full border border-spruce/10 bg-white p-1 ${durations.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
             {durations.map((d) => (
-              <button key={d} type="button" role="radio" aria-checked={duration === d} onClick={() => setDuration(d)}
-                className={`min-h-11 rounded-full px-6 text-[15px] font-semibold ${duration === d ? "bg-spruce text-white" : "text-spruce/70 hover:text-spruce"}`}>{DURATION_LABEL[d]}</button>
+              <button key={d} type="button" role="radio" disabled={busy} aria-checked={duration === d} onClick={() => setDuration(d)}
+                className={`min-h-11 rounded-full px-1 text-[15px] font-semibold ${duration === d ? "bg-spruce text-white" : "text-spruce/70 hover:text-spruce"}`}>{DURATION_LABEL[d]}</button>
             ))}
           </div>
 
@@ -113,7 +116,9 @@ export default function TemplateDetailPage() {
           ) : <Card><p className="text-sm text-spruce/70">Complète ton profil pour voir les portions ajustées à tes cibles.</p></Card>}
 
           <Card>
-            {current && <p className="mb-3 text-sm text-spruce/70">Tu suis déjà <b className="text-spruce">{current.templateName}</b>. Commencer ce plan remplacera ce suivi.</p>}
+            <h2 className="mb-2 font-display text-xl font-bold">Ton départ</h2>
+            <p aria-live="polite" className="mb-3 text-sm font-semibold text-leaf-dark">{duration === "Day" ? "1 journée" : duration === "Week" ? "7 jours" : "4 semaines · 28 jours"} dès aujourd&apos;hui</p>
+            {current && <p className="mb-3 rounded-xl bg-[#fcefd6] p-3 text-sm text-[#7a4c0c]">Tu suis déjà <b className="text-spruce">{current.templateName}</b>. Commencer ce plan remplacera ce suivi.</p>}
             {can(me, "plan-templates") ? (
               <>
                 <button type="button" onClick={start} disabled={busy || !personal} className="btn-primary min-h-12 w-full justify-center text-base">
@@ -121,6 +126,7 @@ export default function TemplateDetailPage() {
                 </button>
                 <p className="mt-2 text-xs text-spruce/60">Ses repas apparaissent dans ton journal dès aujourd&apos;hui, avec tes portions.</p>
                 <button type="button" onClick={copy} disabled={busy || !personal} className="btn-ghost mt-3 min-h-11 w-full justify-center border-spruce/15 bg-white"><Ico d={ICONS.copy} size={17} />Le copier pour l&apos;adapter</button>
+                <p className="mt-1 text-center text-xs text-spruce/70">La copie laisse ton suivi intact.</p>
               </>
             ) : (
               <>
@@ -133,8 +139,8 @@ export default function TemplateDetailPage() {
         </div>
       </div>
 
-      <h2 className="mb-3 mt-8 font-display text-2xl font-bold">Aperçu du plan</h2>
-      <PlanEditor key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} groceryTab={can(me, "plan-templates")} />
+      <h2 id="detail-plan" tabIndex={-1} className="scroll-mt-24 mb-3 mt-8 font-display text-2xl font-bold">Aperçu du plan</h2>
+      <PlanEditor floatingTotals={false} key={plan.id} p={P} plan={plan} setPlan={setPlan} onDeleted={() => {}} journal={false} readOnly aside={() => null} groceryTab={can(me, "plan-templates")} />
       <p className="mt-5 max-w-2xl text-sm text-spruce/60">Les résultats sont des estimations et varient d&apos;une personne à l&apos;autre. Ce plan ne remplace pas un suivi pour une condition médicale.</p>
     </>
   );

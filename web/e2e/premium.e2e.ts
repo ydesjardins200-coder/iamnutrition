@@ -47,6 +47,9 @@ test("plan type : publié par l'admin, démarré par le membre, suivi dans Progr
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page.getByText("Ajusté pour toi")).toBeVisible();
   await expectNoOverflow(page);
+  await expect(page.getByText("1 journée dès aujourd'hui")).toBeVisible();
+  await page.getByRole("link", { name: "Voir les repas" }).click();
+  await expect(page.locator("#detail-plan")).toBeInViewport();
   await page.getByRole("button", { name: /Commencer ce plan/ }).click();
   await expect(page).toHaveURL(/\/app\/plans$/);
   // The plan you follow is on top of Plans.
@@ -65,6 +68,7 @@ test("photo du repas : consentement, révision, ajout (fournisseur Fake)", async
   test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
   await page.goto("/app/journal?repas=Dinner&ajouter=1");
   await page.getByRole("button", { name: "Photo du repas" }).click();
+  await expect(page.getByText("efface de ses systèmes dans les 30 jours")).toBeVisible();
   await page.getByRole("checkbox", { name: /J'accepte que mes photos/ }).check();
   await page.getByRole("button", { name: "Continuer" }).click();
   await page.locator("input[accept='image/jpeg,image/png,image/webp']").setInputFiles({
@@ -86,6 +90,7 @@ test("en une phrase : texte, révision, ajout (fournisseur Fake)", async ({ page
   const cfg = await (await page.request.get("/api/journal/text/status")).json();
   test.skip(!cfg.enabled, "MealPhoto__Provider n'est pas Fake sur cette API");
   await page.goto("/app/journal?repas=Lunch&ajouter=1&mode=phrase");
+  await expect(page.getByText(/Ta phrase est envoyée à notre fournisseur d'analyse \(Anthropic/)).toBeVisible();
   await page.getByLabel("Décris ton repas").fill("150 g riz brun et 2 oeufs");
   await page.getByRole("button", { name: "Trouver mes aliments" }).click();
   await expect(page.getByText("Tu as dit").first()).toBeVisible();
@@ -182,7 +187,12 @@ test("entraînement : programme publié par l'admin, gratuit pour tous, Premium 
   await page.goto("/app/entrainement?vue=programmes");
   await page.getByRole("link", { name: new RegExp(`Départ e2e ${stamp}`) }).click();
   await expect(page).toHaveURL(/\/app\/entrainement\/programmes\//);
-  await expect(page.getByText(/semaines? · Par Coach e2e/)).toBeVisible();
+  await expect(page.getByText("Coach e2e", { exact: true })).toBeVisible();
+  await expect(page.locator("aside dt").filter({ hasText: /^semaines?$/ })).toBeVisible();
+  await expect(page.getByText("Première séance", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Voir les séances" }).click();
+  await expect(page.locator("#detail-plan")).toBeInViewport();
+  await expectNoOverflow(page);
   await page.getByRole("button", { name: /Commencer ce programme/ }).click();
   await expect(page).toHaveURL(/\/app\/entrainement\/plans\//);
   await expect(page.getByRole("button", { name: "Suivi dans ma journée" })).toBeVisible();
@@ -426,6 +436,7 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Mon espace" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique");
+  await expect(page.getByText(/Ta carte sera gardée chez Stripe/)).toBeVisible();
   await expect(page.getByTestId("adresse-stripe")).toContainText("Adresse de livraison Stripe (simulée)");
   await expect(page.getByRole("heading", { name: "Paiement express" })).toBeVisible();
   await expect(page.getByText(/Ta confirmation de commande ira à/)).toContainText("membre@e2e.test");
@@ -444,8 +455,9 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(page.getByRole("heading", { name: "Caisse" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique_invite");
+  await expect(page.getByText(/Ta carte sera gardée chez Stripe/)).toHaveCount(0);
   // On a phone the order folds under the top bar, its total still showing.
-  const summary = page.locator("details");
+  const summary = page.locator("details").filter({ has: page.locator("summary", { hasText: "Voir le résumé" }) });
   await expect(summary.locator("summary")).toContainText("82,77");
   await summary.locator("summary").click();
   await expect(summary.getByText(p.name)).toBeVisible();
@@ -453,6 +465,11 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(summary.getByTestId("total-a-payer")).toContainText("82,77");
   await expectNoOverflow(page);
   await summary.locator("summary").click();
+  const review = page.locator("details").filter({ hasText: "Vérifier les articles" });
+  await review.locator("summary").click();
+  await expect(review.getByRole("listitem")).toContainText(p.name);
+  await expect(review.getByRole("listitem")).toContainText("1 × 59,99");
+  await review.locator("summary").click();
   // Already a member: logging in leads to the app's checkout, the order still there.
   await expect(page.getByRole("link", { name: "Déjà membre? Connecte-toi" })).toHaveAttribute("href", "/connexion?suivant=%2Fapp%2Fproduits%2Fcaisse");
   await page.getByLabel("Courriel").fill("pas-un-courriel");

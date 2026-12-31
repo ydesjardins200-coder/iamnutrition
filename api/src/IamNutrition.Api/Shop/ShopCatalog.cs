@@ -10,7 +10,7 @@ namespace IamNutrition.Api.Shop;
 /// The "Shop" configuration only gives the first content (see <see cref="SeedAsync"/>), the delivery countries and
 /// the maximum quantity per product. <see cref="OptionsAsync"/> gives the same shape as before to the pricing rules.
 /// </summary>
-public sealed class ShopCatalog(AppDbContext db, IMemoryCache cache, IOptions<ShopOptions> config)
+public sealed class ShopCatalog(AppDbContext db, IMemoryCache cache, IOptions<ShopOptions> config, IOptions<Billing.StripeOptions> stripe)
 {
     private const string Key = "shop-catalog";
     public sealed record Snapshot(List<ShopProductRow> Products, ShopSettingsRow Settings);
@@ -21,6 +21,13 @@ public sealed class ShopCatalog(AppDbContext db, IMemoryCache cache, IOptions<Sh
         var snap = new Snapshot(
             await db.ShopProducts.AsNoTracking().OrderBy(p => p.Position).ThenBy(p => p.Name).ToListAsync(),
             await db.ShopSettings.AsNoTracking().FirstOrDefaultAsync() ?? new ShopSettingsRow());
+        // Real money: an invented price left behind is no price at all, and an invented delivery fee closes the shop. The rows are not
+        // changed: the admin still sees them, and takes them away in one click.
+        if (stripe.Value.IsConfigured && !stripe.Value.IsTestMode)
+        {
+            foreach (var p in snap.Products.Where(ShopTrialPrices.IsTrial)) p.PriceCents = null;
+            if (ShopTrialPrices.IsTrial(snap.Settings)) (snap.Settings.ShippingCents, snap.Settings.FreeShippingFromCents) = (null, null);
+        }
         cache.Set(Key, snap, TimeSpan.FromSeconds(30));
         return snap;
     }

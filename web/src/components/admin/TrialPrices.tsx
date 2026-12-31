@@ -30,7 +30,7 @@ export function TrialPrices({ shop, onChanged }: { shop: AdminShop; onChanged: (
       <div className="min-w-[220px] flex-1">
         <h2 id="prix-essai" className="font-bold">{on ? "Prix d'essai en place" : "Prix d'essai"}</h2>
         <p>{on
-          ? <>Inventés : {what}. Ils sont visibles sur le site public. Retire-les avant le lancement; tes vrais prix ne bougent pas.</>
+          ? <>Inventés : {what}. {t.allowed ? "Ils sont visibles sur le site public." : "Stripe est en mode réel : le site affiche « Prix à venir » à leur place."} Retire-les avant le lancement; tes vrais prix ne bougent pas.</>
           : "Des prix inventés pour essayer le panier et la caisse. Seulement là où rien n'est inscrit, et ils se retirent d'un clic."}</p>
         {error && <p role="alert" className="mt-1 font-semibold">{error}</p>}
       </div>

@@ -102,7 +102,9 @@ function MealTile({ t, lead, onPreview }: { t: TemplateCard; lead: boolean; onPr
           </div>
         </div>
         <button type="button" onClick={onPreview} aria-haspopup="dialog" aria-label={`Aperçu des repas · ${t.name}`}
-          className={`relative flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold ${lead ? "bg-[#d2fc8f] text-[#12372a]" : "mt-auto bg-sprout text-leaf-dark"}`}>
+          // Inline colour: the dark theme turns the class text-[#12372a] into a light text, invisible on lime.
+          style={lead ? { color: "#12372a" } : undefined}
+          className={`relative flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold ${lead ? "bg-[#d2fc8f]" : "mt-auto bg-sprout text-leaf-dark"}`}>
           <Utensils size={16} aria-hidden />Aperçu des repas
         </button>
       </div>

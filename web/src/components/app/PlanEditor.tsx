@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, fridgeApi, type Food, type FoodGroup, type GroceryGroup, type MealPlan, type MealType, type PlanApi, type PlanDay, type PlanSlot } from "@/lib/api";
+import { api, type Food, type FoodGroup, type GroceryGroup, type MealPlan, type MealType, type PlanApi, type PlanDay, type PlanSlot } from "@/lib/api";
 import { todayISO } from "@/lib/day";
 import { unitOf } from "@/lib/format";
 import { GROUP, QuantityStep } from "./FoodPicker";
@@ -15,7 +14,7 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export const GROUP_CHIP: Record<FoodGroup, string> = { Protein: "bg-[#e3f2df] text-[#235c26]", Fat: "bg-[#efe6f2] text-[#5a3b65]", Carb: "bg-[#fcefd6] text-[#7a4c0c]" };
 type Target = { dayIndex: number; meal: MealType; isSnack: boolean; slot: number; group: FoodGroup; current: PlanSlot };
 
-export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan", groceryTab = true }: {
+export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printHref, readOnly = false, aside, initialTab = "plan", groceryTab = true, groceryView, floatingTotals = true }: {
   plan: MealPlan; setPlan: (p: MealPlan) => void; onDeleted: () => void; p: PlanApi; journal?: boolean; printHref?: string; readOnly?: boolean;
   /** Replaces the name/notes card (e.g. template editor), receives the day shown. */
   aside?: (day: PlanDay) => React.ReactNode;
@@ -23,6 +22,8 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
   initialTab?: "plan" | "grocery";
   /** Show the "Épicerie" tab (hidden for a plan type shown to a non-Premium member). */
   groceryTab?: boolean;
+  groceryView?: React.ReactNode;
+  floatingTotals?: boolean;
 }) {
   const [tab, setTab] = useState<"plan" | "grocery">(groceryTab ? initialTab : "plan");
   const [day, setDay] = useState(0);
@@ -61,7 +62,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
         <span className="text-sm text-spruce/55">{plan.name}</span>
       </div>
 
-      {tab === "grocery" ? <Grocery planId={plan.id} p={p} /> : (
+      {tab === "grocery" ? (groceryView ?? <Grocery planId={plan.id} p={p} />) : (
         <>
           {weekly && (
             <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
@@ -118,7 +119,7 @@ export function PlanEditor({ plan, setPlan, onDeleted, p, journal = true, printH
         </>
       )}
 
-      {tab === "plan" && (
+      {floatingTotals && tab === "plan" && (
         <>
           <div className="h-20 lg:hidden" aria-hidden />
           <div className="fixed inset-x-3 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md lg:hidden" aria-live="polite">
@@ -299,15 +300,7 @@ function NotesCard({ plan, onDeleted, p }: { plan: MealPlan; onDeleted: () => vo
   );
 }
 
-function Grocery({ planId, p, toFridge = false }: { planId: string; p: PlanApi; toFridge?: boolean }) {
-  const [stocked, setStocked] = useState<string | null>(null);
-  // "J'ai fait l'épicerie": the checked items (or all of them) go to "Mon frigo".
-  async function addToFridge(items: GroceryGroup["items"]) {
-    try {
-      const r = await fridgeApi.bulk(todayISO(), items.map((i) => ({ foodId: i.food.id, name: i.food.name, quantity: Math.round(i.totalQuantity), unit: unitOf(i.food), location: "Fridge" as const })));
-      setStocked(`${r.added} aliment${r.added > 1 ? "s" : ""} ajouté${r.added > 1 ? "s" : ""} à ton frigo.`);
-    } catch (e) { setStocked(e instanceof Error ? e.message : "L'ajout n'a pas fonctionné."); }
-  }
+function Grocery({ planId, p }: { planId: string; p: PlanApi }) {
   const [groups, setGroups] = useState<GroceryGroup[] | null>(null);
   const key = `iam-grocery-${planId}`;
   const [done, setDone] = useState<number[]>([]);
@@ -316,18 +309,8 @@ function Grocery({ planId, p, toFridge = false }: { planId: string; p: PlanApi; 
   if (!groups) return <Spinner />;
   const empty = groups.every((g) => g.items.length === 0);
   if (empty) return <Card><p className="text-spruce/70">Ta liste d&apos;épicerie se remplit à mesure que tu ajoutes des aliments à ton plan.</p></Card>;
-  const all = groups.flatMap((g) => g.items);
-  const checked = all.filter((i) => done.includes(i.food.id));
   return (
     <>
-    {toFridge && (
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => addToFridge(checked.length ? checked : all)} className="app-press inline-flex min-h-11 items-center gap-2 rounded-full bg-sprout px-4 text-sm font-bold text-leaf-dark">
-          <Ico d={ICONS.fridge} size={18} />{checked.length ? `Mettre les ${checked.length} cochés dans mon frigo` : "J'ai fait l'épicerie : tout mettre dans mon frigo"}
-        </button>
-        {stocked && <span role="status" className="text-sm text-spruce/70">{stocked} <Link href="/app/frigo" className="font-semibold text-leaf underline">Voir</Link></span>}
-      </div>
-    )}
     <div className="grid gap-4 md:grid-cols-3">
       {groups.filter((g) => g.items.length).map((g) => (
         <Card key={g.group}>

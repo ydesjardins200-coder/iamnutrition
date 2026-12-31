@@ -44,7 +44,7 @@ test.describe("Site public", () => {
     // Adding opens the cart; back on the card, the button became a quantity control.
     await page.getByRole("button", { name: "Ajouter Créatine au panier" }).click();
     const cart = page.getByRole("dialog");
-    await expect(cart.getByText("Créatine")).toBeVisible();
+    await expect(cart.getByRole("listitem").getByText("Créatine", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     const qty = page.getByRole("group", { name: "Quantité de Créatine" });
     await qty.getByRole("button", { name: "Ajouter un Créatine" }).click();

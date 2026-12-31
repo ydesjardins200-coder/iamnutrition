@@ -84,7 +84,8 @@ function Plans() {
       )}
 
       {(program?.mealPlanId || followedId) && (
-        <Current program={program} planned={planned} templates={templates ?? []} />
+        // The plan in the journal is the one followed, even when a plan type was started before it.
+        <Current program={followedId && program?.mealPlanId !== followedId ? null : program} planned={planned} templates={templates ?? []} />
       )}
 
       <MealGallery templates={templates} unit={unit} premium={can(me, "plan-templates")} following={!!(program?.mealPlanId || followedId)} />
@@ -103,6 +104,7 @@ function Current({ program, planned, templates }: { program: PlanProgram | null;
   const t = program?.templateId ? templates.find((x) => x.id === program.templateId) : undefined;
   const planId = program?.mealPlanId ?? planned?.planId ?? "";
   const name = program?.templateName ?? planned?.planName ?? "Mon plan";
+  const pro = planned?.planId === planId ? planned.proName : null;
   const items = planned?.planId === planId ? planned.items : [];
   const done = items.filter((i) => i.logged).length;
   const meals = MEAL_ORDER.filter((m) => items.some((i) => i.meal === m));
@@ -117,6 +119,7 @@ function Current({ program, planned, templates }: { program: PlanProgram | null;
       <div className={`relative p-5 sm:p-6 ${t?.imageUrl ? "pt-24" : ""}`}>
         <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#c9e3b8]">Ton plan</p>
         <h2 id="current" className="mt-1 font-display text-[1.7rem] font-bold leading-tight">{name}</h2>
+        {pro && <p className="mt-1 text-sm text-white/80">Préparé par <b className="text-white">{pro}</b></p>}
         {program && (
           <div className="mt-3 max-w-sm">
             <div className="flex justify-between text-[13px] text-white/80"><span>Jour {Math.min(program.day, program.totalDays)} sur {program.totalDays}</span>{program.changeKg !== null && <span>{program.changeKg > 0 ? "+" : ""}{program.changeKg.toFixed(1).replace(".", ",")} kg</span>}</div>

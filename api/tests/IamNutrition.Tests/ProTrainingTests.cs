@@ -563,4 +563,87 @@ public sealed class ProTrainingTests(ApiFactory factory) : IClassFixture<ApiFact
         // The list says since when the file exists: a new client is not one to call back.
         Assert.Equal(JsonValueKind.String, (await pro.GetFromJsonAsync<JsonElement>("/api/pro/clients")).EnumerateArray().Single().GetProperty("createdAt").ValueKind);
     }
+
+    // ---------- The pro's meal plan, followed the same way (B-64) ----------
+
+    private Task<int> ProteinAsync(int skip) => Db(db => db.Foods.Where(f => f.IsActive && f.OwnerProfileId == null && f.Group == IamNutrition.Core.Nutrition.FoodGroup.Protein).OrderBy(f => f.Id).Skip(skip).Select(f => f.Id).FirstAsync());
+    private static Task<HttpResponseMessage> SlotAsync(HttpClient c, string plans, Guid plan, int food, double quantity) =>
+        c.PutAsJsonAsync($"{plans}/{plan}/slots", new { dayIndex = TrainingEndpoints.DayIndexOf(Today), meal = "Dinner", isSnack = false, slot = 0, foodId = food, quantity });
+    /// <summary>A week of meals with one food at supper today.</summary>
+    private async Task<Guid> MealsAsync(HttpClient c, string plans, string name)
+    {
+        var id = (await Json(await c.PostAsJsonAsync(plans, new { name, kind = "Weekly" }))).GetProperty("id").GetGuid();
+        await Json(await SlotAsync(c, plans, id, await ProteinAsync(0), 120));
+        return id;
+    }
+    private static Task<JsonElement> PlannedAsync(HttpClient c) => c.GetFromJsonAsync<JsonElement>($"/api/journal/planned?date={Iso(Today)}");
+    private static Task<HttpResponseMessage> FollowMealsAsync(HttpClient c, Guid plan, bool follow = true) => c.PutAsJsonAsync($"/api/meal-plans/{plan}/follow", new { follow });
+
+    [Fact]
+    public async Task The_client_follows_the_pros_meal_plan_live_until_the_link_ends()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, _) = await UserAsync(premium: true);
+        var (stranger, _) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        var plan = await MealsAsync(pro, $"{file}/meal-plans", "Semaine de Marie");
+        // Not linked, linked for training only: not theirs to follow.
+        Assert.Equal(HttpStatusCode.NotFound, Status(await FollowMealsAsync(client, plan)));
+        await LinkAsync(pro, file, client, nutrition: true, training: false, journal: false, sessions: false);
+        Assert.Equal(HttpStatusCode.NotFound, Status(await FollowMealsAsync(stranger, plan)));
+
+        async Task<bool> Followed() => Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/shared/plans")).EnumerateArray()).GetProperty("followed").GetBoolean();
+        Assert.False(await Followed());
+        Assert.Equal(JsonValueKind.Null, (await PlannedAsync(client)).GetProperty("planId").ValueKind); // prepared is not followed: the client chooses
+        Assert.Equal(HttpStatusCode.NoContent, Status(await FollowMealsAsync(client, plan)));
+        Assert.True(await Followed());
+        var day = await PlannedAsync(client);
+        Assert.Equal(("Semaine de Marie", "Marie Roy"), (day.GetProperty("planName").GetString(), day.GetProperty("proName").GetString()));
+        Assert.Equal(120, Assert.Single(day.GetProperty("items").EnumerateArray()).GetProperty("quantity").GetDouble());
+
+        // The pro changes supper: the client's day follows, and what they note counts for it.
+        var other = await ProteinAsync(1);
+        await Json(await SlotAsync(pro, $"{file}/meal-plans", plan, other, 150));
+        var item = Assert.Single((await PlannedAsync(client)).GetProperty("items").EnumerateArray());
+        Assert.Equal((other, 150d, false), (item.GetProperty("food").GetProperty("id").GetInt32(), item.GetProperty("quantity").GetDouble(), item.GetProperty("logged").GetBoolean()));
+        await Json(await client.PostAsJsonAsync("/api/journal", new { date = Iso(Today), meal = "Dinner", foodId = other, quantity = 150 }));
+        Assert.True((await PlannedAsync(client)).GetProperty("items")[0].GetProperty("logged").GetBoolean());
+
+        // Consent withdrawn: the plan leaves the client's day at once. Stopping is still possible.
+        var link = (await client.GetFromJsonAsync<JsonElement>("/api/account/pros"))[0].GetProperty("linkId").GetString();
+        Assert.Equal(HttpStatusCode.NoContent, Status(await client.DeleteAsync($"/api/account/pros/{link}")));
+        Assert.Empty((await PlannedAsync(client)).GetProperty("items").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NoContent, Status(await FollowMealsAsync(client, plan, false)));
+        Assert.Equal(HttpStatusCode.NotFound, Status(await FollowMealsAsync(client, plan)));
+    }
+
+    [Fact]
+    public async Task When_premium_ends_no_meal_plan_shows_in_the_day_and_it_comes_back_with_premium()
+    {
+        var (pro, _) = await UserAsync(pro: true);
+        var (client, email) = await UserAsync(premium: true);
+        var file = await FileAsync(pro);
+        await LinkAsync(pro, file, client, nutrition: true, training: false, journal: false, sessions: false);
+        var pros = await MealsAsync(pro, $"{file}/meal-plans", "Semaine de Marie");
+        var own = await MealsAsync(client, "/api/meal-plans", "Ma semaine");
+        async Task Premium(DateTimeOffset? until) => await Db(db => db.Users.Where(u => u.Email == email).ExecuteUpdateAsync(x => x.SetProperty(u => u.OfferedPremiumUntil, until)));
+        foreach (var plan in new[] { own, pros })
+        {
+            await Premium(DateTimeOffset.UtcNow.AddDays(1));
+            Assert.Equal(HttpStatusCode.NoContent, Status(await FollowMealsAsync(client, plan)));
+            Assert.Single((await PlannedAsync(client)).GetProperty("items").EnumerateArray());
+            await Premium(null);
+            var day = await PlannedAsync(client);
+            Assert.Equal(JsonValueKind.Null, day.GetProperty("planId").ValueKind);
+            Assert.Empty(day.GetProperty("items").EnumerateArray());
+            Assert.Equal(HttpStatusCode.NotFound, Status(await FollowMealsAsync(client, plan)));
+            // The journal itself stays free, and nothing was lost.
+            await Json(await client.PostAsJsonAsync("/api/journal", new { date = Iso(Today), meal = "Lunch", foodId = await ProteinAsync(0), quantity = 100 }));
+            await Premium(DateTimeOffset.UtcNow.AddDays(1));
+            Assert.Equal(plan, (await PlannedAsync(client)).GetProperty("planId").GetGuid());
+        }
+        // The pro deletes the plan: the client follows nothing.
+        Assert.Equal(HttpStatusCode.NoContent, Status(await pro.DeleteAsync($"{file}/meal-plans/{pros}")));
+        Assert.Null(await Db(db => db.Profiles.Where(p => db.Users.Any(u => u.Id == p.UserId && u.Email == email)).Select(p => p.FollowedPlanId).SingleAsync()));
+    }
 }

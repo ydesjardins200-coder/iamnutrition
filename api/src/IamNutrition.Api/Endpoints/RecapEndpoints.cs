@@ -8,7 +8,7 @@ namespace IamNutrition.Api.Endpoints;
 /// <summary>Copy a meal (or a whole day) of the journal, and the weekly recap.</summary>
 public static partial class RecapEndpoints
 {
-    public sealed record CopyRequest(DateOnly FromDate, MealType? FromMeal, DateOnly ToDate, MealType? ToMeal);
+    public sealed record CopyRequest(DateOnly FromDate, MealType? FromMeal, DateOnly ToDate, MealType? ToMeal, bool OnlyIfEmpty = false);
     public sealed record WeekRecap(
         DateOnly From, DateOnly To, int DaysLogged, double? AvgKcal, double? AvgProteinG, double? TargetKcal, double? TargetProteinG,
         int DaysOnTarget, int DaysProteinOk, double AvgWaterCups, double WaterTargetCups, int HabitsDone, int HabitsPossible,
@@ -71,17 +71,36 @@ public static partial class RecapEndpoints
             if (r.FromMeal is null && r.ToMeal is not null) return Results.Problem("Choisis le repas à copier.", statusCode: 400);
             if (r.FromDate == r.ToDate && (r.ToMeal ?? r.FromMeal) == r.FromMeal) return Results.Problem("Choisis un autre jour ou un autre repas.", statusCode: 400);
 
-            var src = await db.FoodLog.AsNoTracking()
-                .Where(e => e.ProfileId == p.Id && e.Date == r.FromDate && (r.FromMeal == null || e.Meal == r.FromMeal))
-                .OrderBy(e => e.CreatedAt).Take(100).ToListAsync();
-            if (src.Count == 0) return Results.Problem("Rien à copier.", statusCode: 400);
-            var now = clock.GetUtcNow();
-            db.FoodLog.AddRange(src.Select((e, k) => new FoodLogEntry
+            async Task<IResult> CopyAsync()
             {
-                ProfileId = p.Id, Date = r.ToDate, Meal = r.ToMeal ?? e.Meal, FoodId = e.FoodId, Quantity = e.Quantity, CreatedAt = now.AddMilliseconds(k),
-            }));
-            await db.SaveChangesAsync();
-            return Results.Ok(new { added = src.Count });
+                var src = await db.FoodLog.AsNoTracking()
+                    .Where(e => e.ProfileId == p.Id && e.Date == r.FromDate && (r.FromMeal == null || e.Meal == r.FromMeal))
+                    .OrderBy(e => e.CreatedAt).Take(100).ToListAsync();
+                if (src.Count == 0) return Results.Problem("Rien à copier.", statusCode: 400);
+                var now = clock.GetUtcNow();
+                db.FoodLog.AddRange(src.Select((e, k) => new FoodLogEntry
+                {
+                    ProfileId = p.Id, Date = r.ToDate, Meal = r.ToMeal ?? e.Meal, FoodId = e.FoodId, Quantity = e.Quantity, CreatedAt = now.AddMilliseconds(k),
+                }));
+                await db.SaveChangesAsync();
+                return Results.Ok(new { added = src.Count });
+            }
+            if (!r.OnlyIfEmpty) return await CopyAsync();
+
+            // One copy at a time for this member: of two devices confirming the same meal, the second finds it filled.
+            // The connection retries on its own: the whole block must be able to run again.
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"journal-copy:{p.Id:N}"}, 0))");
+                var meal = r.ToMeal ?? r.FromMeal;
+                if (await db.FoodLog.AnyAsync(e => e.ProfileId == p.Id && e.Date == r.ToDate && (meal == null || e.Meal == meal)))
+                    return Results.Problem(meal is null ? "Cette journée contient déjà des aliments." : "Ce repas contient déjà des aliments.", statusCode: 409);
+                var res = await CopyAsync();
+                await tx.CommitAsync();
+                return res;
+            });
         }).WithTags("Journal");
 
         // Last 7 days ending on `end` (default: today). `days` (yyyy-MM-dd, comma-separated) keeps only those days of the

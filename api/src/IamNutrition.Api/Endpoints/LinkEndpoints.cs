@@ -37,7 +37,7 @@ public static class LinkEndpoints
     public sealed record ShareRequest(bool Journal, bool Sessions);
     public sealed record MyPro(Guid LinkId, string ProName, DateTimeOffset Since, bool Nutrition, bool Training, bool SharesJournal, bool SharesSessions);
     /// <summary>What anyone sees of a plan prepared for them, Premium or not. Opening it needs the feature "pro-plans" (Yan, 29 December 2026).</summary>
-    public sealed record SharedPlanSummary(Guid Id, string Name, MealPlanKind Kind, string ProName, DateTimeOffset UpdatedAt, int FilledDays, string? Notes, bool Locked);
+    public sealed record SharedPlanSummary(Guid Id, string Name, MealPlanKind Kind, string ProName, DateTimeOffset UpdatedAt, int FilledDays, string? Notes, bool Locked, bool Followed = false);
     public sealed record SupplementRequest(string ProductId, string? Note);
     public sealed record SupplementDto(Guid Id, string ProductId, string ProductName, string? Note, DateTimeOffset CreatedAt);
     public sealed record SharedSupplement(string ProductId, string ProductName, string? Note, string ProName, DateTimeOffset CreatedAt);
@@ -236,12 +236,13 @@ public static class LinkEndpoints
             var uid = http.User.UserId();
             var links = await db.ProClientLinks.AsNoTracking().Where(l => l.UserId == uid && l.RevokedAt == null && l.Nutrition).ToListAsync();
             var locked = !await TrainingEndpoints.ProPlansAsync(http);
+            var followed = locked ? null : await db.Profiles.Where(p => p.UserId == uid).Select(p => p.FollowedPlanId).FirstOrDefaultAsync();
             var result = new List<SharedPlanSummary>();
             foreach (var l in links)
             {
                 var name = await ProNameAsync(db, users, l.ProUserId);
                 result.AddRange(await db.MealPlans.AsNoTracking().Where(m => m.ProfileId == l.ClientProfileId).OrderByDescending(m => m.UpdatedAt)
-                    .Select(m => new SharedPlanSummary(m.Id, m.Name, m.Kind, name, m.UpdatedAt, m.Items.Select(i => i.DayIndex).Distinct().Count(), m.Notes, locked)).ToListAsync());
+                    .Select(m => new SharedPlanSummary(m.Id, m.Name, m.Kind, name, m.UpdatedAt, m.Items.Select(i => i.DayIndex).Distinct().Count(), m.Notes, locked, m.Id == followed)).ToListAsync());
             }
             return Results.Ok(result);
         }).WithTags("Links");
