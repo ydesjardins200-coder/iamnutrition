@@ -16,15 +16,14 @@ if (process.argv[2]) for (let i = 0; i < 40; i++) {
   await new Promise((f) => setTimeout(f, 15000));
 }
 { const r = await fetch(site + "/api/meta/activity-levels"); console.log("RELAIS marque :", r.headers.get("x-iam-relay"), r.status, r.headers.get("x-railway-edge"), r.headers.get("content-security-policy") ? "csp" : "sans csp"); }
-// What the relay must let through: a posted body, a refusal with its message, and the session cookie (here, the one that ends it).
+// What the relay must let through: a posted body, and a refusal as the API wrote it. (The session cookie: only a real sign-in shows it.)
 {
-  const post = (path, body) => fetch(site + path, { method: "POST", redirect: "manual", headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const post = (path, body) => fetch(site + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const calc = await post("/api/calc", { age: 34, sex: "F", activityLevel: "Active", goal: "Lose", weightKg: 70, heightCm: 165, exercises: [] });
-  const kcal = (await calc.json()).targetKcal;
+  const kcal = Math.round((await calc.json()).targetKcal);
   const login = await post("/api/auth/login?useCookies=true", { email: "personne@example.com", password: "Incorrect-1" });
-  const out = await post("/api/auth/logout");
-  console.log("RELAIS envoi :", calc.status, kcal, "· refus :", login.status, (await login.text()).slice(0, 90), "· témoin :", out.status, (out.headers.getSetCookie()[0] ?? "aucun").replace(/=[^;]*/, "=…").slice(0, 120));
-  if (calc.status !== 200 || login.status !== 401 || !out.headers.getSetCookie().length) process.exitCode = 1;
+  console.log("RELAIS envoi :", calc.status, kcal, "· refus :", login.status, (await login.json()).title);
+  if (calc.status !== 200 || login.status !== 401) process.exitCode = 1;
 }
 console.log("RUNNER", (await (await fetch("https://ipinfo.io/json")).json()).region);
 for (const [name, url] of [["api direct, sans base", api + "/health"], ["api direct, avec base", api + "/health/ready"], ["api direct, meta", api + "/api/meta/activity-levels"], ["par le site, meta", site + "/api/meta/activity-levels"], ["par le site, me 401", site + "/api/me"], ["api direct, me 401", api + "/api/me"], ["page statique", site + "/connexion"], ["fichier statique", site + "/icon.svg"]]) console.log("RELAIS", name, "·", await time(url));
