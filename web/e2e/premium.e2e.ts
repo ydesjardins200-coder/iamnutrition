@@ -455,7 +455,7 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(page.getByRole("button", { name: "Ouvrir le menu" })).toHaveCount(0);
   await expect(page.getByTestId("paiement-stripe")).toContainText("cs_test_boutique_invite");
   // On a phone the order folds under the top bar, its total still showing.
-  const summary = page.locator("details");
+  const summary = page.locator("details").filter({ has: page.locator("summary", { hasText: "Voir le résumé" }) });
   await expect(summary.locator("summary")).toContainText("82,77");
   await summary.locator("summary").click();
   await expect(summary.getByText(p.name)).toBeVisible();
@@ -463,6 +463,11 @@ test("caisse maison : l'abonnement et la boutique se paient sur nos pages, avec 
   await expect(summary.getByTestId("total-a-payer")).toContainText("82,77");
   await expectNoOverflow(page);
   await summary.locator("summary").click();
+  const review = page.locator("details").filter({ hasText: "Vérifier les articles" });
+  await review.locator("summary").click();
+  await expect(review.getByRole("listitem")).toContainText(p.name);
+  await expect(review.getByRole("listitem")).toContainText("1 × 59,99");
+  await review.locator("summary").click();
   // Already a member: logging in leads to the app's checkout, the order still there.
   await expect(page.getByRole("link", { name: "Déjà membre? Connecte-toi" })).toHaveAttribute("href", "/connexion?suivant=%2Fapp%2Fproduits%2Fcaisse");
   await page.getByLabel("Courriel").fill("pas-un-courriel");
