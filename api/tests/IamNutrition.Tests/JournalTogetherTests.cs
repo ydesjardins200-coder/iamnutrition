@@ -72,4 +72,31 @@ public sealed class JournalTogetherTests(ApiFactory factory) : IClassFixture<Api
         Assert.All(weight, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/weight")).GetProperty("entries").EnumerateArray(), e => e.GetProperty("date").GetString() == Today);
     }
+
+    [Fact]
+    public async Task Independent_habit_edits_merge_and_conflicting_water_does_not_overwrite()
+    {
+        var (c, _) = await MemberAsync();
+        var url = $"/api/habits/{Today}";
+        var before = new { waterCups = 2, habits = new[] { "sleep" } };
+        (await c.PutAsJsonAsync(url, before)).EnsureSuccessStatusCode();
+        var changes = new[]
+        {
+            new { waterCups = 3, habits = new[] { "sleep" }, before },
+            new { waterCups = 2, habits = new[] { "sleep", "steps" }, before },
+            new { waterCups = 2, habits = Array.Empty<string>(), before }
+        };
+        var responses = await Together(3, i => c.PutAsJsonAsync(url, changes[i]));
+        Assert.All(responses, r => r.EnsureSuccessStatusCode());
+        // Replaying an already applied edit must not increment a second time.
+        (await c.PutAsJsonAsync(url, changes[0])).EnsureSuccessStatusCode();
+        var stale = await c.PutAsJsonAsync(url, new { waterCups = 1, habits = new[] { "protein" }, before });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var day = await c.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal(3, day.GetProperty("waterCups").GetInt32());
+        var checks = day.GetProperty("habits").EnumerateArray().ToDictionary(h => h.GetProperty("code").GetString()!, h => h.GetProperty("done").GetBoolean());
+        Assert.True(checks["steps"]);
+        Assert.False(checks["sleep"]);
+        Assert.False(checks["protein"]);
+    }
 }
