@@ -8,7 +8,7 @@ test("photo : corriger le repas avant confirmation et conserver les identifiants
   const writes: string[] = [];
   await page.route("**/api/journal/photo/status", r => r.fulfill({ json: { enabled: true, consented: true, remainingToday: 2, dailyLimit: 3 } }));
   await page.route("**/api/journal/photo", r => r.fulfill({ json: { remainingToday: 1, items: [
-    { label: "Riz", grams: 100, quantity: 100, confidence: 0.9, foodId: 1, candidates: [food] },
+    { label: "Riz", grams: 100, quantity: 100, confidence: 0.4, foodId: 1, candidates: [food] },
   ] } }));
   await page.route("**/api/foods?q=ban*", r => r.fulfill({ json: [added] }));
   await page.route("**/api/journal", r => {
@@ -26,8 +26,19 @@ test("photo : corriger le repas avant confirmation et conserver les identifiants
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
   });
   await expect(d.getByAltText("Ta photo du repas")).toBeVisible();
+  await d.getByRole("button", { name: "Oui", exact: true }).click();
+  await expect(d.getByText(/Tu confirmes/)).toHaveCount(0);
+  const rice = d.getByLabel("Quantité de Riz");
+  for (const [name, value] of [["Trois quarts", "75"], ["La moitié", "50"], ["Toute l’assiette", "100"]]) {
+    await d.getByRole("button", { name }).click();
+    await expect(rice).toHaveValue(value);
+  }
   await d.getByRole("button", { name: "Augmenter la portion de Riz" }).click();
   await expect(d.getByLabel("Quantité de Riz")).toHaveValue("110");
+  await d.getByRole("button", { name: "Un quart", exact: true }).click();
+  await expect(rice).toHaveValue("110");
+  await d.getByText("Revenir à la portion estimée").click();
+  await expect(rice).toHaveValue("25");
   await d.getByText("Ajouter un aliment oublié").click();
   await d.getByRole("searchbox").fill("ban");
   await d.getByRole("button", { name: /Banane/ }).click();

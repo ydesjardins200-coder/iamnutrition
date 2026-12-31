@@ -8,7 +8,7 @@ import { unitOf } from "@/lib/format";
 import { MealChips } from "./FoodPicker";
 import { ICONS, Ico, MEAL_LABEL, nf0 } from "./ui";
 
-type Row = { item: PhotoItem; include: boolean; foodId: number | null; qty: string; fromFridge: boolean; manual?: boolean };
+type Row = { item: PhotoItem; include: boolean; foodId: number | null; qty: string; fromFridge: boolean; manual?: boolean; fixed?: boolean; verified?: boolean };
 
 /** Downscales the photo in the browser (max 1024 px, JPEG): faster upload, cheaper analysis. */
 export async function shrink(file: File): Promise<Blob> {
@@ -131,6 +131,10 @@ export function MealPhoto({ meal: initialMeal, consented, allowance, onCancel, o
  * Review of the foods found (photo or sentence): pick the matching food, fix each quantity, choose the meal,
  * optionally save as a recipe. Nothing reaches the journal before "Ajouter".
  */
+function portionQty(r: Row, quarters: number) {
+  return String(Math.round((r.item.quantity ?? 0) * quarters * 25) / 100);
+}
+
 export function FoodReview({ items, meal: initialMeal, remaining, source, preview, onAddMany, retry, onRetry }: {
   items: PhotoItem[]; meal: MealType; remaining: number | null; source: "photo" | "text"; preview?: string;
   onAddMany: (items: { food: Food; quantity: number; useFridge?: boolean; clientId?: string }[], meal: MealType) => Promise<void>;
@@ -171,6 +175,21 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
     return { kcal: a.kcal + f.kcal * k, protein: a.protein + f.proteinG * k, carb: a.carb + f.carbG * k, fat: a.fat + f.fatG * k };
   }, { kcal: 0, protein: 0, carb: 0, fat: 0 });
   const total = totals.kcal;
+  const [quarters, setQuarters] = useState(4);
+  const [skipExtra, setSkipExtra] = useState(false);
+  const estimated = (r: Row) => !r.manual && r.item.quantity != null && r.item.quantity > 0;
+  function changePortion(q: number) {
+    setQuarters(q);
+    setRows(rs => rs.map(r => estimated(r) && !r.fixed ? { ...r, qty: portionQty(r, q) } : r));
+  }
+  const unsure = items.findIndex(it => it.confidence < 0.5 && it.candidates.some(c => c.id === it.foodId));
+  const check = rows[unsure];
+  const guess = check?.include && !check.manual && !check.verified
+    ? check.item.candidates.find(c => c.id === check.foodId) : null;
+  const names = chosen.map(r => r.item.candidates.find(c => c.id === r.foodId)?.name).join(" ");
+  const askExtra = !skipExtra && chosen.length > 1 && /poulet|riz\b|salade|pâtes|saumon|bœuf|tofu|porc|poisson|légumes/i.test(names)
+    && !/huile|sauce|vinaigrette|beurre|mayonnaise|pesto/i.test(names);
+  const action = "min-h-11 rounded-full px-4 text-sm font-bold";
 
   return (
     <div>
@@ -187,6 +206,29 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
           </dl>
         </div>
       </div>}
+      {photo && rows.some(estimated) && <fieldset className="mb-3 min-w-0" disabled={saving}>
+        <legend className="font-display text-lg font-bold">Quelle part as-tu mangée ?</legend>
+        <div className="mt-2 grid grid-cols-4 gap-1 rounded-2xl bg-sprout p-1">
+          {["¼", "½", "¾", "Tout"].map((label, i) => (
+            <button key={label} type="button" aria-pressed={quarters === i + 1}
+              aria-label={["Un quart", "La moitié", "Trois quarts", "Toute l’assiette"][i]}
+              onClick={() => changePortion(i + 1)}
+              className={`flex min-h-12 items-center justify-center gap-1 rounded-xl font-bold ${quarters === i + 1 ? "bg-[#103e32] text-[#d2fc8f]" : "text-spruce"}`}>
+              <span aria-hidden className="h-4 w-4 rounded-full border border-current"
+                style={{ background: `conic-gradient(currentColor ${25 * (i + 1)}%, transparent 0)` }} />{label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs">Seules les estimations changent. Tes quantités manuelles restent fixes.</p>
+      </fieldset>}
+      {photo && search === null && (guess || askExtra) && <div className="mb-3 rounded-2xl border border-leaf/30 px-3 pt-3">
+        <p className="text-sm font-bold">{guess ? <>Tu confirmes « {guess.name} » ?</> : "Une huile ou une sauce à ajouter ?"}</p>
+        <div className="flex flex-wrap gap-1 py-1">
+          <button type="button" className={action + " bg-sprout text-leaf-dark"}
+            onClick={() => guess ? update(unsure, { verified: true }) : setSearch(rows.length)}>{guess ? "Oui" : "Ajouter"}</button>
+          <button type="button" className={action} onClick={() => guess ? setSearch(unsure) : setSkipExtra(true)}>{guess ? "Changer" : "Non"}</button>
+        </div>
+      </div>}
       {photo && !rows.length && <p role="status" className="mb-3 font-semibold">Aucun aliment reconnu. Ajoute-les par nom ou reprends la photo.</p>}
       <p className="rounded-xl bg-[#fdf3e3] px-4 py-3 text-sm text-[#6b4a10]">{source === "photo"
         ? <>Quantités estimées d&apos;après la photo : vérifie-les, surtout les huiles, le beurre et les sauces.</>
@@ -199,7 +241,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
               <label className="flex cursor-pointer items-start gap-3">
                 <input type="checkbox" checked={r.include} disabled={r.item.candidates.length === 0} onChange={(e) => update(i, { include: e.target.checked })} className="mt-1 h-5 w-5 accent-[#3e8e41]" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-spruce/50">{r.manual ? "Choisi par toi" : <>{photo ? "Vu sur la photo" : "Tu as dit"} · environ {nf0.format(r.item.grams)} g{r.item.confidence < 0.5 ? " · incertain" : ""}</>}</span>
+                  <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-spruce/50">{r.manual ? "Choisi par toi" : <>{photo ? "Vu sur la photo" : "Tu as dit"} · environ {nf0.format(r.item.grams)} g{r.verified ? " · confirmé" : r.item.confidence < 0.5 ? " · incertain" : ""}</>}</span>
                   <span className="block font-semibold first-letter:uppercase">{r.item.label}</span>
                 </span>
               </label>
@@ -208,7 +250,7 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
                   {r.item.candidates.length > 1 && <select aria-label={`Aliment pour ${r.item.label}`} value={food.id}
                     onChange={e => {
                       const f = r.item.candidates.find(c => c.id === Number(e.target.value))!;
-                      update(i, { include: true, foodId: f.id, qty: unitOf(f) === unitOf(food) ? r.qty : String(defaultQuantity(f)) });
+                      update(i, { include: true, foodId: f.id, verified: true, fixed: r.fixed || unitOf(f) !== unitOf(food), qty: unitOf(f) === unitOf(food) ? r.qty : String(defaultQuantity(f)) });
                     }} className="mt-2 h-11 w-full rounded-xl border border-spruce/15 bg-white px-2 text-sm">
                     {r.item.candidates.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>}
@@ -219,14 +261,14 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
                       const n = Number(r.qty.replace(",", ".")) || 0;
                       return <button key={sign} type="button" aria-label={`${sign < 0 ? "Réduire" : "Augmenter"} la portion de ${food.name}`}
                         disabled={sign < 0 && n <= change}
-                        onClick={() => update(i, { qty: String(Math.round((n + sign * change) * 100) / 100), include: true })}
+                        onClick={() => update(i, { fixed: true, qty: String(Math.round((n + sign * change) * 100) / 100), include: true })}
                         className={`grid size-11 shrink-0 place-items-center rounded-full bg-sprout text-leaf-dark disabled:opacity-40 ${sign > 0 ? "order-last" : ""}`}>
                         {sign < 0 ? <Minus size={18} /> : <Plus size={18} />}
                       </button>;
                     })}
                     <label className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-spruce/15 px-2 text-xs">
                       <input inputMode="decimal" aria-label={`Quantité de ${food.name}`} value={r.qty} aria-invalid={r.include && !chosen.includes(r)}
-                        onChange={e => update(i, { qty: e.target.value, include: true })}
+                        onChange={e => update(i, { fixed: true, qty: e.target.value, include: true })}
                         className="h-11 w-full min-w-0 bg-transparent text-center text-base font-bold" />{unitOf(food)}
                     </label>
                   </div>
@@ -237,6 +279,9 @@ export function FoodReview({ items, meal: initialMeal, remaining, source, previe
                   <button type="button" className="min-h-11 text-sm font-bold text-leaf-dark underline" onClick={() => setSearch(i)}>{food ? "Remplacer" : "Identifier cet aliment"}</button>
                   {food && chosen.includes(r) && food.portion > 0 && <span className="text-sm font-bold">{nf0.format(food.kcal * Number(r.qty.replace(",", ".")) / food.portion)} kcal</span>}
                 </div>
+                {r.fixed && estimated(r) && r.item.candidates.find(c => c.id === r.item.foodId)?.unit === food?.unit &&
+                  <button type="button" className="min-h-11 text-xs font-bold text-leaf-dark underline"
+                    onClick={() => update(i, { fixed: false, qty: portionQty(r, quarters) })}>Revenir à la portion estimée</button>}
                 {search === i && <PhotoCorrections initial={food ? "" : r.item.label} choose={choose} close={() => setSearch(null)} />}
               </> : r.item.candidates.length === 0 ? <p className="mt-2 pl-8 text-sm text-spruce/60">Aucun aliment correspondant : ajoute-le par la recherche.</p> : (
                 <div className="mt-2 grid grid-cols-[minmax(0,1fr)_110px] gap-2 pl-8">
