@@ -5,7 +5,7 @@ export const metadata = { title: "Mon espace" };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <MeProvider>
+    <MeProvider remembered>
       <AppShell>{children}</AppShell>
     </MeProvider>
   );

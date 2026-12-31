@@ -504,7 +504,7 @@ test("hors ligne : voir sa journée, noter un repas, envoi au retour du réseau"
 
   // The service worker keeps Aujourd'hui and the Journal; one more visit of each under its control keeps their files.
   await page.waitForFunction(async () => {
-    const c = await caches.open("iam-static-v3");
+    const c = await caches.open("iam-static-v4");
     return !!(await c.match("/app")) && !!(await c.match("/app/journal"));
   }, null, { timeout: 20_000 });
   await page.goto("/app");

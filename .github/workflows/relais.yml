@@ -9,4 +9,5 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - run: node web/scripts/relais.mjs https://deploy-preview-${{ github.event.number }}--iamnutrition.netlify.app
       - run: node web/scripts/relais.mjs

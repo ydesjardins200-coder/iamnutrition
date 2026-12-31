@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, type FirstWeek } from "@/lib/api";
 import { addDays, fromISO } from "@/lib/day";
+import { offline } from "@/lib/offline";
 import { mealOfHour } from "@/lib/todayMeals";
 import { ICONS, Ico } from "./ui";
 
@@ -76,7 +77,7 @@ export function useFirstWeek(date: string, on: boolean, changed: unknown) {
   const [hidden, setHidden] = useState(false);
   const [ready, setReady] = useState(false);
   const first = useRef(true);
-  useEffect(() => { if (on) api.firstWeek(date).then((w) => setWeek(w ?? null)).catch(() => {}).finally(() => setReady(true)); }, [date, on]);
+  useEffect(() => { if (on) api.firstWeek(date).then((w) => { setWeek(w ?? null); offline.saveFirstWeek(!!w); }).catch(() => {}).finally(() => setReady(true)); }, [date, on]);
   useEffect(() => {
     if (!changed) return;
     if (first.current) { first.current = false; return; } // the page just arrived: asked above
