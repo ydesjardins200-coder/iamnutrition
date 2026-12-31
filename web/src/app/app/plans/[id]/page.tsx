@@ -7,7 +7,7 @@ import { PlanEditor } from "@/components/app/PlanEditor";
 import { ErrorNote, ICONS, Ico, Spinner } from "@/components/app/ui";
 import { Welcome } from "@/components/app/Welcome";
 import { useMe } from "@/components/MeProvider";
-import { ApiError, assistApi, planApi, type MealPlan } from "@/lib/api";
+import { ApiError, assistApi, linkApi, planApi, type MealPlan } from "@/lib/api";
 import { todayISO } from "@/lib/day";
 
 const P = planApi("/meal-plans");
@@ -22,8 +22,13 @@ function PlanPage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!me.hasProfile) return;
-    P.get(id).then(setPlan).catch((e) => setError(e instanceof ApiError && e.status === 403 ? "Les plans de repas font partie de Premium." : "Plan introuvable."));
-  }, [id, me.hasProfile]);
+    P.get(id).then(setPlan).catch(async (e) => {
+      // The plan followed can be a pro's: it has its own page, read only.
+      const pros = await linkApi.sharedPlans().catch(() => []);
+      if (pros.some((x) => x.id === id)) { router.replace(`/app/plans/partage?id=${id}${grocery ? "&vue=epicerie" : ""}`); return; }
+      setError(e instanceof ApiError && e.status === 403 ? "Les plans de repas font partie de Premium." : "Plan introuvable.");
+    });
+  }, [id, me.hasProfile, grocery, router]);
   if (!me.hasProfile) return <Welcome />;
   return (
     <>
