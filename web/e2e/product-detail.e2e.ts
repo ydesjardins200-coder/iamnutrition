@@ -19,9 +19,11 @@ test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page,
     }}));
     await page.goto("/boutique/greens");
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Exemple de fiche.");
-    const schema = page.locator('script[type="application/ld+json"]').filter({ hasText: '"@type":"Product"' });
-    await expect(schema).toHaveCount(1);
-    expect(JSON.parse(await schema.textContent() ?? "null").description).toBe("Exemple de fiche.");
+    const products = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
+      nodes.map(node => JSON.parse(node.textContent ?? "null")).filter(data => data?.["@type"] === "Product")
+    );
+    expect(products).toHaveLength(1);
+    expect(products[0].description).toBe("Exemple de fiche.");
     await expect(page.getByText("Données de test",{exact:true})).toBeVisible();
     await expect(page.getByText("Exemple d’ingrédient")).toBeVisible();
     const bar = page.locator(".pd-mobile");
