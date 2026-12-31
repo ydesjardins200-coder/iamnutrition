@@ -19,5 +19,15 @@
 .iam-basket :focus-visible{outline:3px solid #de803b;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){.basket-progress span{transition:width .25s ease}}
 @media(max-height:720px){.iam-basket>header{padding-block:8px}.iam-basket>footer{padding-top:10px}.basket-progress{font-size:13px;padding:9px 12px;margin-bottom:6px}}
-@media(max-height:620px){.iam-basket{overflow:auto;overscroll-behavior:contain}.basket-scroll{overflow:visible;flex:none}.iam-basket>footer{position:static}}
+@media(max-height:620px){
+  .iam-basket{overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  .iam-basket>.basket-scroll{overflow:visible;flex:none}
+  .iam-basket>footer{display:contents}
+  .iam-basket>footer>*{flex:none;padding-inline:20px}
+  .iam-basket>footer .basket-progress{margin:8px 12px}
+  .iam-basket>footer>p{padding-bottom:12px}
+  .iam-basket .basket-pay{order:1;position:sticky;bottom:0;z-index:1;margin-top:auto;background:var(--paper,#fafbf7);padding-bottom:calc(10px + env(safe-area-inset-bottom));box-shadow:0 -5px 20px #0e382619}
+  .basket-pay>div{margin-top:0;padding-top:8px}
+  .basket-pay>button{margin-top:8px}
+}
 @media(max-width:365px){.basket-item[data-selected=false]{grid-template-columns:64px minmax(0,1fr)}.basket-item[data-selected=false]>button{grid-column:2;justify-self:start}}
