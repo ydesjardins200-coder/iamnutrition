@@ -10,6 +10,7 @@
 | Compte | courriel, mot de passe (haché), dates | Moyenne | Connexion, sécurité |
 | Profil | prénom, nom (facultatif), date de naissance, sexe, taille, poids, niveau d'activité, objectif, exercices | **Élevée (santé)** | Calcul des besoins nutritionnels |
 | Suivi | journal alimentaire, pesées, eau et habitudes, plans de repas, plans types suivis | **Élevée (santé)** | Service principal |
+| Préférences (facultatif) | lieux et matériel d'entraînement, niveau, objectif, temps et jours disponibles, styles sportifs, styles de cuisine (ex. végane, sans gluten) | Moyenne (peut laisser deviner une condition de santé) | Trier des idées à l'écran. Choix dans des listes fermées, aucun texte libre. Visibles par le membre seul : ni les pros, ni l'admin. Effaçables à tout moment, incluses dans l'export, supprimées avec le compte |
 | Dossiers des pros | fiches clients, notes, questionnaires d'évaluation | **Élevée (santé)** | Portail professionnel |
 | Liens pro ↔ client | ce que le pro suit (nutrition, exercice), deux consentements séparés et datés (journal, pesées et habitudes; séances d'entraînement, avec le ressenti par exercice et le mot du membre), retrait | Moyenne | Partage consenti |
 | Abonnement | identifiants Stripe, statut | Moyenne | Facturation (aucun numéro de carte chez nous) |

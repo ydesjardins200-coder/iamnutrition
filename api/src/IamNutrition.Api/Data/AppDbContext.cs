@@ -33,6 +33,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MealPhotoUsage> MealPhotoUsages => Set<MealPhotoUsage>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+    public DbSet<MemberPreferences> MemberPreferences => Set<MemberPreferences>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<CommerceEvent> CommerceEvents => Set<CommerceEvent>();
@@ -273,6 +274,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(x => x.ProfileId);
             e.Property(x => x.TimeZone).HasMaxLength(64);
             e.HasOne<Profile>().WithOne().HasForeignKey<NotificationSettings>(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<MemberPreferences>(e =>
+        {
+            e.HasKey(x => x.ProfileId);
+            e.Property(x => x.Sport).HasColumnType("jsonb");
+            e.HasOne<Profile>().WithOne().HasForeignKey<MemberPreferences>(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<NotificationLog>(e =>
