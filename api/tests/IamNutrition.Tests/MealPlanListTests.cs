@@ -34,26 +34,29 @@ public sealed class MealPlanListTests(ApiFactory factory) : IClassFixture<ApiFac
 
         async Task<Guid> PlanAsync(string name) =>
             (await (await c.PostAsJsonAsync("/api/meal-plans", new { kind = "SingleDay", name })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        Guid lastDay = await PlanAsync("Dernier jour"), over = await PlanAsync("Fini"), stopped = await PlanAsync("Arrêté"), again = await PlanAsync("Repris"), free = await PlanAsync("Libre");
+        Guid lastDay = await PlanAsync("Dernier jour"), stopped = await PlanAsync("Arrêté"), again = await PlanAsync("Repris"), free = await PlanAsync("Libre");
         void Program(Guid plan, DateOnly end, DateTimeOffset? endedAt = null) => db.PlanPrograms.Add(new PlanProgram
         {
             ProfileId = profile, MealPlanId = plan, TemplateName = "T", Goal = TemplateGoal.Maintain, Duration = ProgramDuration.Week,
             StartDate = end.AddDays(-6), EndDate = end, StartWeightKg = 60, MaintenanceKcal = 2000, TargetKcal = 2000, EndedAt = endedAt,
         });
         Program(lastDay, today);
-        Program(over, today.AddDays(-1));
         Program(stopped, today.AddDays(3), evening.AddDays(-1));
         Program(again, today.AddDays(3), evening.AddDays(-1));
         await db.SaveChangesAsync();
         (await c.PutAsJsonAsync($"/api/meal-plans/{again}/follow", new { follow = true })).EnsureSuccessStatusCode();
 
-        var list = (await c.GetFromJsonAsync<JsonElement>("/api/meal-plans")).EnumerateArray().ToDictionary(x => x.GetProperty("id").GetGuid());
+        async Task<Dictionary<Guid, JsonElement>> ListAsync() => (await c.GetFromJsonAsync<JsonElement>("/api/meal-plans")).EnumerateArray().ToDictionary(x => x.GetProperty("id").GetGuid());
+        var list = await ListAsync();
         (bool Followed, bool Finished, bool Stopped, bool HasEnd) State(Guid id) => (list[id].GetProperty("followed").GetBoolean(), list[id].GetProperty("finished").GetBoolean(),
             list[id].GetProperty("stopped").GetBoolean(), list[id].GetProperty("programEnd").ValueKind != JsonValueKind.Null);
         Assert.Equal((false, false, false, true), State(lastDay));
-        Assert.Equal((false, true, false, true), State(over));
         Assert.Equal((false, false, true, true), State(stopped));
         Assert.Equal((true, false, false, false), State(again));
         Assert.Equal((false, false, false, false), State(free));
+
+        await db.PlanPrograms.Where(x => x.MealPlanId == lastDay).ExecuteUpdateAsync(s => s.SetProperty(x => x.EndDate, today.AddDays(-1)));
+        list = await ListAsync();
+        Assert.Equal((false, true, false, true), State(lastDay));
     }
 }
