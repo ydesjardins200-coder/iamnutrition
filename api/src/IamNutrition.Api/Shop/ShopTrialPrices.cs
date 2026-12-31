@@ -25,8 +25,8 @@ public static class ShopTrialPrices
     /// <summary>Allowed: Stripe is in test mode. Count: how many products carry an invented price now. Shipping: so does the delivery.</summary>
     public sealed record State(bool Allowed, int Count, bool Shipping);
 
-    private static bool IsTrial(ShopProductRow p) => p.PriceCents is { } c && Prices.GetValueOrDefault(p.Id) == c;
-    private static bool IsTrial(ShopSettingsRow? s) => s is { ShippingCents: Shipping, FreeShippingFromCents: FreeFrom };
+    internal static bool IsTrial(ShopProductRow p) => p.PriceCents is { } c && Prices.GetValueOrDefault(p.Id) == c;
+    internal static bool IsTrial(ShopSettingsRow? s) => s is { ShippingCents: Shipping, FreeShippingFromCents: FreeFrom };
 
     public static void MapShopTrialPrices(this IEndpointRouteBuilder app)
     {

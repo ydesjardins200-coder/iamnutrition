@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/compressImage";
 import { formatMoney } from "@/lib/shop";
 import { FALLBACK_JAR } from "@/lib/supplements";
 import { TrialPrices } from "@/components/admin/TrialPrices";
+import { LaunchChecklist } from "@/components/admin/LaunchChecklist";
 
 const input = "mt-1.5 block h-11 w-full rounded-xl border border-spruce/15 bg-white px-3 text-base outline-none focus:border-leaf";
 /** "59,99" → 5999; empty → null (not decided); anything else → undefined (invalid). */
@@ -61,6 +62,7 @@ export default function AdminShopPage() {
       </p>
 
       <TrialPrices shop={shop} onChanged={async () => { await load(); setTrial((n) => n + 1); }} />
+      <LaunchChecklist shop={shop} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <section aria-labelledby="produits" className="rounded-[24px] bg-white ring-1 ring-spruce/[0.05]">

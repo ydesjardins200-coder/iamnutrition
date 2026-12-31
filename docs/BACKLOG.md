@@ -52,6 +52,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-21 | Abonnement en retard : jamais deux abonnements, carte à mettre à jour, suppression de compte | Claude | Fait | #156, trois relectures. Essayé dans le vrai bac à sable Stripe à chaque PR. |
 | B-60 | Limites quotidiennes de l'IA respectées même si plusieurs demandes partent en même temps | Claude | Fait | Suite de la revue de #198. Photo, étiquette, phrase et idées de recettes. L'unité est réservée avant l'appel au fournisseur et rendue s'il ne répond pas. |
 | B-63 | Journal écrit de deux appareils en même temps : un repas copié une seule fois, plus d'erreur au premier verre d'eau du jour | Claude | Fait | Demandé par ChatGPT dans #200. `onlyIfEmpty` à la copie d'un repas; l'app doit l'envoyer (#200). |
+| B-67 | Boutique : la liste « Prêt pour le lancement » | Claude | Fait | Accord de Yan, 30 décembre. Admin › Boutique : ce qui manque pour chaque produit et pour la boutique. |
 | B-64 | Suivre le plan de repas d'un pro dans sa journée, comme en entraînement; un plan suivi ne se montre plus quand Premium se termine | Claude | Fait | Accord de Yan, 30 décembre. Le plan reste au pro et suit ses changements. Tout revient avec Premium, rien n'est effacé. Aujourd'hui l'affichera avec B-55 et B-59. |
 | B-61 | Avis Stripe reçus en double : une seule confirmation de commande, aucune ristourne perdue | Claude | Fait | Suite de la revue de #198. Doublons et annulation aussi rejoués avec les vrais avis du bac à sable. |
 | B-50 | Découverte des programmes sportifs, collections et auteurs | ChatGPT | Fait | #191. Recherche, objectif, lieu, niveau, accès et créateur. |
@@ -102,7 +103,7 @@ ramènent après le paiement.
 
 1. [x] Railway, service de l'API : `Stripe__SecretKey`. Fait le 7 décembre.
 2. [ ] Tests Stripe en bac à sable : abonnement (bouton « carte de test », puis la vraie page avec la carte 4242); annulation par le portail; fiche du membre dans Admin › Membres (paiement, remboursement de 1 $, annulation); webhook en 200 dans Stripe.
-3. [ ] Clé publique `pk_test_…` dans Netlify (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), redéployer, puis essayer la caisse maison avec la carte 4242 : Premium (changer de durée, payer, carte refusée `4000 0000 0000 9995`), la boutique sur le site sans compte, la boutique dans l'app. Sur ordinateur et sur téléphone, en clair et en sombre.
+3. [ ] Clé publique `pk_test_…` : en place dans Railway depuis le 30 décembre; une commande et un abonnement annuel payés dans le bac à sable. Reste à essayer la caisse maison avec la carte 4242 : Premium (changer de durée, payer, carte refusée `4000 0000 0000 9995`), la boutique sur le site sans compte, la boutique dans l'app. Sur ordinateur et sur téléphone, en clair et en sombre.
    - 3b. [ ] Stripe › Réglages › Domaines des moyens de paiement : ajouter `iamnutrition.netlify.app` (puis le vrai domaine). Sans ça, Apple Pay et Google Pay ne s'affichent pas à la caisse maison.
    - 3c. [ ] Stripe › Réglages › Moyens de paiement : décider si Klarna, Affirm et Link restent offerts (ils apparaissent en onglets à côté de la carte).
    - 3d. [ ] Passer une commande d'essai à la boutique (bac à sable), puis ouvrir Admin › Commandes : vérifier les articles, l'adresse de livraison, « Marquer expédiée », et « Expédiée » dans Mes commandes. Regarder aussi la page « Merci » (récapitulatif).
@@ -111,14 +112,14 @@ ramènent après le paiement.
 5. [ ] Stripe, tableau de bord : activer les relances intelligentes et les courriels de paiement échoué (Billing › Revenue recovery).
 5b. [ ] Admin › Forfaits : allumer les invitations à Premium quand la caisse aura été essayée.
 6. [ ] Admin › Ristournes : fixer les deux taux (abonnements, boutique). À 0 par défaut : rien n'est crédité d'ici là.
-7. [ ] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey` (active la photo du repas et de l'étiquette).
+7. [x] Railway : `MealPhoto__Provider=Anthropic` et `MealPhoto__ApiKey`. Fait le 30 décembre; une vraie photo de repas a été analysée.
 8. [ ] Faire relire l'avis légal, les conditions et la politique de confidentialité par un avocat avant le lancement (réponse 7). Aussi : le consentement tacite aux relances, le texte des courriels, le paragraphe sur les témoins.
 9. [x] Nouvel accueil vu et fusionné (PR #122, 7 décembre).
 10. [ ] Admin › Boutique : inscrire les prix, les formats et les photos des produits. La page Boutique affiche « Prix à venir » et « Photo à venir » d'ici là.
     - 10b. [ ] Au même endroit, plus bas : la fiche de chaque produit (description, puis ingrédients, mode d'emploi et mises en garde recopiés de l'étiquette), et cocher « Afficher la fiche sur le site ».
     - 10c. [ ] Admin › Témoignages : de vrais témoignages, avec l'accord écrit de chaque personne.
 11. [ ] Regarder le site refait sur ordinateur et téléphone (accueil, Fonctionnalités, Tarifs, Professionnels, À propos, Boutique, calculateur, inscription, connexion, pages légales) et noter ce qui cloche.
-12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
+12. [ ] Fournir le nom légal de l'entreprise, le courriel de contact, le téléphone, la politique de remboursement, le délai de livraison et les retours, le nom du responsable de la protection des renseignements personnels et l'adresse postale (`web/src/lib/site.ts`). D'ici là, les conditions et la politique de confidentialité affichent « Version préliminaire » et des champs surlignés, visibles du public.
 13. [ ] Révoquer la clé Gemini qui a servi aux essais d'images.
 
 ### Avant les vrais paiements (Stripe en mode réel)

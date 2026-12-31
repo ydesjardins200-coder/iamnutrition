@@ -44,7 +44,13 @@ export default function TermsPage() {
           <li>Premium est offert pour 1 mois (9,99 $), 6 mois (49,99 $) ou 12 mois (79,99 $), taxes en sus.</li>
           <li>L&apos;abonnement se renouvelle automatiquement à la fin de chaque période, au prix alors en vigueur. Nous t&apos;avisons de tout changement de prix à l&apos;avance.</li>
           <li>Tu peux annuler en tout temps à partir de la page Abonnement. L&apos;accès Premium reste actif jusqu&apos;à la fin de la période payée.</li>
-          <li>Remboursements : <span className="placeholder">[POLITIQUE DE REMBOURSEMENT À DÉFINIR]</span></li>
+          <li>Remboursements : <Fill v={SITE.refundPolicy} /></li>
+        </ul>
+
+        <h2>Achats à la boutique</h2>
+        <ul>
+          <li>Les prix sont en dollars canadiens, taxes et livraison en sus. Le total est affiché avant le paiement.</li>
+          <li>Livraison et retours : <Fill v={SITE.deliveryPolicy} /></li>
         </ul>
 
         <h2>Utilisation acceptable</h2>
@@ -81,7 +87,7 @@ export default function TermsPage() {
         <p>Ces conditions sont régies par les lois du Québec et les lois du Canada qui s&apos;y appliquent.</p>
 
         <h2>Nous joindre</h2>
-        <p><Fill v={SITE.email} /></p>
+        <p><Fill v={SITE.legalName} />, <Fill v={SITE.address} />, <Fill v={SITE.phone} />, <Fill v={SITE.email} /></p>
     </LegalPage>
   );
 }
