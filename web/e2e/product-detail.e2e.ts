@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { expectNoOverflow, loginAdmin } from "./helpers";
+import { expectNoOverflow, loginAdmin, member } from "./helpers";
 import type { AdminShop } from "../src/lib/api";
 
-test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page }) => {
+test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = page.request;
   await loginAdmin(api);
@@ -18,6 +18,10 @@ test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page 
       shippingCents:800,freeShippingFromCents:6000,maxQty:5,
     }}));
     await page.goto("/boutique/greens");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Exemple de fiche.");
+    const schema = page.locator('script[type="application/ld+json"]').filter({ hasText: '"@type":"Product"' });
+    await expect(schema).toHaveCount(1);
+    expect(JSON.parse(await schema.textContent() ?? "null").description).toBe("Exemple de fiche.");
     await expect(page.getByText("Données de test",{exact:true})).toBeVisible();
     await expect(page.getByText("Exemple d’ingrédient")).toBeVisible();
     const bar = page.locator(".pd-mobile");
@@ -32,6 +36,20 @@ test("fiche mobile : étiquette, portion, prix absent et panier", async ({ page 
     await expect(bar).toBeInViewport();
     await bar.getByRole("button",{name:"Ajouter au panier"}).click();
     await expect(page.getByRole("dialog").getByRole("listitem").filter({hasText:product.name})).toBeVisible();
+    const context = await browser.newContext();
+    try {
+      await member(context.request, "fiche-nutrition");
+      const app = await context.newPage();
+      await app.goto("/app/produits");
+      await app.getByRole("button", { name: "Voir la fiche de " + product.name }).click();
+      const sheet = app.getByRole("dialog");
+      await expect(sheet.getByText("Exemple de fiche.", { exact: true })).toBeVisible();
+      await expect(sheet.getByText("Données de test")).toBeHidden();
+      await sheet.getByText("Valeur nutritive", { exact: true }).click();
+      await expect(sheet.getByText("Données de test")).toBeVisible();
+    } finally {
+      await context.close();
+    }
   } finally {
     expect((await api.put(url,{data:product.sheet})).ok()).toBeTruthy();
   }
