@@ -95,7 +95,7 @@ public static class ReferralEndpoints
             var row = new Referral { UserId = id, ProUserId = c.ProUserId, Code = c.Code, ExistingSubscriptionId = await OngoingAsync(db, id), CreatedAt = clock.GetUtcNow() };
             db.Referrals.Add(row);
             try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException) { return Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409); } // two requests at once
+            catch (DbUpdateException ex) when (AlreadyReferred(ex)) { return Results.Problem("Un code est déjà associé à ton compte.", statusCode: 409); } // two requests at once
             return Results.Ok(new MyReferral(row.Code, await LinkEndpoints.ProNameAsync(db, users, row.ProUserId), row.CreatedAt));
         });
 
@@ -186,8 +186,20 @@ public static class ReferralEndpoints
         var row = new Referral { UserId = userId, ProUserId = proUserId, Code = code.Code, ExistingSubscriptionId = await OngoingAsync(db, userId), CreatedAt = clock.GetUtcNow() };
         db.Referrals.Add(row);
         try { await db.SaveChangesAsync(); }
-        catch (DbUpdateException) { db.Entry(row).State = EntityState.Detached; } // a code entered at the same moment: it counts
+        catch (DbUpdateException ex) when (AlreadyReferred(ex))
+        {
+            // EF rolled this SaveChanges back to its savepoint. Keep the first attribution.
+            db.Entry(row).State = EntityState.Detached;
+            if (!await db.Referrals.AsNoTracking().AnyAsync(x => x.UserId == userId)) throw;
+        }
     }
+
+    private static bool AlreadyReferred(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException
+        {
+            SqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_Referrals_UserId"
+        };
 
     /// <summary>The subscription this member has right now, if any (also paused, or with a payment that did not go through).</summary>
     private static async Task<string?> OngoingAsync(AppDbContext db, Guid userId) =>

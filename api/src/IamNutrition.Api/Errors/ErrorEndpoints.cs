@@ -23,6 +23,8 @@ public static class ErrorEndpoints
         }).WithTags("Errors").AllowAnonymous().RequireRateLimiting("errors").WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
 
         var g = app.MapGroup("/api/admin/errors").WithTags("Admin").RequireAuthorization(Policies.Admin);
+        // Process-local counters, independent of the database and free of event payloads.
+        g.MapGet("/queue", (ErrorLog errors) => Results.Ok(new { errors.Pending, errors.Dropped }));
         g.MapGet("/", async (AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var from = clock.GetUtcNow().AddDays(-ErrorLogWriter.KeepDays);

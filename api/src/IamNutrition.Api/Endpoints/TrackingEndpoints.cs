@@ -24,7 +24,8 @@ public static class TrackingEndpoints
     public sealed record WeightPoint(DateOnly Date, double WeightKg);
     public sealed record WeightHistoryDto(List<WeightPoint> Entries, double? Latest, double? ChangeKg, int Days);
 
-    public sealed record HabitsRequest(int WaterCups, List<string> Habits);
+    public sealed record HabitSnapshot(int WaterCups, List<string> Habits);
+    public sealed record HabitsRequest(int WaterCups, List<string> Habits, HabitSnapshot? Before = null);
     public sealed record HabitItem(string Code, string Label, bool Done);
     public sealed record HabitsDto(DateOnly Date, int WaterCups, int WaterTargetCups, List<HabitItem> Habits, int Done, int Total, bool FastingEnabled = false);
     public sealed record HabitSettingsRequest(bool Fasting);
@@ -183,13 +184,50 @@ public static class TrackingEndpoints
             if (p is null) return NoProfile();
             if (BadDate(date, clock)) return InvalidDate();
             if (r.WaterCups is < 0 or > 40) return Results.Problem("Nombre de verres invalide.", statusCode: 400);
-            var log = await db.HabitLogs.FirstOrDefaultAsync(x => x.ProfileId == p.Id && x.Date == date);
-            if (log is null) { log = new HabitLog { ProfileId = p.Id, Date = date }; db.HabitLogs.Add(log); }
-            log.WaterCups = r.WaterCups;
-            log.HabitsMask = HabitCodes.Mask(r.Habits ?? []) & HabitCodes.Allowed(p.FastingHabit);
-            log.UpdatedAt = clock.GetUtcNow();
-            await db.SaveChangesAsync();
-            return Results.Ok(ToHabits(date, log, WaterTarget(p, engine, clock), p.FastingHabit));
+            var allowed = HabitCodes.Allowed(p.FastingHabit);
+            var desired = HabitCodes.Mask(r.Habits ?? []) & allowed;
+            var before = r.Before;
+            if (before is { WaterCups: < 0 or > 40 } or { Habits: null })
+                return Results.Problem("État initial invalide.", statusCode: 400);
+            // Older clients still submit an absolute snapshot. New clients identify only
+            // the fields they changed, so a stale checkbox edit cannot reset the water.
+            var changed = before is null ? allowed : (HabitCodes.Mask(before.Habits) ^ desired) & allowed;
+            var day = db.HabitLogs.Where(x => x.ProfileId == p.Id && x.Date == date);
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                var current = await day.AsNoTracking().SingleOrDefaultAsync();
+                var cups = current?.WaterCups ?? 0;
+                var mask = current?.HabitsMask ?? 0;
+                var water = r.WaterCups;
+                if (before is not null)
+                {
+                    if (water == before.WaterCups) water = cups;
+                    else if (cups != before.WaterCups && water != cups)
+                        return Results.Conflict(ToHabits(date, current, WaterTarget(p, engine, clock), p.FastingHabit));
+                }
+                var merged = ((mask & ~changed) | (desired & changed)) & allowed;
+                var now = clock.GetUtcNow();
+                var saved = new HabitLog { ProfileId = p.Id, Date = date, WaterCups = water, HabitsMask = merged, UpdatedAt = now };
+                if (current is null)
+                {
+                    // The outer retry handles simultaneous creation of the first row.
+                    db.HabitLogs.Add(saved);
+                    await db.SaveChangesAsync();
+                }
+                else
+                {
+                    // Legacy absolute writes do not depend on the values read above.
+                    // Only a field-level merge needs a compare-and-swap guard.
+                    var target = day.Where(x => x.Id == current.Id);
+                    if (before is not null)
+                        target = target.Where(x => x.WaterCups == cups && x.HabitsMask == mask);
+                    var count = await target.ExecuteUpdateAsync(s => s.SetProperty(x => x.WaterCups, water)
+                            .SetProperty(x => x.HabitsMask, merged).SetProperty(x => x.UpdatedAt, now));
+                    if (count == 0) continue;
+                }
+                return Results.Ok(ToHabits(date, saved, WaterTarget(p, engine, clock), p.FastingHabit));
+            }
+            return Results.Conflict(ToHabits(date, await day.AsNoTracking().SingleOrDefaultAsync(), WaterTarget(p, engine, clock), p.FastingHabit));
         })).WithTags("Habits");
 
         // ---------------- Dashboard ----------------

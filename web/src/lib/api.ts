@@ -661,8 +661,8 @@ export const api = {
   deleteWeight: (date: string) => request<void>(`/weight/${date}`, { method: "DELETE" }),
 
   habits: (date: string) => request<Habits>(`/habits/${date}`),
-  putHabits: (date: string, waterCups: number, habits: string[]) =>
-    request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits }) }),
+  putHabits: (date: string, waterCups: number, habits: string[], before: { waterCups: number; habits: string[] }) =>
+    request<Habits>(`/habits/${date}`, { method: "PUT", body: json({ waterCups, habits, before }) }),
   /** Opt-in habits (fasting); returns the day's habits with the new list. */
   habitSettings: (date: string, fasting: boolean) =>
     request<Habits>(`/habits/settings/${date}`, { method: "PUT", body: json({ fasting }) }),

@@ -3,6 +3,8 @@ import Image from "next/image";
 import { BrandLogo } from "@/components/BrandLogo";
 
 // Fictional examples only. No member data, nutrition targets or API calls.
+export const plateSizes="(max-width: 520px) 81vw, (max-width: 800px) 419px, 42vw";
+
 export const examples = [
   { goal: "Lose", label: "Perdre du poids", title: "Saumon, avocat et quinoa", food: [36,49,20], max: [120,195,60], base: [30,64,16], intro: "Ajoute le bol de saumon. Le journal te montre ce qui reste pour la suite de cette journée fictive.", final: "Perdre du poids,", week: [0,3,4,2,1,5,6], bars: [78,88,54,82,92,46], tint: "#c9dfac" },
   { goal: "Maintain", label: "Maintenir", title: "Poulet grillé et riz sauvage", food: [42,63,20], max: [130,235,60], base: [36,66,20], intro: "Pour le maintien, essaie le bol de poulet. Observe comment les glucides, les protéines et les lipides entrent dans le total de la journée.", final: "Garder ton équilibre,", week: [1,6,0,5,3,7,4], bars: [84,80,86,62,88,82], tint: "#ebd7a8" },
@@ -53,7 +55,7 @@ export function Journal({index}:{index:number}){
           </svg><div aria-live="polite"><small>Restant</small><b>{total-used} kcal</b><small>{used} sur {total}</small></div></div>
           <div className="macro">{["Protéines","Glucides","Lipides"].map((label,i)=>
             <div key={label}><span>{label}</span><div><b style={{background:colors[i],width:v[i]/g.max[i]*100+"%"}}/></div><span>{v[i]} / {g.max[i]} g</span></div>)}</div>
-          <div className="entry"><Image unoptimized src={"/v5/b"+index+".webp"} width={56} height={56} alt=""/><div><b>{g.title}</b><small>Dîner · {kcal(g.food)} kcal</small></div></div>
+          <div className="entry"><Image src={"/v5/b"+index+".webp"} width={56} height={56} alt=""/><div><b>{g.title}</b><small>Dîner · {kcal(g.food)} kcal</small></div></div>
           <button className="btn" onClick={()=>setMeal(!meal)}>{meal?"✓ Dîner ajouté · Retirer":"+ Ajouter le dîner"}</button>
         </> : step===1 ? <>
           <Image className="sport" unoptimized src="/v5/p1.webp" width={450} height={450} alt=""/>

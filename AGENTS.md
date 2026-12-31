@@ -83,14 +83,15 @@ A PR can be merged when all of this is true:
 - [ ] `docs/BACKLOG.md` updated (task ticked or removed), and a hand-off note if something is left open.
 - [ ] The PR description says what was **not** verified (for example "not tried against the real Stripe").
 
-**Who merges** (Yan, 28 December 2026). Each assistant manages its own branches, commits, tests, pull requests
-and deploy previews, and merges its own PR:
+**Who merges** (Yan, 28 and 31 December 2026). Each assistant manages its own branches, commits, tests, pull requests
+and deploy previews.
 
-- **Claude**: as soon as CI is green, without asking.
-- **ChatGPT**: once Yan has approved the production deployment of that PR. After the merge, it checks the live
-  site and reports to Yan.
+- **Claude** merges its own PR as soon as CI is green, without asking, except where a review is required (below).
+- **ChatGPT's PR**: Claude reviews it, writes the result in the PR, and merges it when the review passes and CI is green, without
+  asking Yan each time. The head reviewed is the head merged: a push after the review means another look. ChatGPT can still merge
+  its own PR once Yan has approved it. After the merge, ChatGPT checks the live site and reports to Yan.
 
-No assistant merges another assistant's PR unless Yan asks. Reviews by the other assistant (Yan, 28 December 2026):
+What needs Yan's own decision (prices, plans, a legal text, something switched on, live Stripe) still waits for him. Reviews by the other assistant (Yan, 28 December 2026):
 
 - **Payments, sign-in, the nutrition engine, and a migration that changes or removes anything existing**: ask in the
   PR and wait for the review before the merge.

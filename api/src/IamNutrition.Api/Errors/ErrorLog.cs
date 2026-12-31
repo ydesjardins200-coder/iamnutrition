@@ -65,13 +65,21 @@ public sealed record ErrorEvent(string Source, string Kind, string Message, stri
 /// </summary>
 public sealed class ErrorLog
 {
-    private readonly Channel<ErrorEvent> _queue = Channel.CreateBounded<ErrorEvent>(new BoundedChannelOptions(200) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
+    private readonly Channel<ErrorEvent> _queue = Channel.CreateBounded<ErrorEvent>(new BoundedChannelOptions(200) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
     internal ChannelReader<ErrorEvent> Reader => _queue.Reader;
 
     /// <summary>The commit Railway deployed.</summary>
     public string? Version { get; } = ErrorScrubber.Version(Environment.GetEnvironmentVariable("RAILWAY_GIT_COMMIT_SHA"));
 
-    public void Add(ErrorEvent e) => _queue.Writer.TryWrite(e);
+    private long _dropped;
+    public long Dropped => Interlocked.Read(ref _dropped);
+    public int Pending => _queue.Reader.Count;
+
+    public void Add(ErrorEvent e)
+    {
+        // Wait mode makes TryWrite report a full channel. Producers never wait for a slot.
+        if (!_queue.Writer.TryWrite(e)) Interlocked.Increment(ref _dropped);
+    }
     public void Add(Exception e, string location)
     {
         try { Add(ErrorEvent.FromException(e, location, Version)); } catch { /* the log never makes things worse */ }
@@ -101,8 +109,15 @@ public sealed class ErrorLogWriter(ErrorLog errors, IServiceScopeFactory scopes,
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        long reported = 0;
         await foreach (var e in errors.Reader.ReadAllAsync(stoppingToken))
         {
+            var dropped = errors.Dropped;
+            if (dropped > reported)
+            {
+                log.LogWarning("Journal saturé : {Lost} événements écartés, {Total} depuis le démarrage", dropped - reported, dropped);
+                reported = dropped;
+            }
             try
             {
                 using var scope = scopes.CreateScope();

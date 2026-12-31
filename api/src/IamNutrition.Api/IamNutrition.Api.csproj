@@ -34,4 +34,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="IamNutrition.Tests" />
+  </ItemGroup>
+
 </Project>

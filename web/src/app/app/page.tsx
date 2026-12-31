@@ -706,10 +706,11 @@ function TodaySkeleton() {
 }
 
 /** Water (one tap per glass) and the habit checklist. Optimistic updates, saved right away. */
-/** wait: the page shows the day as last seen. Saving replaces the whole day, so the card is inert until the server's day is here. */
+/** wait: the page still shows the day as last seen on this device. The card is inert until the server's day is here, so a tap is never
+ * counted from an old total. */
 function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: Habits; wait: boolean; onChange: (h: Habits) => void }) {
   const [h, setH] = useState(initial);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const confirmed = useRef(initial);
@@ -718,22 +719,34 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
   const waited = useRef(wait);
   useEffect(() => { if (waited.current && !wait) { waited.current = false; confirmed.current = initial; setH(initial); } }, [wait, initial]);
 
-  // A PUT replaces the whole day. Coalesce edits, never race two writes.
+  const checked = (day: Habits) => day.habits.filter(x => x.done && x.code !== "water").map(x => x.code);
+  // Pending taps are based on what was displayed, not on any unseen server merge.
   async function flush(fasting?: boolean) {
     if (sending.current) return;
     sending.current = true;
     setSaving(true);
     try {
+      let displayed = confirmed.current;
       if (fasting !== undefined) confirmed.current = await api.habitSettings(date, fasting);
       while (pending.current) {
         const next = pending.current;
         pending.current = null;
-        confirmed.current = await api.putHabits(date, next.waterCups,
-          next.habits.filter(x => x.done && x.code !== "water").map(x => x.code));
+        confirmed.current = await api.putHabits(date, next.waterCups, checked(next),
+          { waterCups: displayed.waterCups, habits: checked(displayed) });
+        displayed = next;
       }
-    } catch {
+    } catch (e) {
       pending.current = null;
-      setError(true);
+      setError("La sauvegarde n’a pas fonctionné. Réessaie.");
+      if (e instanceof ApiError && e.status === 409) {
+        // The conflicting write already returns the current day. No second request
+        // during which another tap could be lost.
+        const latest = e.body as Habits | undefined;
+        if (latest?.date === date && Array.isArray(latest.habits) && Number.isInteger(latest.waterCups)) {
+          confirmed.current = latest;
+          setError("Cette journée a changé sur un autre appareil. Vérifie les valeurs et refais ta modification.");
+        }
+      }
     } finally {
       sending.current = false;
       setSaving(false);
@@ -742,7 +755,7 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
     }
   }
   function save(next: Habits) {
-    setError(false);
+    setError(null);
     setH(next);
     pending.current = next;
     navigator.vibrate?.(12);
@@ -759,7 +772,7 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
   const fraction = Math.min(1, h.waterCups / Math.max(1, h.waterTargetCups));
   // Fasting is opt-in: not everyone fasts, so it only counts once the member adds it.
   function setFasting(on: boolean) {
-    setError(false);
+    setError(null);
     void flush(on);
   }
 
@@ -801,7 +814,7 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
         className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-leaf hover:underline">
         {h.fastingEnabled ? "Retirer le jeûne de mes habitudes" : <><Ico d={ICONS.plus} size={16} />Tu fais du jeûne? Ajoute-le à tes habitudes</>}
       </button>
-      {error && <p role="alert" className="mt-3 text-sm text-[#8a2a20]">La sauvegarde n&apos;a pas fonctionné. Réessaie.</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-[#8a2a20]">{error}</p>}
     </Card>
   );
 }

@@ -174,8 +174,10 @@ public static class AccountEndpoints
                     case Release.StillPaying: return Results.Problem("Annule d'abord ton abonnement (page Abonnement), puis supprime ton compte.", statusCode: 409);
                     case Release.Unknown: return Results.Problem("On n'a pas pu confirmer que ton abonnement est arrêté chez Stripe. Ton compte n'est pas supprimé. Réessaie dans quelques minutes.", statusCode: 502);
                 }
+                if (!await DeleteUserAsync(db, users, user))
+                    return Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
                 await signIn.SignOutAsync();
-                return await DeleteUserAsync(db, users, user) ? Results.NoContent() : Results.Problem("La suppression n'a pas fonctionné. Réessaie plus tard.", statusCode: 500);
+                return Results.NoContent();
             }, ct);
         });
 
@@ -241,13 +243,35 @@ public static class AccountEndpoints
     /// <summary>Deletes an account and everything attached to it (cascade), plus a pro's clients without account.</summary>
     internal static async Task<bool> DeleteUserAsync(AppDbContext db, UserManager<AppUser> users, AppUser user)
     {
-        // The amounts stay, without the person. Those of a tester, the team or a pro are marked: without their owner they would read as real sales.
-        if (user.IsTester || await db.UserRoles.AnyAsync(r => r.UserId == user.Id))
-            await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.Internal, true));
-        // Clients created by a pro (no account of their own) go with the pro's account.
-        await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
-        if (user.Email is { } email)
-            await db.ProAccessRequests.Where(x => x.Email == email.ToLower()).ExecuteDeleteAsync();
-        return (await users.DeleteAsync(user)).Succeeded;
+        // MemberLock serializes billing on a separate connection. All local writes, including
+        // Identity's SaveChanges, must use the same scoped context and transaction.
+        var committing = false;
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // A transient error during commit can mean only the acknowledgement was lost.
+            if (committing && !await db.Users.AsNoTracking().AnyAsync(u => u.Id == user.Id)) return true;
+            committing = false;
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                // The amounts stay, without the person. Those of a tester, the team or a pro are marked: without their owner they would read as real sales.
+                if (user.IsTester || await db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+                    await db.CommerceEvents.Where(e => e.UserId == user.Id).ExecuteUpdateAsync(x => x.SetProperty(e => e.Internal, true));
+                // Clients created by a pro (no account of their own) go with the pro's account.
+                await db.Profiles.Where(p => p.ProUserId == user.Id).ExecuteDeleteAsync();
+                if (user.Email is { } email)
+                    await db.ProAccessRequests.Where(x => x.Email == email.ToLower()).ExecuteDeleteAsync();
+                if (!(await users.DeleteAsync(user)).Succeeded) return false;
+                committing = true;
+                await tx.CommitAsync();
+                return true;
+            }
+            finally
+            {
+                // A refused Identity delete can leave the entity marked Deleted. Never carry
+                // that state into a retry or the next account in the tester cleanup.
+                db.ChangeTracker.Clear();
+            }
+        });
     }
 }

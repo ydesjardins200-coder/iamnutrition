@@ -93,6 +93,40 @@ public class ErrorScrubberTests
 /// <summary>The log from end to end, on its own database.</summary>
 public sealed class ErrorLogTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    [Fact]
+    public async Task Saturation_counts_only_rejected_events_and_accepts_again_when_drained()
+    {
+        var queue = new ErrorLog();
+        var item = ErrorEvent.FromException(new InvalidOperationException(), "test", null);
+        Parallel.For(0, 250, _ => queue.Add(item));
+        Assert.Equal(200, queue.Pending);
+        Assert.Equal(50L, queue.Dropped);
+
+        using var writer = new ErrorLogWriter(queue, factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<ErrorLogWriter>.Instance);
+        await writer.StartAsync(default);
+        try
+        {
+            for (var i = 0; i < 100 && queue.Pending == 200; i++) await Task.Delay(20);
+            Assert.True(queue.Pending < 200);
+            queue.Add(item);
+            Assert.Equal(50L, queue.Dropped);
+        }
+        finally { await writer.StopAsync(default); }
+    }
+
+    [Fact]
+    public async Task Queue_counts_are_admin_only()
+    {
+        using var visitor = factory.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync("/api/admin/errors/queue")).StatusCode);
+        using var admin = await AdminAsync();
+        var result = await admin.GetFromJsonAsync<JsonElement>("/api/admin/errors/queue");
+        Assert.Equal(2, result.EnumerateObject().Count());
+        Assert.True(result.GetProperty("pending").GetInt32() >= 0);
+        Assert.True(result.GetProperty("dropped").GetInt64() >= 0);
+    }
+
     private sealed class BrokenAnalyzer : IMealPhotoAnalyzer
     {
         public bool Enabled => throw new InvalidOperationException("Camille Tremblay pèse 72 kg");

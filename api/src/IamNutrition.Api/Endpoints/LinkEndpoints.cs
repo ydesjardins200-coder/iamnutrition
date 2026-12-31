@@ -171,23 +171,37 @@ public static class LinkEndpoints
         {
             // Accepting links the account: the client receives the plans. Sharing is a choice, side by side, and can be nothing at all.
             if (r.Consent != true && r.ShareJournal is null && r.ShareSessions is null) return Results.Problem("Ton consentement est requis pour lier ton compte.", statusCode: 400);
-            var inv = await OpenInvitationAsync(db, code, clock, tracking: true);
+            var inv = await OpenInvitationAsync(db, code, clock);
             if (inv is null) return Results.NotFound();
             var userId = http.User.UserId();
             if (inv.ProUserId == userId) return Results.Problem("Tu ne peux pas accepter ta propre invitation.", statusCode: 400);
-            var now = clock.GetUtcNow();
-            // One active link per file; one active link per (pro, account).
-            await db.ProClientLinks.Where(l => l.RevokedAt == null && (l.ClientProfileId == inv.ClientProfileId || (l.ProUserId == inv.ProUserId && l.UserId == userId)))
-                .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now));
-            db.ProClientLinks.Add(new ProClientLink
+            var linkId = Guid.NewGuid();
+            var accepted = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
-                ClientProfileId = inv.ClientProfileId, ProUserId = inv.ProUserId, UserId = userId, ConsentAt = now, Nutrition = inv.Nutrition, Training = inv.Training,
-                JournalConsentAt = inv.Nutrition && (r.ShareJournal ?? r.Consent == true) ? now : null,
-                SessionsConsentAt = inv.Training && r.ShareSessions == true ? now : null,
+                db.ChangeTracker.Clear();
+                // A retry after a lost commit acknowledgement must not consume a second invitation.
+                if (await db.ProClientLinks.AnyAsync(l => l.Id == linkId)) return true;
+                await using var tx = await db.Database.BeginTransactionAsync();
+                var now = clock.GetUtcNow();
+                var claimed = await db.ProInvitations
+                    .Where(i => i.Id == inv.Id && i.AcceptedAt == null && i.ClosedAt == null && i.ExpiresAt > now)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.AcceptedAt, now));
+                if (claimed != 1) return false;
+                // One active link per file; one active link per (pro, account).
+                await db.ProClientLinks.Where(l => l.RevokedAt == null && (l.ClientProfileId == inv.ClientProfileId || (l.ProUserId == inv.ProUserId && l.UserId == userId)))
+                    .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now));
+                db.ProClientLinks.Add(new ProClientLink
+                {
+                    Id = linkId, ClientProfileId = inv.ClientProfileId, ProUserId = inv.ProUserId, UserId = userId, ConsentAt = now, Nutrition = inv.Nutrition, Training = inv.Training,
+                    JournalConsentAt = inv.Nutrition && (r.ShareJournal ?? r.Consent == true) ? now : null,
+                    SessionsConsentAt = inv.Training && r.ShareSessions == true ? now : null,
+                });
+                await db.SaveChangesAsync();
+                await ReferralEndpoints.AttachAsync(db, userId, inv.ProUserId, clock);
+                await tx.CommitAsync();
+                return true;
             });
-            inv.AcceptedAt = now;
-            await db.SaveChangesAsync();
-            await ReferralEndpoints.AttachAsync(db, userId, inv.ProUserId, clock);
+            if (!accepted) return Results.NotFound();
             lf.CreateLogger("Links").LogInformation("Lien pro-client accepté");
             return Results.NoContent();
         }).WithTags("Links");
