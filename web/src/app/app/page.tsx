@@ -13,6 +13,7 @@ import { PremiumPromptCard } from "@/components/app/PremiumPrompts";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Card, ErrorNote, ICONS, Ico, MEAL_LABEL, Skeleton, fmtWeight, fmtWeightDelta, nf0, useMounted } from "@/components/app/ui";
+import { PlannedMeal, signature, useTodayPlan, type TodayPlan } from "@/components/app/TodayPlan";
 import { FoodStack } from "@/components/app/FoodVisual";
 import { useSynced } from "@/components/app/Offline";
 import { Welcome } from "@/components/app/Welcome";
@@ -35,7 +36,9 @@ export default function TodayPage() {
   const date = todayISO();
 
   const load = useCallback(() => api.dashboard(date).then(setD).catch(() => setError("Impossible de charger ta journée. Réessaie dans un instant.")), [date]);
-  const resync = useCallback(() => { load(); }, [load]);
+  const actions = useTodayPlan(date, me.hasProfile, load);
+  const { refresh } = actions;
+  const resync = useCallback(() => { load(); refresh(); }, [load, refresh]);
   useSynced(resync);
   useEffect(() => {
     if (!me.hasProfile) return;
@@ -62,7 +65,7 @@ export default function TodayPage() {
   const t = d.targets;
   const sameAsYesterday = async (meal: MealType) => {
     await api.copyJournal({ fromDate: addDays(date, -1), fromMeal: meal, toDate: date }).catch(() => {});
-    await load();
+    await Promise.all([load(), refresh()]);
   };
 
   const hour = new Date().getHours();
@@ -118,10 +121,10 @@ export default function TodayPage() {
       {firstWeek && <FirstWeekCard week={firstWeek} onHide={hide} />}
 
       <div className="iam-today-grid">
-        <DayHero d={d} move={move} hour={hour} />
+        <DayHero plan={actions.plan} d={d} move={move} hour={hour} />
         <SessionCard training={training} move={move} onWalk={walk} guided={can(me, "guided-session")} />
         {!firstWeek && <RecentDays key={d.date} d={d} training={training} />}
-        <MealsGrid d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
+        <MealsGrid actions={actions} d={d} yesterday={yesterday} onSame={sameAsYesterday} hour={hour} />
         <div className="iam-guidance">
           <CoachCard date={date} d={d} move={move} quiet={!!firstWeek} />
         </div>
@@ -267,7 +270,7 @@ function SessionCard({ training, move, onWalk, guided }: { training: TrainingDay
   );
 }
 
-function DayHero({ d, move, hour }: { d: Dashboard; move: Move; hour: number }) {
+function DayHero({ plan, d, move, hour }: { plan: TodayPlan["plan"]; d: Dashboard; move: Move; hour: number }) {
   const next = mealMoment(emptyMeals(d), hour).next;
   const t = d.targets;
   const left = t ? Math.round(t.targetKcal - d.consumed.kcal) : 0;
@@ -312,7 +315,7 @@ function DayHero({ d, move, hour }: { d: Dashboard; move: Move; hour: number }) 
         </div>
       </div>
       <div className="iam-day-actions">
-        {next && <Link href={`/app/journal?repas=${next}&ajouter=1`}><Ico d={ICONS.plus} size={18} />Noter mon {MEAL_LABEL[next].toLowerCase()}</Link>}
+        {next && (plan?.items.some(i => i.meal === next && !i.logged) && !d.meals.find(m => m.meal === next)?.entries.some(e => e.pending) ? <a href={`#plan-${next}`}>Voir mon {MEAL_LABEL[next].toLowerCase()} prévu</a> : <Link href={`/app/journal?repas=${next}&ajouter=1`}><Ico d={ICONS.plus} size={18} />Noter mon {MEAL_LABEL[next].toLowerCase()}</Link>)}
         <a href="#habitudes" aria-label={`Eau, ${d.habits.waterCups} verres sur ${d.habits.waterTargetCups}. Voir mes habitudes`}><Ico d={ICONS.water} size={18} />{d.habits.waterCups} / {d.habits.waterTargetCups} verres</a>
       </div>
       <div className="iam-day-links">
@@ -435,7 +438,8 @@ function DayDetail({date,meals,kcal,training}: {
 }
 
 /** Two columns on mobile, four on desktop. The next empty meal is highlighted with the protein to aim for. */
-function MealsGrid({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
+function MealsGrid({ actions, d, yesterday, onSame, hour }: { actions: TodayPlan; d: Dashboard; yesterday: JournalDay | null; onSame: (m: MealType) => void; hour: number }) {
+  const plan = actions.plan;
   const main = d.meals.filter((x) => x.meal !== "Snack");
   const next = mealMoment(emptyMeals(d), hour).next;
   const t = d.targets;
@@ -447,16 +451,28 @@ function MealsGrid({ d, yesterday, onSame, hour }: { d: Dashboard; yesterday: Jo
         <h2 className="font-display text-[1.2rem] font-bold tracking-[-0.01em]">Repas d’aujourd’hui</h2>
         <Link href="/app/journal" className="text-sm font-semibold text-leaf hover:underline">Voir le journal</Link>
       </div>
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {plan?.planId && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-sprout px-4 py-3 text-sm">
+        <Link href="/app/plans" className="min-w-0 font-bold underline underline-offset-4 [overflow-wrap:anywhere]">{plan.planName || "Mon plan"}</Link>
+        <span>{plan.items.length ? `${plan.items.filter(i => i.logged).length} / ${plan.items.length} aliments notés` : "Aucun aliment prévu aujourd’hui"}</span>
+      </div>}
+      {actions.notice && <p role="status" className="mb-3 text-sm font-semibold">{actions.notice}</p>}
+      <ul className={plan?.items.length ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 md:grid-cols-4"}>
         {d.meals.map((m, i) => {
           const prev = yesterday?.meals.find((x) => x.meal === m.meal);
           const label = MEAL_LABEL[m.meal];
           const add = `/app/journal?repas=${m.meal}&ajouter=1`;
           const isNext = m.meal === next;
-          const cls = "app-rise flex min-h-[148px] min-w-0 flex-col rounded-[22px] p-3 sm:p-4";
+          const items = plan?.items.filter(item => item.meal === m.meal) ?? [];
+          const remaining = items.filter(item => !item.logged);
+          if (remaining.length && !m.entries.some(e => e.pending)) return (
+            <PlannedMeal key={m.meal + plan?.planId + signature(remaining)} day={m} items={items} next={isNext} actions={actions} />
+          );
+          const cls = "app-rise flex min-h-[148px] min-w-0 flex-col rounded-[22px] p-3 sm:p-4" +
+            (plan?.items.length && d.meals.filter(x => !plan.items.some(i => i.meal === x.meal && !i.logged)).length !== 2 ? " col-span-2 md:col-span-1" : "");
           return (
             <li key={m.meal} data-next={isNext ? "" : undefined} className={`${cls} ${isNext ? "bg-spruce text-white" : m.entries.length ? "border border-spruce/[0.07] bg-white" : "border border-dashed border-spruce/15 bg-white/60"}`} style={{ animationDelay: `${0.05 * i}s` }}>
               <p className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isNext ? "text-[#b6e59e]" : "text-spruce/60"}`}>{label}</p>
+              {!!items.length && !remaining.length && <p className="mt-1 text-xs font-bold">Plan noté ✓</p>}
               {isNext && <p className="mt-0.5 text-[12px] font-semibold text-white/70">À venir</p>}
               {m.entries.length > 0 ? (
                 <>
