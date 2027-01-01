@@ -26,7 +26,9 @@ test("profil sportif facultatif, gardé avec le compte, lieux distincts et bilan
   await choose("Suivant");
   await choose("Yoga");
   // Only what an exercise answers to, and nothing about apps or watches.
-  await expect(modal.getByRole("button", { name: "Boxe", exact: true })).toHaveCount(0);
+  await choose("Boxe");
+  await expect(modal.getByRole("button", { name: "Boxe", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await choose("Boxe");
   await expect(modal.getByText(/montre|Garmin|Strava/)).toHaveCount(0);
   await choose("Vélo");
   await expectNoOverflow(page);
