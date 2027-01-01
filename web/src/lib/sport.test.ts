@@ -57,9 +57,11 @@ test("le matériel est propre à chaque lieu, le niveau est un plafond, le temps
 
 test("un intérêt n'est offert que si un exercice y répond", () => {
   const offered = available(library);
-  expect(offered).toEqual(expect.arrayContaining(["cardio", "musculation", "yoga", "pilates", "mobilite", "etirements", "poids-du-corps", "marche", "course", "velo", "natation", "randonnee"]));
-  for (const none of ["hiit", "circuit", "fonctionnel", "faible-impact", "soccer", "danse", "boxe"] as const) expect(offered).not.toContain(none);
-  expect(available([...library, { ...named("Yoga"), name: "HIIT débutant" }])).toContain("hiit");
+  expect(offered).toEqual(keys(movement));
+  for (const topic of keys(movement)) {
+    const withoutMatches = library.filter(e => !matches(topic, e));
+    expect(available(withoutMatches)).not.toContain(topic);
+  }
   expect(matches("yoga", named("Étirements"))).toBe(false);
   expect(matches("poids-du-corps", named("Pompes"))).toBe(true);
   expect(matches("poids-du-corps", named("Squat gobelet"))).toBe(false);

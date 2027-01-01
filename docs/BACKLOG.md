@@ -30,6 +30,7 @@ le numéro de la tâche et inscrire son nom ici, dans cette même PR (`AGENTS.md
 | B-87 | Enregistrer le lien et le rattachement ensemble | ChatGPT | Fait | #230, suite B-84. |
 | B-7 | Mettre à jour `docs/specs/plan-projet.md` | Claude | Fait | Réécrit en français : architecture telle que bâtie, sort de chaque section du croquis, sources des aliments, décisions, idées. Reprend aussi les décisions et les retours qui n'étaient que dans le projet Claude. |
 | B-81 | Confirmer les trois sondes et la livraison des alertes | ChatGPT | En cours (P1) | Simulation #212 exécutée. Réception non confirmée et intervalles irréguliers. Voir docs/handoff/B-81.md. |
+| B-92 | Démo des 34 intérêts | ChatGPT | En révision | #236. 15 menus et 19 programmes dans les galeries membres. |
 | B-91 | Préparer la surveillance externe et vérifier les prérequis publics | ChatGPT | En révision | #235. [Contrôles prêts](handoff/B-91.md). Activation externe et réception à confirmer. |
 | B-90 | Audit de préparation au lancement | ChatGPT | Fait | [Décision et preuves](handoff/B-90.md), #234. Essais internes uniquement recommandés. |
 | B-84 | Audit backend des écritures et de la reprise après erreur | ChatGPT | Fait | [Audit ciblé](handoff/B-84.md), deux risques P1 à corriger. #228. |
