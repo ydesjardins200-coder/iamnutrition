@@ -2,6 +2,7 @@
 
 import { SportCard } from "@/components/training/SportCard";
 import "./today.css";
+import { WaterGlasses } from "@/components/app/WaterGlasses";
 import { CoachMeals, CoachWeek, UpcomingSession } from "@/components/app/Coach";
 import { dailyCoach } from "@/lib/dailyCoach";
 import Link from "next/link";
@@ -586,6 +587,8 @@ function Celebrate({ d }: { d: Dashboard }) {
         show({ kicker: "Journée parfaite", title: "Toutes tes habitudes!", text: "Eau, sommeil, mouvement : tout est coché. C'est comme ça que les résultats arrivent." });
     };
     api.badges().then((list) => {
+      // A superseded dashboard must not mark a badge seen before the active one displays it.
+      if (cancelled) return;
       const earned = list.filter((b) => b.earned).map((b) => b.code);
       const raw = store("iam:badges:seen");
       store("iam:badges:seen", JSON.stringify(earned));
@@ -594,7 +597,7 @@ function Celebrate({ d }: { d: Dashboard }) {
       const fresh = list.find((b) => b.earned && !seen.includes(b.code));
       if (fresh) show({ kicker: `Badge débloqué · ${fresh.name}`, title: fresh.name + "!", text: CHEER[fresh.code] ?? fresh.description, badge: fresh });
       else daily();
-    }).catch(daily);
+    }).catch(() => { if (!cancelled) daily(); });
     return () => { cancelled = true; };
   }, [d]);
   useEffect(() => {
@@ -769,7 +772,6 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
     const habits = h.habits.map((x) => (x.code === code ? { ...x, done: !x.done } : x));
     return { ...h, habits, done: habits.filter((x) => x.done).length };
   };
-  const fraction = Math.min(1, h.waterCups / Math.max(1, h.waterTargetCups));
   // Fasting is opt-in: not everyone fasts, so it only counts once the member adds it.
   function setFasting(on: boolean) {
     setError(null);
@@ -782,21 +784,8 @@ function HabitsCard({ date, initial, wait, onChange }: { date: string; initial: 
         <h2 className="font-display text-xl font-bold">Habitudes</h2>
         <span className="text-sm font-bold tabular-nums text-spruce/60" aria-live="polite">{h.done} / {h.total}</span>
       </div>
-      <div role="group" aria-label="Eau" aria-busy={saving} className="mt-4 rounded-[18px] bg-[#eef5fb] p-3.5">
-        <div className="flex items-center justify-between text-[#1d4f7a]">
-          <span className="inline-flex items-center gap-2 font-bold"><Ico d={ICONS.water} size={18} />Eau</span>
-          <span className="text-sm tabular-nums" aria-live="polite"><b>{h.waterCups}</b> / {h.waterTargetCups} verres</span>
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <button type="button" aria-label="Retirer un verre" disabled={h.waterCups <= 0} onClick={() => save(withWater(h.waterCups - 1))}
-            className="app-press grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-2xl font-bold text-[#1d4f7a] disabled:opacity-50">−</button>
-          <div aria-hidden className="h-3 flex-1 overflow-hidden rounded-full bg-[#c5dcee]">
-            <div className="h-full rounded-full bg-[#226ba9] motion-safe:transition-[width]" style={{ width: (fraction * 100) + "%" }} />
-          </div>
-          <button type="button" aria-label="Ajouter un verre" disabled={h.waterCups >= 40} onClick={() => save(withWater(h.waterCups + 1))}
-            className="app-press grid size-12 shrink-0 place-items-center rounded-2xl bg-[#1d4f7a] text-white disabled:opacity-50"><Ico d={ICONS.plus} size={21} /></button>
-        </div>
-      </div>
+      <WaterGlasses cups={h.waterCups} target={h.waterTargetCups} saving={saving}
+        change={cups => save(withWater(cups))} />
       <ul className="mt-2.5 grid grid-cols-2 gap-2">
         {h.habits.filter((x) => x.code !== "water").map((x) => (
           <li key={x.code} className="min-w-0">
