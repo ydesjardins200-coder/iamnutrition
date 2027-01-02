@@ -587,6 +587,8 @@ function Celebrate({ d }: { d: Dashboard }) {
         show({ kicker: "Journée parfaite", title: "Toutes tes habitudes!", text: "Eau, sommeil, mouvement : tout est coché. C'est comme ça que les résultats arrivent." });
     };
     api.badges().then((list) => {
+      // A superseded dashboard must not mark a badge seen before the active one displays it.
+      if (cancelled) return;
       const earned = list.filter((b) => b.earned).map((b) => b.code);
       const raw = store("iam:badges:seen");
       store("iam:badges:seen", JSON.stringify(earned));
@@ -595,7 +597,7 @@ function Celebrate({ d }: { d: Dashboard }) {
       const fresh = list.find((b) => b.earned && !seen.includes(b.code));
       if (fresh) show({ kicker: `Badge débloqué · ${fresh.name}`, title: fresh.name + "!", text: CHEER[fresh.code] ?? fresh.description, badge: fresh });
       else daily();
-    }).catch(daily);
+    }).catch(() => { if (!cancelled) daily(); });
     return () => { cancelled = true; };
   }, [d]);
   useEffect(() => {

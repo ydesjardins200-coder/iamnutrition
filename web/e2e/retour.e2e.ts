@@ -13,6 +13,9 @@ test("retour après une absence : un mot de bienvenue, qui s'efface dès qu'on n
   await expect(page.getByRole("region", { name: "Défi protéines" })).toBeVisible();
   await expect(page.getByText(/Bon retour/)).toHaveCount(0);
 
+  // Let the first visit record its baseline before earning the first badge.
+  await page.waitForFunction(() => localStorage.getItem("iam:badges:seen") !== null);
+
   // Last day logged five days ago: the streak is gone, the page welcomes the member back.
   const today = torontoToday();
   const food = (await (await page.request.get("/api/foods?q=poitrine%20poulet&take=1")).json())[0];
