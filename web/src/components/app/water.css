@@ -1,0 +1,57 @@
+.iam-water {
+  margin-top: 1rem;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(145deg,#edfaff,#dfedff);
+  color: #144f79;
+  box-shadow: inset 0 0 0 1px #318fd41f;
+}
+.iam-cups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 12px auto 14px;
+  max-width: 476px;
+}
+.iam-cups button {
+  width: 44px;
+  height: 52px;
+  border-radius: 10px;
+  color: #6598b4;
+}
+.iam-water button { touch-action: manipulation; cursor: pointer; }
+.iam-water button:disabled { opacity: .45; cursor: default; }
+.iam-water button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.iam-cups svg { width: 100%; height: 100%; }
+.iam-liquid { transform-origin: 22px 45px; }
+.iam-cups [data-full=false] .iam-liquid { transform: scaleY(0); opacity: 0; }
+.iam-step {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: #fff;
+}
+.iam-step:last-child { background: linear-gradient(#147acf,#095daa); color: white; }
+.iam-cheer { display: inline-flex; align-items: center; gap: 3px; color: #186444; }
+:root[data-theme=dark] .iam-water {
+  background: linear-gradient(145deg,#193447,#122331);
+  color: #bfebff;
+  box-shadow: inset 0 0 0 1px #8edbff26;
+}
+:root[data-theme=dark] .iam-cups button { color: #9ac8de; }
+:root[data-theme=dark] .iam-step:first-child { background: #26465c; }
+:root[data-theme=dark] .iam-cheer { color: #c8ff91; }
+@media (prefers-reduced-motion: no-preference) {
+  .iam-water button:active { transform: scale(.94); }
+  .iam-liquid { transition: transform .36s cubic-bezier(.2,.7,.25,1), opacity .18s; }
+  .iam-cheer { animation: iam-goal .62s ease-out; }
+}
+@keyframes iam-goal {
+  0% { transform: scale(.78); opacity: .3; }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}

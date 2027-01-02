@@ -18,6 +18,16 @@ test("eau : zéro, cible, dépassement et retour, sans perte après rechargement
   }
   const target = Number((await water.innerText()).match(/\/\s*(\d+)/)?.[1]);
   expect(target).toBeGreaterThan(0);
+  const glasses = water.locator("[data-full]");
+  await expect(glasses).toHaveCount(target);
+  await glasses.last().click();
+  await expect(water.getByText("Objectif atteint !")).toBeVisible();
+  await expect(water.locator('[data-full="true"]')).toHaveCount(target);
+  await glasses.last().click();
+  await expect(water.locator("b")).toHaveText(String(target - 1));
+  if (target > 2) await glasses.first().click();
+  if (target > 1) await glasses.first().click();
+  await expect(minus).toBeDisabled();
   for (let n = 1; n <= target + 1; n++) {
     await plus.click();
     await expect(minus).toBeEnabled();
